@@ -17,7 +17,7 @@ import styles from "@/modules/search/components/productCard/productCardCompact.m
 import dynamic from "next/dynamic";
 import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
-import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag } from "@/modules/search/components/productCard/doctorCardV2/config";
+import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag, type DoctorCardV2Variant } from "@/modules/search/components/productCard/doctorCardV2/config";
 import { CardErrorBoundary, CardsReadyMark, useCardSsr, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
 import { CARD_PENDING_ATTR, CARD_READY_ATTR, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
@@ -111,14 +111,16 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // The real-data version of the new card (?doctor_card_live=, Mohammad 2026-11-09): only search data, so the
   // visit-price preview is off for this browser while it is on.
   const liveFlag = earlyLive;
-  const pricePreviewOn = pricePreviewFlag && !liveFlag && !armVariant;
+  const pricePreviewOn = pricePreviewFlag && !liveFlag && !armVariant && !(props as { cardDesign?: string }).cardDesign;
   const viewerIns = useViewerIns();
   // New card (doctorCardV2): only in a browser that turned on ?doctor_card_v2=, or Mr. Ghane's visit-price preview
   // (?visit_price_preview=1, icon variant; Mohammad 2026-11-09: «نسخه با آیکون رو بفرست روی لینک اون»). Off for everyone else.
   // Every hook runs here, before the early returns below.
   const v2Flag = earlyV2;
   // Mohammad 2026-11-09: our own links only, not part of Mr. Ghane's preview rollout (his link shows his own card again).
-  const v2Variant = liveFlag ?? doctorCardV2Variant(slug) ?? v2Flag ?? armVariant;
+  // DR-56 city landing rows ask for a design themselves (`cardDesign`, Mohammad 2026-11-11: «دیزاین جدید کارت ها در طرح دوم رو روی این کارد ها پیاده کنی»).
+  const forcedDesign = (props as { cardDesign?: DoctorCardV2Variant }).cardDesign;
+  const v2Variant = forcedDesign ?? liveFlag ?? doctorCardV2Variant(slug) ?? v2Flag ?? armVariant;
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
@@ -229,7 +231,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         presence={(ssrDrawn && !liveFlag && !inPersonView ? presenceOf(cardSsr?.presence, v2Slug) : undefined) ?? presence}
         inPersonView={inPersonView}
         pricePreview={pricePreviewOn}
-        live={!!liveFlag || !!armVariant}
+        live={!!liveFlag || !!armVariant || !!forcedDesign}
         topLabel={v2TopLabel}
         phoneCall={ssrDrawn && !liveFlag ? phoneCallOf(cardSsr?.phoneCall, v2Slug) : undefined}
         viewerIns={viewerIns}

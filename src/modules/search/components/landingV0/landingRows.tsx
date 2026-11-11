@@ -7,6 +7,7 @@ import Text from '@/common/components/atom/text';
 import useModal from '@/common/hooks/useModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import ProductCard from '.plasmic/ProductCard';
+import { useDoctorCardLiveFlag, useDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
 import { getBookmarksList } from '@/common/apis/services/bookmarks/getBookmarksList';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { corporateCardPrice } from '@/modules/corporate/livePrices';
@@ -174,6 +175,22 @@ const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean
 );
 
 /**
+ * Mohammad 2026-11-11: «میخوام دیزاین جدید کارت ها در طرح دوم رو روی این کارد ها پیاده کنی». The rows' doctor cards are
+ * drawn as design 2 of the new search card. It needs the card's slug and its raw buttons (the online-visit button
+ * pointing at the factor page, exactly as the search list does); a card without them keeps today's card.
+ * Only in a browser that opened one of our preview links (`?doctor_card_live=` or `?doctor_card_v2=`, read after mount from
+ * this browser's storage); every other visitor gets exactly today's row (Mohammad: «برای کسی نشه … فقط خودمون با اون باز کردن لینکه»).
+ */
+const LANDING_CARD_DESIGN = 'stack' as const;
+const hasV2Data = (card: LandingCard) => typeof card.slug === 'string' && !!card.slug && Array.isArray(card.actions) && card.actions.length > 0;
+const v2Actions = (card: LandingCard) =>
+  (card.actions as Array<{ title?: string; url?: string }>).map(a => {
+    if (a?.title !== 'ویزیت آنلاین' || a !== (card.actions as unknown[])[0]) return a;
+    const serviceId = String(a.url ?? '').match(/serviceId=([^&]+)/)?.[1];
+    return serviceId ? { ...a, url: `https://www.paziresh24.com/factor/v2/${card.slug}/${serviceId}/` } : a;
+  });
+
+/**
  * The search page's own ProductCard with the search results' buttons (online first, `cardActions`) and online-visit
  * price line, without the badges the row's title already says (`noBadges`: none at all). Every card of a row is as
  * tall as the tallest.
@@ -200,6 +217,9 @@ const DoctorCards = ({
   ctx: LandingCtx;
 }) => {
   const onClick = clicker(ctx);
+  const liveLink = useDoctorCardLiveFlag();
+  const v2Link = useDoctorCardV2Flag();
+  const v2On = (card: LandingCard) => !!(liveLink ?? v2Link) && hasV2Data(card);
   const withVat = useOnlineVisitPriceWithVat('search');
   const corporateMember = useCorporateMember();
   const priceOf = (card: LandingCard) => {
@@ -216,7 +236,13 @@ const DoctorCards = ({
           key={String(card.id ?? i)}
           // The card is a column with its buttons pushed to the bottom: every card of a row has them on one line
           // whatever it shows above (owner, 2026-10-30).
-          className="flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto"
+          className={
+            v2On(card)
+              ? // the row's frame stays (a card the new design does not cover falls back to today's card inside it); the new
+                // card drops its own border and its search-list margins (-mx/-my), and keeps its own layout
+                'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*:not([data-doctor-card-v2])]:flex [&>*:not([data-doctor-card-v2])]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0'
+              : 'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto'
+          }
           data-testid="landing-row-card"
           onClickCapture={cardClick(onClick, block, card, i + 1, extra)}
         >
@@ -230,11 +256,23 @@ const DoctorCards = ({
             rateCount={card.rates_count as number | undefined}
             price={priceOf(card)}
             badges={noBadges ? [] : shownBadges(card.badges, hideBadges)}
-            actionButtons={cardActions(card.actions, ctx.cta === 'outline')}
+            actionButtons={v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline')}
             address={
               (showAddress ? cardAddress(card.display_address) : hereCity ? cardAddress(card.display_address, hereCity) : '') || undefined
             }
             url={cardUrl(card)}
+            {...(v2On(card)
+              ? ({
+                  // design 2 of the new search card (doctorCardV2 `stack`), drawn from the same data the search list gives it
+                  cardDesign: LANDING_CARD_DESIGN,
+                  slug: card.slug,
+                  centers: card.centers,
+                  // the search list's own id (`_id`, e.g. doctor_<uuid>_1): risman looks the doctor up by it
+                  searchCardId: card._id ?? card.id,
+                  keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
+                  avatarVerifiedTick: !card.is_bulk && card.is_bulk !== undefined,
+                } as object)
+              : {})}
           />
         </div>
       ))}
