@@ -1,8 +1,8 @@
-import Switch from '@/common/components/atom/switch';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
+import { Check } from 'lucide-react';
 import { ReactNode, useMemo, useState } from 'react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
@@ -345,16 +345,30 @@ export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: s
   );
 };
 
-/** The same switch as the old SwitchFilter (checked state and handleChange are identical), drawn as a plain row. */
+/**
+ * The same switch filter as before (checked state and handleChange are identical), drawn as a quiet row with a round check mark
+ * instead of an iOS toggle: it reads as a list of options, not as a row of buttons. On = primary check, icon and bold title.
+ */
 const SwitchRow = ({ title, name }: { title: string; name: string }) => {
   const { handleChange, filters } = useFilterChange();
+  const on = !!filters[name];
   return (
-    <label className="min-h-[52px] py-2 flex items-center justify-between gap-3 cursor-pointer">
+    <label className="group min-h-[52px] py-2 flex items-center justify-between gap-3 cursor-pointer select-none">
+      <input type="checkbox" className="peer sr-only" checked={on} onChange={e => handleChange(name, e.target.checked)} />
       <span className="flex items-center gap-2.5 min-w-0">
-        <FilterIcon name={name} />
-        <span className="text-[15px] text-[#222]">{title}</span>
+        <FilterIcon name={name} className={on ? '!text-primary' : undefined} />
+        <span className={classNames('text-[15px] transition-colors', on ? 'font-bold text-[#222]' : 'text-[#222]')}>{title}</span>
       </span>
-      <Switch checked={!!filters[name]} onChange={e => handleChange(name, e.target.checked)} />
+      <span
+        aria-hidden
+        className={classNames(
+          'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full border transition-all duration-150 group-active:scale-90',
+          'peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40',
+          on ? 'border-primary bg-primary text-white' : 'border-slate-300 bg-white text-transparent',
+        )}
+      >
+        <Check size={14} strokeWidth={3} />
+      </span>
     </label>
   );
 };
