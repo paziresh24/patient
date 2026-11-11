@@ -102,6 +102,15 @@ describe('MobileFilterSheet', () => {
     expect(screen.queryByTestId('option-list')).toBeNull();
   });
 
+  it('holds everything the chips row has: sort (as pills, default marked) and the insurance row', () => {
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} onOpenSpecialty={jest.fn()} />);
+    const pills = screen.getByTestId('sort-pills');
+    expect(pills.querySelector('[aria-pressed="true"]')?.textContent).toBe('پیش‌فرض');
+    fireEvent.click(screen.getByText('نزدیک‌ترین نوبت'));
+    expect(handleChange).toHaveBeenCalledWith('sortBy', 'clinic_first_freeturn');
+    expect(screen.getByTestId('search-insurance-row').textContent).toContain('انتخاب بیمه');
+  });
+
   it('wires the footer buttons', () => {
     const onClose = jest.fn();
     const onRemoveAll = jest.fn();

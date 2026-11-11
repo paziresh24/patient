@@ -6,6 +6,7 @@ import { ReactNode, useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
+import { SearchInsuranceChip } from '@/modules/visitPricePreview/visitPricePreview';
 
 const RadioFilter = dynamic(() => import('../advancedSearch/sections/radio'));
 
@@ -209,6 +210,33 @@ export const FreeturnSection = ({ onDone, hideTitle }: SectionProps) => {
 /** Plain rows with a hairline between them (no outer frame). */
 const rowClass = (active: boolean) => classNames('w-full min-h-[52px] py-2 flex items-center gap-3 text-right active:bg-slate-50', active && 'text-primary');
 
+/** «مرتب‌سازی» inside the full sheet (so «همه فیلترها» really holds everything the chips row has): the same options as pills. */
+export const SortPillsSection = () => {
+  const { orderItems } = useSearch();
+  const { selected, choose } = useSelection();
+  const entries = Object.entries(orderItems ?? {}) as [string, string][];
+  if (!entries.length) return null;
+  const current = (selected?.sortBy as string | undefined) ?? entries[0][0];
+  return (
+    <Section id="sortBy" icon="sortBy" title="مرتب‌سازی">
+      <div className="flex flex-wrap gap-2" data-testid="sort-pills">
+        {entries.map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={current === value} onClick={() => choose('sortBy', value)} className={pillClass(current === value)}>
+            {label}
+          </button>
+        ))}
+      </div>
+    </Section>
+  );
+};
+
+/** «بیمهٔ شما» inside the full sheet: the same picker the insurance chip opens. */
+export const InsuranceSection = () => (
+  <Section id="insurance" icon="insurance" title="بیمهٔ شما">
+    <SearchInsuranceChip modern row />
+  </Section>
+);
+
 /** The sort list of the old «مرتب سازی» pop-up: same items, same behaviour, only the look changed. */
 export const SortSection = ({ onDone }: SectionProps) => {
   const { orderItems } = useSearch();
@@ -269,7 +297,10 @@ export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: ()
             placeholder={`جستجو در ${filter.title}`}
             aria-label={`جستجو در ${filter.title}`}
             data-testid="option-search"
-            className="h-10 w-full rounded-xl border border-transparent bg-slate-100 ps-10 pe-9 text-sm text-[#222] placeholder:text-slate-400 outline-none transition-colors focus:border-primary focus:bg-white"
+            // the site-wide :focus-visible halo (3px, light blue) is cut by the folding box around this list, so the field shows focus
+            // with its own border only
+            style={{ outline: 'none', boxShadow: 'none' }}
+            className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white ps-10 pe-9 text-sm text-[#222] placeholder:text-slate-400 transition-colors focus:border-primary"
           />
           {q && (
             <button type="button" aria-label="پاک کردن جستجو" onClick={() => setQ('')} className="absolute end-2 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 active:bg-slate-200">
@@ -279,7 +310,7 @@ export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: ()
         </div>
       )}
       {items.length === 0 && <p className="py-6 text-center text-sm text-slate-400">موردی پیدا نشد</p>}
-    <ul className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100" data-testid="option-list">
+      <ul className="max-h-[60vh] md:max-h-80 overflow-y-auto divide-y divide-slate-100" data-testid="option-list">
       {items.map(item => {
         const active = selected?.[filter.name] === item.value;
         return (
@@ -387,16 +418,22 @@ export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: s
  * The same switch filter as before (checked state and handleChange are identical), drawn as a checkbox row — a SQUARE box with a tick,
  * the way Booking.com draws filters you can combine («خوش برخورد» + «محبوب» + …). A round mark would read as «pick one of these».
  */
-const SwitchRow = ({ title, name }: { title: string; name: string }) => {
+const SwitchRow = ({ title, name, disabled }: { title: string; name: string; disabled?: boolean }) => {
   const { handleChange, filters } = useFilterChange();
   const on = !!filters[name];
   return (
-    <label className="group min-h-[52px] py-2 flex items-center justify-between gap-3 cursor-pointer select-none">
-      <input type="checkbox" className="peer sr-only" checked={on} onChange={e => handleChange(name, e.target.checked)} />
+    <label
+      data-testid={`switch-row-${name}`}
+      aria-disabled={disabled || undefined}
+      className={classNames('group min-h-[52px] py-2 flex items-center justify-between gap-3 select-none', disabled ? 'cursor-default opacity-45' : 'cursor-pointer')}
+    >
+      <input type="checkbox" className="peer sr-only" checked={on} disabled={disabled} onChange={e => handleChange(name, e.target.checked)} />
       {/* icon + title first (like every other section's heading), the box at the far end where the eye looks for the choice */}
       <span className="flex min-w-0 items-center gap-2.5">
         <FilterIcon name={name} className={on ? '!text-primary' : undefined} />
         <span className={classNames('text-[15px] transition-colors', on ? 'font-bold text-[#222]' : 'text-[#222]')}>{title}</span>
+        {/* the search has no such doctor with the current choices: the row keeps its place instead of vanishing */}
+        {disabled && <span className="text-xs text-slate-500">بدون نتیجه</span>}
       </span>
       <span
         aria-hidden
@@ -419,7 +456,7 @@ export const OtherFilterSection = ({ filter, onDone }: { filter: any; onDone?: (
   <div id={`fs-${filter.name}`}>
     {filter.type === 'radio' && (onDone ? <OptionListSection filter={filter} onDone={onDone} /> : <RadioFilter title={filter.title} items={filter.items} name={filter.name} />)}
     {filter.type === 'switch' && (
-      <SwitchRow title={filter.title} name={filter.name} />
+      <SwitchRow title={filter.title} name={filter.name} disabled={filter.disabled} />
     )}
   </div>
 );

@@ -6,6 +6,7 @@ import { useSearchRouter } from './useSearchRouter';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchStore } from '../store/search';
 import { useFilterSheetPreview } from './useFilterSheetPreview';
+import { withRememberedSwitches } from './rememberedSwitches';
 import { isInPersonView, toInPersonResults } from '../functions/inPersonView';
 import { AreaInfo, isAreaInfo } from '../functions/areaPages';
 
@@ -20,6 +21,8 @@ type Filter = {
   name: string;
   title: string;
   type: 'radio' | 'switch' | 'slider_with_count';
+  /** preview only: a switch the API left out of this answer (no doctor matches it now); shown greyed, cannot be chosen */
+  disabled?: boolean;
   /** DR-43: only on the neighbourhood group of an area page — the parent listing with the same query. */
   reset_href?: string;
 };
@@ -268,10 +271,14 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   // preview only (?filter_sheet_navid=1): after a city / specialty change the old answer stays on screen until the new one arrives
   // (keepPreviousData) — its neighbourhoods belong to the OLD city, so they are not shown meanwhile
   const filterSheetPreview = useFilterSheetPreview();
-  const shownFilters = useMemo(
-    () => (filterSheetPreview && searchRequest.isPreviousData ? filters.filter(f => f.name !== 'area') : filters),
-    [filterSheetPreview, searchRequest.isPreviousData, filters],
-  );
+  const shownFilters = useMemo(() => {
+    if (!filterSheetPreview) return filters;
+    const stale = searchRequest.isPreviousData;
+    // a switch the API dropped because nothing matches it right now keeps its place, greyed (see rememberedSwitches.ts)
+    const key = `${selectedFilters?.city ?? ''}|${selectedFilters?.category ?? ''}|${selectedFilters?.sub_category ?? ''}`;
+    const list = withRememberedSwitches(key, filters, !stale);
+    return stale ? list.filter(f => f.name !== 'area') : list;
+  }, [filterSheetPreview, searchRequest.isPreviousData, filters, selectedFilters]);
 
   return {
     isLanding,

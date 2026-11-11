@@ -46,6 +46,8 @@ export interface FilterProps {
   iconOnly?: boolean;
   /** redesigned look: a number on the corner (how many filters are on) */
   badge?: number;
+  /** redesigned look: no result for this filter right now — greyed, a tap does nothing */
+  disabled?: boolean;
 }
 
 type FilterItems = {
@@ -62,7 +64,8 @@ const changedTitles: { [key: string]: string } = {
 
 /** Redesigned chip (only with ?filter_sheet_navid=1): quiet outline icon (no tile), ▾ when it opens a sheet, press feedback. */
 const ModernChip = (props: FilterProps) => {
-  const { handleClick = () => {}, removable, name, title, isActive, opens, iconMask, iconOnly, badge } = props;
+  const { removable, name, title, isActive, opens, iconMask, iconOnly, badge, disabled } = props;
+  const handleClick: MouseEventHandler = disabled ? () => {} : props.handleClick ?? (() => {});
   const { removeFilter } = useFilterChange();
   const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
   return (
@@ -72,7 +75,8 @@ const ModernChip = (props: FilterProps) => {
       onClick={handleClick}
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
       aria-label={iconOnly && typeof title === 'string' ? title : undefined}
-      className={`relative shrink-0 h-[34px] ${iconOnly ? (badge ? 'ps-2.5 pe-2.5 gap-1' : 'w-[34px] justify-center') : 'ps-3 pe-3'} rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      aria-disabled={disabled || undefined}
+      className={`relative shrink-0 h-[34px] ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2.5 pe-2.5 gap-1' : 'w-[34px] justify-center') : 'ps-3 pe-3'} rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
           ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
@@ -288,6 +292,7 @@ export const MobileRowFilter = () => {
         categoryChip,
         ...[freeturnItemsFormatted, ...showFilters].map(filterOptions => {
           const { type, name, title, items } = filterOptions;
+          const disabled = !!(filterOptions as any).disabled;
           const isActive = type === 'switch' ? filters[name] === 'true' : items?.some(option => option.value === filters[name]);
 
           const handleClick = () => {
@@ -310,6 +315,7 @@ export const MobileRowFilter = () => {
             isActive,
             removable: isActive,
             handleClick,
+            disabled,
           };
         }),
       ],

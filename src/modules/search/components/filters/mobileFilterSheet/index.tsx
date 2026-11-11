@@ -6,9 +6,11 @@ import {
   FreeturnSection,
   GenderSection,
   HANDLED_FILTERS,
+  InsuranceSection,
   OtherFilterSection,
   ResultTypeSection,
   SelectedSummary,
+  SortPillsSection,
   SortSection,
   SpecialtyRow,
   TurnTypeSection,
@@ -36,6 +38,8 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, onOpenSpecialty }: Mob
     <div className="flex flex-col pb-28" data-testid="mobile-filter-sheet">
       <SelectedSummary />
       <div>
+        <SortPillsSection />
+        <InsuranceSection />
         <SpecialtyRow onOpen={onOpenSpecialty} />
         <GenderSection />
         <TurnTypeSection />
