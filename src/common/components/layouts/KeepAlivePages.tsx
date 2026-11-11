@@ -308,6 +308,20 @@ function KeepAliveSlot({
   );
 }
 
+/**
+ * The page's scroll position, also while a bottom sheet holds it. On iPhone (Safari, Chrome for iOS) the sheet (vaul)
+ * pins <body> with `position: fixed; top: -<y>px`, and `window.scrollY` reads 0 until it closes: leaving for another
+ * page from inside the sheet (a centre chosen in «انتخاب مرکز درمانی») then kept 0 and Back showed the top of the list.
+ */
+export const pageScrollY = () => {
+  const body = typeof document !== 'undefined' ? document.body : null;
+  if (body?.style.position === 'fixed' && window.scrollY === 0) {
+    const pinned = -parseFloat(body.style.top || '0');
+    if (Number.isFinite(pinned) && pinned > 0) return pinned;
+  }
+  return window.scrollY;
+};
+
 export default function KeepAlivePages({
   router,
   renderPage,
@@ -376,7 +390,7 @@ export default function KeepAlivePages({
 
   useEffect(() => {
     const onStart = () => {
-      if (KEEP_ALIVE_ROUTES.has(router.pathname)) scroll.current = { asPath: router.asPath, y: window.scrollY };
+      if (KEEP_ALIVE_ROUTES.has(router.pathname)) scroll.current = { asPath: router.asPath, y: pageScrollY() };
     };
     // After Next's own scroll handling (it may scroll to top), put the user back where they were.
     const onComplete = () => {

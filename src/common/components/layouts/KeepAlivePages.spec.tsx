@@ -335,3 +335,38 @@ describe('KeepAlivePages — no wasted page renders', () => {
     expect(renders).toBe(2);
   });
 });
+
+describe('KeepAlivePages: scroll kept while a bottom sheet pins the page (iPhone, owner 2026-11-11)', () => {
+  afterEach(() => {
+    document.body.style.position = '';
+    document.body.style.top = '';
+  });
+
+  it('leaving from inside a sheet (body fixed, scrollY 0) returns to where the list was, not the top', () => {
+    const scrollTo = jest.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
+    const search = makeRouter('/s/[[...params]]', '/s/tehran/');
+    const { rerender } = render(renderAt(search, SearchPage));
+    // vaul on iOS: the page is pinned at its offset and window.scrollY reads 0
+    document.body.style.position = 'fixed';
+    document.body.style.top = '-886px';
+    act(() => search.events.emit('routeChangeStart'));
+    document.body.style.position = '';
+    document.body.style.top = '';
+    rerender(renderAt(makeRouter('/booking/[slug]', '/booking/x/'), ProfilePage));
+    rerender(renderAt(search, SearchPage));
+    act(() => search.events.emit('routeChangeComplete'));
+    expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 886 }));
+    scrollTo.mockRestore();
+  });
+
+  it('a page that is not pinned: its own scrollY, as before', () => {
+    const { pageScrollY } = require('./KeepAlivePages');
+    Object.defineProperty(window, 'scrollY', { value: 420, configurable: true });
+    expect(pageScrollY()).toBe(420);
+    document.body.style.position = 'fixed';
+    document.body.style.top = '-886px';
+    expect(pageScrollY()).toBe(420); // scrollY is real (not 0): trust it
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    expect(pageScrollY()).toBe(886);
+  });
+});
