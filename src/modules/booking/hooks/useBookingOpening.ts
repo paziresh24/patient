@@ -45,7 +45,7 @@ type Params = {
 
 const SECOND = 1000;
 
-/** Saman's own Date header, when its CORS answer exposes it (today it does not: the device clock stays). */
+/** Saman's own Date header (exposed to the browser since platform-gitops !3382); an answer with Age (from a cache) is skipped. */
 const useSamanClock = (enabled: boolean, samanData: unknown) => {
   useEffect(() => {
     if (!enabled) return;
