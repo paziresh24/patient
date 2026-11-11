@@ -17,6 +17,7 @@ import { Report } from '@/modules/hamdast/components/report';
 import { useHamdastGrowthBookEmbedSrc } from '@/modules/hamdast/utils/useHamdastGrowthBookEmbedSrc';
 import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useDoctorAppGuard } from '@/modules/dashboard/hooks/useDoctorAppGuard';
 import { GetServerSidePropsContext } from 'next/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -30,6 +31,7 @@ export const Dashboard = (props: any) => {
   const appsData = useApps();
   const { isMobile } = useResponsive();
   const nativePanel = useNativeDoctorPanel();
+  const access = useDoctorAppGuard('/dashboard/profile');
 
   const app = useMemo(() => appsData.data?.data?.find((item: App) => item.key === 'drapp'), [appsData.data?.data]);
   const selectedMenu = useMemo(
@@ -86,6 +88,8 @@ export const Dashboard = (props: any) => {
       setIsAppLoading(false);
     }, 6000);
   }, []);
+
+  if (access !== 'allow') return null;
 
   if (nativePanel) {
     return (

@@ -16,6 +16,7 @@ import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { buildRaviDocsideHandoffSrc } from '@/modules/patient/utils/buildRaviDocsideHandoff';
 import { buildRaviMyReviewsHandoffSrc } from '@/modules/patient/utils/buildRaviMyReviewsHandoff';
+import { useDoctorAppGuard } from '@/modules/dashboard/hooks/useDoctorAppGuard';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -35,6 +36,8 @@ export const Dashboard = (props: any) => {
   const { isMobile } = useResponsive();
 
   const appKey = (keys as string[])[0];
+  // doctor-only app: a patient who opens its url is sent to his profile (patient apps like «نظرات من» are untouched)
+  const doctorAppAccess = useDoctorAppGuard('/dashboard/profile', appKey === 'drapp');
   const menuKey = (keys as string[])[1];
   const isPatientMyReviews = isRaviPatientMyReviewsMenu(appKey, menuKey);
   const isDoctorProfileReviews = isRaviDoctorProfileReviewsMenu(appKey, menuKey);
@@ -123,6 +126,8 @@ export const Dashboard = (props: any) => {
         ? embedSrc
         : buildDashboardEmbedSrc(embedSrc, user.id, window?.location?.search)
       : undefined;
+
+  if (doctorAppAccess !== 'allow') return null;
 
   return (
     <LayoutWithHeaderAndFooter

@@ -5,6 +5,7 @@ import { withCSR } from '@/common/hoc/withCsr';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
 import useResponsive from '@/common/hooks/useResponsive';
 import { useApps } from '@/modules/dashboard/apis/apps';
+import { useDoctorAppGuard } from '@/modules/dashboard/hooks/useDoctorAppGuard';
 import { SideBar } from '@/modules/dashboard/layouts/sidebar';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
@@ -13,8 +14,11 @@ export const Dashboard = () => {
   const { isDesktop } = useResponsive();
   const apps = useApps();
   const router = useRouter();
+  // a patient has no doctor apps: the guard sends him to «نوبت‌های من»; the first-app redirect below is for doctors/secretaries only
+  const access = useDoctorAppGuard('/dashboard/appointments', isDesktop);
 
   useEffect(() => {
+    if (access !== 'allow') return;
     if (apps.isError && isDesktop) {
       router.push('/dashboard/profile');
     }
@@ -27,7 +31,7 @@ export const Dashboard = () => {
       }
       router.push(`/dashboard/apps/${firstApp?.key}/${firstAppMenu?.key}/`);
     }
-  }, [apps.status, isDesktop]);
+  }, [apps.status, isDesktop, access]);
 
   return (
     <>
