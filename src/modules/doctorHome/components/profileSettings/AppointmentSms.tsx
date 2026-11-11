@@ -23,7 +23,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
 import { GradientTile, ProBadge, ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
-import { SMS_GIFT_CREDIT_TOMAN, SMS_GIFT_LINE } from '../../../../lib/plus/plusClient';
+import { SMS_GIFT_LINE } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
@@ -104,23 +104,7 @@ const EVENT_CARD: Record<string, { title: string; icon: LucideIcon; gradient: st
   'remind-book': { title: 'یادآوری پیش از نوبت', icon: CalendarClock, gradient: 'from-[#f6a623] to-[#f2711c]' },
 };
 
-const faDigits = new Intl.NumberFormat('fa-IR');
 
-/**
- * The SMS gift credit as a small gold wallet card (Apple Wallet's look). Only the gift is named for now, not the
- * per-message price.
- */
-export const SmsCreditCard = () => (
-  <section className="relative overflow-hidden rounded-[16px] bg-gradient-to-br from-[#f3d27f] via-[#d9a93c] to-[#b07c18] px-4 py-4 text-white shadow-[0_10px_24px_-12px_rgba(150,100,10,0.7)]">
-    <span aria-hidden className="pointer-events-none absolute -end-8 -top-10 h-32 w-32 rounded-full bg-white/15" />
-    <span aria-hidden className="pointer-events-none absolute -bottom-12 end-16 h-28 w-28 rounded-full bg-white/10" />
-    <p className="relative text-[13px] font-semibold text-white/85">شارژ پیامک</p>
-    <p className="relative mt-1 text-[28px] font-black leading-9">
-      {faDigits.format(SMS_GIFT_CREDIT_TOMAN)} <span className="text-[14px] font-bold text-white/85">تومان</span>
-    </p>
-    <p className="relative mt-1 text-[12.5px] text-white/85">شارژ رایگان، هدیهٔ پذیرش۲۴</p>
-  </section>
-);
 
 /**
  * «پیامک نوبت‌ها»: the automatic SMS around an appointment, laid out by who receives it (patient, secretary,
@@ -168,7 +152,6 @@ export const AppointmentSmsSection = () => {
           پیامک خودکار نوبت <ProBadge />
         </h3>
       )}
-      {gateOn && pro?.active && <SmsCreditCard />}
       {rules.isLoading && <RowsSkeleton rows={3} />}
       {!rules.isLoading &&
         EVENT_ORDER.map(event => {

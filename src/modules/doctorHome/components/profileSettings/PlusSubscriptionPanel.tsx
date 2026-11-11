@@ -17,7 +17,7 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react';
-import { SMS_GIFT_LINE, activatePlus, fetchMyPlusSubscription, type MyPlusSubscription } from '../../../../lib/plus/plusClient';
+import { SMS_GIFT_CREDIT_TOMAN, SMS_GIFT_LINE, activatePlus, fetchMyPlusSubscription, type MyPlusSubscription } from '../../../../lib/plus/plusClient';
 import { DsDrawer } from '../DsDrawer';
 
 /** The doctor's own Pro (Plus) subscription, running or not; null while loading, logged out, or when Plus is unreachable. */
@@ -118,8 +118,38 @@ export const GradientTile = ({ icon: Icon, index, gradient }: { icon: LucideIcon
   </span>
 );
 
+/**
+ * Under the SMS feature on the subscription page: the gift credit and how much of it is spent. The spent part is
+ * shown only when a real figure is known; until then only the credit itself is named.
+ */
+export const SmsCreditUsage = ({ used }: { used?: number | null }) => {
+  const known = typeof used === 'number';
+  const spent = known ? Math.min(SMS_GIFT_CREDIT_TOMAN, Math.max(0, used as number)) : 0;
+  const left = SMS_GIFT_CREDIT_TOMAN - spent;
+  return (
+    <span className="mt-2.5 block rounded-[12px] bg-[#f7f7f9] px-3 py-2.5">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="whitespace-nowrap text-[12.5px] font-semibold text-[#1c1c1e]">شارژ رایگان پیامک</span>
+        <span className="whitespace-nowrap text-[12.5px] font-bold text-[#8a6416]">
+          {known ? `${digits.format(left)} تومان مانده` : `${digits.format(SMS_GIFT_CREDIT_TOMAN)} تومان`}
+        </span>
+      </span>
+      {known && (
+        <>
+          <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-black/[0.07]" aria-hidden>
+            <span className="block h-full rounded-full bg-gradient-to-l from-[#c9952a] to-[#f0cd7a]" style={{ width: `${Math.round((left / SMS_GIFT_CREDIT_TOMAN) * 100)}%` }} />
+          </span>
+          <span className="mt-1.5 block text-[11.5px] text-[#8e8e93]">{`${digits.format(spent)} از ${digits.format(SMS_GIFT_CREDIT_TOMAN)} تومان مصرف شده`}</span>
+        </>
+      )}
+    </span>
+  );
+};
+
+const isSmsFeature = (title: string) => /پیام|پیامک/.test(title);
+
 /** What Pro includes: one card, each row a gradient tile, a title and its line of explanation. */
-const ProFeatures = ({ features }: { features: MyPlusSubscription['features'] }) =>
+const ProFeatures = ({ features, smsUsage }: { features: MyPlusSubscription['features']; smsUsage?: React.ReactNode }) =>
   features.length ? (
     <div className="overflow-hidden rounded-[16px] bg-white">
       {features.map((feature, i) => (
@@ -131,6 +161,7 @@ const ProFeatures = ({ features }: { features: MyPlusSubscription['features'] })
           <span className="min-w-0 flex-1 pt-0.5">
             <span className="block text-[15.5px] font-bold leading-6 text-[#1c1c1e]">{feature.title}</span>
             {feature.description && <span className="mt-0.5 block text-[13px] leading-5 text-[#8e8e93]">{feature.description}</span>}
+            {smsUsage && isSmsFeature(feature.title) && smsUsage}
           </span>
         </div>
       ))}
@@ -167,7 +198,7 @@ export const PlusSubscriptionView = ({ data, now = Date.now() / 1000 }: { data: 
       {data.features.length > 0 && (
         <div>
           <h3 className="px-4 pb-2 text-[13px] font-semibold text-[#8e8e93]">امکانات شما</h3>
-          <ProFeatures features={data.features} />
+          <ProFeatures features={data.features} smsUsage={<SmsCreditUsage used={data.sms_used_toman} />} />
         </div>
       )}
 

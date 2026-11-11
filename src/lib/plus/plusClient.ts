@@ -190,6 +190,8 @@ export type MyPlusSubscription = {
   promo_until?: number | null;
   /** Catalog prices (toman), cheapest first — what Pro costs once the free period is over. */
   plans?: Array<{ months: number; amount: number }>;
+  /** Toman of the SMS gift credit already spent; null/absent while no source reports it. */
+  sms_used_toman?: number | null;
 };
 
 /**

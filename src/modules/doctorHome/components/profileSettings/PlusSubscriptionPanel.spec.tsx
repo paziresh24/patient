@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { PlusIntroView, PlusSubscriptionView, planPrice } from './PlusSubscriptionPanel';
+import { PlusIntroView, PlusSubscriptionView, SmsCreditUsage, planPrice } from './PlusSubscriptionPanel';
 import type { MyPlusSubscription } from '../../../../lib/plus/plusClient';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
@@ -92,5 +92,24 @@ describe('PlusIntroView (no running subscription)', () => {
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(onActivate).not.toHaveBeenCalled();
+  });
+});
+
+describe('SMS gift credit under the SMS feature', () => {
+  test('with a known figure: spent of the credit, and what is left', () => {
+    render(<SmsCreditUsage used={46500} />);
+    expect(screen.getByText('۴۶٬۵۰۰ از ۲۰۰٬۰۰۰ تومان مصرف شده')).toBeInTheDocument();
+    expect(screen.getByText('۱۵۳٬۵۰۰ تومان مانده')).toBeInTheDocument();
+  });
+
+  test('without a figure it only names the credit, never a made-up usage', () => {
+    render(<SmsCreditUsage used={null} />);
+    expect(screen.getByText('۲۰۰٬۰۰۰ تومان')).toBeInTheDocument();
+    expect(screen.queryByText(/مصرف شده/)).not.toBeInTheDocument();
+  });
+
+  test('the subscription page shows it under the SMS feature only', () => {
+    render(<PlusSubscriptionView data={{ ...data(), sms_used_toman: 1000 }} now={now} />);
+    expect(screen.getByText('۱٬۰۰۰ از ۲۰۰٬۰۰۰ تومان مصرف شده')).toBeInTheDocument();
   });
 });
