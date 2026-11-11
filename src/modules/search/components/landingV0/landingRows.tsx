@@ -118,9 +118,18 @@ const cardClick =
     onClick(block, samePath(href, own) ? 'doctor' : 'action', String(card.id ?? ''), position, href, extra);
   };
 
+/**
+ * Mohammad's mobile redesign of this page (2026-11-11): only in a browser that opened our own link
+ * (`?doctor_card_live=`, read after mount like the card itself); everyone else keeps the page exactly as it is.
+ */
+export const useLandingMobilePreview = () => !!useDoctorCardLiveFlag();
+
 /** Own cache root: the profile page seeds itself from every `Search` entry, and these lists are not a search. */
 const LANDING_QUERY_KEY = 'dr56-landing';
 const STALE = 10 * 60 * 1000;
+/** Hospitals a phone shows before «نمایش … مرکز دیگر» (mobile review 2026-11-11: eight rows stopped the scroll). */
+const HOSPITALS_MOBILE = 4;
+const toFa = (n: number) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
 /** A group with many doctors but no neighbourhood need of its own (a 2020 group the API still lists). */
 const AREA_SKIP = ['corona-virus'];
 const ROW_LIMIT = 20;
@@ -338,6 +347,7 @@ const DoctorRow = ({
  * doctor shown in one row is not repeated in a later one.
  */
 export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, national = false }: RowsProps) => {
+  const preview = useLandingMobilePreview();
   const consult: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
   // general = all Iran without turn_type: the online rows (they need no city), nothing that needs one
   const general = national && !isConsult;
@@ -510,11 +520,16 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       {/* The room is kept until the first row is chosen, and dropped if no row has a doctor (no blank under the
           symptoms). */}
       <div
-        className={`flex flex-col space-y-9 ${!firstReady || firstIndex >= 0 ? 'min-h-[23.25rem]' : ''}`}
+        // the room is held only while the row is chosen: once it is drawn the row is as tall as its cards (a shorter
+        // card, e.g. design 2 of the new card at 322px, left a grey band of ~86px under it; mobile review 2026-11-11)
+        className={`flex flex-col space-y-9 ${!firstReady || (!preview && firstIndex >= 0) ? 'min-h-[23.25rem]' : ''}`}
         data-testid="landing-rows-first"
       >
         {firstReady ? firstIndex >= 0 && candidates[firstIndex] : <RowSkeleton />}
       </div>
+      {/* Neighbourhoods right after the first doctors (mobile review 2026-11-11): in a big city the neighbourhood is one of
+          the first things a visitor decides by, and at the bottom few reached it. */}
+      {preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
       {later}
       {/* «منتخب بیماران»: one doctor per most wanted specialty (owner, 2026-11-06); room kept while it loads. */}
       <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.pick.length || !pickNear ? '' : '!mt-0'}>
@@ -532,8 +547,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
           pickNear && pickRows.some(q => q.isLoading && q.fetchStatus !== 'idle') && <RowSkeleton />
         )}
       </div>
-      {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} />}
-      {!online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
+      {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} preview={preview} />}
+      {!preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
       {randomSpecialty && (
         // no gap of its own while it is empty (the next box keeps the usual one)
         <div
@@ -562,7 +577,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
         </div>
       )}
       <Bookmarks position={pos('bookmarks')} ctx={ctx} />
-      {!general && <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} />}
+      {!general && <Categories categories={categories} cityName={cityName} isConsult={isConsult} position={pos('categories')} ctx={ctx} preview={preview} />}
     </div>
   );
 };
@@ -649,8 +664,20 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
     </Impression>
   );
 };
-const Hospitals = ({ citySlug, position, ctx }: { citySlug: string; position: number; ctx: LandingCtx }) => {
+const Hospitals = ({
+  citySlug,
+  position,
+  ctx,
+  preview = false,
+}: {
+  citySlug: string;
+  position: number;
+  ctx: LandingCtx;
+  preview?: boolean;
+}) => {
   const onClick = clicker(ctx);
+  // Mobile: the first four, the rest one tap away (still links on the page); desktop: all of them in two columns.
+  const [more, setMore] = useState(false);
   const { data, isLoading } = useLandingSearch(citySlug, { result_type: HOSPITALS_RESULT_TYPE, limit: String(HOSPITALS_POOL) });
   // The most visited hospitals and clinics (owner, 2026-10-29: «بر حسب بازدید و اقبال کاربران»), offices out.
   const centers = rankCenters(
@@ -675,7 +702,7 @@ const Hospitals = ({ citySlug, position, ctx }: { citySlug: string; position: nu
               href={String(center.url ?? '')}
               shallow
               scroll
-              className="flex items-center justify-between py-2 border-b gap-3 border-slate-100"
+              className={`${preview && i >= HOSPITALS_MOBILE && !more ? 'hidden md:flex' : 'flex'} items-center justify-between py-2 border-b gap-3 border-slate-100`}
               onClick={() => onClick('hospitals', 'center', String(center.id ?? ''), i + 1, String(center.url ?? ''))}
             >
               <div className="flex flex-col min-w-0">
@@ -693,6 +720,21 @@ const Hospitals = ({ citySlug, position, ctx }: { citySlug: string; position: nu
             </Link>
           ))}
         </div>
+        {preview && !more && centers.length > HOSPITALS_MOBILE && (
+          <button
+            type="button"
+            className="flex items-center justify-center w-full gap-1 pt-1 text-xs font-medium text-primary md:hidden"
+            aria-expanded={false}
+            onClick={() => {
+              setMore(true);
+              track('landing_expand', { ...ctx, block_id: 'hospitals' });
+            }}
+            data-testid="landing-hospitals-more"
+          >
+            {`نمایش ${toFa(centers.length - HOSPITALS_MOBILE)} مرکز دیگر`}
+            <ChevronIcon dir="bottom" />
+          </button>
+        )}
       </LandingBox>
     </Impression>
   );
@@ -919,12 +961,14 @@ const Categories = ({
   isConsult,
   position,
   ctx,
+  preview = false,
 }: {
   categories: RowsProps['categories'];
   cityName: string;
   isConsult: boolean;
   position: number;
   ctx: LandingCtx;
+  preview?: boolean;
 }) => {
   const onClick = clicker(ctx);
   const items: BoxItem[] = categories
@@ -945,7 +989,7 @@ const Categories = ({
       <ItemsBox
         title={CATEGORIES_TITLE}
         items={items}
-        kind="tiles"
+        kind={preview ? 'list' : 'tiles'}
         visible={CATEGORIES_VISIBLE}
         testId="landing-row-categories"
         onItem={(item, i, fromAll) => onClick('categories', 'specialty', item.id, i, item.href, fromAll ? { via: 'all' } : undefined)}

@@ -448,6 +448,28 @@ describe('DR-56 rows on the in-person landing', () => {
     __resetDoctorCardLiveFlag();
   });
 
+  it('keeps the page as it is for everyone; our link alone moves the neighbourhoods up (mobile redesign 2026-11-11)', async () => {
+    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    window.localStorage.clear();
+    __resetDoctorCardLiveFlag();
+    const off = renderRows();
+    const offAreas = await screen.findByTestId('landing-row-areas');
+    const offHospitals = await screen.findByTestId('landing-row-hospitals');
+    // everyone: hospitals, then neighbourhoods (today's order), and no «نمایش … مرکز دیگر»
+    expect(before(offHospitals, offAreas)).toBe(true);
+    expect(screen.queryByTestId('landing-hospitals-more')).toBeNull();
+    off.unmount();
+
+    window.localStorage.setItem('doctor_card_live', 'stack');
+    __resetDoctorCardLiveFlag();
+    renderRows();
+    const onHospitals = await screen.findByTestId('landing-row-hospitals');
+    await waitFor(() => expect(before(screen.getByTestId('landing-row-areas'), onHospitals)).toBe(true));
+    expect(before(screen.getByTestId('landing-rows-first'), screen.getByTestId('landing-row-areas'))).toBe(true);
+    window.localStorage.clear();
+    __resetDoctorCardLiveFlag();
+  });
+
   it('says where the visitor’s own doctors are, and only there', async () => {
     renderRows();
     await waitFor(() => expect(rowNames('your_doctors')).toEqual(['دکتر g1']));
