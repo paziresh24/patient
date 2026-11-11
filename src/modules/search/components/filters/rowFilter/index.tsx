@@ -67,7 +67,7 @@ const ModernChip = (props: FilterProps) => {
       tabIndex={0}
       onClick={handleClick}
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
-      className={`shrink-0 h-10 ps-3 pe-3 rounded-[10px] border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      className={`shrink-0 h-[34px] ps-3 pe-3 rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
           ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'

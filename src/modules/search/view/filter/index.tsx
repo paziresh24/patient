@@ -8,9 +8,12 @@ import { useFilterChange } from '../../hooks/useFilterChange';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import { useSearchRouter } from '../../hooks/useSearchRouter';
+import { useFilterSheetPreview } from '../../hooks/useFilterSheetPreview';
 const AdvancedSearch = dynamic(() => import('../../components/filters/advancedSearch'));
 const Categories = dynamic(() => import('../../components/filters/categories'));
 const SelectedFilters = dynamic(() => import('../../components/filters/selectedFilters'));
+// redesigned desktop column: opt-in (?filter_sheet_navid=1) only, so nobody else downloads it
+const DesktopFilterPanel = dynamic(() => import('../../components/filters/desktopFilterPanel'));
 
 interface FilterProps {
   isLoading: boolean;
@@ -25,6 +28,7 @@ export const Filter = (props: FilterProps) => {
   const {
     query: { params },
   } = useSearchRouter();
+  const modernDesktop = useFilterSheetPreview();
   const showDesktopFilters = useFeatureIsOn('search::desktop-filters');
   const showDesktopCategories = useFeatureIsOn('search::desktop-categories');
   const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
@@ -52,7 +56,7 @@ export const Filter = (props: FilterProps) => {
   return (
     // Clicks here are filters, not results — see isResultClick (Yara symptom offer).
     <div data-yara-ignore className="md:w-[23rem] md:min-w-[23rem] flex flex-col space-y-3">
-      {(!isEmpty(selectedFilters) || isLoading) && !isMobile && showDesktopSelectedFilters ? (
+      {modernDesktop ? null : (!isEmpty(selectedFilters) || isLoading) && !isMobile && showDesktopSelectedFilters ? (
         <Fragment
           name="FilterSelectedView"
           props={{
@@ -87,7 +91,9 @@ export const Filter = (props: FilterProps) => {
           ) : (
             <Categories className="hidden md:flex" />
           )}
-          {showDesktopFilters ? (
+          {modernDesktop ? (
+            <DesktopFilterPanel onRemoveAll={handleRemoveAllFilters} />
+          ) : showDesktopFilters ? (
             <div className="hidden md:flex">
               <Fragment
                 name="FilterListView"
