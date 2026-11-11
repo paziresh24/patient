@@ -87,7 +87,7 @@ type ScreenProps = { onClose: () => void; onOpenDeskKit?: () => void; onOpen?: (
 const SCREENS = {
   account: { title: 'حساب کاربری' },
   notifications: {
-    title: 'اعلان‌ها',
+    title: 'اعلان‌ها و پیامک‌ها',
     Component: dynamic(() => import('./profileSettings/NotificationsPanel')) as ComponentType<ScreenProps>,
   },
   qr: {
@@ -714,7 +714,7 @@ export const DoctorProfileSettings = () => {
             <SettingsRow
               icon={Bell}
               iconColor="bg-red-500"
-              title="اعلان‌ها"
+              title="اعلان‌ها و پیامک‌ها"
               subtitle={isApp ? 'اعلان گوشی و پیامک نوبت‌ها برای بیمار، منشی و شما' : 'پیامک نوبت‌ها و گفت‌وگو برای بیمار، منشی و شما'}
               onClick={() => openScreen('notifications')}
             />

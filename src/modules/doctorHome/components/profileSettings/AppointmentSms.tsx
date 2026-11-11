@@ -19,7 +19,7 @@ import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureValue } from '@growthbook/growthbook-react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, Lock, UserCog, MessageSquareText, MessageSquarePlus, Pencil, Plus, Stethoscope, User, type LucideIcon } from 'lucide-react';
+import { Lock, MessageSquareDot, MessageSquareX, UserCog, MessageSquareText, MessageSquarePlus, Pencil, Plus, Stethoscope, User, type LucideIcon } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
@@ -43,9 +43,10 @@ import {
 } from '../../apis/appointmentNotifications';
 
 const EVENT_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
-  'submit-book': { icon: CalendarCheck, color: 'bg-green-500' },
-  'delete-book': { icon: CalendarX, color: 'bg-red-500' },
-  'remind-book': { icon: CalendarClock, color: 'bg-amber-500' },
+  // Every SMS row is a message bubble, so it reads apart from the bell of in-app notifications without any extra text.
+  'submit-book': { icon: MessageSquarePlus, color: 'bg-green-500' },
+  'delete-book': { icon: MessageSquareX, color: 'bg-red-500' },
+  'remind-book': { icon: MessageSquareDot, color: 'bg-amber-500' },
 };
 const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-book'];
 
@@ -107,9 +108,9 @@ const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer
 const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
 /** Each moment of an appointment as a card: a gradient tile (the Pro page's language), a short title, then who gets it. */
 const EVENT_CARD: Record<string, { title: string; icon: LucideIcon; gradient: string }> = {
-  'submit-book': { title: 'ثبت نوبت', icon: CalendarCheck, gradient: 'from-[#3cc96b] to-[#22a65a]' },
-  'delete-book': { title: 'لغو نوبت', icon: CalendarX, gradient: 'from-[#f2556f] to-[#e8336d]' },
-  'remind-book': { title: 'یادآوری پیش از نوبت', icon: CalendarClock, gradient: 'from-[#f6a623] to-[#f2711c]' },
+  'submit-book': { title: 'ثبت نوبت', icon: MessageSquarePlus, gradient: 'from-[#3cc96b] to-[#22a65a]' },
+  'delete-book': { title: 'لغو نوبت', icon: MessageSquareX, gradient: 'from-[#f2556f] to-[#e8336d]' },
+  'remind-book': { title: 'یادآوری پیش از نوبت', icon: MessageSquareDot, gradient: 'from-[#f6a623] to-[#f2711c]' },
 };
 
 
