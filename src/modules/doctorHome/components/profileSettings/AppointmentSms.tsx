@@ -13,6 +13,7 @@ import {
 import classNames from '@/common/utils/classNames';
 import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
 import { ChatSmsRow } from './ChatSmsSection';
+import { SmsPreview } from './ChannelPreviews';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
@@ -45,8 +46,8 @@ import {
 const EVENT_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
   // Every SMS row is a message bubble, so it reads apart from the bell of in-app notifications without any extra text.
   'submit-book': { icon: MessageSquarePlus, color: 'bg-green-500' },
-  'delete-book': { icon: MessageSquareX, color: 'bg-red-500' },
-  'remind-book': { icon: MessageSquareDot, color: 'bg-amber-500' },
+  'delete-book': { icon: MessageSquareX, color: 'bg-green-500' },
+  'remind-book': { icon: MessageSquareDot, color: 'bg-green-500' },
 };
 const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-book'];
 
@@ -163,6 +164,7 @@ export const AppointmentSmsSection = () => {
         // Telegram's notifications list: the text opens the moment's own screen, the switch after a hairline turns it
         // on or off right there. Pro moments carry a small gold mark; without Pro the switch opens the Pro sheet.
         <SettingsSection title="پیامک‌ها" dividers={false}>
+          <SmsPreview />
           <ChatSmsRow />
           {EVENT_ORDER.map(event => {
             const card = EVENT_CARD[event];

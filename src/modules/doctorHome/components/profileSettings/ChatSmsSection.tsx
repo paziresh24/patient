@@ -12,7 +12,7 @@ export const ChatSmsRow = () => {
   return (
     <SettingsRow
       icon={MessageSquareText}
-      iconColor="bg-teal-500"
+      iconColor="bg-green-500"
       title="پیام تازهٔ گفت‌وگو"
       onClick={() => syncChatSms({ on: !sms.data })}
       end={<RowSwitch checked={sms.data} label="پیامک پیام جدید گفت‌وگو" onChange={on => syncChatSms({ on })} />}

@@ -15,6 +15,7 @@ import { useEffect, useState } from 'react';
 import { syncNotificationPrefs } from '../../utils/settingsSyncHandlers';
 import { useNativePushPrompt } from '../../hooks/useNativePushPrompt';
 import { AppointmentSmsSection } from './AppointmentSms';
+import { AppBannerPreview } from './ChannelPreviews';
 import { canOpenNativePushSettings, isNativePushCapable, isNativePushEnabled, nativePushSettingsUrl } from '../../utils/nativePush';
 
 
@@ -99,6 +100,7 @@ export const NotificationsPanel = () => {
                 : undefined
             }
           >
+            <AppBannerPreview />
             <SettingsRow
               icon={Bell}
               iconColor="bg-red-500"
