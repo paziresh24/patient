@@ -13,6 +13,7 @@ import {
 import classNames from '@/common/utils/classNames';
 import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
 import { ChatSmsRow } from './ChatSmsSection';
+import { SmsPreview } from './ChannelPreviews';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
 import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
@@ -162,7 +163,8 @@ export const AppointmentSmsSection = () => {
       {!rules.isLoading && (
         // Telegram's notifications list: the text opens the moment's own screen, the switch after a hairline turns it
         // on or off right there. Pro moments carry a small gold mark; without Pro the switch opens the Pro sheet.
-        <SettingsSection title="پیامک‌ها" dividers={false}>
+        <SettingsSection dividers={false}>
+          <SmsPreview />
           <ChatSmsRow />
           {EVENT_ORDER.map(event => {
             const card = EVENT_CARD[event];
