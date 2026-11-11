@@ -258,16 +258,14 @@ export const AppointmentSmsSection = () => {
           onOpenChange={next => !next && setUnlock(null)}
           icon={MessageSquareText}
           title="پیامک خودکار نوبت"
-          description="با اشتراک پرو، بیمار، منشی و خودتان با هر نوبت پیامک می‌گیرید."
+          description="با هر نوبت، بیمار، منشی و خودتان پیامک می‌گیرید."
           preview={
             unlock && (
               <div className="flex flex-col items-start gap-1 text-start">
-                <span className="px-1 text-[11.5px] font-medium text-[#8e8e93]">
-                  {`پیامکی که ${RECEIVER_ORDER.find(r => r.name === unlock.receiver)?.short} می‌گیرد`}
-                </span>
-                <span className="w-fit max-w-[92%] whitespace-pre-line rounded-[18px] rounded-ss-[5px] bg-[#e9e9eb] px-3 py-2 text-[13.5px] leading-6 text-[#1c1c1e]">
+                <span className="w-fit max-w-[92%] whitespace-pre-line rounded-[16px] rounded-ss-[4px] bg-[#e9e9eb] px-2.5 py-1.5 text-[11.5px] leading-[19px] text-[#1c1c1e]">
                   {smsPreview(defaultSmsText(unlock.event, unlock.receiver), DEFAULT_TOKENS, doctorName)}
                 </span>
+                <span className="px-1 text-[9.5px] text-[#8e8e93]">{`به ${RECEIVER_ORDER.find(r => r.name === unlock.receiver)?.short}`}</span>
               </div>
             )
           }

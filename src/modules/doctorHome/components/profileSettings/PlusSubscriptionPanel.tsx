@@ -323,8 +323,10 @@ export const ProFeatureSheet = ({
   return (
     <DsDrawer open={open} onOpenChange={onOpenChange} title={title} description={description} className="!p-0">
       <div className="flex flex-col pb-[env(safe-area-inset-bottom)]">
-        {/* The stage: a warm gradient with sparks, the feature's icon and the feature itself floating on it. */}
-        <div className="relative overflow-hidden bg-gradient-to-b from-[#fde9b8] via-[#fff4dc] to-white px-6 pb-2 pt-8">
+        <style>{`@keyframes pro-twinkle { 0%,100% { opacity: .15; transform: scale(.6) } 50% { opacity: 1; transform: scale(1) } } @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }`}</style>
+        {/* The stage: a warm glow rising from the bottom (white at the top, so it meets the sheet's handle with no seam)
+            and the feature shown on a phone that comes up from below, as Telegram Premium does. */}
+        <div className="relative h-[232px] overflow-hidden bg-[radial-gradient(70%_75%_at_50%_80%,#f5d68c_0%,#fbe8bd_40%,#fef6e6_65%,#ffffff_90%)]">
           <div aria-hidden className="pointer-events-none absolute inset-0">
             {SPARKS.map(spark => (
               <svg
@@ -339,40 +341,40 @@ export const ProFeatureSheet = ({
               </svg>
             ))}
           </div>
-          <style>{`@keyframes pro-twinkle { 0%,100% { opacity: .15; transform: scale(.6) } 50% { opacity: 1; transform: scale(1) } } @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }`}</style>
-          <span className="relative mx-auto flex h-[64px] w-[64px] items-center justify-center rounded-[19px] bg-gradient-to-br from-[#f0cd7a] via-[#d9a93c] to-[#b8861e] text-white shadow-[0_12px_26px_-8px_rgba(184,134,30,0.7)]">
-            <span aria-hidden className="absolute inset-0 rounded-[19px] bg-gradient-to-b from-white/35 to-transparent" />
-            <Icon size={32} strokeWidth={2} className="relative" aria-hidden />
-          </span>
-          {preview && (
-            <div className="relative mx-auto mt-5 w-full max-w-[320px] rounded-[20px] bg-white/90 p-3 shadow-[0_10px_30px_-12px_rgba(120,80,10,0.35)] ring-1 ring-black/[0.04] backdrop-blur">
-              {preview}
+          <div className="absolute bottom-[-40px] left-1/2 w-[236px] -translate-x-1/2 rounded-[34px] bg-[#1c1c1e] p-[7px] shadow-[0_18px_40px_-10px_rgba(120,80,10,0.55)]">
+            <div className="h-[208px] overflow-hidden rounded-[27px] bg-white">
+              <div className="flex flex-col items-center gap-1 border-b border-black/[0.06] bg-[#f7f7f9] pb-2 pt-3">
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#f0cd7a] to-[#c9952a] text-white">
+                  <Icon size={16} strokeWidth={2.3} aria-hidden />
+                </span>
+                <span className="text-[11px] font-semibold text-[#1c1c1e]">پذیرش۲۴</span>
+              </div>
+              <div className="px-2.5 py-2.5">{preview}</div>
             </div>
-          )}
+          </div>
+          {/* The phone sinks into the sheet instead of ending at a hard line. */}
+          <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-white to-transparent" />
         </div>
 
-        <div className="px-6 pb-6 pt-4 text-center">
-          <h2 className="flex items-center justify-center gap-2 text-[22px] font-black leading-8 text-[#1c1c1e]">
-            {title} <ProBadge />
-          </h2>
-          <p className="mx-auto mt-1.5 max-w-[300px] text-[14.5px] leading-6 text-[#6e6e73]">{description}</p>
+        <div className="px-6 pb-6 pt-5 text-center">
+          <ProBadge />
+          <h2 className="mt-2 text-[22px] font-black leading-8 text-[#1c1c1e]">{title}</h2>
+          <p className="mx-auto mt-1 max-w-[300px] text-[14.5px] leading-6 text-[#6e6e73]">{description}</p>
 
           {gift && (
-            <div className="mx-auto mt-4 flex max-w-[320px] items-center gap-3 rounded-[14px] bg-[#fff8e6] px-3.5 py-3 text-start ring-1 ring-[#f1dca2]">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[11px] bg-gradient-to-br from-[#f0cd7a] to-[#c9952a] text-white">
-                <Gift size={19} strokeWidth={2.2} aria-hidden />
-              </span>
-              <span className="text-[14.5px] font-bold leading-6 text-[#7a5a14]">{gift}</span>
-            </div>
+            <p className="mx-auto mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#fff4d9] px-3.5 py-1.5 text-[13.5px] font-bold text-[#8a6416]">
+              <Gift size={16} strokeWidth={2.3} aria-hidden />
+              {gift}
+            </p>
           )}
 
-          <div className="mx-auto mt-5 max-w-[320px]">
+          <div className="mx-auto mt-5 max-w-[340px]">
             <Button block size="lg" loading={busy} onClick={activate}>
               {promoUntil ? 'فعال‌سازی اشتراک پرو' : 'دریافت اشتراک پرو'}
             </Button>
             {promoUntil && <p className="mt-2 text-[12px] leading-5 text-[#8e8e93]">{`تا ${planDay(promoUntil, true)} هدیهٔ پذیرش۲۴`}</p>}
             {onMore && (
-              <button type="button" onClick={onMore} className="mt-2.5 text-[14px] font-semibold text-primary active:opacity-70">
+              <button type="button" onClick={onMore} className="mt-1.5 py-1 text-[14px] font-semibold text-primary active:opacity-70">
                 همهٔ امکانات پرو
               </button>
             )}
