@@ -107,6 +107,150 @@ describe('parsePath', () => {
   });
 });
 
+describe('office links (the profile address card, 2026-11-11: 96% of the profile 404s)', () => {
+  it.each([
+    ['/dr/مطب-دکتر-بنیامین-رحیمی/', ['بنیامین', 'رحیمی'], undefined],
+    ['/dr/محل-کار-دکتر-آرش-خوش-قلب/', ['آرش', 'خوش', 'قلب'], undefined],
+    ['/dr/متخصص-پزشکی-دکتر-مریم-غروی/', ['مریم', 'غروی'], undefined],
+    ['/dr/دکترا-پزشکی-عمومی-دکتر-فاطمه-اشتری/', ['فاطمه', 'اشتری'], undefined],
+    ['/dr/مطب-دکتر-ناصر-علیزاده-حقیقی-در-تهران/', ['ناصر', 'علیزاده', 'حقیقی'], 'tehran'],
+    ['/dr/مطب-احمد-صمدی-نسب/', ['احمد', 'صمدی', 'نسب'], undefined],
+    ['/center/مطب-دکتر-غلامرضا-امینی/', ['غلامرضا', 'امینی'], undefined],
+  ])('%s → the doctor %j', (path, name, city) => {
+    const parsed = parse(path);
+    expect(parsed.kind).toBe('doctor');
+    expect(parsed.office).toBe(true);
+    expect(parsed.nameTokens).toEqual(name);
+    expect(parsed.city?.slug).toBe(city);
+    expect(parsed.specialty).toBeUndefined();
+  });
+
+  it('a specialty word inside a real name is a name («دکتر آرش خوش قلب»), not «قلب و عروق»', () => {
+    const parsed = parse('/dr/دکتر-آرش-خوش-قلب/');
+    expect(parsed.nameTokens).toEqual(['آرش', 'خوش', 'قلب']);
+    expect(parsed.specialty).toBeUndefined();
+  });
+
+  it('an office whose doctor has namesakes: the site says which one (/center/<slug> → 301), no guessing', async () => {
+    const a = doctor('محسن قاسمی', 'تهران', 'قلب', '/dr/دکتر-محسن-قاسمی-1/');
+    const b = doctor('محسن قاسمی', 'مشهد', 'پوست', '/dr/دکتر-محسن-قاسمی-7/');
+    const asked: string[] = [];
+    const result = await resolveMissingPage('/dr/مطب-دکتر-محسن-قاسمی/', fakeSearch({ 'ir?text=محسن قاسمی': [a, b] }), {
+      probeCenter: async slug => {
+        asked.push(slug);
+        return '/dr/%D8%AF%DA%A9%D8%AA%D8%B1-%D9%85%D8%AD%D8%B3%D9%86-%D9%82%D8%A7%D8%B3%D9%85%DB%8C-7/';
+      },
+    });
+    expect(asked).toEqual(['مطب-دکتر-محسن-قاسمی']);
+    expect(result.scenario).toBe('doctor_office');
+    expect(result.sections[0].hits).toEqual([b]);
+  });
+
+  it('the site names the office doctor but the name search does not bring that page → still that page, never a namesake', async () => {
+    const other = doctor('محسن قاسمی', 'تهران', 'قلب', '/dr/دکتر-محسن-قاسمی-1/');
+    const result = await resolveMissingPage('/dr/مطب-دکتر-محسن-قاسمی/', fakeSearch({ 'ir?text=محسن قاسمی': [other] }), {
+      probeCenter: async () => '/dr/دکتر-محسن-قاسمی-9/',
+    });
+    expect(result.scenario).toBe('doctor_office');
+    expect(result.sections).toEqual([]);
+    expect(result.actions[0].href).toBe('/dr/دکتر-محسن-قاسمی-9/');
+  });
+
+  it('the far «دکتر» of a long office slug is found («متخصص-بیماریهای-مغز-و-اعصاب-دکتر-…»)', () => {
+    const parsed = parse('/dr/متخصص-بیماریهای-مغز-و-اعصاب-دکتر-امیر-بهادرزاده/');
+    expect(parsed.office).toBe(true);
+    expect(parsed.nameTokens).toEqual(['امیر', 'بهادرزاده']);
+  });
+
+  it('the probe failing or saying nothing falls back to the name', async () => {
+    const live = doctor('بنیامین رحیمی', 'تهران', 'پوست', '/dr/دکتر-بنیامین-رحیمی/');
+    const result = await resolveMissingPage('/dr/مطب-دکتر-بنیامین-رحیمی/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }), {
+      probeCenter: async () => {
+        throw new Error('network');
+      },
+    });
+    expect(result.scenario).toBe('doctor_office');
+  });
+
+  it.each([
+    ['/dr/مطب-دکتر-مریم-غروی-متخصص-زنان/', undefined],
+    ['/dr/مطب-دکتر-مریم-غروی-تهران/', 'tehran'],
+    ['/dr/مطب-دکتر-مریم-غروی-متخصص-زنان-در-تهران/', 'tehran'],
+  ])('an office slug that ends in a specialty or a city keeps only the name: %s', (path, city) => {
+    const parsed = parse(path);
+    expect(parsed.office).toBe(true);
+    expect(parsed.nameTokens).toEqual(['مریم', 'غروی']);
+    expect(parsed.city?.slug).toBe(city);
+  });
+
+  it('an extra segment after the slug (/reviews/) never becomes the probed office or the 301 target', async () => {
+    const asked: string[] = [];
+    const live = doctor('علی رضایی', 'تهران', 'قلب', '/dr/دکتر-علی-رضایی-3/');
+    const result = await resolveMissingPage('/dr/مطب-دکتر-علی-رضایی/reviews/', fakeSearch({ 'ir?text=علی رضایی': [live] }), {
+      probeCenter: async slug => {
+        asked.push(slug);
+        return '/dr/دکتر-علی-رضایی-3/';
+      },
+    });
+    expect(asked).toEqual(['مطب-دکتر-علی-رضایی']);
+    expect(result.serverAdvice).toEqual({ status: 301, location: '/center/مطب-دکتر-علی-رضایی/' });
+  });
+
+  it('an office link under /center/ is not probed again (the probe would fetch the very page that answered 404)', async () => {
+    const asked: string[] = [];
+    await resolveMissingPage('/center/مطب-دکتر-علی-رضایی/', fakeSearch({}), {
+      probeCenter: async slug => {
+        asked.push(slug);
+        return undefined;
+      },
+    });
+    expect(asked).toEqual([]);
+  });
+
+  it('the address names a city and the only exact namesake is elsewhere → asked, never «the same doctor»', async () => {
+    const shiraz = doctor('علی رضایی', 'شیراز', 'قلب', '/dr/دکتر-علی-رضایی-3/');
+    const office = await resolveMissingPage('/dr/مطب-دکتر-علی-رضایی-در-تهران/', fakeSearch({ 'ir?text=علی رضایی': [shiraz] }));
+    expect(office.scenario).toBe('doctor_homonyms');
+    expect(office.serverAdvice.status).toBe(404);
+    expect(office.subtitle).toContain('نه در تهران');
+    const plain = await resolveMissingPage('/dr/دکتر-علی-رضایی-متخصص-قلب-تهران/', fakeSearch({ 'ir?text=علی رضایی': [shiraz] }));
+    expect(plain.scenario).toBe('doctor_homonyms');
+  });
+
+  it('the office of one doctor → that doctor, with a 301 advice to the office page under /center/', async () => {
+    const live = doctor('بنیامین رحیمی', 'تهران', 'متخصص پوست', '/dr/دکتر-بنیامین-رحیمی/');
+    const result = await resolveMissingPage('/dr/مطب-دکتر-بنیامین-رحیمی/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }));
+    expect(result.scenario).toBe('doctor_office');
+    expect(result.title).toBe('نشانی مطب دکتر بنیامین رحیمی');
+    expect(result.sections[0].hits).toEqual([live]);
+    expect(result.serverAdvice).toEqual({ status: 301, location: '/center/مطب-دکتر-بنیامین-رحیمی/' });
+  });
+});
+
+describe('alternatives title', () => {
+  it('phone-only doctors are never listed under «با نوبت اینترنتی»', async () => {
+    const phone = doctor('رضا کریمی', 'تهران', 'قلب', '/dr/x/', ['تماس']);
+    const result = await resolveMissingPage(
+      '/dr/دکتر-سهراب-سپهری-متخصص-قلب-تهران',
+      fakeSearch({ 'tehran/cardiovascular': [phone] }),
+    );
+    expect(result.scenario).toBe('doctor_gone_alternatives');
+    expect(result.sections[0].title).not.toContain('نوبت اینترنتی');
+  });
+
+  it('city match is spelling-safe and looks at every center of the doctor', async () => {
+    const twoCenters: SearchHit = {
+      ...doctor('رضا کریمی', 'کرج', 'قلب', '/dr/y/'),
+      centers: [{ city_name: 'کرج' }, { city_name: 'تهران' }],
+    };
+    const result = await resolveMissingPage(
+      '/dr/دکتر-سهراب-سپهری-متخصص-قلب-تهران',
+      fakeSearch({ 'tehran/cardiovascular': [twoCenters] }),
+    );
+    expect(result.scenario).toBe('doctor_gone_alternatives');
+  });
+});
+
 describe('provinceCapital', () => {
   it('Tabas → its province capital; a capital has none', () => {
     const tabas = parse('/dr/دکتر-کاظم-مروتی-متخصص-مغز-و-اعصاب-طبس').city!;
@@ -270,7 +414,7 @@ describe('resolveMissingPage', () => {
     expect(result.sections[0].hits[0].url).toBe('/dr/2/');
   });
 
-  it('gone doctor with specialty and city → up to three bookable doctors there, in the search order', async () => {
+  it('gone doctor with specialty and city → up to five bookable doctors there, in the search order', async () => {
     const list = [
       doctor('الف', 'تهران', 'قلب', '/dr/a/', ['نوبت دهی تلفنی']),
       doctor('ب', 'تهران', 'قلب', '/dr/b/'),
@@ -280,7 +424,7 @@ describe('resolveMissingPage', () => {
     ];
     const result = await resolveMissingPage('/dr/دکتر-سهراب-سپهری-متخصص-قلب-تهران', fakeSearch({ 'tehran/cardiovascular': list }));
     expect(result.scenario).toBe('doctor_gone_alternatives');
-    expect(result.sections[0].hits.map(hit => hit.url)).toEqual(['/dr/b/', '/dr/c/', '/dr/d/']);
+    expect(result.sections[0].hits.map(hit => hit.url)).toEqual(['/dr/b/', '/dr/c/', '/dr/d/', '/dr/e/']);
     expect(result.sections[0].more?.href).toBe('/s/tehran/cardiovascular/');
     expect(result.actions[0].href).toBe('/s/?text=' + encodeURIComponent('سهراب سپهری'));
   });
@@ -312,7 +456,8 @@ describe('resolveMissingPage', () => {
     expect(result.scenario).toBe('doctor_gone_unknown');
     expect(result.sections).toEqual([]);
     expect(result.searchText).toBe('فریدون مشرقی');
-    expect(result.chips?.length).toBe(8);
+    expect(result.chips?.length).toBe(CATEGORIES.length - 1); // every group but «کرونا ویروس», in the site's order
+    expect(result.chips?.[0].text).toBe(CATEGORIES[0].title);
     expect(result.chips?.some(chip => chip.text === 'کرونا ویروس')).toBe(false);
     expect(result.actions.map(action => action.text)).toEqual(['صفحه اصلی']);
   });

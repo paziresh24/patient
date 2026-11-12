@@ -1,4 +1,4 @@
-import { editDistance, tokens } from './normalize';
+import { editDistance, normalizeText, tokens } from './normalize';
 
 /** The fields of a search hit (`/seapi/v1/search/...` → `search.result[]`) this module reads. */
 export interface SearchHit {
@@ -51,6 +51,12 @@ export const isBookable = (hit: SearchHit): boolean =>
 
 export const hitCity = (hit: SearchHit): string | undefined =>
   Array.isArray(hit.centers) ? hit.centers.find(center => typeof center?.city_name === 'string')?.city_name : undefined;
+
+/** Does any of the hit's centers sit in this city? (spelling-safe: «ي»/«ی», ZWNJ) */
+export const inCity = (hit: SearchHit, cityName: string): boolean => {
+  const wanted = normalizeText(cityName);
+  return Array.isArray(hit.centers) && hit.centers.some(center => typeof center?.city_name === 'string' && normalizeText(center.city_name) === wanted);
+};
 
 export const hitName = (hit: SearchHit): string => [hit.prefix, hit.title].filter(Boolean).join(' ').trim();
 

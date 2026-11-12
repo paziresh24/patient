@@ -39,6 +39,13 @@ export interface ParsedPath {
   latin: boolean;
   /** slug is only a number (`/dr/109482`) */
   numeric: boolean;
+  /**
+   * The slug of a doctor's office (a center of type «مطب»): «مطب-دکتر-X»، «محل-کار-دکتر-X»، «متخصص-…-دکتر-X»، «مطب-X-در-تهران».
+   * The profile's address card linked these under /dr/ (they live under /center/): 96% of the profile 404s on 2026-11-11.
+   */
+  office?: boolean;
+  /** the segment that named the doctor or center (`/dr/<slug>/reviews/` → `<slug>`), as decoded */
+  slug?: string;
 }
 
 const TITLES = new Set(['دکتر', 'dr', 'doctor', 'سید', 'سیده', 'پروفسور', 'prof', 'professor', 'استاد']);
@@ -215,6 +222,9 @@ const AMBIGUOUS_CITIES = new Set([
   'ری',
 ]);
 
+/** Name tokens have to come first; a city or specialty word only counts after at least two name tokens. */
+const MIN_NAME_TOKENS = 2;
+
 const MAX_SLUG_LENGTH = 200;
 const MAX_SLUG_WORDS = 12;
 
@@ -227,8 +237,44 @@ const decodeSegment = (part: string): string => {
   }
 };
 
-/** Name tokens have to come first; a city or specialty word only counts after at least two name tokens. */
-const MIN_NAME_TOKENS = 2;
+/**
+ * The doctor's name inside an office slug, and the city after «در» when there is one. Seen in the profile 404s of 2026-11-11
+ * (Splunk `profile_error`, 1 961 users a day): «مطب-دکتر-بنیامین-رحیمی»، «محل-کار-دکتر-آرش-خوش-قلب»، «متخصص-پزشکی-دکتر-مریم-غروی»،
+ * «دکترا-پزشکی-عمومی-دکتر-فاطمه-اشتری»، «مطب-دکتر-ناصر-علیزاده-حقیقی-در-تهران»، «مطب-احمد-صمدی-نسب».
+ */
+const officeOf = (list: string[]): { name: string[]; city?: Place } | undefined => {
+  const byOffice = matchAt(list, 0, ['مطب']) ? 1 : matchAt(list, 0, ['محل', 'کار']) ? 2 : 0;
+  const doctorAt = list.indexOf('دکتر');
+  const byTitle = doctorAt > 0 && (MARKERS.has(list[0]) || list[0] === 'دکترا');
+  if (!byOffice && !byTitle) return undefined;
+  // «متخصص-بیماریهای-مغز-و-اعصاب-دکتر-امیر-بهادرزاده»: the name is whatever follows «دکتر», however far it is
+  let rest = list.slice(doctorAt >= 0 ? doctorAt + 1 : byOffice).filter(word => !TITLES.has(word) && !/^\d+$/.test(word));
+  // the name ends at «در» or a specialty marker («مطب-دکتر-مریم-غروی-متخصص-زنان-در-تهران»); a city may close what is left
+  const cutAt = rest.findIndex((word, i) => i >= MIN_NAME_TOKENS && MARKERS.has(word));
+  const tail = cutAt >= 0 ? rest.slice(cutAt) : [];
+  if (cutAt >= 0) rest = rest.slice(0, cutAt);
+  const cityAtEnd = (words: string[], from: number): number => {
+    for (let k = from; k < words.length; k++) {
+      const place = findPhrase(words, k, CITY_PHRASES);
+      if (place && k + place[0] === words.length && !(place[0] === 1 && AMBIGUOUS_CITIES.has(words[k]))) return k;
+    }
+    return -1;
+  };
+  let city: Place | undefined;
+  const inTail = cityAtEnd(tail, 0);
+  if (inTail >= 0) city = findPhrase(tail, inTail, CITY_PHRASES)?.[1];
+  else {
+    // «مطب-دکتر-مریم-غروی-تهران»: a city right after a two-word name
+    const inName = cityAtEnd(rest, MIN_NAME_TOKENS);
+    if (inName >= 0) {
+      city = findPhrase(rest, inName, CITY_PHRASES)?.[1];
+      rest = rest.slice(0, inName);
+    }
+  }
+  if (rest.length < 2 || rest.length > 5) return undefined;
+  return { name: rest, city };
+};
+
 
 const parseEntitySlug = (raw: string, index: SpecialtyIndex) => {
   // at most a dozen words: a name, a specialty and a city never need more (a 20 000-word path must not become a query)
@@ -239,6 +285,9 @@ const parseEntitySlug = (raw: string, index: SpecialtyIndex) => {
   const latin = list.length > 0 && list.every(word => /^[a-z0-9]+$/.test(word));
   // a Persian slug with latin leftovers («…-تهران-old», «…-x»): the latin words are noise
   if (!latin) for (let i = list.length - 1; i >= 0; i--) if (/^[a-z]+$/.test(list[i])) list.splice(i, 1);
+
+  const office = latin ? undefined : officeOf(list);
+  if (office) return { nameTokens: office.name, city: office.city, specialty: undefined, centerType: 'مطب', latin, numeric, office: true };
 
   let centerType: string | undefined;
   for (const type of CENTER_TYPES) {
@@ -265,7 +314,8 @@ const parseEntitySlug = (raw: string, index: SpecialtyIndex) => {
     }
     const canTag = name.length >= MIN_NAME_TOKENS || nameDone;
     if (canTag) {
-      const spec = centerName ? undefined : findPhrase(list, i, index.phrases);
+      // a specialty only after «متخصص»/«فوق تخصص»…: real names hold specialty words («آرش خوش قلب»، 2026-11-11)
+      const spec = centerName || !nameDone ? undefined : findPhrase(list, i, index.phrases);
       if (spec) {
         specialty = specialty ?? spec[1];
         nameDone = true;
@@ -345,13 +395,13 @@ export const parsePath = (pathname: string, index: SpecialtyIndex = DEFAULT_INDE
 
   if (DOCTOR_ROOTS.has(root) || (segments.length === 1 && /^(دکتر|dr)[-_ ]/i.test(segments[0]))) {
     const slug = DOCTOR_ROOTS.has(root) ? segments[1] ?? '' : segments[0];
-    return { ...base, kind: 'doctor', ...parseEntitySlug(slug, index) };
+    return { ...base, kind: 'doctor', slug, ...parseEntitySlug(slug, index) };
   }
   if (CENTER_ROOTS.has(root)) {
     const parsed = parseEntitySlug(segments[1] ?? '', index);
     // «مطب دکتر …»: the office of one doctor — look the doctor up
-    const kind = parsed.centerType === 'مطب' ? 'doctor' : 'center';
-    return { ...base, kind, ...parsed };
+    const kind = parsed.centerType === 'مطب' || parsed.office ? 'doctor' : 'center';
+    return { ...base, kind, slug: segments[1] ?? '', ...parsed };
   }
   if (root === 's') return { ...base, kind: 'search', ...parseSearchSegments(segments.slice(1), index) };
   if (APPOINTMENT_ROOTS.has(root) || (root === 'patient' && /appointment|turn/i.test(segments[1] ?? '')))
