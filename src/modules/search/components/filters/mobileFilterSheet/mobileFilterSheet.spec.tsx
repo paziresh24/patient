@@ -106,12 +106,16 @@ describe('MobileFilterSheet', () => {
     expect(screen.queryByTestId('option-list')).toBeNull();
   });
 
-  it('holds everything the chips row has: sort (as pills, default marked) and the insurance row', () => {
+  it('holds everything the chips row has: sort (one folded row) and the insurance row', () => {
     render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
-    const pills = screen.getByTestId('sort-pills');
-    expect(pills.querySelector('[aria-pressed="true"]')?.textContent).toBe('پیش‌فرض');
+    // one folded row showing the current order (the default while none is chosen); a tap opens the list, a pick applies and folds it
+    const row = screen.getByTestId('sort-row');
+    expect(row.textContent).toContain('پیش‌فرض');
+    expect(screen.queryByTestId('sort-list')).toBeNull();
+    fireEvent.click(row.querySelector('button')!);
     fireEvent.click(screen.getByText('نزدیک‌ترین نوبت'));
     expect(handleChange).toHaveBeenCalledWith('sortBy', 'clinic_first_freeturn');
+    expect(screen.queryByTestId('sort-list')).toBeNull();
     expect(screen.getByTestId('search-insurance-row').textContent).toContain('انتخاب کنید');
   });
 
@@ -126,6 +130,7 @@ describe('MobileFilterSheet', () => {
     const { container } = render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     const ids = Array.from(container.querySelectorAll('section[id^="fs-"]')).map(el => el.id);
     expect(ids.slice(0, 4)).toEqual(['fs-sortBy', 'fs-category', 'fs-area', 'fs-insurance']);
+    expect(container.querySelector('#fs-sortBy')!.querySelectorAll('button')).toHaveLength(1); // folded: it takes one row, not a third of the screen
   });
 
   it('«انتخاب‌های قبلی شما»: nothing on a first visit; an earlier visit\'s choices are offered on top, one by one or all at once, and can be forgotten', () => {

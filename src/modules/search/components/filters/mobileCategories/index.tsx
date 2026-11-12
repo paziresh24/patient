@@ -25,9 +25,21 @@ const SpecialtyImage = ({ url }: { url?: string }) => {
 };
 
 /** Redesigned look of the same two-step list (specialties → its sub-specialties); links and state are unchanged. */
-const ModernCategories = ({ className, onClickSubCategory }: { className?: string; onClickSubCategory?: () => void }) => {
+interface SubLevel {
+  /** the specialty whose sub-specialties are shown; undefined = the list of all specialties */
+  sub?: Category;
+  onSub?: (category?: Category) => void;
+}
+
+/**
+ * With `onSub` the level (all specialties ↔ one specialty's list) is owned by the parent, which shows ONE back arrow for it in its
+ * own header — so the list draws no «بازگشت به تخصص ها» of its own (two backs side by side sent people out of the sheet).
+ */
+const ModernCategories = ({ className, onClickSubCategory, sub, onSub }: { className?: string; onClickSubCategory?: () => void } & SubLevel) => {
   const { categories, selectedCategory, selectedSubCategory } = useSearch();
-  const [showSubCategory, setShowSubCategory] = useState<Category | undefined>(selectedCategory);
+  const [ownSub, setOwnSub] = useState<Category | undefined>(selectedCategory);
+  const showSubCategory = onSub ? sub : ownSub;
+  const setShowSubCategory = onSub ?? setOwnSub;
   const row = 'w-full px-1 h-[56px] flex items-center justify-between gap-3 text-right active:bg-slate-50';
 
   return (
@@ -50,10 +62,12 @@ const ModernCategories = ({ className, onClickSubCategory }: { className?: strin
 
       {showSubCategory && (
         <div className="space-y-3">
-          <button type="button" onClick={() => setShowSubCategory(undefined)} className="flex items-center gap-1.5 text-sm font-bold text-primary px-1 h-9">
-            <Chevron dir="right" />
-            بازگشت به تخصص ها
-          </button>
+          {!onSub && (
+            <button type="button" onClick={() => setShowSubCategory(undefined)} className="flex items-center gap-1.5 text-sm font-bold text-primary px-1 h-9">
+              <Chevron dir="right" />
+              بازگشت به تخصص ها
+            </button>
+          )}
           <ul className="divide-y divide-slate-100">
             {showSubCategory.sub_categories?.map(sub => (
               <li key={sub.title}>
@@ -81,8 +95,8 @@ const ModernCategories = ({ className, onClickSubCategory }: { className?: strin
   );
 };
 
-export const MobileCategories = ({ className, onClickSubCategory, modern }: { className?: string; onClickSubCategory?: () => void; modern?: boolean }) => {
-  if (modern) return <ModernCategories className={className} onClickSubCategory={onClickSubCategory} />;
+export const MobileCategories = ({ className, onClickSubCategory, modern, sub, onSub }: { className?: string; onClickSubCategory?: () => void; modern?: boolean } & SubLevel) => {
+  if (modern) return <ModernCategories className={className} onClickSubCategory={onClickSubCategory} sub={sub} onSub={onSub} />;
   return <LegacyCategories className={className} onClickSubCategory={onClickSubCategory} />;
 };
 

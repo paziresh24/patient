@@ -212,23 +212,35 @@ export const FreeturnSection = ({ onDone, hideTitle }: SectionProps) => {
 /** Plain rows with a hairline between them (no outer frame). */
 const rowClass = (active: boolean) => classNames('w-full min-h-[52px] py-2 flex items-center gap-3 text-right active:bg-slate-50', active && 'text-primary');
 
-/** «مرتب‌سازی» inside the full sheet (so «همه فیلترها» really holds everything the chips row has): the same options as pills. */
-export const SortPillsSection = () => {
+/**
+ * «مرتب‌سازی» inside the full sheet (so «همه فیلترها» really holds everything the chips row has) as ONE folded row — title + the
+ * current order; a tap opens the list, a pick folds it again. (Six pills took a third of the first screen away from the filters.)
+ */
+export const SortRowSection = () => {
   const { orderItems } = useSearch();
-  const { selected, choose } = useSelection();
+  const { selected } = useSelection();
+  const [open, setOpen] = useState(false);
   const entries = Object.entries(orderItems ?? {}) as [string, string][];
   if (!entries.length) return null;
-  const current = (selected?.sortBy as string | undefined) ?? entries[0][0];
+  const chosen = entries.find(([value]) => value === selected?.sortBy);
   return (
-    <Section id="sortBy" icon="sortBy" title="مرتب‌سازی">
-      <div className="flex flex-wrap gap-2" data-testid="sort-pills">
-        {entries.map(([value, label]) => (
-          <button key={value} type="button" aria-pressed={current === value} onClick={() => choose('sortBy', value)} className={pillClass(current === value)}>
-            {label}
-          </button>
-        ))}
+    <section id="fs-sortBy" className="border-t border-slate-100 py-1 first:border-t-0 first:pt-0" data-testid="sort-row">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex min-h-[56px] w-full items-center justify-between gap-3 text-right active:opacity-70">
+        <span className="inline-flex items-center gap-2.5 text-[15px] font-semibold text-[#222]">
+          <FilterIcon name="sortBy" />
+          مرتب‌سازی
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={classNames('line-clamp-1 text-sm', chosen ? 'font-bold text-primary' : 'text-slate-400')}>{(chosen ?? entries[0])[1]}</span>
+          {chevron(open)}
+        </span>
+      </button>
+      <div className={classNames('grid transition-[grid-template-rows] duration-300 ease-out', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+        <div className="overflow-hidden">
+          <div className="pb-2">{open && <SortSection onDone={() => setOpen(false)} />}</div>
+        </div>
       </div>
-    </Section>
+    </section>
   );
 };
 

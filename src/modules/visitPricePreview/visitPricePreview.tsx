@@ -1190,11 +1190,14 @@ function InsurancePicker({
   onChange,
   onDone,
   onClear,
+  page = false,
 }: {
   value: PersonIns;
   onChange: (v: PersonIns) => void;
   onDone: () => void;
   onClear?: () => void;
+  /** shown as a page of the filter sheet: the sheet's own type sizes, the list as long as the page, the buttons fixed at the bottom */
+  page?: boolean;
 }) {
   const [q, setQ] = useState('');
   const norm = (t: string) =>
@@ -1210,22 +1213,30 @@ function InsurancePicker({
     // opened with a supplementary insurer already set: show it, without moving the page
     const list = listRef.current;
     const sel = list?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (list && sel) list.scrollTop = sel.offsetTop - list.offsetTop - list.clientHeight / 2 + sel.clientHeight / 2;
+    // as a page: only when an insurer further down is chosen (the page must not jump for «ندارم», the first row)
+    if (page) value.supp !== 'none' && sel?.scrollIntoView?.({ block: 'center' });
+    else if (list && sel) list.scrollTop = sel.offsetTop - list.offsetTop - list.clientHeight / 2 + sel.clientHeight / 2;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const tile = (active: boolean) =>
-    `flex flex-col items-center justify-center gap-1 p-2 text-[11px] leading-4 text-center border border-solid rounded-lg ${
+    `flex flex-col items-center justify-center text-center border border-solid ${page ? 'gap-1.5 px-1 py-3 text-[13px] leading-5 rounded-xl' : 'gap-1 p-2 text-[11px] leading-4 rounded-lg'} ${
       active ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-slate-200 bg-white text-slate-700'
     }`;
   const row = (active: boolean) =>
-    `flex items-center w-full gap-2 px-2 py-2 text-sm rounded-lg text-start ${active ? 'bg-primary/10 text-primary font-bold' : ''}`;
+    `flex items-center w-full text-start ${page ? 'gap-3 px-2 min-h-[52px] text-[15px] rounded-xl' : 'gap-2 px-2 py-2 text-sm rounded-lg'} ${active ? 'bg-primary/10 text-primary font-bold' : page ? 'text-[#222]' : ''}`;
+  const heading = (text: string) =>
+    page ? (
+      <h3 className="mb-3 text-[15px] font-semibold text-[#222]">{text}</h3>
+    ) : (
+      <Text fontSize="xs" fontWeight="bold" className="block mb-1">
+        {text}
+      </Text>
+    );
   return (
-    <div className="pt-1 space-y-3" data-testid="insurance-picker">
+    <div className={page ? 'space-y-6 pb-24' : 'pt-1 space-y-3'} data-testid="insurance-picker">
       <div>
-        <Text fontSize="xs" fontWeight="bold" className="block mb-1">
-          بیمهٔ پایه
-        </Text>
-        <div className="grid grid-cols-4 gap-1">
+        {heading('بیمهٔ پایه')}
+        <div className={`grid grid-cols-4 ${page ? 'gap-2' : 'gap-1'}`}>
           {(Object.keys(BASE_LABEL) as BaseIns[]).map(k => (
             <button
               key={k}
@@ -1247,18 +1258,21 @@ function InsurancePicker({
         </div>
       </div>
       <div>
-        <Text fontSize="xs" fontWeight="bold" className="block mb-1">
-          بیمهٔ تکمیلی
-        </Text>
+        {heading('بیمهٔ تکمیلی')}
         <input
           type="search"
           value={q}
           onChange={e => setQ(e.target.value)}
           placeholder="جست‌وجوی نام بیمه"
           aria-label="جست‌وجوی بیمهٔ تکمیلی"
-          className="w-full px-3 py-2 mb-1 text-sm border border-solid rounded-lg outline-none border-slate-200 focus:border-primary"
+          style={page ? { outline: 'none', boxShadow: 'none' } : undefined}
+          className={
+            page
+              ? 'w-full h-11 px-3 mb-2 text-sm appearance-none border border-solid rounded-xl border-slate-200 bg-white text-[#222] placeholder:text-slate-400 focus:border-primary'
+              : 'w-full px-3 py-2 mb-1 text-sm border border-solid rounded-lg outline-none border-slate-200 focus:border-primary'
+          }
         />
-        <div ref={listRef} className="overflow-y-auto max-h-[220px] -mx-1 px-1" role="listbox" aria-label="بیمهٔ تکمیلی">
+        <div ref={listRef} className={page ? '-mx-1 px-1' : 'overflow-y-auto max-h-[220px] -mx-1 px-1'} role="listbox" aria-label="بیمهٔ تکمیلی">
           {!q.trim() && (
             <button
               type="button"
@@ -1294,12 +1308,18 @@ function InsurancePicker({
           )}
         </div>
       </div>
-      <div className="flex gap-2 pt-1">
-        <Button size="sm" block onClick={onDone}>
+      <div
+        className={
+          page
+            ? 'fixed bottom-0 right-0 z-10 w-full flex gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200'
+            : 'flex gap-2 pt-1'
+        }
+      >
+        <Button size={page ? undefined : 'sm'} block onClick={onDone}>
           تأیید
         </Button>
         {onClear && (
-          <Button size="sm" variant="secondary" block onClick={onClear}>
+          <Button size={page ? undefined : 'sm'} variant="secondary" block onClick={onClear}>
             حذف بیمه
           </Button>
         )}
@@ -1355,6 +1375,7 @@ export function SearchInsurancePanel({ onDone }: { onDone: () => void }) {
     <InsurancePicker
       value={ins ?? { base: 'none', supp: 'none' }}
       onChange={next => emit({ ...store, ins: { ...store.ins, [SELF]: next } })}
+      page
       onDone={onDone}
       onClear={
         ins
