@@ -12,7 +12,7 @@ import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { FilterIcon } from '../mobileFilterSheet/filterIcon';
 import { getSpecialtyLineIcon } from '../mobileFilterSheet/specialtyLineIcon';
-import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
+import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useEffect, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import dynamic from 'next/dynamic';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -179,6 +179,19 @@ export const MobileRowFilter = () => {
   const newFilterSheet = useFilterSheetPreview();
   // the visitor's choices are kept in this browser and offered on top of the sheet on a later visit
   useRememberFilters(newFilterSheet);
+  // the new sheet's code is a separate chunk: fetched once the page is idle, so the first tap does not wait for the download
+  // (measured on local: first open ~1.1 s with the download, the old sheet ~0.3 s)
+  useEffect(() => {
+    if (!newFilterSheet || typeof window === 'undefined') return;
+    const load = () => void import('../mobileFilterSheet').catch(() => {});
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(load, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(load, 1500);
+    return () => clearTimeout(t);
+  }, [newFilterSheet]);
   // new sheet: a top chip opens ONLY its own filter in a small sheet (like the old pop-ups, new look); the «فیلترها» chip opens the whole list
   const { handleOpen: handleOpenSingle, handleClose: handleCloseSingle, modalProps: singleModalProps } = useModal();
   const [singleName, setSingleName] = useState<string>('');
