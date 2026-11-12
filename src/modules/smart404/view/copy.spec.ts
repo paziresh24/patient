@@ -51,7 +51,7 @@ describe('smart404 page: one design, every destination once', () => {
 
   it('only an office says its link is old; a namesake is a question', () => {
     expect(copyOf(res('/dr/x/', { scenario: 'doctor_moved', name: 'دکتر علی رضایی' })).title).toContain('؟');
-    expect(copyOf(res('/dr/x/', { scenario: 'doctor_moved', name: 'دکتر علی رضایی' })).label).toBe('صفحه پیدا نشد');
+    expect(copyOf(res('/dr/x/', { scenario: 'doctor_moved', name: 'دکتر علی رضایی' })).label).toBeUndefined();
     expect(copyOf(res('/dr/x/', { scenario: 'doctor_office', name: 'دکتر علی رضایی' })).label).toBe('لینک قدیمی مطب');
   });
 
@@ -81,6 +81,12 @@ describe('smart404 page: one design, every destination once', () => {
   it('online visit never appears on a page about something else', () => {
     expect(onlineOf(res('/factor/x/', { scenario: 'appointment' }))).toBeUndefined();
     expect(onlineOf(res('/dr/x/', { scenario: 'doctor_homonyms', sections: [section('homonyms', 2)] }))).toBeUndefined();
+  });
+
+  it('the small label never repeats the title («صفحه پیدا نشد» / «…پیدا نشد»)', () => {
+    for (const scenario of ['doctor_gone_alternatives', 'doctor_gone_unknown', 'doctor_deleted', 'general', 'doctor_homonyms'] as const) {
+      expect(copyOf(res('/dr/دکتر-علی-رضایی/', { scenario, name: 'علی رضایی', known: { specialty: 'متخصص پوست' } })).label).toBeUndefined();
+    }
   });
 
   it('namesakes: three cards, and «همه …» only when there are more', () => {
@@ -119,6 +125,7 @@ describe('smart404 page: one design, every destination once', () => {
     });
     expect(buttonsOf(r)).toEqual({});
     expect(answerOf(r)?.all).toEqual({ text: 'همه پزشکان قلب و عروق', href: '/s/tehran/cardiovascular/' });
+    expect(answerOf(r)?.heading).toBe('پزشکان قلب و عروق');
     expect(copyOf(r).title).toBe('دنبال «قلب و عروق» بودید؟');
   });
 

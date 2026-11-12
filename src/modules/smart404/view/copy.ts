@@ -12,8 +12,8 @@ import type { Resolution, Section } from '../engine/resolve';
  */
 
 export interface PageCopy {
-  /** the small words beside «۴۰۴» */
-  label: string;
+  /** the small words beside «۴۰۴», only where they add what the title does not say */
+  label?: string;
   title: string;
   /** the specialty of a removed doctor, as a pill under the name */
   pill?: string;
@@ -40,7 +40,7 @@ export const copyOf = (resolution: Resolution): PageCopy => {
   const name = doctorName(resolution);
   const { scenario, sections } = resolution;
   const near = sections.some(section => section.id === 'homonyms') && resolution.title.startsWith('منظورتان');
-  const notFound = 'صفحه پیدا نشد';
+  const notFound = undefined;
   switch (scenario) {
     case 'doctor_office':
       return { label: 'لینک قدیمی مطب', title: `آدرس مطب ${name}`, line: 'آدرس، تلفن و نوبت این مطب در صفحه خود پزشک است.' };
@@ -54,13 +54,13 @@ export const copyOf = (resolution: Resolution): PageCopy => {
       const who = name === 'این پزشک' ? 'پزشک' : name;
       return near
         ? { label: notFound, title: 'منظورتان یکی از این پزشکان است؟', line: 'پزشکی با دقیقاً این نام پیدا نشد؛ این پزشکان نامِ نزدیک دارند.' }
-        : { label: notFound, title: `کدام ${who}؟`, line: 'چند پزشک با این نام در پذیرش۲۴ هستند؛ شهر و تخصص هر کدام روی کارتش است.' };
+        : { label: notFound, title: `کدام ${who}؟`, line: 'چند پزشک با این نام در پذیرش۲۴ هستند؛ شهر و تخصص هرکدام را روی کارتش ببینید.' };
     }
     case 'doctor_gone_alternatives':
     case 'doctor_gone_no_local':
       return { label: notFound, title: `صفحه ${name} پیدا نشد`, line: MAYBE };
     case 'doctor_deleted':
-      return { label: 'صفحه برداشته شده', title: `صفحه ${name} برداشته شده است`, pill: resolution.known?.specialty };
+      return { label: undefined, title: `صفحه ${name} برداشته شده است`, pill: resolution.known?.specialty };
     case 'doctor_gone_unknown':
       return { label: notFound, title: `صفحه ${name} پیدا نشد`, line: `${MAYBE} نام پزشک را جستجو کنید.` };
     case 'center_moved':
@@ -68,9 +68,9 @@ export const copyOf = (resolution: Resolution): PageCopy => {
     case 'center_gone':
       return { label: notFound, title: 'صفحه این مرکز پیدا نشد', line: `${MAYBE} نام مرکز را جستجو کنید.` };
     case 'search_fix':
-      return { label: notFound, title: resolution.title, line: 'صفحه‌ای که باز کردید نیست؛ نزدیک‌ترین صفحه به آن این است.' };
+      return { label: notFound, title: resolution.title, line: 'صفحه‌ای که باز کردید دیگر نیست.' };
     case 'appointment':
-      return { label: 'لینک نوبت', title: 'این لینک نوبت باز نشد', line: 'نوبت‌هایی که از پذیرش۲۴ گرفته‌اید در «نوبت‌های من» است.' };
+      return { label: undefined, title: 'این لینک نوبت باز نشد', line: 'نوبت‌هایی که از پذیرش۲۴ گرفته‌اید در «نوبت‌های من» است.' };
     default:
       return { label: notFound, title: 'این صفحه پیدا نشد', line: 'ممکن است آدرس اشتباه باشد یا صفحه جابه‌جا شده باشد.' };
   }
@@ -88,7 +88,6 @@ export const answerOf = (resolution: Resolution): { section: Section; heading?: 
     const text = resolution.parsed.nameTokens.join(' ');
     return {
       section: homonyms,
-      heading: resolution.title.startsWith('منظورتان') ? 'پزشکان با نام نزدیک' : 'پزشکان با این نام',
       all: homonyms.hits.length > 3 && text ? { text: `همه پزشکان با نام «${text}»`, href: `/s/?text=${encodeURIComponent(text)}` } : undefined,
       max: 3,
     };
@@ -97,7 +96,7 @@ export const answerOf = (resolution: Resolution): { section: Section; heading?: 
   if (local?.hits.length) return { section: local, heading: local.title, all: local.more && { text: `همه ${local.title}`, href: local.more.href }, max: 3 };
   const fixed = sectionOf(resolution, 'fixed');
   const go = resolution.actions[0];
-  if (fixed?.hits.length) return { section: fixed, all: go && { text: fixed.title ? `همه ${fixed.title}` : go.text, href: go.href }, max: 2 };
+  if (fixed?.hits.length) return { section: fixed, heading: fixed.title, all: go && { text: fixed.title ? `همه ${fixed.title}` : go.text, href: go.href }, max: 2 };
   return undefined;
 };
 
