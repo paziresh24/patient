@@ -525,7 +525,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const specialties = String(props.subTitle ?? '')
     .split(/\s*[,،]\s*/)
     .filter((specialty, index, all) => !!specialty && all.indexOf(specialty) === index);
-  const keywords = (props.keywordTags?.user_priority_1 ?? []).slice(0, props.cardDesign ? 2 : undefined);
+  const keywords = props.keywordTags?.user_priority_1 ?? [];
   // محمد 2026-11-09: «آنلاین: …» و «اولین نوبت: …» همیشه هستند؛ اگر داده نیست «نامشخص» (چیدمان به هم نمی‌ریزد).
   // حضور تا جوابِ n8n نیامده «…» است تا «نامشخص» یک لحظه هم دروغ نگوید. در نمای حضوری (`inPersonView`) مثلِ کارتِ فعلی بی «آنلاین».
   const UNKNOWN = 'نامشخص';
