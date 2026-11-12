@@ -1,5 +1,5 @@
 import { hitName, inCity, isBookable, matchName, type SearchHit, uniqueByUrl } from './match';
-import { normalizeText } from './normalize';
+import { normalizeText, safeDecode, tokens } from './normalize';
 import { buildSpecialtyIndex, type Category, type ParsedPath, parsePath, type Place, provinceCapital, type Specialty } from './parse';
 
 export type Scenario =
@@ -199,22 +199,37 @@ const resolveDoctor = async (
   const base = { parsed, name, actions: [HOME, ONLINE_VISIT] };
   const plainName = parsed.nameTokens.join(' ');
   const requestedSlug = parsed.slug ?? parsed.segments[parsed.segments.length - 1] ?? '';
-  // an office link under /dr/: the site itself knows which doctor the office belongs to (no guessing among namesakes).
-  // Under /center/ the probe would only fetch the very page that just answered 404.
+  // Any /dr/ link: the site itself may know the page. The profile's address card linked every office under /dr/ with the
+  // office's own slug («مطب-دکتر-X»، but also «-بیمارستان--102»، «فلو-شیپ-…-دکتر-X»: 2026-11-12, 300 real 404s, all offices);
+  // /center/<that slug>/ answers 301 to the doctor. Under /center/ the probe would only fetch the page that just said 404.
   const underCenter = /^(center|clinic|hospital|centers)$/i.test(parsed.segments[0] ?? '');
   const officeTarget =
-    parsed.office && probeCenter && requestedSlug && !underCenter ? await probeCenter(requestedSlug).catch(() => undefined) : undefined;
+    probeCenter && requestedSlug && !underCenter && !parsed.numeric
+      ? await probeCenter(requestedSlug).catch(() => undefined)
+      : undefined;
 
-  /** the site named the office's doctor but the name search did not bring that page: send there all the same */
-  const officeOnly = (target: string): Resolution => ({
-    ...base,
-    scenario: 'doctor_office',
-    title: name ? `نشانی مطب ${name}` : 'نشانی این مطب',
-    subtitle: 'این مطب صفحه جداگانه ندارد؛ نشانی، تلفن و نوبت آن در صفحه خود پزشک است.',
-    sections: [],
-    actions: [{ text: name ? `رفتن به صفحه ${name}` : 'رفتن به صفحه پزشک', href: target }],
-    serverAdvice: { status: 301, location: `/center/${requestedSlug}/` },
-  });
+  if (officeTarget) {
+    // the doctor's name from the page the site named, not from the office slug («-بیمارستان--102» names nobody)
+    const targetWords = tokens(safeDecode(officeTarget.split('/').filter(Boolean).pop() ?? '')).filter(
+      word => word !== 'دکتر' && !/^\d+$/.test(word),
+    );
+    const targetName = targetWords.join(' ');
+    const hits = targetWords.length
+      ? uniqueByUrl(doctorsOnly((await safeSearch(search, 'ir', { text: targetName })).result))
+      : [];
+    const doctor = hits.find(hit => !!hit.url && samePath(hit.url, officeTarget));
+    const doctorName = (doctor && hitName(doctor)) || (targetName ? `دکتر ${targetName}` : undefined);
+    return {
+      ...base,
+      scenario: 'doctor_office',
+      name: doctorName,
+      title: doctorName ? `نشانی مطب ${doctorName}` : 'نشانی این مطب',
+      subtitle: 'این مطب صفحه جداگانه ندارد؛ نشانی، تلفن و نوبت آن در صفحه خود پزشک است.',
+      sections: doctor ? [{ id: 'match', hits: [doctor] }] : [],
+      actions: doctor ? [] : [{ text: doctorName ? `رفتن به صفحه ${doctorName}` : 'رفتن به صفحه پزشک', href: officeTarget }],
+      serverAdvice: { status: 301, location: `/center/${requestedSlug}/` },
+    };
+  }
 
   if (parsed.nameTokens.length >= 2) {
     // a hit without any specialty is not a doctor page a patient looks for (test and staff accounts carry none)
@@ -232,11 +247,9 @@ const resolveDoctor = async (
     const cityContradicts = !!city && !exact.some(hit => inCity(hit, city.name));
     const pick = narrowed.length ? narrowed : cityContradicts ? [] : exact;
 
-    // a link to a doctor's office under /dr/ (the profile's address card, 2026-11-11): the office is the doctor's own page
-    const officeHit = officeTarget ? found.find(hit => !!hit.url && samePath(hit.url, officeTarget)) : undefined;
-    if (officeTarget && !officeHit) return officeOnly(officeTarget);
-    if (parsed.office && (officeHit || (!officeTarget && pick.length === 1))) {
-      const doctor = officeHit ?? pick[0];
+    // an office slug the site could not be asked about: the doctor's own page when exactly one namesake fits
+    if (parsed.office && pick.length === 1) {
+      const doctor = pick[0];
       const doctorName = hitName(doctor) || name;
       return {
         ...base,
@@ -295,8 +308,6 @@ const resolveDoctor = async (
       };
     }
   }
-
-  if (officeTarget) return officeOnly(officeTarget);
 
   const gone = {
     title: name ? `صفحه ${name} در دسترس نیست` : 'صفحه این پزشک در دسترس نیست',

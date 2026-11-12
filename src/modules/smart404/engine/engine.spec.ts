@@ -217,6 +217,31 @@ describe('office links (the profile address card, 2026-11-11: 96% of the profile
     expect(plain.scenario).toBe('doctor_homonyms');
   });
 
+  it('an oddly named office slug («-بیمارستان--102»): the site names the doctor, the name comes from that page', async () => {
+    const rasouli = doctor('محمدرضا رسولی', 'تهران', 'قلب', '/dr/%D8%AF%DA%A9%D8%AA%D8%B1--%D9%85%D8%AD%D9%85%D8%AF%D8%B1%D8%B6%D8%A7-%D8%B1%D8%B3%D9%88%D9%84%DB%8C/');
+    const result = await resolveMissingPage('/dr/-بیمارستان--102/', fakeSearch({ 'ir?text=محمدرضا رسولی': [rasouli] }), {
+      probeCenter: async () => '/dr/دکتر--محمدرضا-رسولی/',
+    });
+    expect(result.scenario).toBe('doctor_office');
+    expect(result.title).toBe('نشانی مطب دکتر محمدرضا رسولی');
+    expect(result.sections[0].hits).toEqual([rasouli]);
+    expect(result.serverAdvice).toEqual({ status: 301, location: '/center/-بیمارستان--102/' });
+  });
+
+  it('a doctor link the site does not know as a center goes on as before (moved, namesakes, gone)', async () => {
+    const live = doctor('غلامرضا امینی', 'تهران', 'قلب', '/dr/دکتر-غلامرضا-امینی-7/');
+    const result = await resolveMissingPage('/dr/دکتر-غلامرضا-امینی/', fakeSearch({ 'ir?text=غلامرضا امینی': [live] }), {
+      probeCenter: async () => undefined,
+    });
+    expect(result.scenario).toBe('doctor_moved');
+  });
+
+  it('a numeric /dr/ link is never probed (no center has a bare number for a slug)', async () => {
+    const asked: string[] = [];
+    await resolveMissingPage('/dr/109482/', fakeSearch({}), { probeCenter: async slug => (asked.push(slug), undefined) });
+    expect(asked).toEqual([]);
+  });
+
   it('the office of one doctor → that doctor, with a 301 advice to the office page under /center/', async () => {
     const live = doctor('بنیامین رحیمی', 'تهران', 'متخصص پوست', '/dr/دکتر-بنیامین-رحیمی/');
     const result = await resolveMissingPage('/dr/مطب-دکتر-بنیامین-رحیمی/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }));
