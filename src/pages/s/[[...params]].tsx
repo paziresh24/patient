@@ -11,7 +11,7 @@ import {
 import { noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
 import { gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
-import { FilterArmContext, filterArmTag, setCurrentFilterArm, trackFilter, type FilterArmInfo } from '@/modules/search/hooks/filterRollout';
+import { FilterArmContext, filterArmTag, keepFilterArm, setCurrentFilterArm, trackFilter, type FilterArmInfo } from '@/modules/search/hooks/filterRollout';
 import { gbFilterArm } from '@/modules/search/hooks/filterRolloutServer';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
@@ -110,7 +110,8 @@ if (typeof window !== 'undefined') {
 
 const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes, cardSsr, filterArm }: any) => {
   // filter rollout (hooks/filterRollout.ts): the arm the server drew this page in, null for everyone else (nothing changes for them)
-  const filterArmInfo: FilterArmInfo | null = filterArm ?? null;
+  // (kept for the visit: a navigation inside the app gets no server props — hooks/filterRollout.ts keepFilterArm)
+  const filterArmInfo: FilterArmInfo | null = useMemo(() => keepFilterArm(filterArm), [filterArm?.arm, filterArm?.device]);
   setCurrentFilterArm(filterArmInfo);
   useEffect(() => {
     if (!filterArmInfo) return;

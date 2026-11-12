@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { GrowthBook } from '@growthbook/growthbook-react';
 import { gbFilterArm } from './filterRolloutServer';
-import { FILTER_ROLLOUT_FEATURE, FilterArmContext, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter } from './filterRollout';
+import { FILTER_ROLLOUT_FEATURE, FilterArmContext, __resetKeptFilterArm, keepFilterArm, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter } from './filterRollout';
 import { useFilterSheetPreview } from './useFilterSheetPreview';
 import { CARD_ROLLOUT_FEATURE, __resetMeBreaker, type MeUser } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 
@@ -199,5 +199,19 @@ describe('useFilterSheetPreview with the rollout arm', () => {
     );
     await act(async () => {});
     expect(screen.getByTestId('p').textContent).toBe('old');
+  });
+});
+
+describe('keepFilterArm: the arm survives a navigation inside the app (no server props there)', () => {
+  beforeEach(() => __resetKeptFilterArm());
+  it('a page from the server sets the arm; a later page without props keeps it for the visit', () => {
+    expect(keepFilterArm({ arm: 'new', device: 'mobile' })).toEqual({ arm: 'new', device: 'mobile' });
+    expect(keepFilterArm(undefined)).toEqual({ arm: 'new', device: 'mobile' });
+    expect(keepFilterArm({})).toEqual({ arm: 'new', device: 'mobile' });
+  });
+  it('a visitor never drawn stays out; junk is not an arm', () => {
+    expect(keepFilterArm(undefined)).toBeNull();
+    expect(keepFilterArm({ arm: 'design1', device: 'mobile' })).toBeNull();
+    expect(keepFilterArm({ arm: 'new', device: 'tv' })).toBeNull();
   });
 });

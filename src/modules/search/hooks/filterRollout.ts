@@ -20,10 +20,34 @@ export const isFilterArm = (v: unknown): v is FilterArm => v === 'new' || v === 
 export const FilterArmContext = createContext<FilterArmInfo | null>(null);
 export const useFilterArm = () => useContext(FilterArmContext);
 
-/** This page view's arm, for events sent outside React (null = not in the rollout: nothing is sent). */
+const validArm = (v: unknown): FilterArmInfo | null => {
+  const info = v as FilterArmInfo | null | undefined;
+  return info && isFilterArm(info.arm) && (info.device === 'mobile' || info.device === 'desktop') ? { arm: info.arm, device: info.device } : null;
+};
+
+/**
+ * The arm for this page: the server's when it sent one, else (browser only) the one kept from earlier in this visit.
+ * A navigation inside the app does not ask the server (`withCSR`: the page gets `{}`), so without this a visitor in the `new`
+ * arm would fall back to today's filters on the next search page. Kept in memory only, until the page is reloaded; on the
+ * server nothing is kept (one process serves everyone).
+ */
+let kept: FilterArmInfo | null = null;
+export const keepFilterArm = (fromProps: unknown): FilterArmInfo | null => {
+  const fromServer = validArm(fromProps);
+  if (typeof window === 'undefined') return fromServer;
+  if (fromServer) kept = fromServer;
+  return kept;
+};
+/** tests only */
+export const __resetKeptFilterArm = () => {
+  kept = null;
+};
+
+/** This page view's arm, for events sent outside React (null = not in the rollout: nothing is sent). Browser only. */
 let current: FilterArmInfo | null = null;
 export const setCurrentFilterArm = (info: FilterArmInfo | null) => {
-  current = info && isFilterArm(info.arm) ? info : null;
+  if (typeof window === 'undefined') return;
+  current = validArm(info);
 };
 export const filterArmTag = (): FilterArm | null => current?.arm ?? null;
 
