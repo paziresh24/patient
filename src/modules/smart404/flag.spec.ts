@@ -1,4 +1,4 @@
-import { isSmart404On, smart404Variant, turnSmart404Off } from './flag';
+import { isSmart404On, turnSmart404Off } from './flag';
 
 describe('smart404 flag', () => {
   beforeEach(() => window.localStorage.clear());
@@ -13,12 +13,10 @@ describe('smart404 flag', () => {
     expect(isSmart404On('?other=1')).toBe(true);
   });
 
-  it('?smart404=1 is design A, ?smart404=2 design B, and the choice stays', () => {
-    expect(smart404Variant('?smart404=2')).toBe('b');
-    expect(smart404Variant('')).toBe('b');
-    expect(smart404Variant('?smart404=1')).toBe('a');
-    expect(smart404Variant('')).toBe('a');
-    expect(smart404Variant('?smart404=3')).toBe('a');
+  it('the old design B link (?smart404=2) opens the same page', () => {
+    expect(isSmart404On('?smart404=2')).toBe(true);
+    expect(isSmart404On('')).toBe(true);
+    expect(isSmart404On('?smart404=3')).toBe(true);
   });
 
   it('?smart404=0 turns it off for good', () => {

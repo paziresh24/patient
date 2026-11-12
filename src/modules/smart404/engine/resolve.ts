@@ -40,6 +40,8 @@ export interface Section {
   note?: string;
   /** a soft sentence before the section, so other doctors read as an offer, not an ad («اگر بخواهید، …») */
   lead?: string;
+  /** the specialty the section is about, as the site names it («پوست و مو») */
+  topic?: string;
   hits: SearchHit[];
   more?: Link;
 }
@@ -73,7 +75,8 @@ export interface Resolution {
 /** a few cards, never a wall: the visitor wanted one doctor (Mohammad 2026-11-12: «تبلیغ … خشک و بده») */
 const MAX_ALTERNATIVES = 3;
 /** online visit comes first but stays short: two cards, then the same city */
-const MAX_ONLINE = 2;
+/** online doctors: their photos make the site's «گفت‌وگو با پزشک» bar (at most 4, like the search page's) */
+const MAX_ONLINE = 4;
 const MAX_HOMONYMS = 5;
 
 /** courtesy words in a doctor's slug, never part of the name */
@@ -145,6 +148,7 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
       id: 'online',
       title: join('ویزیت آنلاین', specialty.name),
       note: 'بدون خروج از منزل، آنلاین ویزیت شوید',
+      topic: specialty.name,
       hits: onlineDoctors,
       more: { text: join('همه پزشکان آنلاین', specialty.name), href: `${routeOf(undefined, specialty)}?turn_type=consult` },
     });
