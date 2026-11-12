@@ -125,11 +125,8 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
     safeSearch(search, `${city?.slug ?? 'ir'}/${specialty.slug}`),
   ]);
   const onlineDoctors = bookableFirst(online.result, MAX_ONLINE);
-  const shown = new Set(onlineDoctors.map(hit => hit.url ?? hit.id));
-  const local = bookableFirst(
-    (city ? here.result.filter(hit => inCity(hit, city.name)) : here.result).filter(hit => !shown.has(hit.url ?? hit.id)),
-    MAX_ALTERNATIVES,
-  );
+  // the city cards are the top of the city page the button opens: the same doctors in the same order, overlap or not
+  const local = bookableFirst(city ? here.result.filter(hit => inCity(hit, city.name)) : here.result, MAX_ALTERNATIVES);
   const sections: Section[] = [];
   if (onlineDoctors.length)
     sections.push({

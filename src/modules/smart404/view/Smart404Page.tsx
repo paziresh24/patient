@@ -26,6 +26,7 @@ import type { SearchHit } from '../engine/match';
 import type { Category } from '../engine/parse';
 import { CenterProbe, fallbackResolution, Resolution, resolveMissingPage, Scenario, SearchFn } from '../engine/resolve';
 import { useSmart404Variant } from '../flag';
+import { copyOf, primaryAction } from './copy';
 
 /** The site's own search API, in the engine's shape. */
 const siteSearch: SearchFn = async (route, query) => {
@@ -160,70 +161,6 @@ const SearchBox = ({ initial }: { initial: string }) => {
   );
 };
 
-/** «دکتر X» as the page should say it (the hit's own name when we have the doctor, else the name read from the address) */
-const doctorName = (resolution: Resolution): string => {
-  const name = resolution.name ?? '';
-  return !name || name.startsWith('دکتر') || resolution.parsed.kind === 'center' ? name : `دکتر ${name}`;
-};
-
-/** where the one clear way forward of a scenario goes (none where the cards or the search box are the way) */
-const primaryAction = (resolution: Resolution): { text: string; href: string } | undefined => {
-  const { scenario, parsed, sections, actions } = resolution;
-  const specialty = parsed.specialty?.name;
-  const city = parsed.city?.name;
-  const alternatives = sections.find(section => section.id === 'alternatives');
-  const online = sections.find(section => section.id === 'online');
-  if (scenario === 'doctor_gone_alternatives' && alternatives?.more)
-    return { text: `پزشکان ${specialty}${city ? ` در ${city}` : ''}`, href: alternatives.more.href };
-  if (scenario === 'doctor_gone_no_local' && online?.more) return { text: `ویزیت آنلاین ${specialty}`, href: online.more.href };
-  if (scenario === 'center_gone') return actions.find(link => link.href.includes('result_type'));
-  if (scenario === 'search_fix') return actions[0];
-  if (scenario === 'appointment') return { text: 'نوبت‌های من', href: '/patient/appointments/' };
-  return undefined;
-};
-
-/** Title and one line per scenario. Only what the page knows: a namesake is asked about, never «moved». */
-const copyOf = (resolution: Resolution, variant: 'a' | 'b'): { label: string; title: string; line?: string } => {
-  const name = doctorName(resolution);
-  const { scenario, parsed, sections } = resolution;
-  const specialty = parsed.specialty?.name;
-  const city = parsed.city?.name;
-  const near = sections.some(section => section.id === 'homonyms') && resolution.title.startsWith('منظورتان');
-  const notFound = 'صفحه پیدا نشد';
-  switch (scenario) {
-    case 'doctor_office':
-      return { label: 'آدرس مطب عوض شده', title: variant === 'a' ? `${name} این‌جاست` : `صفحه ${name}`, line: 'آدرس، تلفن و نوبت این مطب در صفحه خود پزشک است.' };
-    case 'doctor_moved':
-      return { label: notFound, title: `${name} را می‌خواستید؟`, line: 'این صفحه دیگر نیست؛ پزشکی با همین نام در پذیرش۲۴ هست.' };
-    case 'doctor_homonyms':
-      return near
-        ? { label: notFound, title: 'منظورتان یکی از این پزشکان است؟', line: 'پزشکانی با نامِ نزدیک پیدا کردیم.' }
-        : { label: notFound, title: `کدام ${name}؟`, line: 'چند پزشک با این نام در پذیرش۲۴ هستند.' };
-    case 'doctor_gone_alternatives':
-      return { label: notFound, title: `صفحه ${name} پیدا نشد`, line: `می‌توانید پزشکان ${specialty}${city ? ` در ${city}` : ''} را ببینید.` };
-    case 'doctor_gone_no_local':
-      return { label: notFound, title: `صفحه ${name} پیدا نشد`, line: `می‌توانید ویزیت آنلاین ${specialty} را ببینید.` };
-    case 'doctor_gone_unknown':
-      return variant === 'a'
-        ? { label: notFound, title: name ? `صفحه ${name} پیدا نشد` : 'صفحه این پزشک پیدا نشد', line: 'نام پزشک را جستجو کنید.' }
-        : { label: notFound, title: name ? `${name} را جستجو کنید` : 'پزشک را جستجو کنید' };
-    case 'center_moved':
-      return { label: notFound, title: `${resolution.name} را می‌خواستید؟`, line: 'این صفحه دیگر نیست؛ مرکزی با همین نام در پذیرش۲۴ هست.' };
-    case 'center_gone':
-      return variant === 'a'
-        ? { label: notFound, title: 'صفحه این مرکز پیدا نشد', line: city ? `می‌توانید مراکز درمانی ${city} را ببینید.` : 'نام مرکز را جستجو کنید.' }
-        : { label: notFound, title: 'مرکز را جستجو کنید' };
-    case 'search_fix':
-      return { label: 'این جستجو پیدا نشد', title: variant === 'a' ? 'این جستجو پیدا نشد' : 'شاید این را می‌خواستید', line: variant === 'a' ? 'صفحه نزدیک به آن:' : undefined };
-    case 'appointment':
-      return { label: 'لینک نوبت باز نشد', title: variant === 'a' ? 'این لینک نوبت باز نشد' : 'نوبت‌هایتان این‌جاست', line: variant === 'a' ? 'نوبت‌هایی که از پذیرش۲۴ گرفته‌اید در «نوبت‌های من» است.' : undefined };
-    default:
-      return variant === 'a'
-        ? { label: notFound, title: notFound, line: 'آدرس را بررسی کنید یا جستجو کنید.' }
-        : { label: notFound, title: 'دنبال چه می‌گردید؟' };
-  }
-};
-
 /** a list card: the new search card keeps its own look, without its search-list margins and border */
 const LIST_CARD =
   'overflow-hidden bg-white border rounded-lg border-slate-200 [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0';
@@ -305,7 +242,7 @@ const DesignA = ({ resolution }: { resolution: Resolution }) => {
       )}
       {homonyms && (
         <>
-          <Heading title="پزشکان با این نام" all={{ href: `/s/?text=${encodeURIComponent(resolution.parsed.nameTokens.join(' '))}` }} />
+          <Heading title={resolution.title.startsWith('منظورتان') ? 'پزشکان با نام نزدیک' : 'پزشکان با این نام'} all={{ href: `/s/?text=${encodeURIComponent(resolution.parsed.nameTokens.join(' '))}` }} />
           <Cards hits={homonyms.hits.slice(0, 3)} testId="smart404-section-homonyms" />
         </>
       )}
@@ -364,12 +301,25 @@ const DesignB = ({ resolution }: { resolution: Resolution }) => {
       {!office && match && <Cards hits={match.hits.slice(0, 1)} testId="smart404-section-match" />}
       {homonyms && (
         <div className="flex flex-wrap justify-center gap-2" data-testid="smart404-section-homonyms">
-          {homonyms.hits.slice(0, 6).map(hit => (
-            <Chip key={String(hit.url ?? hit.id)} href={String(hit.url)} text={namesakeChip(hit)} />
-          ))}
+          {homonyms.hits
+            .filter(hit => typeof hit.url === 'string' && !!hit.url)
+            .slice(0, 6)
+            .map(hit => (
+              <Chip
+                key={String(hit.url)}
+                href={String(hit.url)}
+                // near names differ from the address: the chip says whose page it is
+                text={resolution.title.startsWith('منظورتان') ? [hit.title, namesakeChip(hit)].filter(Boolean).join(' · ') : namesakeChip(hit)}
+              />
+            ))}
         </div>
       )}
-      {primary && !appointment && (
+      {primary && office && !match && (
+        <Link href={primary.href} className={PRIMARY_BUTTON} data-testid="smart404-primary">
+          {primary.text}
+        </Link>
+      )}
+      {primary && !appointment && !office && (
         <div className="flex justify-center">
           <Chip href={primary.href} text={primary.text} />
         </div>

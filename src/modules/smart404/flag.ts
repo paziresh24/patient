@@ -40,7 +40,7 @@ export const useSmart404Flag = (): boolean => {
 
 /** The chosen design, read after mount (the page itself only mounts when the flag is on). */
 export const useSmart404Variant = (): Smart404Variant => {
-  const [variant, setVariant] = useState<Smart404Variant>('a');
-  useEffect(() => setVariant(smart404Variant() ?? 'a'), []);
+  // the page is drawn in the browser only (`ssr: false`): the stored choice is readable on the first render, no A-then-B frame
+  const [variant] = useState<Smart404Variant>(() => (typeof window === 'undefined' ? 'a' : smart404Variant() ?? 'a'));
   return variant;
 };
