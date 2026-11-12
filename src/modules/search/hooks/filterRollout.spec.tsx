@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { GrowthBook } from '@growthbook/growthbook-react';
 import { gbFilterArm } from './filterRolloutServer';
-import { FILTER_ROLLOUT_FEATURE, FilterArmContext, __resetKeptFilterArm, keepFilterArm, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter } from './filterRollout';
+import { FILTER_ROLLOUT_FEATURE, FilterArmContext, __resetKeptFilterArm, isFilterRolloutStopped, keepFilterArm, stopFilterArm, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter } from './filterRollout';
 import { useFilterSheetPreview } from './useFilterSheetPreview';
 import { CARD_ROLLOUT_FEATURE, __resetMeBreaker, type MeUser } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 
@@ -213,5 +213,25 @@ describe('keepFilterArm: the arm survives a navigation inside the app (no server
     expect(keepFilterArm(undefined)).toBeNull();
     expect(keepFilterArm({ arm: 'design1', device: 'mobile' })).toBeNull();
     expect(keepFilterArm({ arm: 'new', device: 'tv' })).toBeNull();
+  });
+});
+
+describe('a stop in GrowthBook ends the rollout in the browser at once (also on a page the CDN kept)', () => {
+  beforeEach(() => __resetKeptFilterArm());
+  it('stopped = the browser’s GrowthBook is loaded and the feature has no rule (or is gone); not loaded = not decided', () => {
+    expect(isFilterRolloutStopped(undefined)).toBe(false);
+    expect(isFilterRolloutStopped({})).toBe(false);
+    expect(isFilterRolloutStopped({ other: { rules: [] } })).toBe(true);
+    expect(isFilterRolloutStopped({ [FILTER_ROLLOUT_FEATURE]: { rules: [] } })).toBe(true);
+    expect(isFilterRolloutStopped({ [FILTER_ROLLOUT_FEATURE]: {} })).toBe(true);
+    expect(isFilterRolloutStopped({ [FILTER_ROLLOUT_FEATURE]: { rules: [{ force: 'new' }] } })).toBe(false);
+  });
+  it('after a stop the kept arm is gone and nothing is sent any more', () => {
+    keepFilterArm({ arm: 'new', device: 'mobile' });
+    setCurrentFilterArm({ arm: 'new', device: 'mobile' });
+    expect(stopFilterArm()).toBeNull();
+    expect(keepFilterArm(undefined)).toBeNull();
+    trackFilter('filter_apply', { name: 'gender' });
+    expect(sendEvent).not.toHaveBeenCalled();
   });
 });

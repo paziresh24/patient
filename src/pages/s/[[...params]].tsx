@@ -11,7 +11,17 @@ import {
 import { noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
 import { gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
-import { FilterArmContext, filterArmTag, keepFilterArm, setCurrentFilterArm, trackFilter, type FilterArmInfo } from '@/modules/search/hooks/filterRollout';
+import {
+  FILTER_ROLLOUT_FEATURE,
+  FilterArmContext,
+  filterArmTag,
+  isFilterRolloutStopped,
+  keepFilterArm,
+  setCurrentFilterArm,
+  stopFilterArm,
+  trackFilter,
+  type FilterArmInfo,
+} from '@/modules/search/hooks/filterRollout';
 import { gbFilterArm } from '@/modules/search/hooks/filterRolloutServer';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
@@ -111,10 +121,21 @@ if (typeof window !== 'undefined') {
 const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes, cardSsr, filterArm }: any) => {
   // filter rollout (hooks/filterRollout.ts): the arm the server drew this page in, null for everyone else (nothing changes for them)
   // (kept for the visit: a navigation inside the app gets no server props — hooks/filterRollout.ts keepFilterArm)
-  const filterArmInfo: FilterArmInfo | null = useMemo(() => keepFilterArm(filterArm), [filterArm?.arm, filterArm?.device]);
+  // …and dropped at once when the rollout is switched off in GrowthBook, also on a page the CDN kept (isFilterRolloutStopped).
+  // Decided only after hydration, so the first paint always matches the server's HTML.
+  useFeatureIsOn(FILTER_ROLLOUT_FEATURE); // re-render when the browser's GrowthBook features change (autoRefresh)
+  const [filterGbChecked, setFilterGbChecked] = useState(false);
+  useEffect(() => setFilterGbChecked(true), []);
+  const filterRolloutStopped = filterGbChecked && growthbook.ready && isFilterRolloutStopped(growthbook.getFeatures?.() as any);
+  const filterArmInfo: FilterArmInfo | null = useMemo(
+    () => (filterRolloutStopped ? stopFilterArm() : keepFilterArm(filterArm)),
+    [filterRolloutStopped, filterArm?.arm, filterArm?.device],
+  );
   setCurrentFilterArm(filterArmInfo);
+  const filterGbReady = filterGbChecked && !!growthbook.ready;
   useEffect(() => {
-    if (!filterArmInfo) return;
+    // counted once the browser's GrowthBook has confirmed the rollout is still on (a page the CDN kept after a stop is not)
+    if (!filterArmInfo || !filterGbReady) return;
     trackFilter('filter_exposure', {});
     // page errors of a visitor in an arm (at most 3 per page view): a broken page in one arm shows up within minutes
     let sent = 0;
@@ -125,7 +146,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
     };
     window.addEventListener('error', onError);
     return () => window.removeEventListener('error', onError);
-  }, [filterArmInfo?.arm]);
+  }, [filterArmInfo?.arm, filterGbReady]);
   const { isMobile } = useResponsive();
   const userInfo = useUserInfoStore(state => state.info);
   const userPending = useUserInfoStore(state => state.pending);

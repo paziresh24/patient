@@ -38,6 +38,24 @@ export const keepFilterArm = (fromProps: unknown): FilterArmInfo | null => {
   if (fromServer) kept = fromServer;
   return kept;
 };
+/**
+ * Switched off in GrowthBook (owner 2026-11-12: «نمیخوام کش بشه و برای کاربر بمونه»): the CDN keeps a logged-in visitor's
+ * search page ~15 minutes whatever the site says (measured: `Cache-Control: private, no-store` and still `x-cache: HIT`), and
+ * the browser keeps the arm for the visit. So the browser checks GrowthBook itself (live, `autoRefresh`): once the feature
+ * has no rule, the arm is dropped for this visit and today's filters come back at once, also on a page from the CDN.
+ * `features` = the browser GrowthBook's features once loaded; undefined = not loaded yet (nothing is decided on that).
+ */
+export const isFilterRolloutStopped = (features: Record<string, { rules?: unknown[] } | undefined> | undefined | null): boolean => {
+  if (!features || Object.keys(features).length === 0) return false;
+  const rules = features[FILTER_ROLLOUT_FEATURE]?.rules;
+  return !Array.isArray(rules) || rules.length === 0;
+};
+export const stopFilterArm = (): null => {
+  kept = null;
+  current = null;
+  return null;
+};
+
 /** tests only */
 export const __resetKeptFilterArm = () => {
   kept = null;
