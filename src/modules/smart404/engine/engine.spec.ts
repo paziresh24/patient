@@ -314,6 +314,57 @@ describe('only what the site really has (audit 2026-11-12)', () => {
   });
 });
 
+describe('a removed doctor whose own data the site still has (Mohammad 2026-11-12)', () => {
+  const office = { id: 'c1', type: 'center', title: 'مطب دکتر رضا آقاجانی', url: '/center/x/', display_address: '|تهران . الهیه . خیابان فرشته' } as SearchHit;
+  const derm = [doctor('الف', 'تهران', 'پوست', '/dr/a/'), doctor('ب', 'تهران', 'پوست', '/dr/b/')];
+  const routes = {
+    'ir?text=رضا آقاجانی': [office],
+    'tehran/dermatology': derm,
+    'ir/dermatology?turn_type=consult': [doctor('آنلاین', 'رشت', 'پوست', '/dr/o/', ['ویزیت آنلاین'])],
+  };
+
+  it('its specialty in the city of its office, the city first; never a guess from the link', async () => {
+    const result = await resolveMissingPage('/dr/دکتر-رضا-آقاجانی/', fakeSearch(routes), { lastKnown: async () => ({ specialty: 'متخصص پوست' }) });
+    expect(result.scenario).toBe('doctor_deleted');
+    expect(result.known).toEqual({ specialty: 'متخصص پوست', city: 'تهران' });
+    expect(result.title).toBe('صفحه دکتر رضا آقاجانی برداشته شده است');
+    expect(result.sections.map(section => section.id)).toEqual(['alternatives', 'online']);
+    expect(result.sections[0].more?.href).toBe('/s/tehran/dermatology/');
+    expect(result.serverAdvice.status).toBe(410);
+  });
+
+  it('the city is never read from another doctor whose office name only contains this name', async () => {
+    const other = { ...office, id: 'c2', title: 'مطب دکتر علیرضا آقاجانی', display_address: '|شیراز . خیابان زند' } as SearchHit;
+    const result = await resolveMissingPage('/dr/دکتر-رضا-آقاجانی/', fakeSearch({ ...routes, 'ir?text=رضا آقاجانی': [other] }), {
+      lastKnown: async () => ({ specialty: 'متخصص پوست' }),
+    });
+    expect(result.scenario).toBe('doctor_deleted');
+    expect(result.known?.city).toBeUndefined();
+  });
+
+  it('a live page of the very same doctor and specialty wins over «removed»', async () => {
+    const live = doctor('رضا آقاجانی', 'تهران', 'متخصص پوست، مو و زیبایی', '/dr/دکتر-رضا-آقاجانی-1/');
+    const result = await resolveMissingPage('/dr/دکتر-رضا-آقاجانی/', fakeSearch({ ...routes, 'ir?text=رضا آقاجانی': [office, live] }), {
+      lastKnown: async () => ({ specialty: 'متخصص پوست' }),
+    });
+    expect(result.scenario).toBe('doctor_moved');
+  });
+
+  it('a link that never existed (no data) is not «removed»: the usual scenarios', async () => {
+    const result = await resolveMissingPage('/dr/دکتر-رضا-آقاجانی/', fakeSearch(routes), { lastKnown: async () => undefined });
+    expect(result.scenario).not.toBe('doctor_deleted');
+  });
+
+  it('the profile service failing is never a crash', async () => {
+    const result = await resolveMissingPage('/dr/دکتر-رضا-آقاجانی/', fakeSearch(routes), {
+      lastKnown: async () => {
+        throw new Error('timeout');
+      },
+    });
+    expect(result.scenario).not.toBe('doctor_deleted');
+  });
+});
+
 describe('alternatives title', () => {
   it('phone-only doctors are never listed under «با نوبت اینترنتی»', async () => {
     const phone = doctor('رضا کریمی', 'تهران', 'قلب', '/dr/x/', ['تماس']);

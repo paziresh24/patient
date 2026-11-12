@@ -27,6 +27,7 @@ import type { Category } from '../engine/parse';
 import { CenterProbe, fallbackResolution, Resolution, resolveMissingPage, Scenario, SearchFn } from '../engine/resolve';
 import { useSmart404Variant } from '../flag';
 import { copyOf, primaryAction } from './copy';
+import { profileLastKnown } from './lastKnown';
 
 /** The site's own search API, in the engine's shape. */
 const siteSearch: SearchFn = async (route, query) => {
@@ -68,6 +69,7 @@ const SCENARIO_LABEL: Record<Scenario, string> = {
   doctor_gone_alternatives: 'پزشک پیدا نشد، با پزشکان همان شهر',
   doctor_gone_no_local: 'پزشک پیدا نشد، فقط ویزیت آنلاین',
   doctor_gone_unknown: 'پزشک پیدا نشد، تخصص نامعلوم',
+  doctor_deleted: 'پزشکِ حذف‌شده (داده‌ی خودمان)',
   center_moved: 'مرکز هم‌نام (پرسش)',
   center_gone: 'مرکز پیدا نشد',
   search_fix: 'جستجوی نزدیک',
@@ -291,7 +293,11 @@ const DesignB = ({ resolution }: { resolution: Resolution }) => {
         {copy.title}
       </h1>
       {office && match && <Cards hits={match.hits.slice(0, 1)} testId="smart404-section-match" />}
-      {appointment ? (
+      {resolution.scenario === 'doctor_deleted' && primary ? (
+        <Link href={primary.href} className={PRIMARY_BUTTON} data-testid="smart404-primary">
+          {primary.text}
+        </Link>
+      ) : appointment ? (
         <Link href="/patient/appointments/" className={PRIMARY_BUTTON} data-testid="smart404-primary">
           نوبت‌های من
         </Link>
@@ -319,13 +325,25 @@ const DesignB = ({ resolution }: { resolution: Resolution }) => {
           {primary.text}
         </Link>
       )}
-      {primary && !appointment && !office && (
+      {resolution.scenario === 'doctor_deleted' && <DeletedExtras resolution={resolution} />}
+      {primary && !appointment && !office && resolution.scenario !== 'doctor_deleted' && (
         <div className="flex justify-center">
           <Chip href={primary.href} text={primary.text} />
         </div>
       )}
     </div>
   );
+};
+
+/** design B, a removed doctor: online visit of the same specialty as one more quiet way on */
+const DeletedExtras = ({ resolution }: { resolution: Resolution }) => {
+  const online = resolution.sections.find(section => section.id === 'online');
+  const primary = primaryAction(resolution);
+  return online?.more && primary?.href !== online.more.href ? (
+    <div className="flex justify-center">
+      <Chip href={online.more.href} text={online.title ?? online.more.text} />
+    </div>
+  ) : null;
 };
 
 const Loading = () => (
@@ -343,7 +361,7 @@ const Smart404Page = ({ statusCode, withLayout }: { statusCode: number; withLayo
   const path = window.location.pathname;
   const { data, isLoading, isError } = useQuery(
     ['smart404', path, statusCode],
-    () => resolveMissingPage(path, siteSearch, { status: statusCode, probeCenter: siteCenterProbe }),
+    () => resolveMissingPage(path, siteSearch, { status: statusCode, probeCenter: siteCenterProbe, lastKnown: profileLastKnown() }),
     { staleTime: 5 * 60 * 1000, retry: 0, refetchOnWindowFocus: false },
   );
   const resolution = isError ? fallbackResolution(path) : data;

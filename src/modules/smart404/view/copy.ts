@@ -17,6 +17,11 @@ export const primaryAction = (resolution: Resolution): { text: string; href: str
   const city = parsed.city?.name;
   const alternatives = sections.find(section => section.id === 'alternatives');
   const online = sections.find(section => section.id === 'online');
+  // a removed doctor: their specialty in their city first, online visit of it when the city has nobody
+  if (scenario === 'doctor_deleted') {
+    const first = alternatives ?? online;
+    return first?.more && first.title ? { text: first.title, href: first.more.href } : undefined;
+  }
   if (scenario === 'doctor_gone_alternatives' && alternatives?.more)
     return { text: `پزشکان ${specialty}${city ? ` در ${city}` : ''}`, href: alternatives.more.href };
   if (scenario === 'doctor_gone_no_local' && online?.more) return { text: `ویزیت آنلاین ${specialty}`, href: online.more.href };
@@ -49,6 +54,11 @@ export const copyOf = (resolution: Resolution, variant: 'a' | 'b'): { label: str
       return { label: notFound, title: `صفحه ${name} پیدا نشد`, line: `می‌توانید پزشکان ${specialty}${city ? ` در ${city}` : ''} را ببینید.` };
     case 'doctor_gone_no_local':
       return { label: notFound, title: `صفحه ${name} پیدا نشد`, line: `می‌توانید ویزیت آنلاین ${specialty} را ببینید.` };
+    case 'doctor_deleted':
+      // the button under it says where to go («پزشکان پوست و مو در تهران»): the line only says who and what
+      return variant === 'a'
+        ? { label: 'صفحه برداشته شده', title: `صفحه ${name} برداشته شده است`, line: `${resolution.known?.specialty} بودند و دیگر در پذیرش۲۴ صفحه ندارند.` }
+        : { label: 'صفحه برداشته شده', title: `${name} · ${resolution.known?.specialty}` };
     case 'doctor_gone_unknown':
       return variant === 'a'
         ? { label: notFound, title: `صفحه ${name} پیدا نشد`, line: 'نام پزشک را جستجو کنید.' }
