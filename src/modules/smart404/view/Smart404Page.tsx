@@ -181,13 +181,13 @@ const StatusCard = ({ resolution }: { resolution: Resolution }) => {
   const { primary, secondary } = buttonsOf(resolution);
   const withSearch = searchIsTheAnswer(resolution);
   return (
-    <section className="flex flex-col items-center gap-3 px-5 pt-6 pb-5 text-center bg-white rounded-lg" data-testid="smart404-header">
+    <section className="flex flex-col items-center gap-3 px-4 pt-6 pb-5 text-center bg-white rounded-lg" data-testid="smart404-header">
       <div className="w-32 [&>svg]:w-full [&>svg]:h-auto" aria-hidden="true">
         <EmptyStateIcon />
       </div>
       <div className="flex items-center gap-2 text-sm" data-testid="smart404-mark">
         <span className="px-2 py-0.5 font-bold text-red-600 rounded-md bg-red-50">۴۰۴</span>
-        <span className="text-slate-500">{copy.label}</span>
+        {copy.label && <span className="text-slate-500">{copy.label}</span>}
       </div>
       <h1 className="text-lg font-bold leading-8 text-slate-800 text-balance" data-testid="smart404-title">
         {copy.title}
@@ -240,7 +240,7 @@ const Answer = ({ resolution }: { resolution: Resolution }) => {
         </Link>
       )}
       {others && (
-        <Link href={others.href} className="py-1 text-sm font-medium text-center text-primary" data-testid="smart404-others">
+        <Link href={others.href} className={SECONDARY_BUTTON} data-testid="smart404-others">
           {others.text}
         </Link>
       )}
@@ -263,7 +263,7 @@ const OnlineBar = ({ resolution }: { resolution: Resolution }) => {
       className="relative flex flex-col items-center p-4 space-y-4 overflow-hidden text-teal-700 bg-white rounded-lg"
       data-testid="smart404-online"
     >
-      <div className="flex items-center px-3 space-s-2">
+      <div className="flex items-center px-3 space-s-5">
         <span className="relative flex items-center justify-center w-10 h-10 shrink-0 before:absolute before:w-10 before:h-10 before:rounded-full before:bg-teal-700 before:opacity-30 before:animate-ping">
           <PhoneIcon width={22} height={22} />
         </span>
@@ -313,16 +313,13 @@ const Loading = () => (
 );
 
 export const Smart404Content = ({ resolution }: { resolution: Resolution }) => {
-  const online = onlineOf(resolution);
-  const answer = answerOf(resolution);
-  // the engine's order: online first where the search's own rule says so (ghane §9.1), the same city first for a removed doctor
-  const onlineFirst = !!online && !!answer && resolution.sections.findIndex(s => s.id === 'online') < resolution.sections.findIndex(s => s.id === answer.section.id);
+  // one fixed order on every page: what happened, the answer, then online visit as one more way (never ahead of the answer,
+  // where it read as an advert — design review 2026-11-12), then search
   return (
     <div className="flex flex-col gap-3" data-scenario={resolution.scenario}>
       <StatusCard resolution={resolution} />
-      {onlineFirst && <OnlineBar resolution={resolution} />}
       <Answer resolution={resolution} />
-      {!onlineFirst && <OnlineBar resolution={resolution} />}
+      <OnlineBar resolution={resolution} />
       {!searchIsTheAnswer(resolution) && <SearchElse other={!['appointment', 'search_fix'].includes(resolution.scenario)} />}
     </div>
   );
