@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { DEFAULT_TOKENS, SMS_TOKENS, defaultSmsText } from '../../apis/appointmentNotifications';
+import { SMS_TOKENS, defaultSmsText, defaultTokens } from '../../apis/appointmentNotifications';
 
 // Real-looking values for the preview, so it reads as a text that arrived, not a template.
 const SAMPLE: Record<string, string> = { patientname: 'علی رضایی', booktime: 'فردا ساعت ۱۰:۳۰', refid: '۴۸۲۱۷۳' };
 const sampleText = (event: string, receiver: string, doctorName: string) =>
   [
     defaultSmsText(event, receiver),
-    ...SMS_TOKENS.filter(t => DEFAULT_TOKENS.includes(t.id)).map(
+    ...SMS_TOKENS.filter(t => defaultTokens(receiver).includes(t.id)).map(
       t => `${t.label}: ${t.id === 'drname' ? doctorName || t.sample : SAMPLE[t.id] ?? t.sample}`,
     ),
   ]

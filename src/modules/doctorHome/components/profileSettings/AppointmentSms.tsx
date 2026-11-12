@@ -41,7 +41,9 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
 import { ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
 import {
-  DEFAULT_TOKENS,
+  defaultTokens,
+  requiredTokens,
+  withRequiredTokens,
   SMS_TOKENS,
   defaultSmsText,
   eventLabel,
@@ -159,6 +161,21 @@ export const AppointmentSmsSection = () => {
   const list = rules.data ?? [];
   const find = (event: string, receiver: string) => list.findIndex(rule => rule.events === event && rule.receivers === receiver);
 
+  // A patient's text saved before the doctor's name and tracking code were required is resent once with them,
+  // keeping the doctor's own text and attachments.
+  const repaired = useRef(new Set<string>());
+  useEffect(() => {
+    if (!userId || !rules.data) return;
+    rules.data.forEach(rule => {
+      const tokens = parseTokens(rule.objectofcontent);
+      const fixedTokens = withRequiredTokens(rule.receivers, tokens);
+      const k = `${rule.events}:${rule.receivers}`;
+      if (fixedTokens.length === tokens.length || repaired.current.has(k)) return;
+      repaired.current.add(k);
+      wantSms(userId as string | number, rule.events, rule.receivers, { on: true, content: stripContent(rule.content), tokens: fixedTokens });
+    });
+  }, [userId, rules.data]);
+
   // The chip flips at once; the change is sent in the background (see utils/smsSync).
   const setOn = (event: string, receiver: string, on: boolean) => {
     wantSms(userId as string | number, event, receiver, { on });
@@ -221,9 +238,12 @@ export const AppointmentSmsSection = () => {
             };
             return (
               <div key={event} className="flex w-full items-center gap-[19px] ps-[18px]">
+                {/* the icon opens the moment too (the button beside it is the one for keyboard and screen readers) */}
                 <span
+                  aria-hidden
+                  onClick={() => openEvent(event)}
                   className={classNames(
-                    'relative flex h-[28px] w-[28px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] text-white after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-b after:from-white/20 after:to-black/[0.08] after:content-[""]',
+                    'relative flex h-[28px] w-[28px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[8px] text-white active:opacity-60 after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-b after:from-white/20 after:to-black/[0.08] after:content-[""]',
                     eventIcon(event).color,
                   )}
                 >
@@ -232,7 +252,8 @@ export const AppointmentSmsSection = () => {
                 <span className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 self-stretch pe-4">
                   <button
                     type="button"
-                    onClick={() => (locked && !on ? setUnlock({ event, receiver: 'patient' }) : openEvent(event))}
+                    // always opens the moment's screen, even without Pro, so they can see what it sends
+                    onClick={() => openEvent(event)}
                     className="min-w-0 flex-1 py-1.5 text-start active:opacity-60"
                   >
                     <span className="flex items-center gap-1 text-[15px] leading-[23px] text-[#222]">
@@ -264,7 +285,7 @@ export const AppointmentSmsSection = () => {
             const rule = index >= 0 ? list[index] : null;
             return rule
               ? smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName, SMS_EXAMPLE)
-              : smsPreview(defaultSmsText(eventParam, name), DEFAULT_TOKENS, doctorName, SMS_EXAMPLE);
+              : smsPreview(defaultSmsText(eventParam, name), defaultTokens(name), doctorName, SMS_EXAMPLE);
           }}
           onToggle={(name, on) => (locked && on ? setUnlock({ event: eventParam, receiver: name }) : requestToggle(eventParam, name, on))}
           onEdit={name => open(String(find(eventParam, name)))}
@@ -369,9 +390,22 @@ const AppointmentSmsEventScreen = ({
             {shown.map(({ name, short }) => (
               <div key={name} className="flex flex-col items-end gap-1">
                 <span className="px-1 text-[11.5px] font-medium text-[#6e6e73]">{short}</span>
-                <span className="w-fit max-w-[85%] whitespace-pre-line rounded-[18px] rounded-ee-[5px] bg-white px-3 py-2 text-[13.5px] leading-[22px] text-[#1c1c1e] shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
-                  {preview(name) || '—'}
-                </span>
+                <div className="flex w-full items-end justify-end gap-2">
+                  {/* a message that is on is edited from right beside it */}
+                  {isOn(name) && (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(name)}
+                      aria-label={`ویرایش متن پیامک ${short}`}
+                      className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/80 text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)] backdrop-blur active:opacity-60"
+                    >
+                      <Pencil size={15} strokeWidth={2.2} aria-hidden />
+                    </button>
+                  )}
+                  <span className="w-fit max-w-[80%] whitespace-pre-line rounded-[18px] rounded-ee-[5px] bg-white px-3 py-2 text-[13.5px] leading-[22px] text-[#1c1c1e] shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
+                    {preview(name) || '—'}
+                  </span>
+                </div>
               </div>
             ))}
           </div>
@@ -403,21 +437,6 @@ const AppointmentSmsEventScreen = ({
             );
           })}
         </SettingsSection>
-
-        {sending.length > 0 && (
-          <SettingsSection title="متن پیامک" dividers={false}>
-            {sending.map(({ name, short }) => (
-              <SettingsRow
-                key={name}
-                icon={RECEIVER_ICONS[name].icon}
-                iconColor={RECEIVER_ICONS[name].color}
-                title={`پیامک ${short}`}
-                subtitle="ویرایش متن"
-                onClick={() => onEdit(name)}
-              />
-            ))}
-          </SettingsSection>
-        )}
       </div>
     </div>
   );
@@ -454,7 +473,7 @@ const AppointmentSmsEditor = () => {
       setEvent(editing.events);
       setReceiver(editing.receivers);
       setContent(stripContent(editing.content));
-      setTokens(parseTokens(editing.objectofcontent));
+      setTokens(withRequiredTokens(editing.receivers, parseTokens(editing.objectofcontent)));
     } else if (events.length) {
       const first = events.find(e => e.name === (presetEvent || 'submit-book'))?.name ?? events[0].name;
       const to = receiversForEvent(first, catalog.data?.receivers ?? []);
@@ -462,11 +481,11 @@ const AppointmentSmsEditor = () => {
       setEvent(first);
       setReceiver(who);
       setContent(defaultSmsText(first, who));
-      setTokens([...DEFAULT_TOKENS]);
+      setTokens(defaultTokens(who));
     }
-    // Reset only when the editor opens or the rule changes, not on every catalog refetch.
+    // Reset only when the editor opens or another rule is picked, not on every refetch of the same rule.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editing, events.length]);
+  }, [open, editing && `${editing.events}:${editing.receivers}`, events.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -504,13 +523,17 @@ const AppointmentSmsEditor = () => {
     if (!content.trim() || content === defaultSmsText(event, receiver)) setContent(defaultSmsText(name, who));
     setEvent(name);
     setReceiver(who);
+    setTokens(prev => withRequiredTokens(who, prev));
   };
   const pickReceiver = (name: string) => {
     if (!content.trim() || content === defaultSmsText(event, receiver)) setContent(defaultSmsText(event, name));
     setReceiver(name);
+    setTokens(prev => withRequiredTokens(name, prev));
   };
+  // the doctor's name and the tracking code cannot be taken off a patient's text
+  const fixed = requiredTokens(receiver);
   const toggleToken = (id: SmsToken, on: boolean) =>
-    setTokens(prev => (on ? [...prev.filter(t => t !== id), id] : prev.filter(t => t !== id)));
+    !fixed.includes(id) && setTokens(prev => (on ? [...prev.filter(t => t !== id), id] : prev.filter(t => t !== id)));
 
   const title = editing ? `${eventLabel(editing.events)}، پیامک به ${receiverLabel(editing.receivers)}` : 'پیامک خودکار جدید';
 
@@ -608,7 +631,14 @@ const AppointmentSmsEditor = () => {
             </label>
           </SettingsSection>
 
-          <SettingsSection title="پیوست به متن" footer="این موارد زیر متن شما در پیامک می‌آید.">
+          <SettingsSection
+            title="پیوست به متن"
+            footer={
+              fixed.length
+                ? 'این موارد زیر متن شما در پیامک می‌آید. نام پزشک و کد پیگیری همیشه برای بیمار فرستاده می‌شود.'
+                : 'این موارد زیر متن شما در پیامک می‌آید.'
+            }
+          >
             {SMS_TOKENS.map(token => (
               <SettingsRow
                 key={token.id}
@@ -618,6 +648,7 @@ const AppointmentSmsEditor = () => {
                   <span onClick={e => e.stopPropagation()}>
                     <Switch
                       checked={tokens.includes(token.id)}
+                      disabled={fixed.includes(token.id)}
                       aria-label={token.label}
                       onChange={e => toggleToken(token.id, e.target.checked)}
                     />

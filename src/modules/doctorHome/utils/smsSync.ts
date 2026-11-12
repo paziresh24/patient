@@ -1,6 +1,8 @@
 import type { QueryClient } from '@tanstack/react-query';
 import {
-  DEFAULT_TOKENS,
+  defaultTokens,
+  parseTokens,
+  withRequiredTokens,
   defaultSmsText,
   deleteSmsRule,
   getSmsRules,
@@ -85,8 +87,12 @@ export const subscribeSmsWants = (listener: () => void) => {
 };
 
 const sameText = (a?: string, b?: string) => stripContent(a ?? '').trim() === stripContent(b ?? '').trim();
+const sameTokens = (have: SmsRule, want: SmsToken[]) =>
+  parseTokens(have.objectofcontent).slice().sort().join() === withRequiredTokens(have.receivers, want).slice().sort().join();
 const agrees = (have: SmsRule | undefined, want: SmsWant) =>
-  want.on ? !!have && (want.content == null || sameText(have.content, want.content)) : !have;
+  want.on
+    ? !!have && (want.content == null || sameText(have.content, want.content)) && (!want.tokens || sameTokens(have, want.tokens))
+    : !have;
 const findRule = (list: SmsRule[], k: string) => list.find(rule => key(rule.events, rule.receivers) === k);
 
 /** The server list as the doctor should see it: every wanted change already in place. */
@@ -97,8 +103,28 @@ export const withWants = (userId: string | number | undefined, list: SmsRule[]):
     const [events, receivers] = k.split(':');
     const have = findRule(result, k);
     if (!want.on) result = result.filter(rule => rule !== have);
-    else if (!have) result = [...result, { events, receivers, channels: 'sms', content: want.content ?? defaultSmsText(events, receivers) } as SmsRule];
-    else if (want.content != null) result = result.map(rule => (rule === have ? { ...rule, content: want.content as string } : rule));
+    // the attachments (patient name, time…) too, so the message shows whole at once, not only after the server answers
+    else if (!have)
+      result = [
+        ...result,
+        {
+          events,
+          receivers,
+          channels: 'sms',
+          content: want.content ?? defaultSmsText(events, receivers),
+          objectofcontent: JSON.stringify(withRequiredTokens(receivers, want.tokens ?? defaultTokens(receivers))),
+        } as SmsRule,
+      ];
+    else if (want.content != null || want.tokens)
+      result = result.map(rule =>
+        rule === have
+          ? {
+              ...rule,
+              ...(want.content != null && { content: want.content }),
+              ...(want.tokens && { objectofcontent: JSON.stringify(withRequiredTokens(receivers, want.tokens)) }),
+            }
+          : rule,
+      );
   });
   return result;
 };
@@ -127,7 +153,7 @@ const write = async (userId: string | number, k: string, want: SmsWant, have: Sm
       event,
       receiver,
       content: want.content ?? defaultSmsText(event, receiver),
-      tokens: want.tokens ?? [...DEFAULT_TOKENS],
+      tokens: want.tokens ?? defaultTokens(receiver),
     });
   } else if (have) {
     await deleteSmsRule(have);

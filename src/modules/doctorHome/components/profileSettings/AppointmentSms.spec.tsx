@@ -14,7 +14,7 @@ let mockGateFlag: boolean | undefined;
 let mockPro: unknown = null;
 
 const rules = [
-  { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["refid"]' },
+  { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["drname","refid"]' },
 ];
 
 jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_PRICE_TOMAN: 150, SMS_GIFT_CREDIT_TOMAN: 200000, SMS_GIFT_LINE: '۲۰۰ هزار تومان شارژ رایگان پیامک', activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro) }));
@@ -122,10 +122,10 @@ test('a moment\'s screen: the message as a bubble, a switch per person, a remind
   expect(screen.queryByLabelText('یادآور نوبت، پیامک نوبت به منشی')).not.toBeInTheDocument();
 });
 
-test('the text row of a message that is on opens the editor through the URL', async () => {
+test('the edit button beside a message that is on opens the editor through the URL', async () => {
   mockQuery = { smsEvent: 'delete-book' };
   renderSection();
-  fireEvent.click(await screen.findByText('پیامک بیمار'));
+  fireEvent.click(await screen.findByLabelText('ویرایش متن پیامک بیمار'));
   expect(mockPush).toHaveBeenCalledWith({ query: { smsEvent: 'delete-book', sms: '0' } }, undefined, { shallow: true, scroll: false });
 });
 
@@ -174,10 +174,54 @@ test('a new rule saves event, receiver, text and attachments', async () => {
       event: 'remind-book',
       receiver: 'patient',
       content: 'یادآوری نوبت',
-      tokens: ['patientname', 'booktime'],
+      tokens: ['drname', 'patientname', 'refid', 'booktime'],
     }),
   );
   await waitFor(() => expect(mockBack).toHaveBeenCalled());
+});
+
+test('a patient\'s text always carries the doctor\'s name and the tracking code', async () => {
+  mockQuery = { smsEvent: 'submit-book' };
+  renderSection();
+  fireEvent.click(await screen.findByLabelText('ثبت نوبت، پیامک نوبت به بیمار'));
+  await waitFor(() =>
+    expect(mockSave).toHaveBeenCalledWith(
+      expect.objectContaining({ receiver: 'patient', tokens: ['drname', 'patientname', 'refid', 'booktime'] }),
+    ),
+  );
+});
+
+test('a patient\'s text saved earlier without them is resent once with the doctor\'s name and tracking code, keeping its text', async () => {
+  mockRulesNow = [{ ...rules[0], objectofcontent: '["refid"]' }];
+  renderSection();
+  await waitFor(() =>
+    expect(mockSave).toHaveBeenCalledWith({
+      userId: 7,
+      event: 'delete-book',
+      receiver: 'patient',
+      content: 'نوبت شما لغو شد',
+      tokens: ['drname', 'refid'],
+    }),
+    { timeout: 6000 },
+  );
+  expect(mockSave).toHaveBeenCalledTimes(1);
+});
+
+test('in the editor of a patient\'s text the doctor\'s name and tracking code cannot be switched off', async () => {
+  mockQuery = { sms: '0' };
+  renderSection();
+  await screen.findByDisplayValue('نوبت شما لغو شد');
+  const dialog = screen.getByRole('dialog');
+  const name = within(dialog).getByLabelText('نام پزشک') as HTMLInputElement;
+  const ref = within(dialog).getByLabelText('کد پیگیری') as HTMLInputElement;
+  expect(name.checked).toBe(true);
+  expect(ref.checked).toBe(true);
+  expect(name).toBeDisabled();
+  expect(ref).toBeDisabled();
+  fireEvent.click(within(dialog).getByText('نام پزشک'));
+  expect(name.checked).toBe(true);
+  expect(within(dialog).getByText(/نام پزشک و کد پیگیری همیشه برای بیمار فرستاده می‌شود/)).toBeInTheDocument();
+  expect(within(dialog).getByText(/نام پزشک: /)).toBeInTheDocument();
 });
 
 test('editing keeps event and receiver, shows the preview and deletes after a second tap', async () => {
@@ -317,10 +361,12 @@ describe('without Pro', () => {
     mockPro = { active: false, subscription: null, features: [], promo_until: 1797885000, plans: [] };
   });
 
-  test('tapping a moment with nothing on opens the Pro sheet; nothing is switched on', async () => {
+  test('tapping a moment opens its screen even without Pro; its switch opens the Pro sheet; nothing is switched on', async () => {
     renderSection();
     expect((await screen.findAllByLabelText('امکان پرو')).length).toBe(3);
     fireEvent.click(await screen.findByText('ثبت نوبت'));
+    expect(mockPush).toHaveBeenCalledWith({ query: { smsEvent: 'submit-book' } }, undefined, { shallow: true, scroll: false });
+    fireEvent.click(screen.getByLabelText('پیامک ثبت نوبت'));
     expect(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' })).toBeInTheDocument();
     expect(screen.getAllByText('این امکان با اشتراک پرو فعال می‌شود.').length).toBeGreaterThan(0);
     expect(screen.getByText('پیامک ثبت و لغو هر نوبت')).toBeInTheDocument();
@@ -332,7 +378,7 @@ describe('without Pro', () => {
 
   test('activating from the sheet goes through the gift sheet, turns Pro on, and switches nothing on by itself', async () => {
     renderSection();
-    fireEvent.click(await screen.findByText('ثبت نوبت'));
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
     fireEvent.click(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' }));
     // after a short wait the gift sheet comes up in its place
     const activate = await screen.findByRole('button', { name: 'دریافت هدیه' }, { timeout: 3000 });

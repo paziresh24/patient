@@ -30,6 +30,17 @@ export const SMS_TOKENS: Array<{ id: SmsToken; label: string; sample: string }> 
 
 export const DEFAULT_TOKENS: SmsToken[] = ['patientname', 'booktime'];
 
+/** A patient must always be able to tell which doctor the text is from and quote its tracking code. */
+export const REQUIRED_PATIENT_TOKENS: SmsToken[] = ['drname', 'refid'];
+export const requiredTokens = (receiver: string): SmsToken[] => (receiver === 'patient' ? REQUIRED_PATIENT_TOKENS : []);
+/** The attachments a new message starts with: the patient's always carry the doctor's name and the tracking code. */
+export const defaultTokens = (receiver: string): SmsToken[] => withRequiredTokens(receiver, DEFAULT_TOKENS);
+/** Adds whatever this receiver must always get, in the order the lines are printed. */
+export const withRequiredTokens = (receiver: string, tokens: SmsToken[]): SmsToken[] => {
+  const all = new Set<SmsToken>([...tokens, ...requiredTokens(receiver)]);
+  return SMS_TOKENS.map(t => t.id).filter(id => all.has(id));
+};
+
 const RECEIVER_LABELS: Record<string, string> = { doctor: 'پزشک', assistant: 'منشی', patient: 'بیمار' };
 const EVENT_LABELS: Record<string, string> = {
   'submit-book': 'ثبت نوبت',
@@ -125,7 +136,8 @@ export async function saveSmsRule(input: {
       channels: 'sms',
       user_id: input.userId,
       content: input.content,
-      objectofcontent: JSON.stringify(input.tokens),
+      // whatever the editor sent, a patient's text never goes out without the doctor's name and the tracking code
+      objectofcontent: JSON.stringify(withRequiredTokens(input.receiver, input.tokens)),
     },
   });
   if (data?.message !== 'successful') throw new Error(data?.message || 'save failed');
