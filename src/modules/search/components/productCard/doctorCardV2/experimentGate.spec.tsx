@@ -20,7 +20,8 @@ jest.mock('@growthbook/growthbook-react', () => ({
 
 const BOTH = [
   { title: 'ویزیت آنلاین', top_title: 'پاسخ: آنلاین', url: 'https://www.paziresh24.com/factor/v2/x/97a1e2e8-adfa-4f56-9271-4c0c8b481777/' },
-  { title: 'نوبت‌دهی', top_title: '', url: '/dr/x/' },
+  // with a free slot: the in-person box keeps Mr. Ghane's booking tap (without one it opens the doctor page — liveCard.spec)
+  { title: 'نوبت‌دهی', top_title: 'اولین نوبت: فردا', url: '/dr/x/' },
 ];
 
 __setCardExpStart('2026-11-10T10:00:00+03:30');
@@ -83,7 +84,8 @@ describe('ProductCard in the measured rollout (the arm the pre-paint script set)
     await waitFor(() => expect(c.querySelector('[data-doctor-card-v2]')).not.toBeNull());
     expect(c.querySelector('[data-doctor-card-v2]')!.getAttribute('data-doctor-card-v2')).toBe('icon');
     // real data: no in-person «اولین نوبت: نامشخص», Mr. Ghane's booking tap on the in-person box
-    expect(c.textContent).not.toContain('اولین نوبت');
+    expect(c.textContent).not.toContain('نامشخص');
+    expect(c.textContent).toContain('اولین نوبت: فردا');
     expect(c.querySelectorAll('.vpp-box')).toHaveLength(1);
     expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(true);
   });
