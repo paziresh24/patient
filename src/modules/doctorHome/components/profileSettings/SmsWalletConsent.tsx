@@ -1,6 +1,7 @@
 import Button from '@/common/components/atom/button';
 import { MessageSquareText, Wallet } from 'lucide-react';
 import { useRef, useState } from 'react';
+import { hasSmsWalletConsent, recordSmsWalletConsent } from '../../../../lib/plus/plusClient';
 
 import { DsDrawer } from '../DsDrawer';
 
@@ -16,40 +17,74 @@ const agreed = (userId?: string | number) => {
 
 /**
  * Before the first automatic SMS is switched on, the doctor agrees that each message sent is paid from their wallet.
- * Asked once per account (on this device); `ask()` resolves true when they agree, false when they back out.
+ * The agreement is recorded in Plus (wording, time, device); nothing is switched on until Plus has stored it. This
+ * device remembers it afterwards, so it is asked once per account. `ask()` resolves true once it is recorded.
  */
 export const useSmsWalletConsent = (userId?: string | number) => {
   const [open, setOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const pending = useRef<((ok: boolean) => void) | null>(null);
 
-  const settle = (ok: boolean) => {
-    if (ok) {
-      try {
-        window.localStorage.setItem(storageKey(userId), '1');
-      } catch {
-        // private mode: they are asked again next time, nothing else breaks
-      }
+  const remember = () => {
+    try {
+      window.localStorage.setItem(storageKey(userId), '1');
+    } catch {
+      // private mode: Plus is asked again next time, nothing else breaks
     }
+  };
+
+  const finish = (ok: boolean) => {
     pending.current?.(ok);
     pending.current = null;
     setOpen(false);
   };
 
-  const ask = (): Promise<boolean> => {
-    if (agreed(userId)) return Promise.resolve(true);
+  const agree = async () => {
+    setSaving(true);
+    setError('');
+    const stored = await recordSmsWalletConsent();
+    setSaving(false);
+    if (!stored) return setError('ثبت نشد. اتصال را بررسی کنید و دوباره بزنید.');
+    remember();
+    finish(true);
+  };
+
+  const ask = async (): Promise<boolean> => {
+    if (agreed(userId)) return true;
+    // agreed earlier on another device
+    if (await hasSmsWalletConsent()) {
+      remember();
+      return true;
+    }
     pending.current?.(false);
+    setError('');
     setOpen(true);
     return new Promise(resolve => {
       pending.current = resolve;
     });
   };
 
-  const sheet = <SmsWalletConsentSheet open={open} onAgree={() => settle(true)} onCancel={() => settle(false)} />;
+  const sheet = (
+    <SmsWalletConsentSheet open={open} saving={saving} error={error} onAgree={agree} onCancel={() => !saving && finish(false)} />
+  );
   return { ask, sheet };
 };
 
 /** The ask itself: a message flowing from the wallet, one plain sentence, agree or not now. */
-export const SmsWalletConsentSheet = ({ open, onAgree, onCancel }: { open: boolean; onAgree: () => void; onCancel: () => void }) => (
+export const SmsWalletConsentSheet = ({
+  open,
+  saving = false,
+  error = '',
+  onAgree,
+  onCancel,
+}: {
+  open: boolean;
+  saving?: boolean;
+  error?: string;
+  onAgree: () => void;
+  onCancel: () => void;
+}) => (
   <DsDrawer
     open={open}
     onOpenChange={next => !next && onCancel()}
@@ -79,8 +114,13 @@ export const SmsWalletConsentSheet = ({ open, onAgree, onCancel }: { open: boole
       <p className="mt-2 max-w-[320px] text-[14px] leading-6 text-[#6e6e73] [text-wrap:balance]">
         با روشن‌کردن پیامک خودکار، هزینهٔ هر پیامکی که فرستاده می‌شود از کیف پول شما کم می‌شود.
       </p>
+      {error && (
+        <p role="alert" className="mt-3 text-[13px] leading-5 text-[#d92d20]">
+          {error}
+        </p>
+      )}
       <div className="mt-6 flex w-full flex-col gap-2">
-        <Button block size="lg" onClick={onAgree}>
+        <Button block size="lg" loading={saving} disabled={saving} onClick={onAgree}>
           موافقم، روشن شود
         </Button>
         <Button block size="lg" variant="text" onClick={onCancel}>

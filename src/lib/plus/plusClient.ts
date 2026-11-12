@@ -230,3 +230,39 @@ export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | nu
     return null;
   }
 }
+
+/** The wording the doctor agrees to before any automatic SMS; stored as-is with the agreement in Plus. */
+export const SMS_WALLET_CONSENT_TEXT =
+  'پیامک‌ها از کیف پول شما پرداخت می‌شوند. با روشن‌کردن پیامک خودکار، هزینهٔ هر پیامکی که فرستاده می‌شود از کیف پول شما کم می‌شود.';
+
+const consentUrl = (path: string) => `${PLUS_BASE_URL.replace(/\/$/, '')}${path}`;
+
+/** Whether this account has agreed to pay its SMS from the wallet (recorded in Plus). False when unknown. */
+export async function hasSmsWalletConsent(): Promise<boolean> {
+  try {
+    const response = await fetch(consentUrl('/v1/consents/mine?kind=sms_wallet_charge'), {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return false;
+    const data = (await response.json()) as { consent?: unknown };
+    return !!data?.consent;
+  } catch {
+    return false;
+  }
+}
+
+/** Records the agreement in Plus with the exact wording shown; true only once Plus has stored it. */
+export async function recordSmsWalletConsent(): Promise<boolean> {
+  try {
+    const response = await fetch(consentUrl('/v1/consents'), {
+      method: 'POST',
+      credentials: 'include',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'sms_wallet_charge', text: SMS_WALLET_CONSENT_TEXT }),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}

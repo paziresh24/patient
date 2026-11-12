@@ -10,6 +10,8 @@ const mockBack = jest.fn();
 let mockQuery: Record<string, string> = {};
 let mockRulesNow: unknown[] | null = null;
 const mockRequirePlus = jest.fn();
+const mockHasConsent = jest.fn();
+const mockRecordConsent = jest.fn();
 let mockGateFlag: boolean | undefined;
 let mockPro: unknown = null;
 
@@ -17,7 +19,7 @@ const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["drname","refid"]' },
 ];
 
-jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_PRICE_TOMAN: 150, SMS_GIFT_CREDIT_TOMAN: 200000, SMS_GIFT_LINE: '۲۰۰ هزار تومان شارژ رایگان پیامک', activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro) }));
+jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_PRICE_TOMAN: 150, SMS_GIFT_CREDIT_TOMAN: 200000, SMS_GIFT_LINE: '۲۰۰ هزار تومان شارژ رایگان پیامک', activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro), hasSmsWalletConsent: () => mockHasConsent(), recordSmsWalletConsent: () => mockRecordConsent() }));
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureValue: (_key: string, fallback: unknown) => (mockGateFlag === undefined ? fallback : mockGateFlag),
 }));
@@ -73,6 +75,8 @@ beforeEach(() => {
   mockGateFlag = undefined;
   mockPro = null;
   mockRequirePlus.mockResolvedValue(true);
+  mockHasConsent.mockResolvedValue(false);
+  mockRecordConsent.mockResolvedValue(true);
   resetSmsSync();
   // the wallet consent is asked once; the tests below that are not about it start with it given
   window.localStorage.setItem('p24-sms-wallet-consent:7', '1');
@@ -410,6 +414,26 @@ describe('wallet consent', () => {
     fireEvent.click(screen.getByRole('button', { name: 'موافقم، روشن شود' }));
     await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'patient' })));
     expect(window.localStorage.getItem('p24-sms-wallet-consent:7')).toBe('1');
+    expect(mockRecordConsent).toHaveBeenCalledTimes(1);
+  }, 10000);
+
+  test('if Plus does not record the agreement nothing is switched on and the sheet says so', async () => {
+    mockRecordConsent.mockResolvedValue(false);
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    fireEvent.click(await screen.findByRole('button', { name: 'موافقم، روشن شود' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('ثبت نشد');
+    await new Promise(r => setTimeout(r, 1500));
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('p24-sms-wallet-consent:7')).toBeNull();
+  }, 10000);
+
+  test('an agreement already recorded in Plus (another device) is not asked again', async () => {
+    mockHasConsent.mockResolvedValue(true);
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    await waitFor(() => expect(mockSave).toHaveBeenCalled(), { timeout: 6000 });
+    expect(screen.queryByText('پیامک‌ها از کیف پول شما پرداخت می‌شوند')).not.toBeInTheDocument();
   }, 10000);
 
   test('«فعلاً نه» keeps everything off and asks again next time', async () => {
