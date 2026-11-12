@@ -541,9 +541,19 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // نسخه‌ی واقعی (`?doctor_card_live=`، محمد 2026-11-09): «چیزی به نام نامشخص نداریم … برای ویزیت حضوری». نوبتِ خالی هست ⇒
   // همان «اولین نوبت: …» جستجو؛ نیست ⇒ ردیف اصلاً نیست. «تکمیل نوبت» نمی‌آید: در داده‌ی جستجو پزشکی که نوبتش پر شده
   // با پزشکی که نوبت‌دهیِ اینترنتیِ حضوری ندارد یکی است (هر دو top_title خالی و presence_freeturn=null) و API تازه‌ای صدا نمی‌زنیم.
-  const inPersonTime = splitTopTitle(inPerson?.top_title) ?? (props.live ? null : { label: 'اولین نوبت: ', value: UNKNOWN });
+  // محمد 2026-11-12: «یه سری کارت پزشک … نه ساعت دارن نه هیچی ولی بازم دکمه ویزیت حضوری دارن» ⇒ «فعلاً نوبت اینترنتی ندارد»
+  // (برای «پر است» و «نوبت‌دهیِ اینترنتی ندارد» هر دو درست؛ «فعلاً» چون داده‌ی جستجو کمی دیر به‌روز می‌شود) و لمس به صفحه‌ی
+  // پزشک می‌رود، نه به نوبت‌گیری (که «نوبت پزشک پر شده» نشان می‌داد). فقط نسخه‌ی واقعی؛ پیش‌نمایش‌ها دست نخورده.
+  const NO_SLOT = 'فعلاً نوبت اینترنتی ندارد';
+  const inPersonSlot = splitTopTitle(inPerson?.top_title);
+  const noSlot = !!props.live && !!inPerson && !inPersonSlot;
+  const inPersonTime = inPersonSlot ?? (noSlot ? { label: '', value: NO_SLOT } : props.live ? null : { label: 'اولین نوبت: ', value: UNKNOWN });
   const timeValueClass = (value: string, known: string) =>
-    value === UNKNOWN || value === '…' ? 'text-[#90a1b9] font-medium' : value === LIVE ? 'text-[#059669] font-semibold' : known;
+    value === UNKNOWN || value === '…' || value === NO_SLOT
+      ? 'text-[#90a1b9] font-medium'
+      : value === LIVE
+      ? 'text-[#059669] font-semibold'
+      : known;
   // نقطه‌ی سبز فقط وقتی پزشک همین حالا آنلاین است
   const liveDot = onlineTime?.value === LIVE && (
     <i aria-hidden className="inline-block w-1.5 h-1.5 rounded-full bg-[#10b981] ml-1 align-middle ring-2 ring-[#d1fae5]" />
@@ -863,7 +873,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // آقای قانع، پیش‌نمایشِ قیمت (`?visit_price_preview=1`): دکمه‌ی حضوریِ کارت پروفایل را رد می‌کند و مثلِ دکمه‌ی پروفایل
   // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
   // نسخه‌ی واقعی هم (محمد 2026-11-09: «کاری که اون کرده رو پیدا کنی … همونو بیاری»): همان کدِ آقای قانع، بی‌تغییر.
-  const bookingTap = props.pricePreview || props.live;
+  // بی نوبتِ خالی (`noSlot`) نوبت‌گیری نیست: لینکِ خودِ کادر (صفحه‌ی پزشک) کار می‌کند.
+  const bookingTap = (props.pricePreview || props.live) && !noSlot;
   // محمد 2026-11-09: «وقتی میزنم روش دیگه این صفحه نمیره … تا ضربدر نزدم نمیره … دیگه نمیتونم مطبه رو انتخاب کنم». پنجره‌ی
   // «انتخاب مرکز درمانی» در درختِ React داخلِ لینکِ همین کادر است: کلیکِ هر مرکز به onClickِ لینک هم می‌رسید و Next به پروفایل
   // می‌رفت و رفتن به نوبت‌گیری را قطع می‌کرد (دکمه‌ها هم «مشغول» می‌ماندند). کلیک‌های پنجره همین‌جا می‌ایستند؛ کدِ آقای قانع دست نخورده.

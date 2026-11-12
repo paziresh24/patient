@@ -85,8 +85,42 @@ describe('real-data card (?doctor_card_live=)', () => {
     }
   });
 
+  // Mohammad 2026-11-12: a doctor with no in-person time in search still showed «ویزیت حضوری» that led to «نوبت پزشک پر شده».
+  // In search data «full» and «no internet booking» look the same, so the text is true for both, and the tap opens the
+  // doctor's page (which shows the live state) instead of the booking steps.
+  it('in-person without a free slot: «فعلاً نوبت اینترنتی ندارد» and the tap opens the doctor page, not booking', () => {
+    for (const variant of ['icon', 'stack'] as const) {
+      for (const [kind, actions] of [
+        ['both', [online, office('')]],
+        ['clinic', [office('')]],
+        ['hospital', [office('')]],
+      ] as const) {
+        const { container, unmount } = render(
+          <DoctorCardV2 {...base} variant={variant} kind={kind} actionButtons={actions as never} centers={kind === 'hospital' ? [{ id: 'h', center_type: 2 }] : undefined} />,
+        );
+        const label = `${variant}/${kind}`;
+        expect([label, (container.textContent?.match(/فعلاً نوبت اینترنتی ندارد/g) ?? []).length]).toEqual([label, 1]);
+        // no booking tap on the box: Mr. Ghane's BookingTapMark would take the visitor to «نوبت پزشک پر شده»
+        expect([label, container.querySelectorAll('.vpp-box').length]).toEqual([label, 0]);
+        const box = Array.from(container.querySelectorAll('a')).find(a => a.textContent?.includes('ویزیت حضوری'));
+        expect([label, box?.getAttribute('href')?.replace(/\/$/, '')]).toEqual([label, '/dr/dr-a']);
+        unmount();
+      }
+    }
+  });
+
+  it('a slot on the in-person action keeps the booking tap and never says «فعلاً نوبت اینترنتی ندارد»', () => {
+    for (const variant of ['icon', 'stack'] as const) {
+      const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('اولین نوبت: فردا')]} />);
+      expect(container.textContent).not.toContain('نوبت اینترنتی ندارد');
+      expect(container.querySelectorAll('.vpp-box')).toHaveLength(1);
+      unmount();
+    }
+  });
+
   it('without live the preview card keeps «اولین نوبت: نامشخص» (nothing removed from the existing designs)', () => {
     const { container } = render(<DoctorCardV2 {...base} live={false} actionButtons={[online, office('')]} />);
     expect(container.textContent).toContain('اولین نوبت');
+    expect(container.textContent).not.toContain('نوبت اینترنتی ندارد');
   });
 });
