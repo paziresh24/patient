@@ -36,9 +36,10 @@ export const FilterIcon = ({ name, maskSrc, size = 'md', className }: { name: st
   const tone = size === 'sm' ? 'text-[#3d4651]' : 'text-[#222]';
   if (maskSrc) {
     return (
-      <span aria-hidden className={classNames('flex h-6 w-6 shrink-0 items-center justify-center', tone, className)}>
+      <span aria-hidden className={classNames('flex shrink-0 items-center justify-center', size === 'sm' ? 'h-5 w-5' : 'h-6 w-6', tone, className)}>
         <span
-          className="block h-[23px] w-[23px] bg-current"
+          // the specialty pictures are drawn finer than the lucide glyphs, so they sit a touch larger than those (16px) in the chips row
+          className={classNames('block bg-current', size === 'sm' ? 'h-[18px] w-[18px]' : 'h-[23px] w-[23px]')}
           style={{ WebkitMaskImage: `url(${maskSrc})`, maskImage: `url(${maskSrc})`, WebkitMaskSize: 'contain', maskSize: 'contain', WebkitMaskRepeat: 'no-repeat', maskRepeat: 'no-repeat', WebkitMaskPosition: 'center', maskPosition: 'center' }}
         />
       </span>
