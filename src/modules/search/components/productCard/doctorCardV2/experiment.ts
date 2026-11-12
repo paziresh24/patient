@@ -93,9 +93,11 @@ export const CARD_LEAK_ATTR = 'data-dcard-leak';
  * (owner: «صفحه بین طراحی هامون نپره»). The server's arm never reaches the browser on a client-side navigation
  * (`withCSR` gives data requests empty props, and `/_next/data` is cached for everyone), so the browser keeps it.
  *
- * Written only by the pre-paint script, only on a page the server drew in a GrowthBook arm, until 15 minutes after the
+ * Written by the pre-paint script only on a page the server drew in a GrowthBook arm, until 15 minutes after the
  * server drew it (`CARD_SSR_AT_ATTR`): never longer than the CDN keeps that page, so a stop in GrowthBook still ends
- * within 15 minutes for every NEW page load, and nothing ever refreshes it but a fresh GrowthBook decision. A page load
+ * within 15 minutes for every NEW page load. Refreshed only by a fresh GrowthBook decision and, for the same user, by each
+ * new search drawn in that arm (`keepGbArm`), up to `CARD_GB_KEEP_UNTIL`. Honoured only while the browser's own GrowthBook
+ * still has rules for the feature (`gbLive`): a stop (production off) ends it at the next page load. A page load
  * already in an arm keeps it until reloaded (the same as a page load the server drew: cards never switch mid-visit). Read only by `readCardView` for a
  * search reached inside the app on a page load that was not a search. Bound to the user id (the login cookie is HttpOnly
  * on www: JavaScript cannot read it), compared with the user the site itself loaded (`useUserInfoStore`); another user
@@ -103,6 +105,21 @@ export const CARD_LEAK_ATTR = 'data-dcard-leak';
  */
 export const CARD_GB_COOKIE = 'dcard_gb';
 export const CARD_GB_STICKY_MS = 15 * 60 * 1000;
+/**
+ * Until when `dcard_gb` lasts, Tehran time: the end of the rollout phase, after its soft close (Mohammad 2026-11-12:
+ * «کوکی رو تا آخر فاز نگه دار»). Measured 2026-11-12 in every arm: ~10% of later searches lost the arm because the visitor
+ * came back through a page that was not a search more than 15 minutes after the last search page. Still written only from
+ * a page the server drew in a GrowthBook arm in the last 15 minutes, and removed by the next search page the server drew
+ * outside an arm, and read only while the browser's GrowthBook still has rules for the feature (`gbLive`): a stop reaches
+ * such a visitor at their next page load, never mid-page. `null` or past = 15 minutes from the draw, never refreshed.
+ */
+export const CARD_GB_KEEP_UNTIL: string | null = '2026-11-13T09:00:00+03:30';
+const gbKeepUntilMs = () => {
+  const t = CARD_GB_KEEP_UNTIL ? Date.parse(CARD_GB_KEEP_UNTIL) : NaN;
+  return Number.isFinite(t) ? t : 0;
+};
+/** Seconds left to `CARD_GB_KEEP_UNTIL` (0 when unset or past). */
+export const gbKeepSeconds = (now: number) => Math.max(0, Math.ceil((gbKeepUntilMs() - now) / 1000));
 /** On the arm marker: when the server drew this page (ms), and the print of the user it drew it for. */
 export const CARD_SSR_AT_ATTR = 'data-dcard-ssr-at';
 export const CARD_SSR_PRINT_ATTR = 'data-dcard-ssr-print';
@@ -287,7 +304,7 @@ export const cardArmScript = (): string => {
   const gk = CARD_GB_COOKIE;
   const stickyMs = CARD_GB_STICKY_MS;
   const stickyS = Math.round(CARD_GB_STICKY_MS / 1000);
-  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){G(a+'.'+gp,gt);gw=true;}}d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
+  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){var gu=Math.ceil((${gbKeepUntilMs()}-Date.now())/1000);G(a+'.'+gp,gu>gt?gu:gt);gw=true;}}if(!mg&&!mq&&GV)G('',0);d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}if(GV)G('',0);var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
 };
 
 /** Hides only the result list, only for a design arm, only until the new cards are drawn. */
@@ -315,6 +332,8 @@ let docArm: CardArm | null | undefined;
 let jsDecided = false;
 /** The search the server drew in the arm (the page load's own): it stays in the arm whatever happens later. */
 let ssrKey: string | undefined;
+/** The print of the user this document's GrowthBook arm was given to (server marker or `dcard_gb`); null otherwise. */
+let docGbPrint: string | null = null;
 /** Per search: shown in the arm or not (frozen, so the window's end never changes cards on screen). */
 const frozen = new Map<string, boolean>();
 export type CardView = { arm: CardArm | null; held: boolean; entry: boolean };
@@ -391,6 +410,8 @@ export const readCardView = (
     gbCookie?: unknown;
     /** a phone browser by its user agent and not an old app web view: the server's own test for a GrowthBook arm */
     phoneUa?: boolean;
+    /** the browser's own GrowthBook is loaded and still has rules for the rollout (a stop = production off = no rules) */
+    gbLive?: boolean;
   },
   fromCard = false,
 ): CardView => {
@@ -408,10 +429,11 @@ export const readCardView = (
       // the arm GrowthBook gave this user on an earlier page load of the visit (`dcard_gb`): the same arm here
       const gbKept = qa ? null : gbCookieArm(e.gbCookie, e.userId);
       if (e.gbCookie && (e.doctorDevice || e.preview)) dropGbCookie();
-      const gbArm = gbKept && !e.doctorDevice && !e.preview && e.phoneUa ? gbKept : null;
+      const gbArm = gbKept && e.gbLive === true && !e.doctorDevice && !e.preview && e.phoneUa ? gbKept : null;
       const arm = qa ?? gbArm ?? cardArmFor({ ...e, now, host: window.location.hostname });
       if (qa) root.setAttribute(CARD_QA_ATTR, '');
       else if (gbArm) {
+        docGbPrint = idPrint(e.userId);
         root.setAttribute(CARD_SSR_GB_ATTR, '');
         root.setAttribute(CARD_GB_STICKY_ATTR, '');
       } else writeArmCookie(arm ?? cardArmFor({ ...e, now, host: window.location.hostname, seed: true }), e.armCookie, now);
@@ -426,6 +448,10 @@ export const readCardView = (
       jsDecided = true;
     } else {
       docArm = isArm(attr) ? attr : null;
+      if (docArm && root.hasAttribute(CARD_SSR_GB_ATTR) && !root.hasAttribute(CARD_QA_ATTR)) {
+        const p = document.querySelector(`[${CARD_SSR_PRINT_ATTR}]`)?.getAttribute(CARD_SSR_PRINT_ATTR) ?? '';
+        docGbPrint = /^[0-9a-z]+$/.test(p) ? p : null;
+      }
     }
   }
   const key = searchKeyOf(window.location.pathname, window.location.search);
@@ -447,6 +473,11 @@ export const readCardView = (
             ? !env().doctorDevice && !env().preview
             : Date.now() < cardExpWindow().end && !env().doctorDevice)));
     frozen.set(key, on);
+    // a new search drawn in a GrowthBook arm: the visit is still going, so `dcard_gb` runs to `CARD_GB_KEEP_UNTIL` (not
+    // 15 minutes from the last page the server drew). Measured 2026-11-11/12: most searches after an armed one that lost the arm were a
+    // page load that was not a search (the app's home, a profile, the panel) more than 15 minutes after the last search
+    // page load, while the visitor had been searching in the arm inside the app all along.
+    if (on && key !== ssrKey) keepGbArm(env);
   }
   // only the search that was slow keeps today's card; the next search is drawn in the arm again
   const held = key !== ssrKey && heldKeys.has(key);
@@ -476,6 +507,29 @@ export const noteCardUser = (id: unknown) => {
   cardUser = id === undefined || id === null || String(id) === '' ? null : String(id);
 };
 export const cardUserId = () => cardUser;
+
+/** Refreshes `dcard_gb` for this document's GrowthBook arm, only for the very user it was given to (never QA, a leak, a doctor). */
+const keepGbArm = (env: () => { userId?: string | number | null; doctorDevice: boolean; preview: boolean; gbLive?: boolean }) => {
+  try {
+    const root = document.documentElement;
+    if (!docGbPrint || !isArm(docArm) || !root.hasAttribute(CARD_SSR_GB_ATTR)) return;
+    const ttl = gbKeepSeconds(Date.now());
+    if (ttl <= 0) return; // after the end of the phase: never refreshed
+    // only an existing, identical dcard_gb is refreshed: one removed (a stop, another tab's search page outside the arm)
+    // or run out is never brought back by a page left open
+    const current = new RegExp(`(?:^|; )${CARD_GB_COOKIE}=([^;]*)`).exec(document.cookie)?.[1];
+    if (current !== `${docArm}.${docGbPrint}`) return;
+    if (root.hasAttribute(CARD_QA_ATTR) || root.hasAttribute(CARD_LEAK_ATTR)) return;
+    const e = env();
+    if (e.gbLive !== true) return; // the browser's GrowthBook has no rules any more (a stop) or is not loaded
+    if (e.doctorDevice || e.preview || e.userId === undefined || e.userId === null || String(e.userId) === '') return;
+    if (idPrint(e.userId) !== docGbPrint) return; // another user logged in on this page load: never theirs
+    const secure = window.location.protocol === 'https:' ? '; secure' : '';
+    document.cookie = `${CARD_GB_COOKIE}=${docArm}.${docGbPrint}; path=/; max-age=${ttl}; samesite=lax${secure}`;
+  } catch {
+    // never breaks the page
+  }
+};
 
 /** Removes `dcard_gb` (the only write the browser makes outside the pre-paint script: a doctor device or a preview). */
 export const dropGbCookie = () => {
@@ -522,6 +576,7 @@ export const __resetCardArm = () => {
   docArm = undefined;
   jsDecided = false;
   ssrKey = undefined;
+  docGbPrint = null;
   lastCardKey = undefined;
   heldKeys.clear();
   hideGen++;

@@ -15,6 +15,7 @@ import {
   CARD_ENTRY_ATTR,
   CARD_GB_COOKIE,
   CARD_GB_STICKY_ATTR,
+  CARD_GB_KEEP_UNTIL,
   CARD_GB_STICKY_MS,
   CARD_LEAK_ATTR,
   CARD_READY_ATTR,
@@ -138,22 +139,45 @@ const runScript = ({
   const gbWrite = writes.filter(w => w.startsWith(`${CARD_GB_COOKIE}=`));
   return { attrs, arm: attrs[CARD_ARM_ATTR] || null, writes, gbWrite, gbCookie: jar.get(CARD_GB_COOKIE) ?? null };
 };
+const TO_END = Math.ceil((Date.parse('2026-11-13T09:00:00+03:30') - NOW) / 1000);
 const maxAge = (w: string) => Number(/max-age=(\d+)/.exec(w)?.[1]);
 const gbPage = (over: Partial<{ arm: string; at: number; print: string }> = {}) => ({ arm: 'design2', gb: true, at: NOW, print: idPrint(USER), ...over });
 
 describe('pre-paint: a page the server drew in a GrowthBook arm keeps the arm for the visit', () => {
-  it('writes dcard_gb (arm + user print, no login cookie needed) until 15 minutes after the server drew the page', () => {
+  it('writes dcard_gb (arm + user print, no login cookie needed) until the end of the phase, from a fresh page only', () => {
     const r = runScript({ cookie: 'terminal_id=clinic-1', ssr: gbPage() });
     expect(r.arm).toBe('design2');
     expect(r.gbCookie).toBe(gbValue('design2'));
     expect(r.gbWrite).toHaveLength(1);
-    expect(r.gbWrite[0]).toMatch(/; path=\/; max-age=900; samesite=lax; secure$/);
-    // a CDN copy drawn 10 minutes ago keeps it only for the 5 minutes left: a stop in GrowthBook is never stretched
-    expect(maxAge(runScript({ ssr: gbPage({ at: NOW - 10 * 60 * 1000 }) }).gbWrite[0])).toBe(300);
-    // drawn 15 minutes ago or more: nothing written
+    expect(r.gbWrite[0]).toMatch(new RegExp(`; path=/; max-age=${TO_END}; samesite=lax; secure$`));
+    // a CDN copy drawn 10 minutes ago is still fresh: kept to the end of the phase too
+    expect(maxAge(runScript({ ssr: gbPage({ at: NOW - 10 * 60 * 1000 }) }).gbWrite[0])).toBe(TO_END);
+    // drawn 15 minutes ago or more: nothing written (an old copy never revives an arm a stop has ended)
     expect(runScript({ ssr: gbPage({ at: NOW - 15 * 60 * 1000 }) }).gbWrite).toEqual([]);
-    // a server clock ahead of this phone: never more than 15 minutes
-    expect(maxAge(runScript({ ssr: gbPage({ at: NOW + 60 * 60 * 1000 }) }).gbWrite[0])).toBe(900);
+  });
+
+  // Mohammad 2026-11-12: «کوکی رو تا آخر فاز نگه دار». Measured the same day: ~10% of the later searches in every arm
+  // lost the arm because the visitor came back through a page that was not a search more than 15 minutes after the
+  // last search page. Red before the change: max-age was 900.
+  it('the end of the phase is Tehran 09:00 on 2026-11-13; after it, 15 minutes from the draw as before', () => {
+    expect(CARD_GB_KEEP_UNTIL).toBe('2026-11-13T09:00:00+03:30');
+    expect(TO_END).toBe(11.5 * 3600);
+    const late = Date.parse('2026-11-13T05:40:00Z');
+    expect(maxAge(runScript({ ssr: gbPage({ at: late }), now: late }).gbWrite[0])).toBe(900);
+    expect(maxAge(runScript({ ssr: gbPage({ at: late - 10 * 60 * 1000 }), now: late }).gbWrite[0])).toBe(300);
+  });
+
+  it('a stop or the close reaches a kept visitor at their next search page: a search page outside an arm removes dcard_gb', () => {
+    const kept = `${CARD_GB_COOKIE}=${gbValue('design2')}`;
+    // no arm marker: GrowthBook gave no arm (stopped, closed, or not in the rollout)
+    const off = runScript({ cookie: `terminal_id=clinic-1; ${kept}` });
+    expect(off.gbCookie).toBeNull();
+    expect(off.arm).toBeNull();
+    // a page drawn in an arm that did not come from GrowthBook
+    expect(runScript({ cookie: kept, ssr: { arm: 'design2' } }).gbCookie).toBeNull();
+    // a QA look keeps whatever is there (QA never touches the rollout), by the server or by its own cookie
+    expect(runScript({ cookie: kept, ssr: { arm: 'design2', qa: true } }).gbCookie).toBe(gbValue('design2'));
+    expect(runScript({ cookie: `dcard_arm=qa_design1; ${kept}` }).gbCookie).toBe(gbValue('design2'));
   });
 
   it('control is kept too; the page is never a leak or an entry', () => {
@@ -178,11 +202,11 @@ describe('pre-paint: a page the server drew in a GrowthBook arm keeps the arm fo
     expect(runScript({ ssr: gbPage({ arm: 'design1' }), storage: { doctor_card_live: '2' } }).gbCookie).toBeNull();
   });
 
-  it('a search page the server did not draw: exactly as before, with or without dcard_gb (nothing switches, nothing written)', () => {
+  it('a search page the server did not draw: nothing switches; nothing written but the removal of dcard_gb', () => {
     for (const cookie of ['', 'terminal_id=clinic-1', `${CARD_GB_COOKIE}=${gbValue('design2')}`]) {
       const r = runScript({ cookie });
       expect(r.arm).toBeNull();
-      expect(r.writes).toEqual([]);
+      expect(r.writes.filter(w => !/^dcard_gb=; path=\/; max-age=0;/.test(w))).toEqual([]);
       expect(CARD_ENTRY_ATTR in r.attrs).toBe(false);
     }
   });
@@ -191,7 +215,7 @@ describe('pre-paint: a page the server drew in a GrowthBook arm keeps the arm fo
 describe('a search reached inside the app on a page load that was not a search (profile, factor, Back from the bank)', () => {
   const root = document.documentElement;
   const go = (path: string) => window.history.replaceState({}, '', path);
-  type Over = Partial<{ userId: string | null; gbCookie: string | null; doctorDevice: boolean; preview: boolean; phoneUa: boolean }>;
+  type Over = Partial<{ userId: string | null; gbCookie: string | null; doctorDevice: boolean; preview: boolean; phoneUa: boolean; gbLive: boolean | undefined }>;
   const env = (over: Over = {}) => () => ({
     terminalId: 'clinic-1',
     isApp: false,
@@ -201,6 +225,7 @@ describe('a search reached inside the app on a page load that was not a search (
     phoneUa: true,
     userId: USER,
     gbCookie: gbValue('design2'),
+    gbLive: true,
     ...over,
   });
   const ATTRS = [CARD_ARM_ATTR, CARD_READY_ATTR, CARD_TIMEOUT_ATTR, CARD_ENTRY_ATTR, CARD_SSR_ATTR, CARD_SSR_GB_ATTR, CARD_GB_STICKY_ATTR, CARD_LEAK_ATTR];
@@ -242,6 +267,14 @@ describe('a search reached inside the app on a page load that was not a search (
     expect(readCardView(env({ doctorDevice: true }), true).arm).toBe('design2');
   });
 
+  it('a stop: the browser GrowthBook has no rules (or is not loaded) ⇒ dcard_gb is not honoured, today’s card', () => {
+    for (const gbLive of [false, undefined]) {
+      clean();
+      go('/s/zahedan/');
+      expect([gbLive, readCardView(env({ gbLive }), true).arm]).toEqual([gbLive, null]);
+    }
+  });
+
   it('control stays control (today’s card, tagged); nothing hidden', () => {
     expect(readCardView(env({ gbCookie: gbValue('control') }), true).arm).toBe('control');
     expect(root.hasAttribute(CARD_READY_ATTR)).toBe(true);
@@ -278,5 +311,139 @@ describe('a search reached inside the app on a page load that was not a search (
     go('/s/mashhad/');
     expect(readCardView(env({ gbCookie: null }), true).arm).toBe('design1');
     expect(root.hasAttribute(CARD_GB_STICKY_ATTR)).toBe(false);
+  });
+});
+
+/**
+ * Measured 2026-11-11 (phase 3) and 2026-11-12 (phase 4): 83 of 103 searches that lost the arm after an armed one were
+ * a page load that was not a search (the app's home `/apphome/`, a profile, the panel) more than 15 minutes after the last
+ * search page the server drew, while the visitor kept searching in the arm inside the app: `dcard_gb` had run out, so
+ * that whole page load drew today's card. An armed search drawn in the browser keeps `dcard_gb` going, for that user only.
+ */
+describe('dcard_gb is kept going by the searches the visitor sees in the arm', () => {
+  const root = document.documentElement;
+  const go = (path: string) => window.history.replaceState({}, '', path);
+  const env = (over: Partial<{ userId: string | null; gbCookie: string | null; doctorDevice: boolean; preview: boolean; gbLive: boolean }> = {}) => () => ({
+    terminalId: 'clinic-1',
+    isApp: false,
+    doctorDevice: false,
+    preview: false,
+    phone: true,
+    phoneUa: true,
+    userId: USER,
+    gbCookie: gbValue('design2'),
+    gbLive: true,
+    ...over,
+  });
+  const ATTRS = [CARD_ARM_ATTR, CARD_READY_ATTR, CARD_SSR_ATTR, CARD_SSR_GB_ATTR, CARD_GB_STICKY_ATTR, CARD_LEAK_ATTR, 'data-dcard-qa'];
+  let marker: HTMLSpanElement | null = null;
+  let writes: string[] = [];
+  const serverDrewDesign2 = (print = idPrint(USER)) => {
+    // what the pre-paint script leaves on a page the server drew in a GrowthBook arm
+    marker = document.createElement('span');
+    marker.setAttribute(CARD_SSR_ATTR, 'design2');
+    marker.setAttribute(CARD_SSR_GB_ATTR, '');
+    marker.setAttribute(CARD_SSR_AT_ATTR, String(Date.now()));
+    marker.setAttribute(CARD_SSR_PRINT_ATTR, print);
+    document.body.appendChild(marker);
+    root.setAttribute(CARD_ARM_ATTR, 'design2');
+    root.setAttribute(CARD_SSR_ATTR, 'design2');
+    root.setAttribute(CARD_SSR_GB_ATTR, '');
+    root.setAttribute(CARD_READY_ATTR, '');
+  };
+  const gbWrites = () => writes.filter(w => w.startsWith(`${CARD_GB_COOKIE}=`));
+  beforeEach(() => {
+    __setCardExpStart(null);
+    jest.spyOn(Date, 'now').mockReturnValue(NOW);
+    // the cookie the pre-paint script wrote on this visit's search page
+    document.cookie = `${CARD_GB_COOKIE}=${gbValue('design2')}; path=/`;
+    writes = [];
+    const desc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!;
+    jest.spyOn(document, 'cookie', 'set').mockImplementation(v => {
+      writes.push(v);
+      desc.set!.call(document, v);
+    });
+  });
+  afterEach(() => {
+    __resetCardArm();
+    ATTRS.forEach(a => root.removeAttribute(a));
+    marker?.remove();
+    marker = null;
+    jest.restoreAllMocks();
+    document.cookie = `${CARD_GB_COOKIE}=; path=/; max-age=0`;
+    go('/');
+  });
+
+  it('a page the server drew in the arm: each later search inside the app keeps dcard_gb to the end of the phase', () => {
+    go('/s/orumieh/');
+    serverDrewDesign2();
+    expect(readCardView(env(), true).arm).toBe('design2'); // the page load's own search: the pre-paint script wrote it
+    expect(gbWrites()).toEqual([]);
+    go('/s/orumieh/?text=x&ref=search_suggestion_box');
+    expect(readCardView(env(), true).arm).toBe('design2');
+    expect(gbWrites()).toHaveLength(1);
+    expect(gbWrites()[0]).toMatch(new RegExp(`^${CARD_GB_COOKIE}=design2\\.${idPrint(USER)}; path=/; max-age=${TO_END}; samesite=lax`));
+    // the same search read again (more results, a re-render): no new write
+    readCardView(env(), true);
+    expect(gbWrites()).toHaveLength(1);
+  });
+
+  it('a page load that was not a search, armed from dcard_gb: its searches keep it going too', () => {
+    go('/s/zahedan/pediatrics/');
+    expect(readCardView(env(), true).arm).toBe('design2');
+    go('/s/zahedan/');
+    expect(readCardView(env(), true).arm).toBe('design2');
+    expect(gbWrites().length).toBeGreaterThanOrEqual(2);
+    gbWrites().forEach(w => expect(w).toContain(`${CARD_GB_COOKIE}=design2.${idPrint(USER)};`));
+  });
+
+  // review 2026-11-12: a page left open must never bring back a dcard_gb a stop (or another tab's search page outside the
+  // arm) removed, a stop must reach in-app searches, and nothing is refreshed after the end of the phase
+  it('a removed or expired dcard_gb is never brought back by a page left open', () => {
+    go('/s/orumieh/');
+    serverDrewDesign2();
+    readCardView(env(), true);
+    document.cookie = `${CARD_GB_COOKIE}=; path=/; max-age=0`; // another tab: a search page outside the arm
+    writes = [];
+    go('/s/orumieh/?text=after-stop');
+    expect(readCardView(env(), true).arm).toBe('design2'); // the page on screen never switches
+    expect(gbWrites()).toEqual([]);
+  });
+
+  it('the browser GrowthBook has no rules any more (a stop) or is not loaded: never refreshed', () => {
+    go('/s/orumieh/');
+    serverDrewDesign2();
+    readCardView(env(), true);
+    go('/s/orumieh/?text=a');
+    readCardView(env({ gbLive: false }), true);
+    expect(gbWrites()).toEqual([]);
+  });
+
+  it('after the end of the phase: never refreshed', () => {
+    (Date.now as jest.Mock).mockReturnValue(Date.parse('2026-11-13T05:31:00Z'));
+    go('/s/orumieh/');
+    serverDrewDesign2();
+    readCardView(env(), true);
+    go('/s/orumieh/?text=a');
+    readCardView(env(), true);
+    expect(gbWrites()).toEqual([]);
+  });
+
+  it('never for another user logged in on that page load, a doctor device, a preview, or a QA look', () => {
+    go('/s/orumieh/');
+    serverDrewDesign2();
+    readCardView(env(), true);
+    go('/s/orumieh/?text=a');
+    readCardView(env({ userId: OTHER }), true);
+    go('/s/orumieh/?text=b');
+    readCardView(env({ userId: null }), true);
+    go('/s/orumieh/?text=c');
+    readCardView(env({ doctorDevice: true }), true);
+    expect(gbWrites().filter(w => !/max-age=0/.test(w))).toEqual([]);
+    __resetCardArm();
+    root.setAttribute('data-dcard-qa', '');
+    go('/s/orumieh/?text=d');
+    readCardView(env(), true);
+    expect(gbWrites().filter(w => !/max-age=0/.test(w))).toEqual([]);
   });
 });
