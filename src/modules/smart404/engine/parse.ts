@@ -192,6 +192,26 @@ const findPhrase = <T>(list: string[], at: number, table: Array<[string[], T]>):
   return undefined;
 };
 
+/** The specialty a free text names («متخصص پوست» → پوست و مو), by the same phrases the slug reader uses. */
+export const specialtyFromText = (text: string, index: SpecialtyIndex = DEFAULT_INDEX): Specialty | undefined => {
+  const words = tokens(text);
+  for (let i = 0; i < words.length; i++) {
+    const found = findPhrase(words, i, index.phrases);
+    if (found) return found[1];
+  }
+  return undefined;
+};
+
+/** The first known city a free text starts with («تهران . الهیه . خیابان فرشته» → تهران). */
+export const cityFromText = (text: string): Place | undefined => {
+  const words = tokens(text).slice(0, 4);
+  for (let i = 0; i < words.length; i++) {
+    const found = findPhrase(words, i, CITY_PHRASES);
+    if (found && !(found[0] === 1 && AMBIGUOUS_CITIES.has(words[i]))) return found[1];
+  }
+  return undefined;
+};
+
 /** latin city slugs are hyphenated (`bandar-abbas`); try 1–3 joined tokens */
 const findLatinCity = (list: string[], at: number): [number, Place] | undefined => {
   for (let n = 3; n >= 1; n--) {

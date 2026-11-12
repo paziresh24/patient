@@ -1,6 +1,15 @@
 import { hitName, inCity, isBookable, matchName, type SearchHit, uniqueByUrl } from './match';
 import { safeDecode, tokens } from './normalize';
-import { buildSpecialtyIndex, type Category, type ParsedPath, parsePath, type Place, type Specialty } from './parse';
+import {
+  buildSpecialtyIndex,
+  type Category,
+  cityFromText,
+  type ParsedPath,
+  parsePath,
+  type Place,
+  type Specialty,
+  specialtyFromText,
+} from './parse';
 
 export type Scenario =
   | 'doctor_office'
@@ -9,6 +18,7 @@ export type Scenario =
   | 'doctor_gone_alternatives'
   | 'doctor_gone_no_local'
   | 'doctor_gone_unknown'
+  | 'doctor_deleted'
   | 'center_moved'
   | 'center_gone'
   | 'search_fix'
@@ -54,6 +64,8 @@ export interface Resolution {
   /** «دنبالِ کدام تخصص بودید؟»: every specialty group, in the site's own order (the page shows a strip and the rest in a sheet) */
   chips?: Link[];
   actions: Link[];
+  /** a removed doctor's own last data (`doctor_deleted`): the specialty and the city of their office */
+  known?: { specialty: string; city?: string };
   /** what the server should answer for this address once it decides on the server (backend contract) */
   serverAdvice: { status: 301 | 404 | 410; location?: string };
 }
@@ -119,7 +131,7 @@ const MY_APPOINTMENTS: Link = { text: 'نوبت‌های من', href: '/patient/
  * The search widens to other cities on its own when a small city has nobody, so only hits really in that city count.
  * No «province capital» or «other cities» rows: nothing on the site offers them (audit 2026-11-12).
  */
-const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place): Promise<Section[]> => {
+const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place, cityFirst = false): Promise<Section[]> => {
   const [online, here] = await Promise.all([
     safeSearch(search, `ir/${specialty.slug}`, { turn_type: 'consult' }),
     safeSearch(search, `${city?.slug ?? 'ir'}/${specialty.slug}`),
@@ -143,6 +155,7 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
       hits: local,
       more: { text: join('همه پزشکان', specialty.name, city?.name), href: routeOf(city, specialty) },
     });
+  if (cityFirst) sections.reverse();
   if (sections.length) sections[0] = { ...sections[0], lead: `اگر بخواهید، پزشکان دیگری در ${specialty.name} هم هستند:` };
   return sections;
 };
@@ -152,6 +165,13 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
  * path (`/dr/…/`), or undefined. Optional: without it, an office is matched by the doctor's name only.
  */
 export type CenterProbe = (centerSlug: string) => Promise<string | undefined>;
+
+/**
+ * A removed doctor's own last data, when the site still has it: only for a page the profile service answers «User not
+ * found» (the page was removed; a wrong link answers «Slug not found»). Mohammad 2026-11-12: «صفحه دکتر وجود نداره ولی ما
+ * دیتاشو داشتیم … فقط همین که اسمش چیه و تخصصش چیه برات کافیه». The name comes from the link; this gives the specialty.
+ */
+export type LastKnown = (doctorSlug: string) => Promise<{ specialty?: string } | undefined>;
 
 const samePath = (a: string, b: string) => {
   const clean = (value: string) => {
@@ -172,6 +192,7 @@ const resolveDoctor = async (
   categories: Category[] | undefined,
   status: number,
   probeCenter?: CenterProbe,
+  lastKnown?: LastKnown,
 ): Promise<Resolution> => {
   const name = displayName(parsed);
   const { city, specialty } = parsed;
@@ -212,9 +233,54 @@ const resolveDoctor = async (
     };
   }
 
+  // the name search, once: its doctors decide namesakes, its office of the same name tells a removed doctor's city
+  // and, alongside it, whether the profile service still has this removed doctor's data
+  const [byNameResult, known] = await Promise.all([
+    parsed.nameTokens.length >= 2 ? safeSearch(search, 'ir', { text: plainName }) : Promise.resolve({ result: [] as SearchHit[] }),
+    lastKnown && requestedSlug && !underCenter && !parsed.latin
+      ? lastKnown(requestedSlug).catch(() => undefined)
+      : Promise.resolve(undefined),
+  ]);
+  const byName = byNameResult.result;
+
+  // a removed doctor whose own data the site still has: their specialty, in the city of their office.
+  // A live doctor page of exactly that name and specialty wins: then the doctor is still here, asked below.
+  const knownSpecialty = known?.specialty ? specialtyFromText(known.specialty, buildSpecialtyIndex(categories ?? [])) : undefined;
+  const stillHere =
+    !!knownSpecialty &&
+    doctorsOnly(byName).some(
+      hit =>
+        matchName(parsed.nameTokens, hit.title) === 'exact' &&
+        String(hit.display_expertise ?? '').includes(knownSpecialty.name.split(/[ ،,]/)[0]),
+    );
+  if (known?.specialty && knownSpecialty && !stillHere) {
+    // their own office: «مطب دکتر <exactly this name>», never a longer name that contains it («علیرضا آقاجانی»)
+    const office = byName.find(
+      hit =>
+        hit.type === 'center' &&
+        typeof hit.title === 'string' &&
+        /^مطب\s/.test(hit.title.trim()) &&
+        matchName(parsed.nameTokens, hit.title.trim().replace(/^مطب\s+/, '')) === 'exact',
+    );
+    const officeCity = city ?? (typeof office?.display_address === 'string' ? cityFromText(office.display_address.replace(/^\|/, '')) : undefined);
+    const sections = await alternatives(search, knownSpecialty, officeCity, true);
+    return {
+      ...base,
+      scenario: 'doctor_deleted',
+      markLine: NOT_FOUND,
+      name,
+      known: { specialty: known.specialty, city: officeCity?.name },
+      title: `صفحه ${name ?? 'این پزشک'} برداشته شده است`,
+      subtitle: join(name, `(${known.specialty})`, 'دیگر در پذیرش۲۴ صفحه ندارند.'),
+      sections,
+      actions: [],
+      serverAdvice: { status: 410 },
+    };
+  }
+
   if (parsed.nameTokens.length >= 2) {
     // a hit without any specialty is not a doctor page a patient looks for (test and staff accounts carry none)
-    const found = uniqueByUrl(doctorsOnly((await safeSearch(search, 'ir', { text: plainName })).result)).filter(
+    const found = uniqueByUrl(doctorsOnly(byName)).filter(
       hit => typeof hit.display_expertise === 'string' && hit.display_expertise.trim() !== '',
     );
     const exact = found.filter(hit => matchName(parsed.nameTokens, hit.title) === 'exact');
@@ -406,12 +472,18 @@ export const fallbackResolution = (pathname: string): Resolution => ({
   serverAdvice: { status: 404 },
 });
 
-const resolve = async (pathname: string, search: SearchFn, status: number, probeCenter?: CenterProbe): Promise<Resolution> => {
+const resolve = async (
+  pathname: string,
+  search: SearchFn,
+  status: number,
+  probeCenter?: CenterProbe,
+  lastKnown?: LastKnown,
+): Promise<Resolution> => {
   const directory = await safeSearch(search, 'ir');
   const categories = directory.categories;
   const parsed = parsePath(pathname, buildSpecialtyIndex(categories ?? []));
 
-  if (parsed.kind === 'doctor') return resolveDoctor(parsed, search, categories, status, probeCenter);
+  if (parsed.kind === 'doctor') return resolveDoctor(parsed, search, categories, status, probeCenter, lastKnown);
   if (parsed.kind === 'center') return resolveCenter(parsed, search, categories);
   if (parsed.kind === 'search') return resolveSearch(parsed, search, categories);
   if (parsed.kind === 'appointment')
@@ -437,10 +509,10 @@ const resolve = async (pathname: string, search: SearchFn, status: number, probe
 export const resolveMissingPage = async (
   pathname: string,
   search: SearchFn,
-  options: { status?: number; probeCenter?: CenterProbe } = {},
+  options: { status?: number; probeCenter?: CenterProbe; lastKnown?: LastKnown } = {},
 ): Promise<Resolution> => {
   try {
-    return await resolve(pathname, search, Number(options.status ?? 404), options.probeCenter);
+    return await resolve(pathname, search, Number(options.status ?? 404), options.probeCenter, options.lastKnown);
   } catch {
     return fallbackResolution(pathname);
   }
