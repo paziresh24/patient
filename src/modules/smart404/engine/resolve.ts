@@ -82,6 +82,9 @@ export const displayName = (parsed: ParsedPath): string | undefined => {
   return `دکتر ${name}`;
 };
 
+/** «بنیامین رحیمی» from a hit without its «دکتر» prefix reads as anyone: a doctor's name always carries it */
+const withTitle = (name: string): string => (!name || name.startsWith('دکتر') ? name : `دکتر ${name}`);
+
 const searchLink = (text: string): string => `/s/?text=${encodeURIComponent(text)}`;
 const routeOf = (city: Place | undefined, specialty: Specialty | undefined) =>
   `/s/${city?.slug ?? 'ir'}/${specialty ? `${specialty.slug}/` : ''}`;
@@ -109,7 +112,6 @@ const chipsFrom = (categories: Category[] | undefined, city?: Place): Link[] =>
 
 const HOME: Link = { text: 'صفحه اصلی', href: '/' };
 const MY_APPOINTMENTS: Link = { text: 'نوبت‌های من', href: '/patient/appointments/' };
-const ONLINE_VISIT: Link = { text: 'ویزیت آنلاین', href: '/s/?turn_type=consult' };
 
 /**
  * What else may help someone whose doctor's page is gone: online visit of the same specialty first, then the same
@@ -176,7 +178,7 @@ const resolveDoctor = async (
 ): Promise<Resolution> => {
   const name = displayName(parsed);
   const { city, specialty } = parsed;
-  const base = { parsed, name, actions: [HOME, ONLINE_VISIT] };
+  const base = { parsed, name, actions: [] as Link[] };
   const plainName = parsed.nameTokens.join(' ');
   const requestedSlug = parsed.slug ?? parsed.segments[parsed.segments.length - 1] ?? '';
   // Any /dr/ link: the site itself may know the page. The profile's address card linked every office under /dr/ with the
@@ -199,7 +201,7 @@ const resolveDoctor = async (
       ? uniqueByUrl(doctorsOnly((await safeSearch(search, 'ir', { text: targetName })).result))
       : [];
     const doctor = hits.find(hit => !!hit.url && samePath(hit.url, officeTarget));
-    const doctorName = (doctor && hitName(doctor)) || (targetName ? `دکتر ${targetName}` : undefined);
+    const doctorName = doctor ? withTitle(hitName(doctor)) : targetName ? `دکتر ${targetName}` : undefined;
     return {
       ...base,
       scenario: 'doctor_office',
@@ -376,7 +378,7 @@ const resolveSearch = async (parsed: ParsedPath, search: SearchFn, categories?: 
       title: `دنبال «${label}» بودید؟`,
       subtitle: 'این صفحه جستجو پیدا نشد؛ نزدیک‌ترین صفحه به آن این است:',
       sections: doctors.length
-        ? [{ id: 'fixed', title: join('پزشکان', label), hits: doctors, more: { text: `همه پزشکان ${label}`, href: route } }]
+        ? [{ id: 'fixed', title: join('پزشکان', label), hits: doctors }]
         : [],
       actions: [{ text: `رفتن به «${label}»`, href: route }],
       serverAdvice: exactGuess ? { status: 301, location: route } : { status: 404 },
@@ -403,7 +405,7 @@ export const fallbackResolution = (pathname: string): Resolution => ({
   subtitle: 'شاید این صفحه جابه‌جا شده یا اشتباه تایپ شده باشد. نام پزشک، تخصص یا مرکز درمانی را جستجو کنید.',
   sections: [],
   searchText: '',
-  actions: [MY_APPOINTMENTS, ONLINE_VISIT],
+  actions: [],
   serverAdvice: { status: 404 },
 });
 

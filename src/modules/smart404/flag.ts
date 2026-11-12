@@ -4,19 +4,24 @@ const STORAGE_KEY = 'p24_smart404';
 export const SMART404_QUERY = 'smart404';
 
 /**
- * Opt-in per browser: `?smart404=1` turns the smart 404 preview on (kept in localStorage), `?smart404=0` turns it off.
- * Off for everyone else; any error → off. Read only in the browser, after mount.
+ * Opt-in per browser: `?smart404=1` (design A) or `?smart404=2` (design B) turns the smart 404 preview on (kept in
+ * localStorage), `?smart404=0` turns it off. Off for everyone else; any error → off. Read only in the browser, after mount.
  */
-export const isSmart404On = (search?: string): boolean => {
+export type Smart404Variant = 'a' | 'b';
+const VARIANTS: Record<string, Smart404Variant> = { '1': 'a', '2': 'b' };
+
+export const smart404Variant = (search?: string): Smart404Variant | undefined => {
   try {
     const fromUrl = new URLSearchParams(search ?? window.location.search).get(SMART404_QUERY);
-    if (fromUrl === '1') window.localStorage.setItem(STORAGE_KEY, '1');
+    if (fromUrl && VARIANTS[fromUrl]) window.localStorage.setItem(STORAGE_KEY, fromUrl);
     else if (fromUrl === '0') window.localStorage.removeItem(STORAGE_KEY);
-    return window.localStorage.getItem(STORAGE_KEY) === '1';
+    return VARIANTS[window.localStorage.getItem(STORAGE_KEY) ?? ''];
   } catch {
-    return false;
+    return undefined;
   }
 };
+
+export const isSmart404On = (search?: string): boolean => !!smart404Variant(search);
 
 export const turnSmart404Off = () => {
   try {
@@ -31,4 +36,11 @@ export const useSmart404Flag = (): boolean => {
   const [on, setOn] = useState(false);
   useEffect(() => setOn(isSmart404On()), []);
   return on;
+};
+
+/** The chosen design, read after mount (the page itself only mounts when the flag is on). */
+export const useSmart404Variant = (): Smart404Variant => {
+  const [variant, setVariant] = useState<Smart404Variant>('a');
+  useEffect(() => setVariant(smart404Variant() ?? 'a'), []);
+  return variant;
 };
