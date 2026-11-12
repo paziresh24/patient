@@ -8,10 +8,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SearchPage from '../../pages/s/[[...params]]';
 
 // read through getters: modules read the config at import time, before this file's own lets exist
-const envHolder = window as unknown as { __consultBarNocatEnv?: Record<string, string | undefined> };
-envHolder.__consultBarNocatEnv = { SEARCH_LANDING_V0_PERCENT: '0' };
+const envHolder = window as unknown as { __consultBarEnv?: Record<string, string | undefined> };
+envHolder.__consultBarEnv = { SEARCH_LANDING_V0_PERCENT: '0' };
 jest.mock('next/config', () => {
-  const read = (key: string) => (window as any).__consultBarNocatEnv?.[key];
+  const read = (key: string) => (window as any).__consultBarEnv?.[key];
   const publicRuntimeConfig = {};
   ['SEARCH_LANDING_V0_PERCENT', 'CONSULT_BAR_NOCAT_RICH_PCT', 'CONSULT_BAR_NOCAT_AB_START', 'CONSULT_BAR_NOCAT_AB_END'].forEach(key =>
     Object.defineProperty(publicRuntimeConfig, key, { get: () => read(key), enumerable: true }),
@@ -120,7 +120,7 @@ describe('search_view after the no-category consult-bar A/B', () => {
   });
   afterEach(() => {
     jest.useRealTimers();
-    envHolder.__consultBarNocatEnv = { SEARCH_LANDING_V0_PERCENT: '0' };
+    envHolder.__consultBarEnv = { SEARCH_LANDING_V0_PERCENT: '0' };
     document.documentElement.removeAttribute('data-consult-bar-nocat');
   });
 
@@ -128,7 +128,7 @@ describe('search_view after the no-category consult-bar A/B', () => {
   it.each(['term-1', 'term-2', 'term-3', 'term-4', 'term-5', 'term-6'])(
     'leftover env inside the old window, terminal %s: no consult_bar_nocat_arm, nothing on <html>',
     async terminal => {
-      envHolder.__consultBarNocatEnv = leftoverEnv;
+      envHolder.__consultBarEnv = leftoverEnv;
       document.cookie = `terminal_id=${terminal}; path=/`;
       renderPage();
       await settle();

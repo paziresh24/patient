@@ -128,7 +128,6 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const visible = !(isConsult || isInPersonView || !shown.current);
   const hasCategory = !!selectedCategory?.title;
 
-
   const barRef = useRef<HTMLDivElement>(null);
   const lastView = useRef<string | null>(null);
   const viewKey = `${shown.current?.search?.query_id ?? ''}|${searchCity?.en_slug ?? ''}/${categorySlug ?? ''}`;
