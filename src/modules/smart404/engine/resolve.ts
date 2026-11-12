@@ -1,6 +1,6 @@
 import { hitName, inCity, isBookable, matchName, type SearchHit, uniqueByUrl } from './match';
 import { normalizeText, safeDecode, tokens } from './normalize';
-import { buildSpecialtyIndex, type Category, type ParsedPath, parsePath, type Place, provinceCapital, type Specialty } from './parse';
+import { buildSpecialtyIndex, type Category, type ParsedPath, parsePath, type Place, type Specialty } from './parse';
 
 export type Scenario =
   | 'doctor_office'
@@ -26,8 +26,10 @@ export type SearchFn = (route: string, query?: Record<string, string>) => Promis
 export interface Section {
   id: string;
   title?: string;
-  /** a short line under the title («بدون رفتن به مطب») */
+  /** a short line under the title («بدون خروج از منزل») */
   note?: string;
+  /** a soft sentence before the section, so other doctors read as an offer, not an ad («اگر بخواهید، …») */
+  lead?: string;
   hits: SearchHit[];
   more?: Link;
 }
@@ -40,6 +42,8 @@ export interface Link {
 export interface Resolution {
   scenario: Scenario;
   parsed: ParsedPath;
+  /** the one line under the big «۴۰۴» mark («این صفحه پیدا نشد»، «این صفحه جابه‌جا شده است») */
+  markLine: string;
   /** «دکتر سهراب سپهری» or «بیمارستان …», as read from the address */
   name?: string;
   title: string;
@@ -54,12 +58,17 @@ export interface Resolution {
   serverAdvice: { status: 301 | 404 | 410; location?: string };
 }
 
-/** alternatives come as a horizontal strip (one card in view, the rest a swipe away), as on the site's landings */
-const MAX_ALTERNATIVES = 5;
+/** a few cards, never a wall: the visitor wanted one doctor (Mohammad 2026-11-12: «تبلیغ … خشک و بده») */
+const MAX_ALTERNATIVES = 3;
 const MAX_HOMONYMS = 5;
 
 /** courtesy words in a doctor's slug, never part of the name */
 const TITLE_WORDS = new Set(['دکتر', 'dr', 'سید', 'سیده', 'خانم', 'آقای']);
+
+const NOT_FOUND = 'این صفحه پیدا نشد';
+const MOVED = 'این صفحه جابه‌جا شده است';
+/** a 404 says only that the page is gone, never why (a doctor without online booking keeps a page) */
+const GONE_WHY = 'ممکن است نام این صفحه عوض شده یا صفحه برداشته شده باشد.';
 
 const join = (...parts: Array<string | undefined | false>) => parts.filter(Boolean).join(' ');
 
@@ -101,74 +110,36 @@ const MY_APPOINTMENTS: Link = { text: 'نوبت‌های من', href: '/patient/
 const ONLINE_VISIT: Link = { text: 'ویزیت آنلاین', href: '/s/?turn_type=consult' };
 
 /**
- * Alternatives of a doctor that no longer has a page: the same specialty in the same city. The search widens to other
- * cities on its own when a small city has nobody, so only hits really in that city count as «here». Nobody here →
- * online visit (no travel) + in-person in the province capital (+ the search's own wider hits if the capital has none).
+ * What else may help someone whose doctor's page is gone: online visit of the same specialty first, then the same
+ * specialty in the same city — the order of Mr. Ghane's alternatives sheet (ghane `docs/working-agreements.md` §9.1).
+ * The search widens to other cities on its own when a small city has nobody, so only hits really in that city count.
+ * No «province capital» or «other cities» rows: nothing on the site offers them (audit 2026-11-12).
  */
 const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place): Promise<Section[]> => {
-  const here = await safeSearch(search, `${city?.slug ?? 'ir'}/${specialty.slug}`);
-  const local = city ? here.result.filter(hit => inCity(hit, city.name)) : here.result;
-  const hereDoctors = bookableFirst(local, MAX_ALTERNATIVES);
-  if (hereDoctors.length) {
-    return [
-      {
-        id: 'alternatives',
-        // «با نوبت اینترنتی» only when every card can really be booked from the site (not phone-only)
-        title: join('پزشکان', specialty.name, city && `در ${city.name}`, hereDoctors.every(isBookable) && 'با نوبت اینترنتی'),
-        hits: hereDoctors,
-        more: { text: join('همه پزشکان', specialty.name, city?.name), href: routeOf(city, specialty) },
-      },
-    ];
-  }
+  const [online, here] = await Promise.all([
+    safeSearch(search, `ir/${specialty.slug}`, { turn_type: 'consult' }),
+    safeSearch(search, `${city?.slug ?? 'ir'}/${specialty.slug}`),
+  ]);
+  const onlineDoctors = bookableFirst(online.result, MAX_ALTERNATIVES);
+  const local = bookableFirst(city ? here.result.filter(hit => inCity(hit, city.name)) : here.result, MAX_ALTERNATIVES);
   const sections: Section[] = [];
-  const online = await safeSearch(search, `ir/${specialty.slug}`, { turn_type: 'consult' });
-  const onlineDoctors = bookableFirst(online.result, 2);
   if (onlineDoctors.length)
     sections.push({
       id: 'online',
       title: join('ویزیت آنلاین', specialty.name),
-      note: 'بدون رفتن به مطب، از هر شهری',
+      note: 'بدون خروج از منزل، آنلاین ویزیت شوید',
       hits: onlineDoctors,
       more: { text: join('همه پزشکان آنلاین', specialty.name), href: `${routeOf(undefined, specialty)}?turn_type=consult` },
     });
-  const capital = city ? provinceCapital(city) : undefined;
-  const capitalDoctors = capital
-    ? bookableFirst(
-        (await safeSearch(search, `${capital.slug}/${specialty.slug}`)).result.filter(hit => inCity(hit, capital.name)),
-        2,
-      )
-    : [];
-  if (capital && capitalDoctors.length)
+  if (local.length)
     sections.push({
-      id: 'capital',
-      title: join('نوبت حضوری در', capital.name),
-      note: 'مرکز همین استان',
-      hits: capitalDoctors,
-      more: { text: join('همه پزشکان', specialty.name, capital.name), href: routeOf(capital, specialty) },
+      id: 'alternatives',
+      title: join('پزشکان', specialty.name, city && `در ${city.name}`),
+      hits: local,
+      more: { text: join('همه پزشکان', specialty.name, city?.name), href: routeOf(city, specialty) },
     });
-  else if (city) {
-    const elsewhere = bookableFirst(here.result, 2);
-    if (elsewhere.length)
-      sections.push({
-        id: 'nearby',
-        title: 'نوبت حضوری در شهرهای دیگر',
-        hits: elsewhere,
-        more: { text: join('همه پزشکان', specialty.name), href: routeOf(undefined, specialty) },
-      });
-  }
+  if (sections.length) sections[0] = { ...sections[0], lead: `اگر بخواهید، پزشکان دیگری در ${specialty.name} هم هستند:` };
   return sections;
-};
-
-/** «دکتر-غلامرضا-امینی-7» and «/dr/دکتر-غلامرضا-امینی-0/» are one slug with another number: the same page renumbered. */
-const slugBase = (slugOrUrl: string): string => {
-  const last = slugOrUrl.split('?')[0].split('/').filter(Boolean).pop() ?? '';
-  let decoded = last;
-  try {
-    decoded = decodeURIComponent(last);
-  } catch {
-    // keep as is
-  }
-  return normalizeText(decoded.replace(/[-_]/g, ' ')).replace(/( \d+)+$/, '');
 };
 
 /**
@@ -231,8 +202,9 @@ const resolveDoctor = async (
       ...base,
       scenario: 'doctor_office',
       name: doctorName,
-      title: doctorName ? `نشانی مطب ${doctorName}` : 'نشانی این مطب',
-      subtitle: 'این مطب صفحه جداگانه ندارد؛ نشانی، تلفن و نوبت آن در صفحه خود پزشک است.',
+      markLine: MOVED,
+      title: doctorName ? `آدرس مطب ${doctorName}` : 'آدرس این مطب',
+      subtitle: 'آدرس، تلفن و نوبت این مطب در صفحه خود پزشک است.',
       sections: doctor ? [{ id: 'match', hits: [doctor] }] : [],
       actions: doctor ? [] : [{ text: doctorName ? `رفتن به صفحه ${doctorName}` : 'رفتن به صفحه پزشک', href: officeTarget }],
       serverAdvice: { status: 301, location: `/center/${requestedSlug}/` },
@@ -264,8 +236,9 @@ const resolveDoctor = async (
         ...base,
         scenario: 'doctor_office',
         name: doctorName,
-        title: `نشانی مطب ${doctorName}`,
-        subtitle: 'این مطب صفحه جداگانه ندارد؛ نشانی، تلفن و نوبت آن در صفحه خود پزشک است.',
+        markLine: MOVED,
+        title: `آدرس مطب ${doctorName}`,
+        subtitle: 'آدرس، تلفن و نوبت این مطب در صفحه خود پزشک است.',
         sections: [{ id: 'match', hits: [doctor] }],
         actions: [],
         // under /center/ the office page is this very page: advise the doctor's own page instead
@@ -273,23 +246,21 @@ const resolveDoctor = async (
       };
     }
 
-    // «the same doctor» only for one exact namesake and never for a page the profile service says is deleted (410)
+    // one exact namesake: asked, never asserted. A number at the end of a slug belongs to a namesake, not to a renumbered
+    // page (`update_user_slug`), and a real rename is redirected by the site itself (`old_routes`): no «moved», no 301.
     if (pick.length === 1 && status !== 410) {
       const doctor = pick[0];
       const doctorName = hitName(doctor) || name;
-      // only the number at the end changed: the same page renumbered — the one case a server redirect is safe
-      const renumbered = !!doctor.url && slugBase(doctor.url) === slugBase(requestedSlug);
       return {
         ...base,
         scenario: 'doctor_moved',
+        markLine: NOT_FOUND,
         name: doctorName,
-        title: renumbered ? `نشانی صفحه ${doctorName} عوض شده است` : `${doctorName} در پذیرش۲۴ فعال است`,
-        subtitle: renumbered
-          ? 'صفحه فعلی ایشان در پذیرش۲۴ این است؛ از همین‌جا نوبت بگیرید.'
-          : 'صفحه‌ای که باز کردید پیدا نشد. اگر دنبال همین پزشک بودید، از صفحه فعلی ایشان نوبت بگیرید.',
+        title: `دنبال ${doctorName} بودید؟`,
+        subtitle: 'صفحه‌ای که باز کردید دیگر نیست. پزشکی با همین نام در پذیرش۲۴ هست؛ اگر همین پزشک را می‌خواستید، از صفحه‌اش ادامه دهید.',
         sections: [{ id: 'match', hits: [doctor] }],
-        actions: [{ text: `پزشکان دیگر با نام «${plainName}»`, href: searchLink(plainName) }],
-        serverAdvice: renumbered ? { status: 301, location: doctor.url } : { status: 404 },
+        actions: [{ text: `پزشک دیگری با نام «${plainName}»`, href: searchLink(plainName) }],
+        serverAdvice: { status: 404 },
       };
     }
     const namesakes = pick.length ? pick : exact.length ? exact : near;
@@ -298,20 +269,24 @@ const resolveDoctor = async (
       return {
         ...base,
         scenario: 'doctor_homonyms',
-        title: namesakes.length > 1 ? `کدام ${name}؟` : `منظورتان ${hitName(list[0])} است؟`,
+        markLine: NOT_FOUND,
+        title:
+          namesakes === near
+            ? 'منظورتان یکی از این پزشکان است؟'
+            : namesakes.length > 1
+            ? `کدام ${name} را می‌خواستید؟`
+            : `دنبال ${hitName(list[0])} بودید؟`,
         // one exact namesake reaches here only for a deleted page (410) or another city than the address said: asked, never asserted
         subtitle:
           namesakes === near
-            ? `این نشانی دیگر باز نمی‌شود. ${list.length > 1 ? 'پزشکانی' : 'پزشکی'} با نام نزدیک به آن در پذیرش۲۴ ${
-                list.length > 1 ? 'هستند' : 'هست'
-              }:`
+            ? 'صفحه‌ای که باز کردید دیگر نیست. پزشکانی با نامی نزدیک به آن پیدا کردیم.'
             : namesakes.length > 1
-            ? `این نشانی دیگر باز نمی‌شود. ${
+            ? `صفحه‌ای که باز کردید دیگر نیست. ${
                 namesakes.length > MAX_HOMONYMS ? 'چند' : namesakes.length.toLocaleString('fa-IR')
-              } پزشک با این نام در پذیرش۲۴ هستند؛ از روی تخصص و شهر، پزشک خودتان را انتخاب کنید.`
+              } پزشک با این نام در پذیرش۲۴ هستند؛ از روی تخصص و شهر، پزشک خودتان را پیدا کنید.`
             : cityContradicts
-            ? `این نشانی دیگر باز نمی‌شود. پزشکی با همین نام در پذیرش۲۴ هست، ولی نه در ${city?.name}:`
-            : 'این نشانی دیگر باز نمی‌شود. پزشکی با همین نام در پذیرش۲۴ هست:',
+            ? `صفحه‌ای که باز کردید دیگر نیست. پزشکی با همین نام در پذیرش۲۴ هست، اما در شهری غیر از ${city?.name}. اگر همین پزشک است، از صفحه‌اش ادامه دهید.`
+            : 'صفحه‌ای که باز کردید دیگر نیست. پزشکی با همین نام در پذیرش۲۴ هست؛ اگر همین پزشک است، از صفحه‌اش ادامه دهید.',
         sections: [{ id: 'homonyms', hits: list }],
         actions: namesakes.length > MAX_HOMONYMS ? [{ text: 'همه پزشکان با این نام', href: searchLink(plainName) }] : [],
         serverAdvice: { status: 404 },
@@ -320,8 +295,9 @@ const resolveDoctor = async (
   }
 
   const gone = {
-    title: name ? `صفحه ${name} در دسترس نیست` : 'صفحه این پزشک در دسترس نیست',
-    subtitle: 'ممکن است نشانی صفحه عوض شده باشد یا نوبت‌دهی اینترنتی این پزشک در پذیرش۲۴ فعال نباشد.',
+    markLine: NOT_FOUND,
+    title: name ? `صفحه ${name} الان باز نمی‌شود` : 'صفحه این پزشک الان باز نمی‌شود',
+    subtitle: GONE_WHY,
     serverAdvice: { status: 404 as const },
   };
   const nameAction: Link[] =
@@ -333,11 +309,7 @@ const resolveDoctor = async (
       return {
         ...base,
         ...gone,
-        scenario: sections[0].id === 'alternatives' ? 'doctor_gone_alternatives' : 'doctor_gone_no_local',
-        subtitle:
-          sections[0].id === 'alternatives'
-            ? gone.subtitle
-            : join(gone.subtitle, city && `در حال حاضر پزشک ${specialty.name} با نوبت اینترنتی در ${city.name} نداریم.`),
+        scenario: sections.some(section => section.id === 'alternatives') ? 'doctor_gone_alternatives' : 'doctor_gone_no_local',
         sections,
         actions: nameAction,
       };
@@ -346,6 +318,7 @@ const resolveDoctor = async (
     ...base,
     ...gone,
     scenario: 'doctor_gone_unknown',
+    subtitle: join(GONE_WHY, plainName && 'نام ایشان را در همه شهرها جستجو کنید.'),
     sections: [],
     searchText: plainName || undefined,
     chips: chipsFrom(categories, city),
@@ -364,48 +337,41 @@ const resolveCenter = async (parsed: ParsedPath, search: SearchFn, categories?: 
     const exact = found.filter(
       hit => matchName([...(parsed.centerType ? [parsed.centerType] : []), ...parsed.nameTokens], hit.title ?? '') === 'exact',
     );
+    // one center by that very name: asked, never «moved» (the site redirects a real rename itself)
     if (exact.length === 1)
       return {
         scenario: 'center_moved',
         parsed,
+        markLine: NOT_FOUND,
         name: hitName(exact[0]),
-        title: `نشانی صفحه ${hitName(exact[0])} عوض شده است`,
-        subtitle: 'صفحه فعلی این مرکز در پذیرش۲۴ این است:',
+        title: `دنبال ${hitName(exact[0])} بودید؟`,
+        subtitle: 'صفحه‌ای که باز کردید دیگر نیست. مرکزی با همین نام در پذیرش۲۴ هست:',
         sections: [{ id: 'match', hits: [exact[0]] }],
         actions: [],
-        serverAdvice: { status: 301, location: exact[0].url },
+        serverAdvice: { status: 404 },
       };
   }
   const city = parsed.city;
-  // other centers only where the address named the city: random centers of other provinces help nobody
-  const centers = city
-    ? uniqueByUrl(
-        (await safeSearch(search, city.slug, { result_type: 'فقط کلینیک‌ها و بیمارستان‌ها' })).result.filter(hit => hit.type === 'center'),
-      ).slice(0, MAX_ALTERNATIVES)
+  const centersOfCity: Link[] = city
+    ? [
+        {
+          text: `بیمارستان‌ها و درمانگاه‌های ${city.name}`,
+          href: `${routeOf(city, undefined)}?result_type=${encodeURIComponent('فقط کلینیک‌ها و بیمارستان‌ها')}`,
+        },
+      ]
     : [];
+  // no strip of other centers: someone after one hospital is not helped by five others (audit 2026-11-12)
   return {
     scenario: 'center_gone',
     parsed,
+    markLine: NOT_FOUND,
     name,
-    title: name ? `صفحه ${name} در دسترس نیست` : 'صفحه این مرکز درمانی در دسترس نیست',
-    subtitle:
-      'ممکن است نشانی عوض شده باشد یا نوبت‌دهی این مرکز در پذیرش۲۴ فعال نباشد. پزشکانی که آن‌جا کار می‌کردند ممکن است هنوز صفحه خودشان را داشته باشند؛ نامشان را جستجو کنید.',
-    sections: centers.length
-      ? [
-          {
-            id: 'centers',
-            title: join('مراکز درمانی', city && `در ${city.name}`),
-            hits: centers,
-            more: {
-              text: join('همه مراکز درمانی', city?.name),
-              href: `${routeOf(city, undefined)}?result_type=${encodeURIComponent('فقط کلینیک‌ها و بیمارستان‌ها')}`,
-            },
-          },
-        ]
-      : [],
-    searchText: '',
-    chips: centers.length ? undefined : chipsFrom(categories, city),
-    actions: [HOME],
+    title: name ? `صفحه ${name} الان باز نمی‌شود` : 'صفحه این مرکز درمانی الان باز نمی‌شود',
+    subtitle: join(GONE_WHY, 'نام مرکز را جستجو کنید؛ اگر دنبال پزشکی از این مرکز هستید، نام خود پزشک را بنویسید.'),
+    sections: [],
+    searchText: plainName,
+    chips: chipsFrom(categories, city),
+    actions: [...centersOfCity, HOME],
     serverAdvice: { status: 404 },
   };
 };
@@ -422,8 +388,10 @@ const resolveSearch = async (parsed: ParsedPath, search: SearchFn, categories?: 
     return {
       ...base,
       scenario: 'search_fix',
-      title: 'این صفحه جستجو دیگر وجود ندارد',
-      subtitle: `صفحه تازه «${label}» این است:`,
+      markLine: NOT_FOUND,
+      // a typo or an old word: the closest real page is a guess, offered as one
+      title: `دنبال «${label}» بودید؟`,
+      subtitle: 'این صفحه جستجو پیدا نشد؛ نزدیک‌ترین صفحه به آن این است:',
       sections: doctors.length
         ? [{ id: 'fixed', title: join('پزشکان', label), hits: doctors, more: { text: `همه پزشکان ${label}`, href: route } }]
         : [],
@@ -434,8 +402,9 @@ const resolveSearch = async (parsed: ParsedPath, search: SearchFn, categories?: 
   return {
     ...base,
     scenario: 'general',
-    title: city ? `دنبال کدام پزشک در ${city.name} بودید؟` : 'این صفحه پیدا نشد',
-    subtitle: 'این صفحه جستجو دیگر وجود ندارد. تخصص را انتخاب کنید یا نام پزشک را جستجو کنید.',
+    markLine: NOT_FOUND,
+    title: city ? `دنبال کدام پزشک در ${city.name} بودید؟` : 'دنبال چه می‌گشتید؟',
+    subtitle: 'این صفحه جستجو پیدا نشد. نام پزشک را بنویسید یا تخصص را انتخاب کنید.',
     sections: [],
     searchText: '',
     chips: chipsFrom(categories, city),
@@ -446,8 +415,9 @@ const resolveSearch = async (parsed: ParsedPath, search: SearchFn, categories?: 
 export const fallbackResolution = (pathname: string): Resolution => ({
   scenario: 'general',
   parsed: parsePath(pathname),
-  title: 'این صفحه پیدا نشد',
-  subtitle: 'شاید نشانی عوض شده یا اشتباه نوشته شده است. نام پزشک، تخصص یا مرکز درمانی را جستجو کنید.',
+  markLine: NOT_FOUND,
+  title: 'دنبال چه می‌گشتید؟',
+  subtitle: 'شاید این صفحه جابه‌جا شده یا اشتباه تایپ شده باشد. نام پزشک، تخصص یا مرکز درمانی را جستجو کنید.',
   sections: [],
   searchText: '',
   actions: [MY_APPOINTMENTS, ONLINE_VISIT],
@@ -466,9 +436,10 @@ const resolve = async (pathname: string, search: SearchFn, status: number, probe
     return {
       scenario: 'appointment',
       parsed,
-      title: 'این لینک نوبت باز نشد',
-      subtitle:
-        'اگر نوبت گرفته‌اید، با همان شماره موبایلی که نوبت را با آن گرفتید وارد شوید؛ همه نوبت‌ها، ساعت و نشانی مطب در «نوبت‌های من» هست.',
+      markLine: 'این صفحه نوبت باز نشد',
+      title: 'نوبت‌تان را در «نوبت‌های من» ببینید',
+      // only what holds for every booking: phone, secretary or kiosk bookings of some centers never reach «نوبت‌های من»
+      subtitle: 'نوبت‌هایی که از پذیرش۲۴ گرفته‌اید در «نوبت‌های من» است؛ با همان شماره موبایلی که نوبت گرفتید وارد شوید.',
       sections: [],
       actions: [MY_APPOINTMENTS, HOME],
       serverAdvice: { status: 404 },

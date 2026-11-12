@@ -52,7 +52,8 @@ const TITLES = new Set(['دکتر', 'dr', 'doctor', 'سید', 'سیده', 'پر�
 /** words that end the name part of a slug and are never a name */
 const MARKERS = new Set(['متخصص', 'فوق', 'تخصص', 'پزشک', 'دکترای', 'کارشناس', 'ارشد', 'فلوشیپ', 'در', 'specialist']);
 const CENTER_TYPES = ['پلی کلینیک', 'بیمارستان', 'کلینیک', 'درمانگاه', 'مطب', 'مرکز', 'آزمایشگاه', 'داروخانه'];
-const APPOINTMENT_ROOTS = new Set(['receipt', 'factor', 'invoice', 'booking', 'ap', 'turn', 'track', 'appointment', 'appointments']);
+// the site's own booking pages only (`/ap/`, `/turn/`, `/track/` … never existed: audit 2026-11-12)
+const APPOINTMENT_ROOTS = new Set(['receipt', 'factor', 'invoice']);
 const DOCTOR_ROOTS = new Set(['dr', 'doctor', 'doctors']);
 const CENTER_ROOTS = new Set(['center', 'clinic', 'hospital', 'centers']);
 
