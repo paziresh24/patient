@@ -195,10 +195,10 @@ const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean
  * Only in a browser that opened one of our preview links (`?doctor_card_live=` or `?doctor_card_v2=`, read after mount from
  * this browser's storage); every other visitor gets exactly today's row (Mohammad: «برای کسی نشه … فقط خودمون با اون باز کردن لینکه»).
  */
-const LANDING_CARD_DESIGN = 'stack' as const;
-const hasV2Data = (card: LandingCard) =>
+export const LANDING_CARD_DESIGN = 'stack' as const;
+export const hasV2Data = (card: LandingCard) =>
   typeof card.slug === 'string' && !!card.slug && Array.isArray(card.actions) && card.actions.length > 0;
-const v2Actions = (card: LandingCard) =>
+export const v2Actions = (card: LandingCard) =>
   (card.actions as Array<{ title?: string; url?: string }>).map(a => {
     if (a?.title !== 'ویزیت آنلاین' || a !== (card.actions as unknown[])[0]) return a;
     const serviceId = String(a.url ?? '').match(/serviceId=([^&]+)/)?.[1];

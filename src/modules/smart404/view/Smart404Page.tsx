@@ -6,11 +6,21 @@ import CalenderIcon from '@/common/components/icons/calender';
 import CheckIcon from '@/common/components/icons/check';
 import ChevronIcon from '@/common/components/icons/chevron';
 import CloseIcon from '@/common/components/icons/close';
+import { DoctorIcon } from '@/common/components/icons/doctor';
 import SearchIcon from '@/common/components/icons/search';
 import classNames from '@/common/utils/classNames';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { cardActions, cardAddress, cardUrl, fullName } from '@/modules/search/components/landingV0/landingPick';
+import { hasV2Data, LANDING_CARD_DESIGN, v2Actions } from '@/modules/search/components/landingV0/landingRows';
 import { ItemsBox, LandingBox, Scroller } from '@/modules/search/components/landingV0/landingTiles';
+import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
+import { TomanPrice } from '@/common/components/atom/toman/toman';
+import { withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
+import { isPsychologistSearchExpertises } from '@/modules/profile/utils/psychologistWording';
+import { corporateCardPrice } from '@/modules/corporate/livePrices';
+import { useCorporateMember } from '@/modules/corporate/rollout';
+import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
+import type { ReactNode as Node } from 'react';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { useSearchStore } from '@/modules/search/store/search';
 import Suggestion from '@/modules/search/view/suggestion';
@@ -46,34 +56,36 @@ const siteSearch: SearchFn = async (route, query) => {
  */
 const siteCenterProbe: CenterProbe = async slug => {
   // a hung request must not hold the page: after 4 s it counts as «not asked» and the name decides
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
   const response = await fetch(`/center/${encodeURIComponent(slug)}/`, {
     method: 'HEAD',
     redirect: 'follow',
     credentials: 'omit',
-    signal: AbortSignal.timeout(4000),
-  });
+    signal: controller.signal,
+  }).finally(() => clearTimeout(timer));
   const path = new URL(response.url, window.location.origin).pathname;
   return response.ok && response.redirected && path.startsWith('/dr/') ? path : undefined;
 };
 
 const SCENARIO_LABEL: Record<Scenario, string> = {
   doctor_office: 'لینک مطب',
-  doctor_moved: 'پزشک با نشانی تازه',
+  doctor_moved: 'یک هم‌نامِ دقیق (پرسش)',
   doctor_homonyms: 'پزشکان هم‌نام',
-  doctor_gone_alternatives: 'پزشک غیرفعال، جایگزین در همان شهر',
-  doctor_gone_no_local: 'شهر بدون جایگزین حضوری',
-  doctor_gone_unknown: 'پزشک غیرفعال، تخصص نامعلوم',
-  center_moved: 'مرکز با نشانی تازه',
-  center_gone: 'مرکز غیرفعال',
-  search_fix: 'صفحه جستجوی قدیمی',
+  doctor_gone_alternatives: 'پزشک پیدا نشد، با پزشکان همان شهر',
+  doctor_gone_no_local: 'پزشک پیدا نشد، فقط ویزیت آنلاین',
+  doctor_gone_unknown: 'پزشک پیدا نشد، تخصص نامعلوم',
+  center_moved: 'مرکز هم‌نام (پرسش)',
+  center_gone: 'مرکز پیدا نشد',
+  search_fix: 'جستجوی نزدیک',
   appointment: 'لینک نوبت',
   general: 'صفحه عمومی',
 };
 
 type Tone = 'found' | 'missing' | 'info';
-
+/** «صفحه تازه» only where the site itself named the page (an office); the namesake cases are questions */
 const toneOf = (scenario: Scenario): Tone =>
-  ['doctor_office', 'doctor_moved', 'center_moved', 'search_fix'].includes(scenario)
+  scenario === 'doctor_office'
     ? 'found'
     : scenario === 'appointment'
     ? 'info'
@@ -82,7 +94,7 @@ const toneOf = (scenario: Scenario): Tone =>
 /** A small status line above the title: what happened, in two words, before anything else is read. */
 const StatusChip = ({ tone }: { tone: Tone }) => {
   const style = {
-    found: { text: 'پیدا شد', className: 'bg-green-50 text-green-700', icon: <CheckIcon className="w-3.5 h-3.5" /> },
+    found: { text: 'صفحه تازه', className: 'bg-green-50 text-green-700', icon: <CheckIcon className="w-3.5 h-3.5" /> },
     missing: { text: 'این صفحه پیدا نشد', className: 'bg-slate-100 text-slate-600', icon: <SearchIcon className="w-3.5 h-3.5" /> },
     info: { text: 'لینک نوبت', className: 'bg-primary/10 text-primary', icon: <CalenderIcon className="w-3.5 h-3.5" /> },
   }[tone];
@@ -97,10 +109,39 @@ const StatusChip = ({ tone }: { tone: Tone }) => {
   );
 };
 
-/** The search results' own card, with the search results' own field mapping (landingPick). */
+/**
+ * The search list's «ویزیت آنلاین: …» line. `onlineVisitPriceLabel` builds it only on `/s/` and home pages (it reads
+ * `location`), and this page lives on `/dr/…`: the same line from the same field (`consult_services[0].free_price`, rial).
+ */
+const searchPriceLine = (card: any, withVat: boolean): Node => {
+  if (card?.price) return onlineVisitPriceLabel(card, withVat);
+  const rial = parseInt(String(card?.consult_services?.[0]?.free_price ?? ''), 10);
+  if (!rial) return '';
+  const label = isPsychologistSearchExpertises(card?.expertises) ? 'جلسه آنلاین' : 'ویزیت آنلاین';
+  return (
+    <>
+      {label}: <TomanPrice>{Math.floor(withOnlineVisitVat(rial, withVat) / 10).toLocaleString('fa-IR')}</TomanPrice>
+    </>
+  );
+};
+
+/**
+ * The new search card, design 2 (doctorCardV2 `stack`), exactly as the DR-56 landing rows draw it from the same search data
+ * (Mohammad 2026-11-12: «کارد پزشک رو تغییر دادم … اینا هم با همون کارد بزن»). A hit without a slug or buttons (a center)
+ * keeps the search results' own card. This page is itself behind a private link, so the new card is always on here.
+ */
 const HitCard = ({ hit, showAddress }: { hit: SearchHit; showAddress: boolean }) => {
   const card = hit as any;
   const name = fullName(card);
+  const withVat = useOnlineVisitPriceWithVat('search');
+  const corporateMember = useCorporateMember();
+  let price: Node;
+  try {
+    price = corporateCardPrice(searchPriceLine(card, withVat), card, withVat, corporateMember);
+  } catch {
+    price = undefined;
+  }
+  const v2 = hasV2Data(card);
   return (
     <ProductCard
       title={name}
@@ -111,20 +152,31 @@ const HitCard = ({ hit, showAddress }: { hit: SearchHit; showAddress: boolean })
       avatarVerifiedTick={!card.is_bulk && card.is_bulk !== undefined}
       satisfactionPercent={card.satisfaction}
       rateCount={card.rates_count}
+      price={price as never}
       badges={card.badges ?? []}
-      actionButtons={cardActions(card.actions)}
+      actionButtons={v2 ? v2Actions(card) : cardActions(card.actions)}
       address={(showAddress && cardAddress(card.display_address)) || undefined}
       url={cardUrl(card)}
+      {...(v2
+        ? ({
+            cardDesign: LANDING_CARD_DESIGN,
+            slug: card.slug,
+            centers: card.centers,
+            searchCardId: card._id ?? card.id,
+            keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
+          } as object)
+        : {})}
     />
   );
 };
 
 /** One card of a horizontal strip: the landing rows' own frame (equal heights, buttons on one line). */
 const ROW_CARD =
-  'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 bg-white md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto';
+  'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 bg-white md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*:not([data-doctor-card-v2])]:flex [&>*:not([data-doctor-card-v2])]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0';
 /** the landing's doctor rows: no box of their own around the strip */
 const DOCTOR_BAND = '!bg-transparent !shadow-none !px-0 !py-1';
-const LIST_CARD = 'overflow-hidden bg-white border rounded-lg border-slate-200';
+const LIST_CARD =
+  'overflow-hidden bg-white border rounded-lg border-slate-200 [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0';
 
 /** The doctor or center the address meant: one card, full width, with its address. */
 const MatchSection = ({ section }: { section: Section }) => (
@@ -175,12 +227,20 @@ const RowSection = ({ section, showAddress }: { section: Section; showAddress: b
   </LandingBox>
 );
 
-const SectionBlock = ({ section, scenario }: { section: Section; scenario: Scenario }) => {
+const SectionBlock = ({ section }: { section: Section }) => {
   if (section.id === 'match') return <MatchSection section={section} />;
   if (section.id === 'homonyms') return <ListSection section={section} />;
-  // other cities' doctors and centers need their address; same-city alternatives do not
-  const showAddress = ['online', 'capital', 'nearby', 'centers'].includes(section.id) || scenario === 'center_gone';
-  return <RowSection section={section} showAddress={showAddress} />;
+  return (
+    <>
+      {/* a soft sentence first, so the other doctors read as an offer, not an ad */}
+      {section.lead && (
+        <p className="pt-2 text-sm leading-6 text-slate-500" data-testid="smart404-lead">
+          {section.lead}
+        </p>
+      )}
+      <RowSection section={section} showAddress={false} />
+    </>
+  );
 };
 
 /** Every specialty group with the home page's icons, a strip and the rest in the site's own sheet. */
@@ -247,19 +307,45 @@ const Actions = ({ resolution }: { resolution: Resolution }) => {
   );
 };
 
-const Hero = ({ resolution }: { resolution: Resolution }) => (
-  <section className="flex flex-col gap-3 p-4 bg-white rounded-lg shadow-card md:p-5" data-testid="smart404-header">
-    <StatusChip tone={toneOf(resolution.scenario)} />
-    <div className="flex flex-col gap-1">
-      <h1 className="text-lg font-bold leading-8 text-slate-800" data-testid="smart404-title">
-        {resolution.title}
-      </h1>
-      <p className="text-sm leading-6 text-slate-500">{resolution.subtitle}</p>
+/**
+ * The page has to read as a 404 at first sight (محمد 2026-11-12: «این صفحات … شباهتی به صفحه ۴۰۴ ندارد»): a large «۴۰۴»
+ * whose zero is the site's stethoscope, and one plain line under it. The help comes after it, never instead of it.
+ */
+const NotFoundMark = ({ resolution }: { resolution: Resolution }) => (
+  <div className="flex flex-col items-center gap-2 pt-4 pb-1 text-center" data-testid="smart404-mark">
+    <div className="flex items-center gap-1.5 text-7xl font-black leading-none select-none text-slate-800" aria-hidden="true">
+      <span>۴</span>
+      <span className="flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary ring-8 ring-primary/5">
+        <DoctorIcon className="w-9 h-9" />
+      </span>
+      <span>۴</span>
     </div>
-    {resolution.searchText !== undefined && <SearchBox initial={resolution.searchText} />}
-    <Actions resolution={resolution} />
-  </section>
+    <p className="text-base font-bold text-slate-700">
+      {resolution.markLine}
+    </p>
+  </div>
 );
+
+const Hero = ({ resolution }: { resolution: Resolution }) => {
+  const tone = toneOf(resolution.scenario);
+  return (
+    <>
+      <NotFoundMark resolution={resolution} />
+      <section className="flex flex-col gap-3 p-4 bg-white rounded-lg shadow-card md:p-5" data-testid="smart404-header">
+        {/* «پیدا نشد» is already the mark's line: the chip only says what we found in its place */}
+        {tone === 'found' && <StatusChip tone={tone} />}
+        <div className="flex flex-col gap-1">
+          <h1 className="text-lg font-bold leading-8 text-slate-800" data-testid="smart404-title">
+            {resolution.title}
+          </h1>
+          <p className="text-sm leading-6 text-slate-500">{resolution.subtitle}</p>
+        </div>
+        {resolution.searchText !== undefined && <SearchBox initial={resolution.searchText} />}
+        <Actions resolution={resolution} />
+      </section>
+    </>
+  );
+};
 
 const Loading = () => (
   <div className="flex flex-col gap-5" data-testid="smart404-loading">
@@ -283,7 +369,11 @@ const PreviewBar = ({ resolution }: { resolution?: Resolution }) => (
     data-testid="smart404-preview-bar"
   >
     <span className="truncate">
-      پیش‌نمایش ۴۰۴{resolution && ` · ${SCENARIO_LABEL[resolution.scenario]} · سرور: ${resolution.serverAdvice.status}`}
+      پیش‌نمایش ۴۰۴
+      {resolution &&
+        ` · ${SCENARIO_LABEL[resolution.scenario]}${
+          resolution.serverAdvice.status === 301 ? ' · پیشنهاد برای سرور: ۳۰۱' : ''
+        }`}
     </span>
     <button
       type="button"
@@ -303,7 +393,7 @@ export const Smart404Content = ({ resolution }: { resolution: Resolution }) => (
   <div className="flex flex-col gap-5" data-scenario={resolution.scenario}>
     <Hero resolution={resolution} />
     {resolution.sections.map(section => (
-      <SectionBlock key={section.id} section={section} scenario={resolution.scenario} />
+      <SectionBlock key={section.id} section={section} />
     ))}
     {resolution.chips && resolution.chips.length > 0 && <Specialties chips={resolution.chips} />}
   </div>
