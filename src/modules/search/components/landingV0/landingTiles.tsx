@@ -7,6 +7,7 @@ import useModal from '@/common/hooks/useModal';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
+import { useDoctorCardLiveFlag } from '../productCard/doctorCardV2/config';
 import { SEE_ALL } from './landingContent';
 
 /** Chip size of every landing box: about 40px tall for a thumb (UX review 2026-10-29: 30px was too small). */
@@ -35,10 +36,13 @@ export const LandingBox = ({
   className = '',
   bare = false,
   titleIcon,
+  allCount,
   children,
 }: {
   title: string;
   subtitle?: string;
+  /** Our link only: how many the «مشاهده همه» sheet holds, beside it (all on screen and a button still offering «all» read as a bug). */
+  allCount?: number;
   allHref?: string;
   onAll?: () => void;
   testId?: string;
@@ -81,7 +85,7 @@ export const LandingBox = ({
           onAll && (
             // no page of its own: «مشاهدهٔ همه» opens the whole list in a sheet (ItemsBox)
             <button type="button" className={ALL_LINK} onClick={onAll} aria-haspopup="dialog" data-testid="landing-see-all">
-              {SEE_ALL}
+              {allCount ? `${SEE_ALL} (${String(allCount).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d])})` : SEE_ALL}
               <ChevronIcon dir="left" />
             </button>
           )
@@ -333,11 +337,32 @@ export const ItemsBox = ({
   onOpenAll?: () => void;
 }) => {
   const [opens, setOpens] = useState(0);
+  // Our link only (owner 2026-11-12: «اگر جایی داره کل اطلاعات رو نشون میده … ولی همچنان دکمه مشاهده بیشتر داره … اینطور باگ ها
+  // نداشته باشیم»): a chip strip that shows every chip without scrolling (desktop) has no «مشاهده همه», and a sheet that
+  // holds more than the strip says how many.
+  const preview = !!useDoctorCardLiveFlag();
+  const [fits, setFits] = useState(false);
+  useEffect(() => {
+    if (!preview || kind !== 'chips') return;
+    const measure = () => {
+      const el = document.querySelector<HTMLElement>(`[data-testid="${testId}"] [data-testid=landing-scroller]`);
+      setFits(!!el && el.scrollWidth <= el.clientWidth + 4);
+    };
+    measure();
+    // again once the web font is in (chips grow a little)
+    const later = window.setTimeout(measure, 800);
+    document.fonts?.ready.then(measure).catch(() => undefined);
+    window.addEventListener('resize', measure);
+    return () => {
+      window.clearTimeout(later);
+      window.removeEventListener('resize', measure);
+    };
+  }, [preview, kind, items.length, testId]);
   if (!items.length) return null;
   const strip = items.slice(0, visible ?? items.length);
   // Every chip strip has «مشاهده همه» (owner, 2026-10-30: all the list boxes like the specialty box); a tile strip
   // has it when the sheet holds more than the strip.
-  const hasMore = !noAll && (items.length > strip.length || kind === 'chips');
+  const hasMore = !noAll && (items.length > strip.length || (kind === 'chips' && !(preview && fits)));
   return (
     <LandingBox
       title={title}
@@ -345,6 +370,7 @@ export const ItemsBox = ({
       className={className}
       bare={bare}
       titleIcon={titleIcon}
+      {...(preview && items.length > strip.length ? { allCount: items.length } : {})}
       onAll={
         hasMore
           ? () => {

@@ -474,6 +474,12 @@ export const LandingV0Top = () => {
     href: landingUrl(base, { text: symptom, ...consultParams }, 'symptom', i + 1),
   }));
 
+  // Our link only, desktop (owner 2026-11-12: «تو دستاپ اون تا رو اون بالا انقد زشت نشون میدیم یا ندیم یا اگر میدیم درست
+  // بدیم»): the quick actions as equal white cards across the width, icon beside the name, not four 72px icons in a corner.
+  const qaItem = preview
+    ? 'flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-row md:justify-center md:gap-3 md:space-y-0 md:p-3 md:bg-white md:rounded-lg md:shadow-card'
+    : 'flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]';
+
   return (
     // Keyed on the landing so the impression observers restart with the right ctx when the visitor
     // moves between the in-person and online landings (the component itself stays mounted).
@@ -482,7 +488,7 @@ export const LandingV0Top = () => {
     <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
       {actions.length > 0 && (
         <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
-          <div className="flex space-s-1 pb-1 md:space-s-3">
+          <div className={preview ? 'flex pb-1 space-s-1 md:space-s-0 md:gap-3' : 'flex space-s-1 pb-1 md:space-s-3'}>
             {actions.map((action, i) => {
               const Icon = ICONS[action.icon];
               // A desktop browser places itself by network, often a city off (owner, 2026-10-29: «در دسکتاپ کاربردی
@@ -506,7 +512,7 @@ export const LandingV0Top = () => {
                       });
                       setCitySheet(n => n + 1);
                     }}
-                    className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+                    className={qaItem}
                   >
                     <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
                       <Icon className="w-6 h-6" />
@@ -576,7 +582,7 @@ export const LandingV0Top = () => {
                     type="button"
                     key={action.id}
                     onClick={goNearMe}
-                    className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+                    className={qaItem}
                   >
                     <span className="flex items-center justify-center w-12 h-12 rounded-xl bg-primary/10 text-primary">
                       <Icon className="w-6 h-6" />
@@ -596,7 +602,7 @@ export const LandingV0Top = () => {
                   itemType="action"
                   itemId={action.id}
                   position={i + 1}
-                  className="flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]"
+                  className={qaItem}
                 >
                   {/* All the same weight: shortcuts, not the page's main action (owner, 2026-10-29: a filled first
                     button competed with the search box and the cards). */}
@@ -620,7 +626,9 @@ export const LandingV0Top = () => {
 
       {/* True claims only, right under the quick actions (owner, 2026-10-31): online the online count, in person and
           on the general all-Iran landing the nationwide figure of who is active (landingContent TRUST_*). */}
-      <TrustLine isConsult={isConsult} position={pos('trust')} ctx={ctx} />
+      {/* Our link only (owner 2026-11-12: «این نمیدونم واقعا تاثیر داره یا نه اگر نظرته برش داریم»): no trust line — a
+          headcount the visitor cannot act on, one more line before the first useful thing. */}
+      {!preview && <TrustLine isConsult={isConsult} position={pos('trust')} ctx={ctx} />}
 
       {national && (general || actions.some(a => a.city)) && (
         <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />
