@@ -154,6 +154,7 @@ describe('MobileFilterSheet', () => {
     expect(screen.queryByTestId('previous-apply-all')).toBeNull(); // a single offer needs no «اعمال همه»
     fireEvent.click(screen.getByLabelText('افزودن خانم'));
     expect(handleChange).toHaveBeenCalledWith('gender', 'female');
+    expect(box.querySelector('li svg')).toBeNull(); // plain, quiet chips: no ＋ mark
     act(() => fireEvent.click(screen.getByTestId('previous-forget')));
     expect(screen.queryByTestId('previous-filters')).toBeNull();
     expect(window.localStorage.getItem('p24:search:previous-filters')).toBeNull();

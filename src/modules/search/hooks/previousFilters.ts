@@ -14,8 +14,9 @@ export type PreviousEntry = { name: string; value: string; label: string };
 
 const KEY = 'p24:search:previous-filters';
 const TTL_MS = 30 * 24 * 60 * 60 * 1000;
-/** Choices that mean the same in every city and specialty. The neighbourhood (one city + specialty), the «first free turn» (goes stale
- * in a day) and the sort are left out. Switch filters («خوش برخورد», …) are kept too, whatever their name. */
+/** Choices that mean the same in every city and specialty. Switch filters («خوش برخورد», …) are kept too, whatever their name.
+ * Left out ON PURPOSE (owner agreed, 2026-11-12): the neighbourhood (belongs to one city + specialty), the «first free turn» (a
+ * «today» chosen days ago is stale) and the sort (not a filter). */
 const RADIOS = ['gender', 'turn_type', 'degree', 'result_type'];
 const TURN_TYPE_LABEL: Record<string, string> = { 'non-consult': 'نوبت حضوری', consult: 'ویزیت آنلاین' };
 
