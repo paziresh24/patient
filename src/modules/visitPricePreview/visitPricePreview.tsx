@@ -1410,14 +1410,14 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
           aria-label={`بیمهٔ شما: ${insText(ins)}`}
           onClick={() => setOpen(true)}
           onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setOpen(true)}
-          className={`shrink-0 h-[34px] ps-3 pe-3 rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
-            has ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]' : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
+          className={`shrink-0 h-8 ps-2.5 pe-2.5 rounded-[10px] border inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+            has ? 'text-primary border-primary/30 bg-[#F4F6FF] font-medium active:bg-[#EAEEFF]' : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
           }`}
         >
           {has ? (
-            <ShieldCheck size={19} strokeWidth={1.5} className="text-primary" aria-hidden />
+            <ShieldCheck size={17} strokeWidth={1.5} className="text-primary" aria-hidden />
           ) : (
-            <ShieldPlus size={19} strokeWidth={1.5} className="text-[#3d4651]" aria-hidden />
+            <ShieldPlus size={17} strokeWidth={1.5} className="text-[#3d4651]" aria-hidden />
           )}
           <span className="max-w-[110px] truncate">{has ? shortIns(ins) : 'بیمه شما'}</span>
           {has ? (
@@ -1430,15 +1430,15 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
                 const { [SELF]: _drop, ...rest } = store.ins;
                 emit({ ...store, ins: rest });
               }}
-              className="relative w-5 h-5 shrink-0 rounded-full bg-primary/15 text-primary flex items-center justify-center active:bg-primary/25 after:content-[''] after:absolute after:-inset-2.5"
+              className="relative w-[18px] h-[18px] shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-2.5"
             >
               <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
                 <path d="m2 2 6 6M8 2 2 8" />
               </svg>
             </button>
           ) : (
-            <span aria-hidden className="w-5 h-5 shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
-              <Plus size={13} strokeWidth={2.4} />
+            <span aria-hidden className="w-[18px] h-[18px] shrink-0 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+              <Plus size={12} strokeWidth={2.4} />
             </span>
           )}
         </div>

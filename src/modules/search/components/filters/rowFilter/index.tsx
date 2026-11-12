@@ -78,16 +78,17 @@ const ModernChip = (props: FilterProps) => {
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
       aria-label={iconOnly && typeof title === 'string' ? title : undefined}
       aria-disabled={disabled || undefined}
-      className={`relative shrink-0 h-[34px] ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2.5 pe-2.5 gap-1' : 'w-[34px] justify-center') : 'ps-3 pe-3'} rounded-xl border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      // a chosen chip is a quiet tint (soft border, light fill, medium weight): it marks the choice without shouting over the results
+      className={`relative shrink-0 h-8 ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-8 justify-center') : 'ps-2.5 pe-2.5'} rounded-[10px] border inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
-          ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]'
+          ? 'text-primary border-primary/30 bg-[#F4F6FF] font-medium active:bg-[#EAEEFF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
       }`}
     >
       <FilterIcon name={name} maskSrc={iconMask} size="sm" className={isActive ? '!text-primary' : undefined} />
       {iconOnly ? (
         // the count sits inside the chip (a corner badge was cut off by the scrolling row)
-        !!badge && <span className="text-[13px] font-bold leading-none">{badge.toLocaleString('fa-IR')}</span>
+        !!badge && <span className="text-xs font-bold leading-none">{badge.toLocaleString('fa-IR')}</span>
       ) : (
         <span>{title}</span>
       )}
@@ -100,14 +101,14 @@ const ModernChip = (props: FilterProps) => {
             ev.stopPropagation();
             removeFilter(name);
           }}
-          className="relative w-5 h-5 shrink-0 rounded-full bg-primary/15 text-primary flex items-center justify-center active:bg-primary/25 after:content-[''] after:absolute after:-inset-2.5"
+          className="relative w-[18px] h-[18px] shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-2.5"
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+          <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
             <path d="m2 2 6 6M8 2 2 8" />
           </svg>
         </button>
       ) : (
-        opens && <ChevronDown size={15} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" />
+        opens && <ChevronDown size={14} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" />
       )}
     </div>
   );
@@ -372,7 +373,7 @@ export const MobileRowFilter = () => {
       <div
         className={
           newFilterSheet
-            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-2 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >
