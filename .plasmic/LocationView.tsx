@@ -38,7 +38,41 @@ function LocationView_(props: LocationViewProps, ref: HTMLElementRefOf<"div">) {
   // By default, we are just piping all LocationViewProps here, but feel free
   // to do whatever works for you.
 
-  return <PlasmicLocationView root={{ ref }} {...props} />;
+  // A list swap (province → its cities, «برگشت», a search) used to leave `#cities-list` scrolled to where the old list ended, so
+  // the new list opened at its LAST rows. Whenever the list's first row changes, the list goes back to its top. The step lives
+  // inside the generated component, so the swap is seen in the DOM, here in the hand-owned wrapper.
+  const rootRef = React.useRef<HTMLDivElement | null>(null);
+  const setRoot = React.useCallback(
+    (el: HTMLDivElement | null) => {
+      rootRef.current = el;
+      if (typeof ref === "function") ref(el);
+      else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = el;
+    },
+    [ref]
+  );
+  React.useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof MutationObserver === "undefined") return;
+    const firstRow = () => root.querySelector("#cities-list")?.textContent?.slice(0, 40) ?? "";
+    let seen = firstRow();
+    const observer = new MutationObserver(() => {
+      const now = firstRow();
+      if (now === seen) return;
+      seen = now;
+      // The list itself scrolls in the mobile sheet; in the desktop dialog it is a box around it. So the walk goes from the list up
+      // to its own dialog and stops there — outside a dialog only the list itself is touched, never the page.
+      const list = root.querySelector<HTMLElement>("#cities-list");
+      const dialog = list?.closest<HTMLElement>('[role="dialog"]') ?? list;
+      for (let el = list; el; el = el.parentElement) {
+        if (el.scrollTop) el.scrollTop = 0;
+        if (el === dialog) break;
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, []);
+
+  return <PlasmicLocationView root={{ ref: setRoot }} {...props} />;
 }
 
 const LocationView = React.forwardRef(LocationView_);
