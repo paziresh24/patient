@@ -1,8 +1,9 @@
-import { hitCity, hitName, isBookable, matchName, type SearchHit, uniqueByUrl } from './match';
-import { normalizeText } from './normalize';
+import { hitName, inCity, isBookable, matchName, type SearchHit, uniqueByUrl } from './match';
+import { normalizeText, safeDecode, tokens } from './normalize';
 import { buildSpecialtyIndex, type Category, type ParsedPath, parsePath, type Place, provinceCapital, type Specialty } from './parse';
 
 export type Scenario =
+  | 'doctor_office'
   | 'doctor_moved'
   | 'doctor_homonyms'
   | 'doctor_gone_alternatives'
@@ -46,16 +47,19 @@ export interface Resolution {
   sections: Section[];
   /** prefill of the search box; `undefined` = no search box */
   searchText?: string;
-  /** «دنبالِ کدام تخصص بودید؟» chips */
+  /** «دنبالِ کدام تخصص بودید؟»: every specialty group, in the site's own order (the page shows a strip and the rest in a sheet) */
   chips?: Link[];
   actions: Link[];
   /** what the server should answer for this address once it decides on the server (backend contract) */
   serverAdvice: { status: 301 | 404 | 410; location?: string };
 }
 
-const MAX_ALTERNATIVES = 3;
+/** alternatives come as a horizontal strip (one card in view, the rest a swipe away), as on the site's landings */
+const MAX_ALTERNATIVES = 5;
 const MAX_HOMONYMS = 5;
-const CHIP_COUNT = 8;
+
+/** courtesy words in a doctor's slug, never part of the name */
+const TITLE_WORDS = new Set(['دکتر', 'dr', 'سید', 'سیده', 'خانم', 'آقای']);
 
 const join = (...parts: Array<string | undefined | false>) => parts.filter(Boolean).join(' ');
 
@@ -89,8 +93,7 @@ const bookableFirst = (hits: SearchHit[], count: number) => {
 
 const chipsFrom = (categories: Category[] | undefined, city?: Place): Link[] =>
   (categories ?? [])
-    .filter(category => category.value !== 'corona-virus')
-    .slice(0, CHIP_COUNT)
+    .filter(category => typeof category?.title === 'string' && typeof category?.value === 'string' && category.value !== 'corona-virus')
     .map(category => ({ text: category.title, href: routeOf(city, { name: category.title, slug: category.value }) }));
 
 const HOME: Link = { text: 'صفحه اصلی', href: '/' };
@@ -104,13 +107,14 @@ const ONLINE_VISIT: Link = { text: 'ویزیت آنلاین', href: '/s/?turn_ty
  */
 const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place): Promise<Section[]> => {
   const here = await safeSearch(search, `${city?.slug ?? 'ir'}/${specialty.slug}`);
-  const inCity = city ? here.result.filter(hit => hitCity(hit) === city.name) : here.result;
-  const hereDoctors = bookableFirst(inCity, MAX_ALTERNATIVES);
+  const local = city ? here.result.filter(hit => inCity(hit, city.name)) : here.result;
+  const hereDoctors = bookableFirst(local, MAX_ALTERNATIVES);
   if (hereDoctors.length) {
     return [
       {
         id: 'alternatives',
-        title: join('پزشکان', specialty.name, city && `در ${city.name}`, 'با نوبت اینترنتی'),
+        // «با نوبت اینترنتی» only when every card can really be booked from the site (not phone-only)
+        title: join('پزشکان', specialty.name, city && `در ${city.name}`, hereDoctors.every(isBookable) && 'با نوبت اینترنتی'),
         hits: hereDoctors,
         more: { text: join('همه پزشکان', specialty.name, city?.name), href: routeOf(city, specialty) },
       },
@@ -130,7 +134,7 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
   const capital = city ? provinceCapital(city) : undefined;
   const capitalDoctors = capital
     ? bookableFirst(
-        (await safeSearch(search, `${capital.slug}/${specialty.slug}`)).result.filter(hit => hitCity(hit) === capital.name),
+        (await safeSearch(search, `${capital.slug}/${specialty.slug}`)).result.filter(hit => inCity(hit, capital.name)),
         2,
       )
     : [];
@@ -167,17 +171,73 @@ const slugBase = (slugOrUrl: string): string => {
   return normalizeText(decoded.replace(/[-_]/g, ' ')).replace(/( \d+)+$/, '');
 };
 
+/**
+ * Asks the site where a center page leads: `/center/<office slug>/` answers 301 to the doctor's own page. Returns that
+ * path (`/dr/…/`), or undefined. Optional: without it, an office is matched by the doctor's name only.
+ */
+export type CenterProbe = (centerSlug: string) => Promise<string | undefined>;
+
+const samePath = (a: string, b: string) => {
+  const clean = (value: string) => {
+    let path = value.replace(/^https?:\/\/[^/]+/, '').split(/[?#]/)[0];
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      // keep as is
+    }
+    return path.replace(/\/+$/, '');
+  };
+  return clean(a) === clean(b);
+};
+
 const resolveDoctor = async (
   parsed: ParsedPath,
   search: SearchFn,
   categories: Category[] | undefined,
   status: number,
+  probeCenter?: CenterProbe,
 ): Promise<Resolution> => {
   const name = displayName(parsed);
   const { city, specialty } = parsed;
   const base = { parsed, name, actions: [HOME, ONLINE_VISIT] };
   const plainName = parsed.nameTokens.join(' ');
-  const requestedSlug = parsed.segments[parsed.segments.length - 1] ?? '';
+  const requestedSlug = parsed.slug ?? parsed.segments[parsed.segments.length - 1] ?? '';
+  // Any /dr/ link: the site itself may know the page. The profile's address card linked every office under /dr/ with the
+  // office's own slug («مطب-دکتر-X»، but also «-بیمارستان--102»، «فلو-شیپ-…-دکتر-X»: 2026-11-12, 300 real 404s, all offices);
+  // /center/<that slug>/ answers 301 to the doctor. Under /center/ the probe would only fetch the page that just said 404.
+  const underCenter = /^(center|clinic|hospital|centers)$/i.test(parsed.segments[0] ?? '');
+  let probeAnswered = false;
+  const officeTarget =
+    probeCenter && requestedSlug && !underCenter && !parsed.numeric
+      ? await probeCenter(requestedSlug).then(
+          target => ((probeAnswered = true), target),
+          () => undefined,
+        )
+      : undefined;
+
+  if (officeTarget) {
+    // the doctor's name from the page the site named, not from the office slug («-بیمارستان--102» names nobody)
+    // `/dr/<slug>/…`: the doctor's slug is the segment after /dr/; a latin slug names nobody we can show
+    const targetSlug = officeTarget.split(/[?#]/)[0].split('/').filter(Boolean)[1] ?? '';
+    const targetWords = tokens(safeDecode(targetSlug)).filter(word => !TITLE_WORDS.has(word) && !/^\d+$/.test(word));
+    if (targetWords.some(word => /^[a-z]+$/.test(word))) targetWords.length = 0;
+    const targetName = targetWords.join(' ');
+    const hits = targetWords.length
+      ? uniqueByUrl(doctorsOnly((await safeSearch(search, 'ir', { text: targetName })).result))
+      : [];
+    const doctor = hits.find(hit => !!hit.url && samePath(hit.url, officeTarget));
+    const doctorName = (doctor && hitName(doctor)) || (targetName ? `دکتر ${targetName}` : undefined);
+    return {
+      ...base,
+      scenario: 'doctor_office',
+      name: doctorName,
+      title: doctorName ? `نشانی مطب ${doctorName}` : 'نشانی این مطب',
+      subtitle: 'این مطب صفحه جداگانه ندارد؛ نشانی، تلفن و نوبت آن در صفحه خود پزشک است.',
+      sections: doctor ? [{ id: 'match', hits: [doctor] }] : [],
+      actions: doctor ? [] : [{ text: doctorName ? `رفتن به صفحه ${doctorName}` : 'رفتن به صفحه پزشک', href: officeTarget }],
+      serverAdvice: { status: 301, location: `/center/${requestedSlug}/` },
+    };
+  }
 
   if (parsed.nameTokens.length >= 2) {
     // a hit without any specialty is not a doctor page a patient looks for (test and staff accounts carry none)
@@ -188,10 +248,30 @@ const resolveDoctor = async (
     const near = found.filter(hit => matchName(parsed.nameTokens, hit.title) === 'near');
     // the address said where or what: keep the namesakes that fit it
     const fits = (hit: SearchHit) =>
-      (!city || hitCity(hit) === city.name) &&
+      (!city || inCity(hit, city.name)) &&
       (!specialty || String(hit.display_expertise ?? '').includes(specialty.name.split(/[ ،,]/)[0]));
     const narrowed = exact.filter(fits);
-    const pick = narrowed.length ? narrowed : exact;
+    // the address named a city and no namesake is there: never «the same doctor» — asked among the namesakes instead
+    const cityContradicts = !!city && !exact.some(hit => inCity(hit, city.name));
+    const pick = narrowed.length ? narrowed : cityContradicts ? [] : exact;
+
+    // an office slug the site could not be asked about (no probe, or it failed): the doctor's own page only when the
+    // address named a city and exactly one namesake is there. The site saying «no doctor» is never overruled.
+    if (parsed.office && !probeAnswered && !!city && narrowed.length === 1) {
+      const doctor = pick[0];
+      const doctorName = hitName(doctor) || name;
+      return {
+        ...base,
+        scenario: 'doctor_office',
+        name: doctorName,
+        title: `نشانی مطب ${doctorName}`,
+        subtitle: 'این مطب صفحه جداگانه ندارد؛ نشانی، تلفن و نوبت آن در صفحه خود پزشک است.',
+        sections: [{ id: 'match', hits: [doctor] }],
+        actions: [],
+        // under /center/ the office page is this very page: advise the doctor's own page instead
+        serverAdvice: underCenter && doctor.url ? { status: 301, location: doctor.url } : { status: 301, location: `/center/${requestedSlug}/` },
+      };
+    }
 
     // «the same doctor» only for one exact namesake and never for a page the profile service says is deleted (410)
     if (pick.length === 1 && status !== 410) {
@@ -212,22 +292,26 @@ const resolveDoctor = async (
         serverAdvice: renumbered ? { status: 301, location: doctor.url } : { status: 404 },
       };
     }
-    const namesakes = pick.length ? pick : near;
+    const namesakes = pick.length ? pick : exact.length ? exact : near;
     if (namesakes.length) {
       const list = namesakes.slice(0, MAX_HOMONYMS);
       return {
         ...base,
         scenario: 'doctor_homonyms',
-        title: pick.length > 1 ? `کدام ${name}؟` : `منظورتان ${hitName(list[0])} است؟`,
-        // a single exact namesake reaches here only for a deleted page (410): asked, never asserted
+        title: namesakes.length > 1 ? `کدام ${name}؟` : `منظورتان ${hitName(list[0])} است؟`,
+        // one exact namesake reaches here only for a deleted page (410) or another city than the address said: asked, never asserted
         subtitle:
-          pick.length > 1
-            ? `این نشانی دیگر باز نمی‌شود. ${
-                pick.length > MAX_HOMONYMS ? 'چند' : pick.length.toLocaleString('fa-IR')
-              } پزشک با این نام در پذیرش۲۴ هستند؛ از روی تخصص و شهر، پزشک خودتان را انتخاب کنید.`
-            : `این نشانی دیگر باز نمی‌شود. ${list.length > 1 ? 'پزشکانی' : 'پزشکی'} با نام نزدیک به آن در پذیرش۲۴ ${
+          namesakes === near
+            ? `این نشانی دیگر باز نمی‌شود. ${list.length > 1 ? 'پزشکانی' : 'پزشکی'} با نام نزدیک به آن در پذیرش۲۴ ${
                 list.length > 1 ? 'هستند' : 'هست'
-              }:`,
+              }:`
+            : namesakes.length > 1
+            ? `این نشانی دیگر باز نمی‌شود. ${
+                namesakes.length > MAX_HOMONYMS ? 'چند' : namesakes.length.toLocaleString('fa-IR')
+              } پزشک با این نام در پذیرش۲۴ هستند؛ از روی تخصص و شهر، پزشک خودتان را انتخاب کنید.`
+            : cityContradicts
+            ? `این نشانی دیگر باز نمی‌شود. پزشکی با همین نام در پذیرش۲۴ هست، ولی نه در ${city?.name}:`
+            : 'این نشانی دیگر باز نمی‌شود. پزشکی با همین نام در پذیرش۲۴ هست:',
         sections: [{ id: 'homonyms', hits: list }],
         actions: namesakes.length > MAX_HOMONYMS ? [{ text: 'همه پزشکان با این نام', href: searchLink(plainName) }] : [],
         serverAdvice: { status: 404 },
@@ -370,12 +454,12 @@ export const fallbackResolution = (pathname: string): Resolution => ({
   serverAdvice: { status: 404 },
 });
 
-const resolve = async (pathname: string, search: SearchFn, status: number): Promise<Resolution> => {
+const resolve = async (pathname: string, search: SearchFn, status: number, probeCenter?: CenterProbe): Promise<Resolution> => {
   const directory = await safeSearch(search, 'ir');
   const categories = directory.categories;
   const parsed = parsePath(pathname, buildSpecialtyIndex(categories ?? []));
 
-  if (parsed.kind === 'doctor') return resolveDoctor(parsed, search, categories, status);
+  if (parsed.kind === 'doctor') return resolveDoctor(parsed, search, categories, status, probeCenter);
   if (parsed.kind === 'center') return resolveCenter(parsed, search, categories);
   if (parsed.kind === 'search') return resolveSearch(parsed, search, categories);
   if (parsed.kind === 'appointment')
@@ -397,9 +481,13 @@ const resolve = async (pathname: string, search: SearchFn, status: number): Prom
  * No formula of its own: alternatives come in the search's own order (its ranking is the search owner's).
  * Never throws: anything unexpected ends in the fallback (search box), never in a blank page.
  */
-export const resolveMissingPage = async (pathname: string, search: SearchFn, options: { status?: number } = {}): Promise<Resolution> => {
+export const resolveMissingPage = async (
+  pathname: string,
+  search: SearchFn,
+  options: { status?: number; probeCenter?: CenterProbe } = {},
+): Promise<Resolution> => {
   try {
-    return await resolve(pathname, search, Number(options.status ?? 404));
+    return await resolve(pathname, search, Number(options.status ?? 404), options.probeCenter);
   } catch {
     return fallbackResolution(pathname);
   }
