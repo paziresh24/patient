@@ -413,11 +413,6 @@ export interface DoctorCardV2Props {
   boxesLoading?: boolean;
   /** Set only by the DR-56 city landing rows (landingRows.tsx `cardDesign`): the card sits in a narrow sideways strip. */
   cardDesign?: DoctorCardV2Variant;
-  /**
-   * DR-56 landing strip only (review 2026-11-11, «اندازش بگیریم و بزاریم»): measured facts from the search result itself —
-   * the average wait patients reported (`waiting_time_info`) and the insurances the doctor takes.
-   */
-  landingFacts?: { waitLabel?: string; waitReports?: number; insurances?: string[] };
   eventTrigger?: (elementName: string, elementContent: string) => void;
 }
 
@@ -1175,29 +1170,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           )}
       </div>
   );
-  // DR-56 landing strip: the site's own wait label, only from 10 patients' reports up (fewer is noise).
-  const waitFact =
-    props.landingFacts?.waitLabel && (props.landingFacts.waitReports ?? 0) >= 10 ? `معطلی در مطب: ${props.landingFacts.waitLabel}` : null;
-  const rowKeywords = onLanding && waitFact ? keywords.slice(0, 1) : keywords;
-  const waitChip = onLanding && waitFact && (
-    <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium shrink-0 ${
-        props.landingFacts?.waitLabel === 'کمتر از نیم ساعت' ? 'bg-[#ecfdf5] text-[#047857]' : 'bg-[#f1f5f9] text-[#45556c]'
-      }`}
-      data-landing-facts=""
-    >
-      <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7v5l3 2" strokeLinecap="round" />
-      </svg>
-      {waitFact}
-    </span>
-  );
-  const tags = (rowKeywords.length > 0 || waitChip) && (
+  const tags = keywords.length > 0 && (
     <div className={desk === 'split' ? 'mt-auto pt-3' : 'mt-2.5'}>
       <ScrollRow className="flex items-center gap-1">
-        {waitChip}
-        {rowKeywords.map((keyword, index) => (
+        {keywords.map((keyword, index) => (
           <span
             key={`${keyword}-${index}`}
             className="px-2.5 py-0.5 rounded-md bg-[#f1f5f9] text-[10px] md:text-[11px] text-[#314158] font-medium shrink-0"

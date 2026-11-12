@@ -19,8 +19,9 @@ export const SearchSeoBox = () => {
   const isApp = useIsNewAppShell();
   const { asPath } = useRouter();
   const { area, areaRelated, isLanding } = useSearch();
-  // DR-56 city landing, our preview link only (mobile review 2026-11-11): the breadcrumb, the heading, its text and
-  // «درباره این صفحه» in one white box instead of loose text on the grey page; the same content and links, nothing moved.
+  // DR-56 city landing, our preview link only (Mohammad 2026-11-12: «قسمت پذیرش24 تهران رو نمیفهمم متن زیرشم همینطور
+  // خیلی شلوغ»): no breadcrumb, no «پذیرش۲۴ تهران» heading and no loose text under the categories — one closed white row
+  // «درباره پزشکان و مراکز درمانی تهران» that holds the same text and links. Everyone else keeps the box below.
   const landingBox = !!useDoctorCardLiveFlag() && !!isLanding;
 
   // DR-43: the neighbouring neighbourhoods / other specialties. Not a visible chip row (owner, 2026-10-30): a closed
@@ -56,25 +57,48 @@ export const SearchSeoBox = () => {
   // SEO text and breadcrumbs are for search engines, not for people in the app.
   if (isApp) return null;
 
-  if (showPlasmicSeo) {
-    const box = (
-      <Fragment
-        name="SeoBox"
-        props={{
-          seoInfo: seoInfo,
-          footer: footers,
-        }}
-      />
-    );
+  if (landingBox) {
+    if (!customize.showSeoBoxs) return null;
+    const place = seoInfo?.breadcrumbs?.[seoInfo.breadcrumbs.length - 1]?.text?.trim();
     return (
       <>
-        {landingBox ? (
-          <div className="p-4 bg-white rounded-lg shadow-card md:mx-4" data-testid="landing-seo-box">
-            {box}
-          </div>
-        ) : (
-          box
-        )}
+        <div className="pwa:hidden md:mx-4" data-testid="landing-seo-box">
+          <Accordion title={place ? `درباره ${place}` : 'درباره این صفحه'} className="!bg-white shadow-card">
+            <div className="space-y-3 text-sm leading-6 text-slate-600">
+              {!!seoInfo?.description && <p>{seoInfo.description}</p>}
+              <div
+                className="text-justify [&_h2]:font-bold [&_h2]:text-slate-800 [&_h2]:mt-4 [&_h2]:mb-1"
+                dangerouslySetInnerHTML={{ __html: seoInfo?.seo_box ?? '' }}
+              />
+              {footers?.map((item: any, index: any) => (
+                <Accordion key={index} title={item.title}>
+                  <MenuList className="flex !flex-row flex-wrap gap-x-14">
+                    {item.items.map((menu: any) => (
+                      <MenuItem key={menu.name} name={menu.name} link={menu.url} className="flex-[1_1_25rem] !justify-start">
+                        <ChevronIcon dir="left" />
+                      </MenuItem>
+                    ))}
+                  </MenuList>
+                </Accordion>
+              ))}
+            </div>
+          </Accordion>
+        </div>
+        {relatedBlock}
+      </>
+    );
+  }
+
+  if (showPlasmicSeo) {
+    return (
+      <>
+        <Fragment
+          name="SeoBox"
+          props={{
+            seoInfo: seoInfo,
+            footer: footers,
+          }}
+        />
         {relatedBlock}
       </>
     );
@@ -118,4 +142,3 @@ export const SearchSeoBox = () => {
 };
 
 export default SearchSeoBox;
-

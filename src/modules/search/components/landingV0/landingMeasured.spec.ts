@@ -1,6 +1,6 @@
 import { triageShares } from './landingTriage';
 
-import { landingFacts, RowSort, sortCards } from './landingMeasures';
+import { RowSort, sortCards } from './landingMeasures';
 
 describe('DR-56 measured facts, our preview link (review 2026-11-11)', () => {
   it('measures the groups from the doctors the symptom search shows, each by their own first group (not group sizes)', () => {
@@ -20,35 +20,17 @@ describe('DR-56 measured facts, our preview link (review 2026-11-11)', () => {
     expect(triageShares(undefined, undefined, '/').total).toBe(0);
   });
 
-  it('shows the site’s own wait label with its report count, never the minutes field that disagrees with it', () => {
-    expect(
-      landingFacts({
-        waiting_time: 'کمتر از نیم ساعت',
-        waiting_time_info: { average_waiting_time: '00:01:00', waiting_time: 0.58, waiting_time_count: 12 },
-        insurances: ['تامین اجتماعی', 3],
-      }),
-    ).toEqual({ waitLabel: 'کمتر از نیم ساعت', waitReports: 12, insurances: ['تامین اجتماعی'] });
-    expect(landingFacts({ waiting_time: 'هر چیز دیگر' }).waitLabel).toBeUndefined();
-  });
-
-  it('sorts the same cards by satisfaction, wait or the earliest turn; a card without the measure keeps its order after', () => {
+  it('sorts the same cards by satisfaction, number of ratings or the earliest online visit; a card without it keeps its order after', () => {
     const cards = [
-      { id: 'a', satisfaction: 90, rates_count: 50, waiting_time: 'کمتر از یک ساعت', waiting_time_info: { waiting_time_count: 20 } },
-      { id: 'b', satisfaction: 99, rates_count: 3, freeturns_info: [{ freeturn: '200' }, { freeturn: '10', center_id: '5532' }] },
-      {
-        id: 'c',
-        satisfaction: 95,
-        rates_count: 40,
-        waiting_time: 'کمتر از نیم ساعت',
-        waiting_time_info: { waiting_time_count: 15 },
-        freeturns_info: [{ freeturn: '100' }, { freeturn: '50' }],
-      },
+      { id: 'a', satisfaction: 90, rates_count: 50, consult_active_booking: true, consult_freeturn: 300 },
+      { id: 'b', satisfaction: 99, rates_count: 3, consult_active_booking: false, consult_freeturn: 10 },
+      { id: 'c', satisfaction: 95, rates_count: 40, consult_active_booking: true, consult_freeturn: 100 },
       { id: 'd' },
     ];
-    const ids = (sort: string) => sortCards(cards, sort as RowSort).map(c => String(c.id));
-    // b has too few ratings to be ranked by them
+    const ids = (sort: RowSort) => sortCards(cards, sort).map(c => String(c.id));
+    // b has too few ratings to be ranked by satisfaction, and takes no online visits now
     expect(ids('rate')).toEqual(['c', 'a', 'b', 'd']);
-    expect(ids('wait')).toEqual(['c', 'a', 'b', 'd']);
-    expect(ids('soon')).toEqual(['c', 'b', 'a', 'd']);
+    expect(ids('reviews')).toEqual(['a', 'c', 'b', 'd']);
+    expect(ids('online')).toEqual(['c', 'a', 'b', 'd']);
   });
 });
