@@ -20,6 +20,7 @@ import getConfig from 'next/config';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ComponentType, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ChevronIcon } from '@/common/components/icons/chevron';
 import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import {
   CITIES_TITLE,
@@ -480,6 +481,32 @@ export const LandingV0Top = () => {
     ? 'flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-row md:justify-center md:gap-3 md:space-y-0 md:p-3 md:bg-white md:rounded-lg md:shadow-card'
     : 'flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]';
 
+  // Our link only (owner 2026-11-12, «اره بزن»): the online visit as the page's one strong entrance — a full-width card above
+  // the other shortcuts instead of the first of five equal tiles. The same link and click event as its tile.
+  const heroIndex = preview ? actions.findIndex(a => a.id === 'online_visit') : -1;
+  const hero = heroIndex >= 0 && (
+    <div className="mb-3" data-testid="landing-online-hero">
+      <LandingLink
+        ctx={ctx}
+        href={landingUrl(base + actions[heroIndex].path, actions[heroIndex].params, 'quick_actions', heroIndex + 1)}
+        block="quick_actions"
+        itemType="action"
+        itemId={actions[heroIndex].id}
+        position={heroIndex + 1}
+        className="flex items-center gap-3 p-4 text-white rounded-xl bg-primary shadow-card"
+      >
+        <span className="flex items-center justify-center w-11 h-11 rounded-full shrink-0 bg-white/15">
+          <PhoneIcon className="w-6 h-6" />
+        </span>
+        <span className="flex flex-col flex-1 min-w-0">
+          <span className="text-base font-bold">ویزیت آنلاین</span>
+          <span className="text-xs opacity-90">متنی یا تلفنی با پزشک، بدون رفت‌وآمد</span>
+        </span>
+        <ChevronIcon dir="left" className="shrink-0" />
+      </LandingLink>
+    </div>
+  );
+
   return (
     // Keyed on the landing so the impression observers restart with the right ctx when the visitor
     // moves between the in-person and online landings (the component itself stays mounted).
@@ -488,8 +515,10 @@ export const LandingV0Top = () => {
     <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
       {actions.length > 0 && (
         <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
+          {hero}
           <div className={preview ? 'flex pb-1 space-s-1 md:space-s-0 md:gap-3' : 'flex space-s-1 pb-1 md:space-s-3'}>
             {actions.map((action, i) => {
+              if (i === heroIndex) return null;
               const Icon = ICONS[action.icon];
               // A desktop browser places itself by network, often a city off (owner, 2026-10-29: «در دسکتاپ کاربردی
               // نیست»): «نزدیک من» only where a finger is the pointer, i.e. a phone or tablet with its own location.

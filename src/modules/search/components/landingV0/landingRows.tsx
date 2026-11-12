@@ -325,7 +325,8 @@ const DoctorRow = ({
   sortable?: boolean;
 }) => {
   const onClick = clicker(ctx);
-  const [sort, setSort] = useState<RowSort | null>(null);
+  // the online visit first by default (owner 2026-11-12, our link: the page leads to the online visit, not the office)
+  const [sort, setSort] = useState<RowSort | null>(sortable ? 'online' : null);
   const shown = sortable && sort ? sortCards(cards, sort) : cards;
   return (
     <Impression ctx={ctx} blockId={id} position={position} extra={extra}>
@@ -339,8 +340,8 @@ const DoctorRow = ({
         >
           {sortable && (
             <div className="flex pb-1 overflow-x-auto no-scroll space-s-2" data-testid="landing-row-sort">
-              {/* «پیشنهادی» = the search's own order, chosen until another is tapped, so it is clear the chips reorder */}
-              {[{ id: null, label: 'پیشنهادی' } as { id: RowSort | null; label: string }, ...ROW_SORTS].map(option => (
+              {/* «زودترین ویزیت آنلاین» chosen first (our link); «پیشنهادی» = the search's own order */}
+              {[ROW_SORTS[ROW_SORTS.length - 1], { id: null, label: 'پیشنهادی' } as { id: RowSort | null; label: string }, ...ROW_SORTS.slice(0, -1)].map(option => (
                 <button
                   key={option.id ?? 'default'}
                   type="button"
