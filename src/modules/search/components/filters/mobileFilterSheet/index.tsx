@@ -1,5 +1,5 @@
 import Button from '@/common/components/atom/button';
-import { Category, useSearch } from '@/modules/search/hooks/useSearch';
+import { useSearch } from '@/modules/search/hooks/useSearch';
 import { SearchInsurancePanel } from '@/modules/visitPricePreview/visitPricePreview';
 import { useState } from 'react';
 import MobileCategories from '../mobileCategories';
@@ -31,16 +31,13 @@ interface MobileFilterSheetProps {
   onRemoveAll: () => void;
   view: FilterSheetView;
   onView: (view: FilterSheetView) => void;
-  /** specialty page: the specialty whose sub-specialties are listed (undefined = all specialties); the sheet's header owns the back */
-  subCategory?: Category;
-  onSubCategory?: (category?: Category) => void;
 }
 
 /**
  * The full «فیلترها» sheet: every section in one scrolling list. The specialty list and the insurance picker are PAGES of this same
  * sheet (the header shows a back arrow), never a sheet over a sheet.
  */
-export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView, subCategory, onSubCategory }: MobileFilterSheetProps) => {
+export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: MobileFilterSheetProps) => {
   const { filters: backendFilters, total, isLoading } = useSearch();
   // while the keyboard is up for a list search, the bottom bar would sit on the few rows left above it
   const [searching, setSearching] = useState(false);
@@ -49,7 +46,7 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView, subCateg
   if (view === 'category') {
     return (
       <div className="pb-10" data-testid="filter-sheet-category">
-        <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={() => onView('main')} modern sub={subCategory} onSub={onSubCategory} />
+        <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={() => onView('main')} modern />
       </div>
     );
   }

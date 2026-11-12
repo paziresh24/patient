@@ -6,7 +6,7 @@ import Modal from '@/common/components/atom/modal';
 import Text from '@/common/components/atom/text';
 import useModal from '@/common/hooks/useModal';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
-import { Category, useSearch } from '@/modules/search/hooks/useSearch';
+import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
@@ -181,15 +181,7 @@ export const MobileRowFilter = () => {
   const { handleOpen: handleOpenSingle, handleClose: handleCloseSingle, modalProps: singleModalProps } = useModal();
   const [singleName, setSingleName] = useState<string>('');
   // the full sheet's page: the list, or one of its pickers (specialty / insurance) shown inside the same sheet
-  const [sheetView, setSheetViewRaw] = useState<FilterSheetView>('main');
-  // specialty page of the sheet: undefined = all specialties, a specialty = its sub-specialties. It opens on the chosen specialty's
-  // list, and the ONE back arrow of the header walks up: sub-specialties → all specialties → the filters
-  const [sheetSub, setSheetSub] = useState<Category | undefined>(undefined);
-  const setSheetView = (view: FilterSheetView) => {
-    if (view === 'category') setSheetSub(selectedCategory);
-    setSheetViewRaw(view);
-  };
-  const sheetBack = () => (sheetView === 'category' && sheetSub ? setSheetSub(undefined) : setSheetViewRaw('main'));
+  const [sheetView, setSheetView] = useState<FilterSheetView>('main');
   const openFullSheet = () => {
     setSheetView('main');
     handleOpenFiltersModal();
@@ -393,14 +385,14 @@ export const MobileRowFilter = () => {
             <span className="flex items-center gap-1">
               <button
                 type="button"
-                aria-label={sheetView === 'category' && sheetSub ? 'بازگشت به همهٔ تخصص‌ها' : 'بازگشت به فیلترها'}
+                aria-label="بازگشت به فیلترها"
                 data-testid="filter-sheet-back"
-                onClick={sheetBack}
+                onClick={() => setSheetView('main')}
                 className="-ms-2 flex h-8 w-8 items-center justify-center rounded-full text-slate-700 active:bg-slate-100"
               >
                 <ChevronRight size={22} strokeWidth={2} aria-hidden />
               </button>
-              {sheetView === 'category' ? sheetSub?.title ?? 'انتخاب تخصص' : 'بیمهٔ شما'}
+              {sheetView === 'category' ? 'انتخاب تخصص' : 'بیمهٔ شما'}
             </span>
           ) : (
             'فیلترها'
@@ -409,7 +401,7 @@ export const MobileRowFilter = () => {
         {...filtersModalProps}
       >
         {newFilterSheet ? (
-          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} view={sheetView} onView={setSheetView} subCategory={sheetSub} onSubCategory={setSheetSub} />
+          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} view={sheetView} onView={setSheetView} />
         ) : (
             <div className="space-y-3 pb-36">
               <div className="flex justify-between" onClick={handleOpenCategoryModal}>
@@ -442,7 +434,7 @@ export const MobileRowFilter = () => {
       )}
       <Modal
         name="filter-2"
-        title={selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'}
+        title={newFilterSheet ? 'انتخاب تخصص' : selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'}
         {...categoryModalProps}
         fullScreen
       >
