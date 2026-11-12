@@ -428,7 +428,7 @@ export const PreviousFilters = () => {
         </p>
         <span className="flex items-center gap-1">
           {entries.length > 1 && (
-            <button type="button" data-testid="previous-apply-all" onClick={() => applyMany(entries)} className="rounded-lg px-2 py-1 text-xs font-bold text-primary active:bg-primary/10">
+            <button type="button" data-testid="previous-apply-all" onClick={() => applyMany(entries)} className="rounded-lg px-1.5 py-1 text-[11px] font-medium text-slate-500 active:bg-slate-200">
               اعمال همه
             </button>
           )}
