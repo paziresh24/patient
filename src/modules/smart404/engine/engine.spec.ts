@@ -162,19 +162,17 @@ describe('office links (the profile address card, 2026-11-11: 96% of the profile
     expect(parsed.nameTokens).toEqual(['امیر', 'بهادرزاده']);
   });
 
-  it('the probe failing (network, timeout) falls back to the name, only with the city the address named', async () => {
+  it('the probe failing (network, timeout): a namesake is only asked about, never «moved» or «صفحه تازه»', async () => {
     const live = doctor('بنیامین رحیمی', 'تهران', 'پوست', '/dr/دکتر-بنیامین-رحیمی/');
-    const fail = async () => {
-      throw new Error('network');
-    };
-    const withCity = await resolveMissingPage('/dr/مطب-دکتر-بنیامین-رحیمی-در-تهران/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }), {
-      probeCenter: fail,
+    const result = await resolveMissingPage('/dr/مطب-دکتر-بنیامین-رحیمی-در-تهران/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }), {
+      probeCenter: async () => {
+        throw new Error('timeout');
+      },
     });
-    expect(withCity.scenario).toBe('doctor_office');
-    const noCity = await resolveMissingPage('/dr/مطب-دکتر-بنیامین-رحیمی/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }), {
-      probeCenter: fail,
-    });
-    expect(noCity.scenario).not.toBe('doctor_office');
+    expect(result.scenario).toBe('doctor_moved');
+    expect(result.markLine).toBe('این صفحه پیدا نشد');
+    expect(result.title).toBe('دنبال دکتر بنیامین رحیمی بودید؟');
+    expect(result.serverAdvice).toEqual({ status: 404 });
   });
 
   it('the site answering «no doctor» for the office is never overruled by a namesake', async () => {
@@ -186,11 +184,11 @@ describe('office links (the profile address card, 2026-11-11: 96% of the profile
     expect(result.serverAdvice.status).not.toBe(301);
   });
 
-  it('an office under /center/ never advises a redirect to itself', async () => {
+  it('an office under /center/ (no probe there) never advises a redirect, to itself or anywhere', async () => {
     const live = doctor('بنیامین رحیمی', 'تهران', 'پوست', '/dr/دکتر-بنیامین-رحیمی/');
     const result = await resolveMissingPage('/center/مطب-دکتر-بنیامین-رحیمی-در-تهران/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }));
-    expect(result.scenario).toBe('doctor_office');
-    expect(result.serverAdvice).toEqual({ status: 301, location: '/dr/دکتر-بنیامین-رحیمی/' });
+    expect(result.scenario).toBe('doctor_moved');
+    expect(result.serverAdvice).toEqual({ status: 404 });
   });
 
   it.each([
@@ -276,9 +274,11 @@ describe('office links (the profile address card, 2026-11-11: 96% of the profile
     expect(asked).toEqual([]);
   });
 
-  it('the office of one doctor (no probe, the city matches) → that doctor, with a 301 advice to the office page under /center/', async () => {
+  it('the office of one doctor the site names → that doctor, with a 301 advice to the office page under /center/', async () => {
     const live = doctor('بنیامین رحیمی', 'تهران', 'متخصص پوست', '/dr/دکتر-بنیامین-رحیمی/');
-    const result = await resolveMissingPage('/dr/مطب-دکتر-بنیامین-رحیمی-در-تهران/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }));
+    const result = await resolveMissingPage('/dr/مطب-دکتر-بنیامین-رحیمی-در-تهران/', fakeSearch({ 'ir?text=بنیامین رحیمی': [live] }), {
+      probeCenter: async () => '/dr/دکتر-بنیامین-رحیمی/',
+    });
     expect(result.scenario).toBe('doctor_office');
     expect(result.title).toBe('آدرس مطب دکتر بنیامین رحیمی');
     expect(result.sections[0].hits).toEqual([live]);

@@ -14,9 +14,13 @@ import { cardActions, cardAddress, cardUrl, fullName } from '@/modules/search/co
 import { hasV2Data, LANDING_CARD_DESIGN, v2Actions } from '@/modules/search/components/landingV0/landingRows';
 import { ItemsBox, LandingBox, Scroller } from '@/modules/search/components/landingV0/landingTiles';
 import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
+import { TomanPrice } from '@/common/components/atom/toman/toman';
+import { withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
+import { isPsychologistSearchExpertises } from '@/modules/profile/utils/psychologistWording';
 import { corporateCardPrice } from '@/modules/corporate/livePrices';
 import { useCorporateMember } from '@/modules/corporate/rollout';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
+import type { ReactNode as Node } from 'react';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { useSearchStore } from '@/modules/search/store/search';
 import Suggestion from '@/modules/search/view/suggestion';
@@ -106,6 +110,22 @@ const StatusChip = ({ tone }: { tone: Tone }) => {
 };
 
 /**
+ * The search list's «ویزیت آنلاین: …» line. `onlineVisitPriceLabel` builds it only on `/s/` and home pages (it reads
+ * `location`), and this page lives on `/dr/…`: the same line from the same field (`consult_services[0].free_price`, rial).
+ */
+const searchPriceLine = (card: any, withVat: boolean): Node => {
+  if (card?.price) return onlineVisitPriceLabel(card, withVat);
+  const rial = parseInt(String(card?.consult_services?.[0]?.free_price ?? ''), 10);
+  if (!rial) return '';
+  const label = isPsychologistSearchExpertises(card?.expertises) ? 'جلسه آنلاین' : 'ویزیت آنلاین';
+  return (
+    <>
+      {label}: <TomanPrice>{Math.floor(withOnlineVisitVat(rial, withVat) / 10).toLocaleString('fa-IR')}</TomanPrice>
+    </>
+  );
+};
+
+/**
  * The new search card, design 2 (doctorCardV2 `stack`), exactly as the DR-56 landing rows draw it from the same search data
  * (Mohammad 2026-11-12: «کارد پزشک رو تغییر دادم … اینا هم با همون کارد بزن»). A hit without a slug or buttons (a center)
  * keeps the search results' own card. This page is itself behind a private link, so the new card is always on here.
@@ -115,9 +135,9 @@ const HitCard = ({ hit, showAddress }: { hit: SearchHit; showAddress: boolean })
   const name = fullName(card);
   const withVat = useOnlineVisitPriceWithVat('search');
   const corporateMember = useCorporateMember();
-  let price: string | undefined;
+  let price: Node;
   try {
-    price = corporateCardPrice(onlineVisitPriceLabel(card, withVat), card, withVat, corporateMember) as string | undefined;
+    price = corporateCardPrice(searchPriceLine(card, withVat), card, withVat, corporateMember);
   } catch {
     price = undefined;
   }
@@ -132,7 +152,7 @@ const HitCard = ({ hit, showAddress }: { hit: SearchHit; showAddress: boolean })
       avatarVerifiedTick={!card.is_bulk && card.is_bulk !== undefined}
       satisfactionPercent={card.satisfaction}
       rateCount={card.rates_count}
-      price={price}
+      price={price as never}
       badges={card.badges ?? []}
       actionButtons={v2 ? v2Actions(card) : cardActions(card.actions)}
       address={(showAddress && cardAddress(card.display_address)) || undefined}
@@ -292,7 +312,7 @@ const Actions = ({ resolution }: { resolution: Resolution }) => {
  * whose zero is the site's stethoscope, and one plain line under it. The help comes after it, never instead of it.
  */
 const NotFoundMark = ({ resolution }: { resolution: Resolution }) => (
-  <section className="flex flex-col items-center gap-2 pt-4 pb-1 text-center" data-testid="smart404-mark" aria-label="خطای ۴۰۴">
+  <div className="flex flex-col items-center gap-2 pt-4 pb-1 text-center" data-testid="smart404-mark">
     <div className="flex items-center gap-1.5 text-7xl font-black leading-none select-none text-slate-800" aria-hidden="true">
       <span>۴</span>
       <span className="flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary ring-8 ring-primary/5">
@@ -303,7 +323,7 @@ const NotFoundMark = ({ resolution }: { resolution: Resolution }) => (
     <p className="text-base font-bold text-slate-700">
       {resolution.markLine}
     </p>
-  </section>
+  </div>
 );
 
 const Hero = ({ resolution }: { resolution: Resolution }) => {

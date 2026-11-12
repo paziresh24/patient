@@ -1,5 +1,5 @@
 import { hitName, inCity, isBookable, matchName, type SearchHit, uniqueByUrl } from './match';
-import { normalizeText, safeDecode, tokens } from './normalize';
+import { safeDecode, tokens } from './normalize';
 import { buildSpecialtyIndex, type Category, type ParsedPath, parsePath, type Place, type Specialty } from './parse';
 
 export type Scenario =
@@ -121,7 +121,11 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
     safeSearch(search, `${city?.slug ?? 'ir'}/${specialty.slug}`),
   ]);
   const onlineDoctors = bookableFirst(online.result, MAX_ALTERNATIVES);
-  const local = bookableFirst(city ? here.result.filter(hit => inCity(hit, city.name)) : here.result, MAX_ALTERNATIVES);
+  const shown = new Set(onlineDoctors.map(hit => hit.url ?? hit.id));
+  const local = bookableFirst(
+    (city ? here.result.filter(hit => inCity(hit, city.name)) : here.result).filter(hit => !shown.has(hit.url ?? hit.id)),
+    MAX_ALTERNATIVES,
+  );
   const sections: Section[] = [];
   if (onlineDoctors.length)
     sections.push({
@@ -177,13 +181,9 @@ const resolveDoctor = async (
   // office's own slug («مطب-دکتر-X»، but also «-بیمارستان--102»، «فلو-شیپ-…-دکتر-X»: 2026-11-12, 300 real 404s, all offices);
   // /center/<that slug>/ answers 301 to the doctor. Under /center/ the probe would only fetch the page that just said 404.
   const underCenter = /^(center|clinic|hospital|centers)$/i.test(parsed.segments[0] ?? '');
-  let probeAnswered = false;
   const officeTarget =
     probeCenter && requestedSlug && !underCenter && !parsed.numeric
-      ? await probeCenter(requestedSlug).then(
-          target => ((probeAnswered = true), target),
-          () => undefined,
-        )
+      ? await probeCenter(requestedSlug).catch(() => undefined)
       : undefined;
 
   if (officeTarget) {
@@ -226,25 +226,6 @@ const resolveDoctor = async (
     // the address named a city and no namesake is there: never «the same doctor» — asked among the namesakes instead
     const cityContradicts = !!city && !exact.some(hit => inCity(hit, city.name));
     const pick = narrowed.length ? narrowed : cityContradicts ? [] : exact;
-
-    // an office slug the site could not be asked about (no probe, or it failed): the doctor's own page only when the
-    // address named a city and exactly one namesake is there. The site saying «no doctor» is never overruled.
-    if (parsed.office && !probeAnswered && !!city && narrowed.length === 1) {
-      const doctor = pick[0];
-      const doctorName = hitName(doctor) || name;
-      return {
-        ...base,
-        scenario: 'doctor_office',
-        name: doctorName,
-        markLine: MOVED,
-        title: `آدرس مطب ${doctorName}`,
-        subtitle: 'آدرس، تلفن و نوبت این مطب در صفحه خود پزشک است.',
-        sections: [{ id: 'match', hits: [doctor] }],
-        actions: [],
-        // under /center/ the office page is this very page: advise the doctor's own page instead
-        serverAdvice: underCenter && doctor.url ? { status: 301, location: doctor.url } : { status: 301, location: `/center/${requestedSlug}/` },
-      };
-    }
 
     // one exact namesake: asked, never asserted. A number at the end of a slug belongs to a namesake, not to a renumbered
     // page (`update_user_slug`), and a real rename is redirected by the site itself (`old_routes`): no «moved», no 301.
