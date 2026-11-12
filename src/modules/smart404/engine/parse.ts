@@ -48,7 +48,7 @@ export interface ParsedPath {
   slug?: string;
 }
 
-const TITLES = new Set(['دکتر', 'dr', 'doctor', 'سید', 'سیده', 'پروفسور', 'prof', 'professor', 'استاد']);
+const TITLES = new Set(['دکتر', 'dr', 'doctor', 'سید', 'سیده', 'پروفسور', 'prof', 'professor', 'استاد', 'خانم', 'آقای']);
 /** words that end the name part of a slug and are never a name */
 const MARKERS = new Set(['متخصص', 'فوق', 'تخصص', 'پزشک', 'دکترای', 'کارشناس', 'ارشد', 'فلوشیپ', 'در', 'specialist']);
 const CENTER_TYPES = ['پلی کلینیک', 'بیمارستان', 'کلینیک', 'درمانگاه', 'مطب', 'مرکز', 'آزمایشگاه', 'داروخانه'];
@@ -250,7 +250,7 @@ const officeOf = (list: string[]): { name: string[]; city?: Place } | undefined 
   // «متخصص-بیماریهای-مغز-و-اعصاب-دکتر-امیر-بهادرزاده»: the name is whatever follows «دکتر», however far it is
   let rest = list.slice(doctorAt >= 0 ? doctorAt + 1 : byOffice).filter(word => !TITLES.has(word) && !/^\d+$/.test(word));
   // the name ends at «در» or a specialty marker («مطب-دکتر-مریم-غروی-متخصص-زنان-در-تهران»); a city may close what is left
-  const cutAt = rest.findIndex((word, i) => i >= MIN_NAME_TOKENS && MARKERS.has(word));
+  const cutAt = rest.findIndex((word, i) => i >= 1 && MARKERS.has(word));
   const tail = cutAt >= 0 ? rest.slice(cutAt) : [];
   if (cutAt >= 0) rest = rest.slice(0, cutAt);
   const cityAtEnd = (words: string[], from: number): number => {

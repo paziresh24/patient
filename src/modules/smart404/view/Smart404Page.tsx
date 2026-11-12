@@ -45,7 +45,13 @@ const siteSearch: SearchFn = async (route, query) => {
  * address is readable; asked only for an office link, only in a browser that opened the preview.
  */
 const siteCenterProbe: CenterProbe = async slug => {
-  const response = await fetch(`/center/${encodeURIComponent(slug)}/`, { method: 'HEAD', redirect: 'follow', credentials: 'omit' });
+  // a hung request must not hold the page: after 4 s it counts as «not asked» and the name decides
+  const response = await fetch(`/center/${encodeURIComponent(slug)}/`, {
+    method: 'HEAD',
+    redirect: 'follow',
+    credentials: 'omit',
+    signal: AbortSignal.timeout(4000),
+  });
   const path = new URL(response.url, window.location.origin).pathname;
   return response.ok && response.redirected && path.startsWith('/dr/') ? path : undefined;
 };

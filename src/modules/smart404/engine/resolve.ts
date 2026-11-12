@@ -58,6 +58,9 @@ export interface Resolution {
 const MAX_ALTERNATIVES = 5;
 const MAX_HOMONYMS = 5;
 
+/** courtesy words in a doctor's slug, never part of the name */
+const TITLE_WORDS = new Set(['دکتر', 'dr', 'سید', 'سیده', 'خانم', 'آقای']);
+
 const join = (...parts: Array<string | undefined | false>) => parts.filter(Boolean).join(' ');
 
 export const displayName = (parsed: ParsedPath): string | undefined => {
@@ -203,16 +206,21 @@ const resolveDoctor = async (
   // office's own slug («مطب-دکتر-X»، but also «-بیمارستان--102»، «فلو-شیپ-…-دکتر-X»: 2026-11-12, 300 real 404s, all offices);
   // /center/<that slug>/ answers 301 to the doctor. Under /center/ the probe would only fetch the page that just said 404.
   const underCenter = /^(center|clinic|hospital|centers)$/i.test(parsed.segments[0] ?? '');
+  let probeAnswered = false;
   const officeTarget =
     probeCenter && requestedSlug && !underCenter && !parsed.numeric
-      ? await probeCenter(requestedSlug).catch(() => undefined)
+      ? await probeCenter(requestedSlug).then(
+          target => ((probeAnswered = true), target),
+          () => undefined,
+        )
       : undefined;
 
   if (officeTarget) {
     // the doctor's name from the page the site named, not from the office slug («-بیمارستان--102» names nobody)
-    const targetWords = tokens(safeDecode(officeTarget.split('/').filter(Boolean).pop() ?? '')).filter(
-      word => word !== 'دکتر' && !/^\d+$/.test(word),
-    );
+    // `/dr/<slug>/…`: the doctor's slug is the segment after /dr/; a latin slug names nobody we can show
+    const targetSlug = officeTarget.split(/[?#]/)[0].split('/').filter(Boolean)[1] ?? '';
+    const targetWords = tokens(safeDecode(targetSlug)).filter(word => !TITLE_WORDS.has(word) && !/^\d+$/.test(word));
+    if (targetWords.some(word => /^[a-z]+$/.test(word))) targetWords.length = 0;
     const targetName = targetWords.join(' ');
     const hits = targetWords.length
       ? uniqueByUrl(doctorsOnly((await safeSearch(search, 'ir', { text: targetName })).result))
@@ -247,8 +255,9 @@ const resolveDoctor = async (
     const cityContradicts = !!city && !exact.some(hit => inCity(hit, city.name));
     const pick = narrowed.length ? narrowed : cityContradicts ? [] : exact;
 
-    // an office slug the site could not be asked about: the doctor's own page when exactly one namesake fits
-    if (parsed.office && pick.length === 1) {
+    // an office slug the site could not be asked about (no probe, or it failed): the doctor's own page only when the
+    // address named a city and exactly one namesake is there. The site saying «no doctor» is never overruled.
+    if (parsed.office && !probeAnswered && !!city && narrowed.length === 1) {
       const doctor = pick[0];
       const doctorName = hitName(doctor) || name;
       return {
@@ -259,7 +268,8 @@ const resolveDoctor = async (
         subtitle: 'این مطب صفحه جداگانه ندارد؛ نشانی، تلفن و نوبت آن در صفحه خود پزشک است.',
         sections: [{ id: 'match', hits: [doctor] }],
         actions: [],
-        serverAdvice: { status: 301, location: `/center/${requestedSlug}/` },
+        // under /center/ the office page is this very page: advise the doctor's own page instead
+        serverAdvice: underCenter && doctor.url ? { status: 301, location: doctor.url } : { status: 301, location: `/center/${requestedSlug}/` },
       };
     }
 
