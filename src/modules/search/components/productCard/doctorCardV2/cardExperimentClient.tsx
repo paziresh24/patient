@@ -112,7 +112,27 @@ export const cardArmEnv = () => {
     userId: cardUserId(),
     gbCookie: getCookie(CARD_GB_COOKIE) ?? null,
     phoneUa,
+    gbLive: rolloutLiveInBrowser(),
   };
+};
+
+/**
+ * The browser's own GrowthBook is loaded and the rollout feature still has rules. A stop is «production off»: the
+ * payload then has no rules, so `dcard_gb` is no longer honoured on the next page load (Mohammad 2026-11-12: the cookie
+ * lasts to the end of the phase, a stop must still reach everyone). Unknown or not loaded ⇒ false.
+ */
+type BrowserGb = { ready?: boolean; getFeatures?: () => Record<string, { rules?: unknown[] } | undefined> };
+export const rolloutLiveInBrowser = (given?: BrowserGb | null): boolean => {
+  try {
+    // the app's own GrowthBook singleton (`_app` loads it); required lazily so this module never evaluates it on its own
+    // eslint-disable-next-line @typescript-eslint/no-var-requires, global-require
+    const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
+    if (!gb?.ready) return false;
+    const rules = gb.getFeatures?.()?.['search:doctor-card-rollout']?.rules;
+    return Array.isArray(rules) && rules.length > 0;
+  } catch {
+    return false;
+  }
 };
 
 /** Never throws: the measurement must not be able to break the page (any failure ⇒ not in an arm). */
@@ -213,7 +233,7 @@ export const CardExperimentPrePaint = () => {
             [CARD_SSR_ATTR]: ssr.arm,
             ...(ssr.qa && { [CARD_SSR_QA_ATTR]: '' }),
             ...(ssr.gb && { [CARD_SSR_GB_ATTR]: '' }),
-            // when and for whom the server drew it: the browser keeps the arm (dcard_gb) for 15 minutes from then
+            // when and for whom the server drew it: a page drawn in the last 15 minutes keeps the arm (dcard_gb) to the end of the phase
             ...(ssr.gb && ssr.gbPrint && ssr.gbInfo?.drawnAt && { [CARD_SSR_AT_ATTR]: String(ssr.gbInfo.drawnAt), [CARD_SSR_PRINT_ATTR]: ssr.gbPrint }),
           }}
         />
