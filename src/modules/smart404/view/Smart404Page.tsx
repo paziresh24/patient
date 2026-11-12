@@ -1,0 +1,319 @@
+import { search } from '@/common/apis/services/search/search';
+import Button from '@/common/components/atom/button';
+import Skeleton from '@/common/components/atom/skeleton';
+import useResponsive from '@/common/hooks/useResponsive';
+import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
+import classNames from '@/common/utils/classNames';
+import { getImageUrl } from '@/common/utils/getImageUrl';
+import { cardActions, cardAddress, cardUrl, fullName } from '@/modules/search/components/landingV0/landingPick';
+import { hasV2Data, LANDING_CARD_DESIGN, v2Actions } from '@/modules/search/components/landingV0/landingRows';
+import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
+import { TomanPrice } from '@/common/components/atom/toman/toman';
+import { withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
+import { isPsychologistSearchExpertises } from '@/modules/profile/utils/psychologistWording';
+import { corporateCardPrice } from '@/modules/corporate/livePrices';
+import { useCorporateMember } from '@/modules/corporate/rollout';
+import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
+import type { ReactNode as Node } from 'react';
+import { useSearchStore } from '@/modules/search/store/search';
+import Suggestion from '@/modules/search/view/suggestion';
+import { useQuery } from '@tanstack/react-query';
+import Head from 'next/head';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
+import { ReactNode, useEffect, useState } from 'react';
+import ProductCard from '.plasmic/ProductCard';
+import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
+import type { SearchHit } from '../engine/match';
+import type { Category } from '../engine/parse';
+import { CenterProbe, fallbackResolution, Resolution, resolveMissingPage, Scenario, SearchFn, Section } from '../engine/resolve';
+import { turnSmart404Off } from '../flag';
+
+/** The site's own search API, in the engine's shape. */
+const siteSearch: SearchFn = async (route, query) => {
+  const data = await search({ route, query, timeout: 8000 });
+  return {
+    result: data?.search?.result ?? [],
+    categories: (data?.categories ?? []).map(
+      (category: any): Category => ({
+        title: category?.title,
+        value: category?.value,
+        sub: (category?.sub_categories ?? []).map((sub: any) => [sub?.title, sub?.value] as const),
+      }),
+    ),
+  };
+};
+
+/**
+ * Where the site's own `/center/<slug>/` leads (it answers 301 to the doctor of an office). Same origin, so the final
+ * address is readable; asked only for an office link, only in a browser that opened the preview.
+ */
+const siteCenterProbe: CenterProbe = async slug => {
+  // a hung request must not hold the page: after 4 s it counts as «not asked» and the name decides
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  const response = await fetch(`/center/${encodeURIComponent(slug)}/`, {
+    method: 'HEAD',
+    redirect: 'follow',
+    credentials: 'omit',
+    signal: controller.signal,
+  }).finally(() => clearTimeout(timer));
+  const path = new URL(response.url, window.location.origin).pathname;
+  return response.ok && response.redirected && path.startsWith('/dr/') ? path : undefined;
+};
+
+const SCENARIO_LABEL: Record<Scenario, string> = {
+  doctor_office: 'لینک مطب',
+  doctor_moved: 'یک هم‌نامِ دقیق (پرسش)',
+  doctor_homonyms: 'پزشکان هم‌نام',
+  doctor_gone_alternatives: 'پزشک پیدا نشد، با پزشکان همان شهر',
+  doctor_gone_no_local: 'پزشک پیدا نشد، فقط ویزیت آنلاین',
+  doctor_gone_unknown: 'پزشک پیدا نشد، تخصص نامعلوم',
+  center_moved: 'مرکز هم‌نام (پرسش)',
+  center_gone: 'مرکز پیدا نشد',
+  search_fix: 'جستجوی نزدیک',
+  appointment: 'لینک نوبت',
+  general: 'صفحه عمومی',
+};
+
+/**
+ * The search list's «ویزیت آنلاین: …» line. `onlineVisitPriceLabel` builds it only on `/s/` and home pages (it reads
+ * `location`), and this page lives on `/dr/…`: the same line from the same field (`consult_services[0].free_price`, rial).
+ */
+const searchPriceLine = (card: any, withVat: boolean): Node => {
+  if (card?.price) return onlineVisitPriceLabel(card, withVat);
+  const rial = parseInt(String(card?.consult_services?.[0]?.free_price ?? ''), 10);
+  if (!rial) return '';
+  const label = isPsychologistSearchExpertises(card?.expertises) ? 'جلسه آنلاین' : 'ویزیت آنلاین';
+  return (
+    <>
+      {label}: <TomanPrice>{Math.floor(withOnlineVisitVat(rial, withVat) / 10).toLocaleString('fa-IR')}</TomanPrice>
+    </>
+  );
+};
+
+/**
+ * The new search card, design 2 (doctorCardV2 `stack`), exactly as the DR-56 landing rows draw it from the same search data
+ * (Mohammad 2026-11-12: «کارد پزشک رو تغییر دادم … اینا هم با همون کارد بزن»). A hit without a slug or buttons (a center)
+ * keeps the search results' own card. This page is itself behind a private link, so the new card is always on here.
+ */
+const HitCard = ({ hit, showAddress }: { hit: SearchHit; showAddress: boolean }) => {
+  const card = hit as any;
+  const name = fullName(card);
+  const withVat = useOnlineVisitPriceWithVat('search');
+  const corporateMember = useCorporateMember();
+  let price: Node;
+  try {
+    price = corporateCardPrice(searchPriceLine(card, withVat), card, withVat, corporateMember);
+  } catch {
+    price = undefined;
+  }
+  const v2 = hasV2Data(card);
+  return (
+    <ProductCard
+      title={name}
+      subTitle={card.display_expertise}
+      avatarSrc={getImageUrl(card.image, 'https://cdn.paziresh24.com') || undefined}
+      avatarAltText={[name, card.display_expertise].filter(Boolean).join(' ')}
+      avatarRingColor="blue"
+      avatarVerifiedTick={!card.is_bulk && card.is_bulk !== undefined}
+      satisfactionPercent={card.satisfaction}
+      rateCount={card.rates_count}
+      price={price as never}
+      badges={card.badges ?? []}
+      actionButtons={v2 ? v2Actions(card) : cardActions(card.actions)}
+      address={(showAddress && cardAddress(card.display_address)) || undefined}
+      url={cardUrl(card)}
+      {...(v2
+        ? ({
+            cardDesign: LANDING_CARD_DESIGN,
+            slug: card.slug,
+            centers: card.centers,
+            searchCardId: card._id ?? card.id,
+            keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
+          } as object)
+        : {})}
+    />
+  );
+};
+
+/** a list card: the new search card keeps its own look, without its search-list margins and border */
+const LIST_CARD =
+  'overflow-hidden bg-white border rounded-lg border-slate-200 [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0';
+
+/**
+ * Redesign 2026-11-12 (Mohammad: «اون لوگو وسط … اصلا خوب نیست … دیزاین ها و اصولی که انتخاب کردی اصلا خوب نیست … یه ریدیزاین کن»).
+ * Built only from the site's own two references: the home page (white, one centred column, the framed search box) and the
+ * profile's own error page (`profile/components/errorPage`: a big «۴۰۴», a title, one line, the site's `Button`s).
+ * No badges, no strips, no grey boxes, no mark of our own.
+ */
+const Header = ({ resolution }: { resolution: Resolution }) => (
+  <header className="flex flex-col items-center gap-2 text-center" data-testid="smart404-header">
+    <span className="text-6xl font-bold text-red-600" aria-hidden="true" data-testid="smart404-mark">
+      ۴۰۴
+    </span>
+    {/* only an office link the site itself named says why: «این صفحه جابه‌جا شده است» */}
+    {resolution.scenario === 'doctor_office' && <span className="text-sm text-slate-500">{resolution.markLine}</span>}
+    <h1 className="mt-2 text-xl font-bold leading-8 text-slate-800" data-testid="smart404-title">
+      {resolution.title}
+    </h1>
+    <p className="max-w-sm text-sm leading-6 text-slate-500">{resolution.subtitle}</p>
+  </header>
+);
+
+/** A titled list of cards, one under the other (never a sideways strip: the visitor wanted one doctor). */
+const CardList = ({ section }: { section: Section }) => (
+  <section className="flex flex-col gap-3" data-testid={`smart404-section-${section.id}`}>
+    {(section.title || section.more) && (
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-col">
+          {section.title && <h2 className="text-sm font-bold text-slate-700">{section.title}</h2>}
+          {section.note && <span className="text-xs text-slate-500">{section.note}</span>}
+        </div>
+        {section.more && (
+          <Link href={section.more.href} className="text-xs font-medium shrink-0 text-primary">
+            مشاهده همه
+          </Link>
+        )}
+      </div>
+    )}
+    {section.hits.map(hit => (
+      <div key={String(hit.url ?? hit.id)} className={LIST_CARD} data-testid="smart404-card">
+        <HitCard hit={hit} showAddress={section.id === 'match' || section.id === 'homonyms'} />
+      </div>
+    ))}
+  </section>
+);
+
+const sectionTitle = (section: Section): Section =>
+  section.id === 'homonyms' ? { ...section, title: section.title ?? 'پزشکان با این نام' } : section;
+
+/** The home page's search box, with the name from the address already typed in (cleared again when the page goes). */
+const SearchBox = ({ initial }: { initial: string }) => {
+  const [value, setValue] = useState(initial);
+  const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
+  const { isMobile } = useResponsive();
+  useEffect(() => {
+    if (!initial) return;
+    setUserSearchValue(initial);
+    return () => setUserSearchValue('');
+  }, [initial, setUserSearchValue]);
+  // the very classes of the home page's search box (homePageBody.tsx): framed on mobile, the site's own pill on desktop
+  return (
+    <div className="w-full" data-testid="smart404-search">
+      <Suggestion
+        defaultInputValue={value}
+        setDefaultInputValue={setValue}
+        className={classNames('!p-0', {
+          '[&>div]:border-2 [&>div]:rounded-lg [&>div>div>div]:rounded-lg [&>div>div>div>div>div>div]:rounded-none [&>div>div>div]:border-0 [&>div]:border-primary':
+            isMobile,
+        })}
+      />
+    </div>
+  );
+};
+
+/** The engine's own links («جستجوی … در همه شهرها»، «بیمارستان‌های …»), quiet, under the search box. */
+const Links = ({ links }: { links: Resolution['actions'] }) =>
+  links.length ? (
+    <div className="flex flex-wrap justify-center gap-x-4 gap-y-2" data-testid="smart404-actions">
+      {links.map(link => (
+        <Link key={link.href} href={link.href} className="text-sm font-medium text-primary">
+          {link.text}
+        </Link>
+      ))}
+    </div>
+  ) : null;
+
+/** The profile error page's own two buttons, for every scenario. */
+const Footer = ({ appointment }: { appointment: boolean }) => {
+  const router = useRouter();
+  return (
+    <div className="flex justify-center gap-3" data-testid="smart404-footer">
+      <Button variant={appointment ? 'primary' : 'secondary'} onClick={() => router.push('/patient/appointments/')}>
+        نوبت‌های من
+      </Button>
+      <Button variant="secondary" onClick={() => router.push('/')}>
+        بازگشت به صفحه اصلی
+      </Button>
+    </div>
+  );
+};
+
+const Loading = () => (
+  <div className="flex flex-col items-center gap-3" data-testid="smart404-loading">
+    <Skeleton w="6rem" h="3.5rem" rounded="md" />
+    <Skeleton w="70%" h="1.5rem" rounded="md" />
+    <Skeleton w="85%" h="1rem" rounded="md" />
+    <Skeleton w="100%" h="3.5rem" rounded="lg" />
+  </div>
+);
+
+/** Ours only, at the very bottom and small: which scenario the engine chose, and a way out of the preview. */
+const PreviewLine = ({ resolution }: { resolution?: Resolution }) => (
+  <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400" data-testid="smart404-preview-bar">
+    <span>
+      پیش‌نمایش ۴۰۴{resolution && ` · ${SCENARIO_LABEL[resolution.scenario]}`}
+      {resolution?.serverAdvice.status === 301 && ' · پیشنهاد برای سرور: ۳۰۱'}
+    </span>
+    <button
+      type="button"
+      className="underline"
+      onClick={() => {
+        turnSmart404Off();
+        window.location.reload();
+      }}
+    >
+      خاموش
+    </button>
+  </div>
+);
+
+export const Smart404Content = ({ resolution }: { resolution: Resolution }) => {
+  const found = resolution.sections.filter(section => section.id === 'match' || section.id === 'homonyms');
+  const others = resolution.sections.filter(section => !found.includes(section));
+  const appointment = resolution.scenario === 'appointment';
+  const searchText = resolution.searchText ?? (resolution.parsed.latin ? '' : resolution.parsed.nameTokens.join(' '));
+  return (
+    <div className="flex flex-col gap-6" data-scenario={resolution.scenario}>
+      <Header resolution={resolution} />
+      {found.map(section => (
+        <CardList key={section.id} section={sectionTitle(section)} />
+      ))}
+      {!appointment && resolution.scenario !== 'doctor_office' && <SearchBox initial={searchText} />}
+      <Links links={resolution.actions.filter(link => link.href !== '/' && link.href !== '/patient/appointments/')} />
+      {others.map(section => (
+        <CardList key={section.id} section={section} />
+      ))}
+      <Footer appointment={appointment} />
+    </div>
+  );
+};
+
+const Smart404Page = ({ statusCode, withLayout }: { statusCode: number; withLayout: boolean }) => {
+  const path = window.location.pathname;
+  const { data, isLoading, isError } = useQuery(
+    ['smart404', path, statusCode],
+    () => resolveMissingPage(path, siteSearch, { status: statusCode, probeCenter: siteCenterProbe }),
+    { staleTime: 5 * 60 * 1000, retry: 0, refetchOnWindowFocus: false },
+  );
+  const resolution = isError ? fallbackResolution(path) : data;
+  const page: ReactNode = (
+    <SearchGlobalContextsProvider>
+      <>
+        <Head>
+          <title>{`${statusCode === 410 ? 'صفحه در دسترس نیست' : 'صفحه پیدا نشد'} | پذیرش۲۴`}</title>
+        </Head>
+        <main className="w-full bg-white" data-smart404 dir="rtl">
+          <div className="flex flex-col w-full max-w-md gap-8 px-4 pt-10 pb-28 mx-auto md:pt-16">
+            {isLoading || !resolution ? <Loading /> : <Smart404Content resolution={resolution} />}
+            <PreviewLine resolution={resolution} />
+          </div>
+        </main>
+      </>
+    </SearchGlobalContextsProvider>
+  );
+  return withLayout ? <LayoutWithHeaderAndFooter>{page}</LayoutWithHeaderAndFooter> : <>{page}</>;
+};
+
+export default Smart404Page;

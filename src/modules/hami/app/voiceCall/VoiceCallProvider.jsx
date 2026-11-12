@@ -305,7 +305,8 @@ export default function VoiceCallProvider({ children }) {
       answeringRef.current = null;
       rejoinCountRef.current = 0;
       if (cur.call?.id != null) closeCallNotification(cur.call.id);
-      if (cur.phase !== "idle") hangUpNativeCall();
+      // only the tab that has the call itself tells the app (a tab showing «in another tab» must not open the app link)
+      if (cur.phase !== "idle" && cur.phase !== "elsewhere") hangUpNativeCall();
       if (cur.phase === "idle") return;
       invalidateTicketVoiceCalls(cur.ticketId);
       if (cur.phase === "elsewhere" || cur.phase === "rejoin") {

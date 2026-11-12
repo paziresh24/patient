@@ -48,7 +48,9 @@ import {
   SYMPTOM_TITLE,
 } from './landingContent';
 import { LandingRows, TrustLine } from './landingRows';
-import { BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
+import { useDoctorCardLiveFlag } from '@/modules/search/components/productCard/doctorCardV2/config';
+import { BLEED, BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
+import { TriageSheet } from './landingTriage';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
 import {
@@ -220,6 +222,39 @@ const LandingLink = ({
 export const LandingV0Top = () => {
   const { eligiblePage, isLoading, isConsult, national, citySlug, template, cityName, categories } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
+  // our own link only (landingRows useLandingMobilePreview); everyone else keeps the page as it is
+  const preview = !!useDoctorCardLiveFlag();
+  // Our link only: the visitor's own last searches, kept by the search box in this browser (localStorage `history`, the
+  // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
+  const [serviceTab, setServiceTab] = useState(0);
+  const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
+  const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
+  useEffect(() => {
+    if (!preview) return;
+    try {
+      const all = JSON.parse(window.localStorage.getItem('history') ?? '[]');
+      if (!Array.isArray(all)) return;
+      const seen = new Set<string>();
+      const list = all
+        .reverse()
+        .filter(item => {
+          const name = typeof item?.name === 'string' ? item.name.trim() : '';
+          if (!name || seen.has(name)) return false;
+          seen.add(name);
+          return true;
+        })
+        .slice(0, 4)
+        .map(item => ({
+          name: String(item.name).trim(),
+          url: typeof item.url === 'string' ? item.url : null,
+          absolute_url: !!item.absolute_url,
+          image: typeof item.image === 'string' && /^https:\/\//.test(item.image) ? item.image : null,
+        }));
+      setRecent(list);
+    } catch {
+      // storage blocked or a broken value: no box
+    }
+  }, [preview]);
   const router = useRouter();
   // general = all Iran without turn_type: no city, so the online rows and a box that asks for the city
   const general = national && !isConsult;
@@ -289,7 +324,8 @@ export const LandingV0Top = () => {
     href: sp.slug
       ? landingUrl(`${pageBase}exp-${sp.slug}/`, consultParams, 'specialties', i + 1)
       : landingUrl(base, { text: sp.text, ...consultParams }, 'specialties', i + 1),
-    icon: sp.icon,
+    // our link only: «غدد کودکان» right after «غدد» drew the same gland twice side by side (mobile review 2026-11-11)
+    icon: preview && sp.label === 'غدد کودکان' ? '/specialties/diabetes.webp' : sp.icon,
   }));
   // «مشاهده همه» lists every specialty group of the city, not only the curated ones (owner, 2026-11-06: «ما تعداد زیادی
   // تخصص داریم»); the curated strip stays first, the rest follow largest first.
@@ -329,6 +365,11 @@ export const LandingV0Top = () => {
         items={specialtyAll}
         kind="tiles"
         visible={SPECIALTIES_VISIBLE}
+        // our link only, phones: four and a half tiles across whatever the width, so the half tile says the row goes on
+        // (at 430-440px five whole tiles fit and nothing hinted at more; mobile review 2026-11-11)
+        className={
+          preview ? `[&_[data-testid=landing-tile]]:w-[calc((100%-2rem)/4.5)] md:[&_[data-testid=landing-tile]]:w-[4.25rem] ${BLEED}` : undefined
+        }
         testId="landing-specialties"
         onItem={clickOf('specialties', 'specialty')}
         onOpenAll={expandOf('specialties')}
@@ -338,17 +379,79 @@ export const LandingV0Top = () => {
   // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
   // 60 chips came before the first doctor).
   const servicesBoxes =
-    isConsult || national ? null : (
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        {serviceGroups.map(group => (
+    isConsult || national ? null : preview ? (
+      // Our link (review 2026-11-11, fifth pass): one box, the three groups as tabs, the chosen group's chips and one
+      // «مشاهده همه» under them — a third of the height of three titled strips.
+      <div className="p-4 space-y-3 bg-white rounded-lg shadow-card" data-testid="landing-services">
+        <div role="tablist" className="flex p-1 overflow-x-auto rounded-lg no-scroll bg-slate-100">
+          {serviceGroups.map((group, gi) => (
+            <button
+              key={group.id}
+              type="button"
+              role="tab"
+              aria-selected={serviceTab === gi}
+              onClick={() => {
+                setServiceTab(gi);
+                track('landing_item_click', { ...ctx, block_id: `services_${group.id}`, item_type: 'tab', item_id: group.id });
+              }}
+              className={`flex-auto shrink-0 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap ${
+                serviceTab === gi ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'
+              }`}
+              data-testid={`landing-services-tab-${group.id}`}
+            >
+              {group.label}
+            </button>
+          ))}
+        </div>
+        {serviceGroups
+          .filter((_, gi) => gi === serviceTab)
+          .map(group => (
+            <Impression key={group.id} ctx={ctx} blockId={`services_${group.id}`} position={pos(`services_${group.id}`)} className="min-w-0">
+              <ItemsBox
+                bare
+                title={group.label}
+                items={group.items.map((service, i) => ({
+                  id: service,
+                  label: service,
+                  href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
+                }))}
+                kind="chips"
+                testId={`landing-services-${group.id}`}
+                // the tab names the group: its title stays for screen readers and the «مشاهده همه» sheet only
+                className={`[&_h2]:sr-only ${BLEED}`}
+                onItem={clickOf(`services_${group.id}`, 'service')}
+                onOpenAll={expandOf(`services_${group.id}`)}
+              />
+            </Impression>
+          ))}
+      </div>
+    ) : (
+      // Mobile: the three groups in one box, each still its own titled strip with «مشاهده همه» (nothing hidden behind a
+      // tab, owner 2026-10-29), so three card frames and two gaps do not push the first doctor down (mobile review
+      // 2026-11-11). Desktop: three boxes side by side as before.
+      // Everyone else: three boxes (one column on a phone, three side by side on desktop) exactly as before.
+      <div
+        className={
+          preview
+            ? 'p-4 space-y-4 bg-white rounded-lg shadow-card md:p-0 md:space-y-0 md:bg-transparent md:shadow-none md:grid md:grid-cols-3 md:gap-4'
+            : 'grid grid-cols-1 gap-4 md:grid-cols-3'
+        }
+        data-testid={preview ? 'landing-services' : undefined}
+      >
+        {serviceGroups.map((group, gi) => (
           <Impression
             key={group.id}
             ctx={ctx}
             blockId={`services_${group.id}`}
             position={pos(`services_${group.id}`)}
-            className="h-full min-w-0"
+            className={
+              preview
+                ? `h-full min-w-0 md:p-4 md:bg-white md:rounded-lg md:shadow-card ${gi > 0 ? 'pt-4 border-t border-slate-100 md:border-t-0' : ''}`
+                : 'h-full min-w-0'
+            }
           >
             <ItemsBox
+              bare={preview}
               title={group.label}
               items={group.items.map((service, i) => ({
                 id: service,
@@ -357,7 +460,7 @@ export const LandingV0Top = () => {
               }))}
               kind="chips"
               testId={`landing-services-${group.id}`}
-              className="h-full"
+              className={preview ? `h-full ${BLEED}` : 'h-full'}
               onItem={clickOf(`services_${group.id}`, 'service')}
               onOpenAll={expandOf(`services_${group.id}`)}
             />
@@ -523,6 +626,67 @@ export const LandingV0Top = () => {
         <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />
       )}
 
+      {/* Our link (review 2026-11-11, «same page for everyone»): a returning visitor picks up where they stopped — their own
+          last searches from this browser, nothing guessed. Absent for a first visit. */}
+      {preview && recent.length > 0 && (
+        <Impression ctx={ctx} blockId="recent_searches" position={0}>
+          {/* compact, no white box: a strip under the trust line, so it never pushes the specialties below the fold */}
+          <div className="flex flex-col space-y-2" data-testid="landing-recent">
+            <div className="flex items-center justify-between px-1">
+              <Text fontSize="sm" fontWeight="bold" className="text-slate-700">
+                جستجوهای اخیر شما
+              </Text>
+              <button
+                type="button"
+                className="text-xs font-medium text-slate-500"
+                data-testid="landing-recent-clear"
+                onClick={() => {
+                  try {
+                    window.localStorage.removeItem('history');
+                  } catch {
+                    // storage blocked: the strip just goes
+                  }
+                  setRecent([]);
+                  track('landing_item_click', { ...ctx, block_id: 'recent_searches', item_type: 'clear', item_id: 'clear' });
+                }}
+              >
+                پاک کردن
+              </button>
+            </div>
+            <div className="flex pb-1 overflow-x-auto no-scroll space-s-2">
+              {recent.map((item, i) => {
+                const own = !!item.url && /^\/(?![/\\])/.test(item.url) && !item.absolute_url;
+                const href = own ? String(item.url) : landingUrl(base, { text: item.name, ...consultParams }, 'recent_searches', i + 1);
+                const doctor = own && String(item.url).startsWith('/dr/') && !!item.image;
+                return (
+                  <Link
+                    key={`${item.name}-${i}`}
+                    href={href}
+                    shallow={!doctor}
+                    scroll
+                    onClick={() => clickOf('recent_searches', doctor ? 'doctor' : 'recent')({ id: item.name, label: item.name, href }, i + 1, false)}
+                    className="inline-flex items-center gap-1.5 py-1.5 bg-white border rounded-full shrink-0 ps-1.5 pe-3 border-slate-200 text-slate-700"
+                  >
+                    {doctor ? (
+                      <img src={String(item.image)} alt="" width={22} height={22} loading="lazy" className="object-cover rounded-full w-[22px] h-[22px]" />
+                    ) : (
+                      <svg viewBox="0 0 24 24" className="w-4 h-4 ms-0.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="M12 7v5l3 2" strokeLinecap="round" />
+                      </svg>
+                    )}
+                    <span className="text-sm font-medium whitespace-nowrap text-[#334155]">{item.name}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </Impression>
+      )}
+
+      {/* our link: the specialties first, most visitors know which specialist they want; symptoms for the rest */}
+      {preview && specialtiesBox}
+
       <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
         <ItemsBox
           title={SYMPTOM_TITLE}
@@ -530,18 +694,59 @@ export const LandingV0Top = () => {
           kind="chips"
           visible={SYMPTOM_STRIP}
           testId="landing-symptoms"
-          className="!bg-primary/5 !shadow-none"
-          chipClass="!bg-white !text-slate-700"
+          className={preview ? `!bg-primary/5 !shadow-none ${BLEED}` : '!bg-primary/5 !shadow-none'}
+          chipClass={
+            // our link: a small «‹» says a tap leads on (to the specialists of that symptom)
+            preview
+              ? "!bg-white !text-slate-700 [&>div]:after:content-['‹'] [&>div]:after:ms-1.5 [&>div]:after:text-primary [&>div]:after:font-bold"
+              : '!bg-white !text-slate-700'
+          }
+          titleIcon={
+            preview ? (
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-primary shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path d="M6 3v6a4 4 0 0 0 8 0V3" strokeLinecap="round" />
+                <path d="M10 13v3a5 5 0 0 0 10 0v-2" strokeLinecap="round" />
+                <circle cx="20" cy="12" r="2" />
+              </svg>
+            ) : undefined
+          }
           onItem={clickOf('symptom', 'symptom')}
+          onTap={
+            preview
+              ? item => {
+                  setTriage({ symptom: item.label, href: item.href });
+                  return true;
+                }
+              : undefined
+          }
           onOpenAll={expandOf('symptom')}
         />
       </Impression>
+      {preview && triage && (
+        <TriageSheet
+          symptom={triage.symptom}
+          href={triage.href}
+          route={national ? 'ir' : citySlug}
+          cityName={national ? '' : cityName}
+          ctx={ctx}
+          online={isConsult}
+          onClosed={() => setTriage(null)}
+        />
+      )}
 
-      {specialtiesBox}
+      {!preview && specialtiesBox}
 
-      {servicesBoxes}
+      {!preview && servicesBoxes}
 
-      <LandingRows national={national} citySlug={citySlug} cityName={cityName} isConsult={isConsult} categories={categories} ctx={ctx} />
+      <LandingRows
+        national={national}
+        citySlug={citySlug}
+        cityName={cityName}
+        isConsult={isConsult}
+        categories={categories}
+        ctx={ctx}
+        afterFirst={preview ? servicesBoxes : undefined}
+      />
     </div>
   );
 };

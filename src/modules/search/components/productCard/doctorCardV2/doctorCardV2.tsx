@@ -411,13 +411,23 @@ export interface DoctorCardV2Props {
   phoneCall?: boolean;
   /** ریسمان هنوز جواب نداده: جای باکس‌ها نگه داشته می‌شود */
   boxesLoading?: boolean;
+  /** Set only by the DR-56 city landing rows (landingRows.tsx `cardDesign`): the card sits in a narrow sideways strip. */
+  cardDesign?: DoctorCardV2Variant;
+  /**
+   * DR-56 landing strip only (review 2026-11-11, «اندازش بگیریم و بزاریم»): measured facts from the search result itself —
+   * the average wait patients reported (`waiting_time_info`) and the insurances the doctor takes.
+   */
+  landingFacts?: { waitLabel?: string; waitReports?: number; insurances?: string[] };
   eventTrigger?: (elementName: string, elementContent: string) => void;
 }
 
 export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const { variant, slug, actionButtons, kind } = props;
   const isDesktop = useDesktop();
-  const desk = isDesktop ? desktopLayoutFor(variant) : null;
+  // DR-56 landing strip (mobile review 2026-11-11): a 20rem card in a sideways row, never the wide desktop layouts;
+  // no save/share (they are on the profile, and a strip is swiped, not studied), at most two symptom tags.
+  const onLanding = !!props.cardDesign;
+  const desk = isDesktop && !onLanding ? desktopLayoutFor(variant) : null;
   // measured rollout: the list a design arm hid before the first paint is shown once a new card is really drawn
   // desktop grid first, in the same frame, so a revealed list never paints one column and then two
   useIsoLayoutEffect(() => ensureDesktopGrid(), []);
@@ -520,12 +530,14 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const specialties = String(props.subTitle ?? '')
     .split(/\s*[,،]\s*/)
     .filter((specialty, index, all) => !!specialty && all.indexOf(specialty) === index);
-  const keywords = props.keywordTags?.user_priority_1 ?? [];
+  const keywords = (props.keywordTags?.user_priority_1 ?? []).slice(0, props.cardDesign ? 2 : undefined);
   // محمد 2026-11-09: «آنلاین: …» و «اولین نوبت: …» همیشه هستند؛ اگر داده نیست «نامشخص» (چیدمان به هم نمی‌ریزد).
   // حضور تا جوابِ n8n نیامده «…» است تا «نامشخص» یک لحظه هم دروغ نگوید. در نمای حضوری (`inPersonView`) مثلِ کارتِ فعلی بی «آنلاین».
   const UNKNOWN = 'نامشخص';
   // محمد 2026-11-09: «اگر پزشک انلاین و اماده مشاوره بود هم فقط همین جمله رو باید بنویسی بدون اخرین بازدید».
-  const LIVE = 'آنلاین و آماده مشاوره';
+  // محمد 2026-11-11 (طرحِ عمودی): «آنلاین و آماده مشاوره» ← «آنلاین و آماده ویزیت».
+  const isStack = variant === 'stack';
+  const LIVE = isStack ? 'آنلاین و آماده ویزیت' : 'آنلاین و آماده مشاوره';
   const onlineTime = props.inPersonView
     ? null
     : props.presence?.presence?.online
@@ -546,6 +558,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const avatar = realAvatar(props.avatarSrc);
   const isExpert = isExpertName(props.avatarAltText, props.url?.title, slug);
   const name = isExpert && props.title ? `${props.title} (کارشناس)` : props.title;
+  // محمد 2026-11-11 (طرحِ عمودی): «یکم وزن فونت اسم رو کمتر کن … فقط یکم» — فونتِ متغیر: ۸۰۰ ← ۷۵۰.
+  // like the site's own weight classes (globals.css), the variable font's axis is set too, so no inherited weight wins.
+  const nameWeight = isStack ? "font-[750] [font-variation-settings:'wght'_750]" : 'font-extrabold';
 
   // حالتِ ۴: آدرسِ داخلِ کادر نامِ بیمارستان است
   const hospital = kind === 'hospital' ? inPersonCenters(props.centers)[0] : undefined;
@@ -559,7 +574,17 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const renderInlineAddress = (keySuffix: string, opts: { end?: boolean; inline?: boolean; max?: number } = {}) => {
     if (!address) return null;
     const tipKey = `addr-${keySuffix}`;
-    const short = shortAddress(address, opts.max);
+    // DR-56 landing strip (mobile review 2026-11-11): only the first piece (the neighbourhood or the street), never a word cut
+    // in half by the narrow strip; the whole address stays one tap away on «⋯».
+    const firstPiece = onLanding ? address.split(/\s*[،,]\s*/)[0] : '';
+    const short =
+      onLanding && firstPiece
+        ? {
+            text: shortAddress(firstPiece, opts.max).text,
+            // «⋯» only when there is really more (not for a trailing «،»)
+            cut: /[^\s،,.]/.test(address.trim().slice(firstPiece.length)) || shortAddress(firstPiece, opts.max).cut,
+          }
+        : shortAddress(address, opts.max);
     return (
       <div className={`relative min-w-0 ${opts.inline ? '' : 'mt-1 px-0.5'}`}>
         {/* محمد 2026-11-09: «فقط در صورتی که روی سه نقطه کلیک میشه باید اون تولتیپه باز بشه؛ اگر روی متن زده بشه باید بره داخل
@@ -873,7 +898,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(online?.url)}
       onClick={go(online)}
-      className={`block rounded-lg px-3 py-2.5 border border-[#7DB0FA] bg-[#E8F0FF] hover:bg-[#DCE8FF] transition-all cursor-pointer group ${SHADOW_XS}`}
+      className={`block rounded-lg ${
+        isStack ? 'px-[11px] py-[9px] border-2' : 'px-3 py-2.5 border'
+      } border-[#7DB0FA] bg-[#E8F0FF] hover:bg-[#DCE8FF] transition-all cursor-pointer group ${SHADOW_XS}`}
     >
       <div className="flex items-center justify-between gap-2">
         {titleLabel(
@@ -900,7 +927,12 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={cleanLink(inPerson?.url)}
       {...inPersonClick}
-      className={`block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`}
+      // محمد 2026-11-11 (طرحِ عمودی): رنگِ پس‌زمینه و سایه‌ی «ویزیت حضوری» برداشته شد؛ فقط همین دکمه.
+      className={
+        isStack
+          ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] hover:border-[#8ec5ff] transition-all cursor-pointer group${vppBox}`
+          : `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`
+      }
     >
       {inPersonTap}
       <div className="flex items-center justify-between gap-2">
@@ -1143,10 +1175,29 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           )}
       </div>
   );
-  const tags = keywords.length > 0 && (
+  // DR-56 landing strip: the site's own wait label, only from 10 patients' reports up (fewer is noise).
+  const waitFact =
+    props.landingFacts?.waitLabel && (props.landingFacts.waitReports ?? 0) >= 10 ? `معطلی در مطب: ${props.landingFacts.waitLabel}` : null;
+  const rowKeywords = onLanding && waitFact ? keywords.slice(0, 1) : keywords;
+  const waitChip = onLanding && waitFact && (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-medium shrink-0 ${
+        props.landingFacts?.waitLabel === 'کمتر از نیم ساعت' ? 'bg-[#ecfdf5] text-[#047857]' : 'bg-[#f1f5f9] text-[#45556c]'
+      }`}
+      data-landing-facts=""
+    >
+      <svg viewBox="0 0 24 24" className="w-3 h-3 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 7v5l3 2" strokeLinecap="round" />
+      </svg>
+      {waitFact}
+    </span>
+  );
+  const tags = (rowKeywords.length > 0 || waitChip) && (
     <div className={desk === 'split' ? 'mt-auto pt-3' : 'mt-2.5'}>
       <ScrollRow className="flex items-center gap-1">
-        {keywords.map((keyword, index) => (
+        {waitChip}
+        {rowKeywords.map((keyword, index) => (
           <span
             key={`${keyword}-${index}`}
             className="px-2.5 py-0.5 rounded-md bg-[#f1f5f9] text-[10px] md:text-[11px] text-[#314158] font-medium shrink-0"
@@ -1174,7 +1225,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             <div
               className={`w-[72px] h-[72px] md:w-[76px] md:h-[76px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
                 props.avatarVerifiedTick
-                  ? 'border-2 border-[#2b7fff] bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]'
+                  ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
                   : 'border border-[#e2e8f0] bg-[#f8fafc]'
               }`}
             >
@@ -1197,7 +1248,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             {/* تیک آبی فقط برای پزشک تأییدشده. محمد 2026-11-09: «اون تیک زیاد از پروفایل رفته بیرون، باید بیاد داخل‌تر» —
                 مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
             {props.avatarVerifiedTick && (
-              <span className="absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full bg-[#2b7fff] text-white flex items-center justify-center border-2 border-white">
+              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]'} text-white flex items-center justify-center border-2 border-white`}>
                 {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                 <svg
                   viewBox="0 0 12 12"
@@ -1227,7 +1278,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                   onClick={() => props.eventTrigger?.('title', props.title ?? '')}
                   className="block min-w-0 shrink max-w-[65%]"
                 >
-                  <h3 className="font-extrabold text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate">{name}</h3>
+                  <h3 className={`${nameWeight} text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate`}>{name}</h3>
                 </Link>
                 {traitRow}
               </div>
@@ -1240,7 +1291,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 className="block"
               >
                 {/* محمد 2026-11-09: «اسم خیلی کلفت و بالا رفته یکم بیارش پایین‌تر … کلفتیش یکم کمتر» — ۹۰۰ ← ۸۰۰، کمی کوچک‌تر و پایین‌تر؛ هنوز تنها تیترِ کارت. */}
-                <h3 className="font-extrabold text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate pl-14 mt-1">{name}</h3>
+                <h3 className={`${nameWeight} text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate ${onLanding ? '' : 'pl-14 '}mt-1`}>
+                  {name}
+                </h3>
               </Link>
             )}
 
@@ -1265,7 +1318,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         </div>
 
         {/* سمت چپ هدر: آیکون‌های بوکمارک و اشتراک‌گذاری؛ بیرون از جریان تا ردیفِ تخصص تا لبه‌ی کادرهای پایین برسد */}
-        {!props.topLabel && (
+        {!props.topLabel && !onLanding && (
           <div className="absolute top-0 left-0">
             <CardActionsV2 slug={slug} title={props.title} />
           </div>
@@ -1318,6 +1371,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           `md:w-0`: ستونِ نتایجِ سایت عرضش را از حداقلِ محتوا می‌گیرد؛ بی آن، ردیف‌های یک‌خطیِ این ستون + ستونِ ۴۴۰px کلِ صفحه را پهن‌تر از دسکتاپ می‌کرد. */}
       {/* محمد 2026-11-09: «توی صفحه های دستاپ دوتا پروفایل و کادر پروفایل کامل رو به صورت مربعی بزار کنار هم … هر ردیف 2 تا پزشک …
           دیزاینش تقریبا مثل موبایل». در دسکتاپ کارت همان چیدمانِ موبایل را دارد و فهرستِ نتایج دوستونه می‌شود (`desktopGrid.ts`). */}
+      {/* DR-56 landing strip: boxes from the top like every other card (pinned to the bottom, a card with one box had it far
+          below its neighbour's; review 2026-11-11, second pass). */}
       <div className={desk ? 'flex flex-col h-full' : 'md:flex md:flex-col md:h-full'}>
         {/* محمد 2026-11-10: «تو چشم نیست و خیلی کوچیکه … رنگش یکم تغییر کنه» و «ایکون شیر و بوکمارک میاد پایین … جاش همیشه اون بالاس».
             برچسبِ سبزِ توپُر (همان رنگِ «پیشنهاد»ِ کارتِ امروز) در ردیفِ اول؛ ذخیره و اشتراک در همان ردیف، همان گوشه. */}

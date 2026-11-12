@@ -10,6 +10,7 @@ import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useRouter } from 'next/router';
 import { areaRelatedLinks, hasUserQuery } from '../../functions/areaPages';
+import { useDoctorCardLiveFlag } from '../../components/productCard/doctorCardV2/config';
 
 export const SearchSeoBox = () => {
   const customize = useCustomize(state => state.customize);
@@ -17,7 +18,10 @@ export const SearchSeoBox = () => {
   const showPlasmicSeo = useFeatureIsOn('search_plasmic_seo');
   const isApp = useIsNewAppShell();
   const { asPath } = useRouter();
-  const { area, areaRelated } = useSearch();
+  const { area, areaRelated, isLanding } = useSearch();
+  // DR-56 city landing, our preview link only (mobile review 2026-11-11): the breadcrumb, the heading, its text and
+  // «درباره این صفحه» in one white box instead of loose text on the grey page; the same content and links, nothing moved.
+  const landingBox = !!useDoctorCardLiveFlag() && !!isLanding;
 
   // DR-43: the neighbouring neighbourhoods / other specialties. Not a visible chip row (owner, 2026-10-30): a closed
   // <details> under the SEO box, plain <a href> links. NOT handed to the Plasmic box as `footer` groups: Plasmic renders its
@@ -53,15 +57,24 @@ export const SearchSeoBox = () => {
   if (isApp) return null;
 
   if (showPlasmicSeo) {
+    const box = (
+      <Fragment
+        name="SeoBox"
+        props={{
+          seoInfo: seoInfo,
+          footer: footers,
+        }}
+      />
+    );
     return (
       <>
-        <Fragment
-          name="SeoBox"
-          props={{
-            seoInfo: seoInfo,
-            footer: footers,
-          }}
-        />
+        {landingBox ? (
+          <div className="p-4 bg-white rounded-lg shadow-card md:mx-4" data-testid="landing-seo-box">
+            {box}
+          </div>
+        ) : (
+          box
+        )}
         {relatedBlock}
       </>
     );

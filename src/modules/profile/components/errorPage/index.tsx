@@ -1,4 +1,5 @@
 import Button from '@/common/components/atom/button';
+import { Smart404Gate } from '@/modules/smart404/Smart404Gate';
 import { sendCenterProfileEvent, sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import { useRouter } from 'next/router';
 import { useEffect } from 'react';
@@ -87,21 +88,23 @@ const ErrorPage = ({
   const error: any = statusCode ? errors[statusCode ?? 500] || errors[500] : {};
 
   return (
-    <div className="flex flex-col items-center justify-center flex-grow bg-gray-100 text-center p-6">
-      {error.status && <h1 className="text-6xl font-bold text-red-600">{error?.status}</h1>}
-      {error.title && <h2 className="text-3xl font-semibold mt-4">{error?.title}</h2>}
-      <p className="text-lg text-gray-600 mt-2">{message || error?.message}</p>
-      <div className="flex gap-3">
-        <Button className="mt-6" onClick={refresh}>
-          تلاش مجدد
-        </Button>
-        {(error.status === 404 || error.status === 410 || error.status === 503) && (
-          <Button variant="secondary" className="mt-6" onClick={() => router.push('/')}>
-            بازگشت به صفحه اصلی
+    <Smart404Gate statusCode={statusCode} withLayout={false}>
+      <div className="flex flex-col items-center justify-center flex-grow bg-gray-100 text-center p-6">
+        {error.status && <h1 className="text-6xl font-bold text-red-600">{error?.status}</h1>}
+        {error.title && <h2 className="text-3xl font-semibold mt-4">{error?.title}</h2>}
+        <p className="text-lg text-gray-600 mt-2">{message || error?.message}</p>
+        <div className="flex gap-3">
+          <Button className="mt-6" onClick={refresh}>
+            تلاش مجدد
           </Button>
-        )}
+          {(error.status === 404 || error.status === 410 || error.status === 503) && (
+            <Button variant="secondary" className="mt-6" onClick={() => router.push('/')}>
+              بازگشت به صفحه اصلی
+            </Button>
+          )}
+        </div>
       </div>
-    </div>
+    </Smart404Gate>
   );
 };
 export default ErrorPage;

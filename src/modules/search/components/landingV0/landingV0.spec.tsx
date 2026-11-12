@@ -52,10 +52,11 @@ jest.mock('@/common/components/atom/modal', () => ({
 jest.mock('./landingRows', () => ({
   TrustLine: ({ isConsult }: any) => <div data-testid="landing-trust" data-kind={isConsult ? 'online' : 'active'} />,
   // The real one draws the specialties under its first row and the services after the rows.
-  LandingRows: ({ specialties, services }: any) => (
+  LandingRows: ({ specialties, services, afterFirst }: any) => (
     <div data-testid="landing-rows">
       {specialties}
       {services}
+      {afterFirst}
     </div>
   ),
 }));
@@ -105,6 +106,62 @@ describe('DR-56 landing v0 on the page', () => {
       type: 'landing_view',
       event: { variant: 'v0', template: 'presence_city', city: 'tehran' },
     });
+  });
+
+  it('keeps the page as it is without our link; with it, the visitor\'s own last searches first (review 2026-11-11)', async () => {
+    const { __resetDoctorCardLiveFlag } = require('@/modules/search/components/productCard/doctorCardV2/config');
+    try {
+      window.localStorage.clear();
+      window.localStorage.setItem(
+        'history',
+        JSON.stringify([
+          { name: 'بیرونی', url: '//evil.example/x' },
+          { name: 'ارتوپد', url: '/s/tehran/exp-orthopedics/' },
+          { name: 'سونوگرافی' },
+        ]),
+      );
+      __resetDoctorCardLiveFlag();
+      const { LandingV0Top } = load();
+      const off = render(<LandingV0Top />);
+      await screen.findByTestId('landing-v0');
+      expect(screen.queryByTestId('landing-recent')).toBeNull();
+      // everyone else: symptoms, then the specialties, as before
+      expect(
+        screen.getByTestId('landing-symptoms').compareDocumentPosition(screen.getByTestId('landing-specialties')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      off.unmount();
+
+      window.localStorage.setItem('doctor_card_live', 'stack');
+      __resetDoctorCardLiveFlag();
+      const on = render(<LandingV0Top />);
+      const recent = await screen.findByTestId('landing-recent');
+      const hrefs = within(recent)
+        .getAllByRole('link')
+        .map(a => a.getAttribute('href')!);
+      expect(hrefs).toContain('/s/tehran/exp-orthopedics/');
+      // a protocol-relative address never leaves the site: it becomes a search for the name
+      expect(hrefs.some(h => h.startsWith('//'))).toBe(false);
+      expect(within(recent).queryByText('مشاهده همه')).toBeNull();
+      expect(
+        screen.getByTestId('landing-specialties').compareDocumentPosition(screen.getByTestId('landing-symptoms')) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      // our link: the three service groups are tabs, one group's chips at a time
+      fireEvent.click(screen.getByTestId('landing-services-tab-diagnostic'));
+      expect(within(screen.getByTestId('landing-services')).getByText('نوار قلب')).toBeTruthy();
+      expect(screen.queryByTestId('landing-services-paraclinic')).toBeNull();
+      on.unmount();
+
+      // a broken stored value: no box, no crash
+      window.localStorage.setItem('history', '{not json');
+      render(<LandingV0Top />);
+      await screen.findByTestId('landing-v0');
+      expect(screen.queryByTestId('landing-recent')).toBeNull();
+    } finally {
+      window.localStorage.clear();
+      __resetDoctorCardLiveFlag();
+    }
   });
 
   it('shows nothing to the control arm but still counts its view', async () => {

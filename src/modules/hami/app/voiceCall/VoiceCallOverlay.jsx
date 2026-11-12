@@ -4,7 +4,7 @@ import Modal from "@/common/components/atom/modal";
 import { formatCallDuration } from "./format";
 import { fromBrowserPath } from "../utils/hamiPaths";
 import { toPersianDigits } from "../utils/persianDate";
-import CallScreenShell, { vcBtn } from "./CallScreenShell";
+import CallScreenShell, { GLASS, CallHeaderButton, vcBtn } from "./CallScreenShell";
 import { ringsNatively } from "./nativeRing";
 import cn from "@/common/utils/classNames";
 import PhoneIcon from "@/common/components/icons/phone";
@@ -14,6 +14,7 @@ import MicOffIcon from "../icons/MicOffIcon";
 import VideoIcon from "../icons/VideoIcon";
 import VideoOffIcon from "../icons/VideoOffIcon";
 import CameraFlipIcon from "../icons/CameraFlipIcon";
+import DotsIcon from "../icons/DotsIcon";
 import VolumeIcon from "../icons/VolumeIcon";
 
 const CONSENT_TEXT = "این تماس برای پیگیری کیفیت ضبط می‌شود.";
@@ -32,6 +33,13 @@ function Icon({ name }) {
   if (name === "phone") return <PhoneIcon className={cls} aria-hidden />;
   if (name === "hangup") return <PhoneIcon className={cls} style={{ transform: "rotate(135deg)" }} aria-hidden />;
   if (name === "minimize") return <ChevronIcon dir="bottom" className="h-5 w-5" aria-hidden />;
+  if (name === "back")
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M19 12H5M11 18l-6-6 6-6" />
+      </svg>
+    );
+  if (name === "more") return <DotsIcon />;
   if (name === "cam") return <VideoIcon className={cls} />;
   if (name === "cam-off") return <VideoOffIcon className={cls} />;
   if (name === "flip") return <CameraFlipIcon className={cls} />;
@@ -71,7 +79,7 @@ function QualityBars({ quality }) {
           <span
             key={n}
             className={cn(
-              "w-[3px] rounded-[1px] bg-white/30",
+              "w-[3px] rounded-[1px] bg-slate-400/40",
               n === 1 && "h-1",
               n === 2 && "h-2",
               n === 3 && "h-3",
@@ -106,31 +114,81 @@ function Countdown({ expiresAt }) {
   return <p className="m-0 text-[0.8rem] opacity-60">{toPersianDigits(left)} ثانیه</p>;
 }
 
-/** `compact`: four buttons (a video call) share a phone's width, so the circle shrinks and the label may wrap. */
-function RoundButton({ icon, label, onClick, variant = "", pressed, compact = false }) {
+/**
+ * `bare`: the in-call row, like a messenger's: icon-only circles (the label stays for screen readers and as a
+ * tooltip). Otherwise a big labelled circle (incoming call: answer / decline).
+ */
+function RoundButton({ icon, label, onClick, variant = "", pressed, bare = false }) {
   return (
     <button
       type="button"
       className={cn(
-        "group flex cursor-pointer touch-manipulation flex-col items-center gap-2.5 border-0 bg-transparent p-0 font-[inherit] text-sm text-white/90",
-        compact && "w-[84px] min-w-0 gap-1.5 text-xs leading-4"
+        "group flex flex-none cursor-pointer touch-manipulation flex-col items-center gap-2 border-0 bg-transparent p-0 font-[inherit] text-[color:var(--cg-fg)]",
+        bare ? "w-[76px]" : "w-[84px]"
       )}
       onClick={onClick}
       aria-label={label}
       aria-pressed={pressed}
+      title={label}
     >
       <span
         className={cn(
-          "flex size-[72px] items-center justify-center rounded-full bg-white/15 group-aria-pressed:bg-white group-aria-pressed:text-[#0b1220]",
-          compact && "!size-16 shrink-0",
-          variant === "danger" && "bg-[#e5383b]",
-          variant === "success" && "bg-[#22c35e]"
+          GLASS,
+          "flex size-[72px] items-center justify-center rounded-full transition-[transform,background-color,color] duration-200 ease-out group-active:scale-90 [&_svg]:!size-[28px]",
+          "group-aria-pressed:bg-[var(--cg-on-bg)] group-aria-pressed:text-[color:var(--cg-on-fg)] group-aria-pressed:shadow-[0_8px_24px_rgba(56,97,251,0.3)]",
+          variant === "danger" && "!border-transparent !bg-[#ff3b30] !text-white shadow-[0_8px_28px_rgba(255,59,48,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]",
+          variant === "success" && "!border-transparent !bg-[#30d158] !text-white shadow-[0_8px_28px_rgba(48,209,88,0.45),inset_0_1px_0_rgba(255,255,255,0.35)]"
         )}
       >
         <Icon name={icon} />
       </span>
-      <span>{label}</span>
+      <span className="max-w-full truncate text-[12px] font-medium leading-4 text-[color:var(--cg-sub)]">{label}</span>
     </button>
+  );
+}
+
+/** Timer with a small red dot: the call is recorded (said in full in the consent step and the tooltip). */
+function RecordedTimer({ startedAt, video }) {
+  const note = video ? "تصویر و صدای این تماس ضبط می‌شود" : "این تماس ضبط می‌شود";
+  return (
+    <span title={note}>
+      <Timer startedAt={startedAt} />
+      <span className="sr-only">، {note}</span>
+    </span>
+  );
+}
+
+/** «…» in the header: the less used actions of the call. */
+function MoreMenu({ items }) {
+  const [open, setOpen] = useState(false);
+  if (!items.length) return null;
+  return (
+    <div className="relative">
+      <CallHeaderButton label="بیشتر" onClick={() => setOpen((v) => !v)}>
+        <Icon name="more" />
+      </CallHeaderButton>
+      {open && (
+        <>
+          <button type="button" className="fixed inset-0 z-[4] cursor-default border-0 bg-transparent" aria-label="بستن" onClick={() => setOpen(false)} />
+          <div dir="rtl" className="absolute right-0 top-[52px] z-[5] min-w-48 overflow-hidden rounded-[20px] border border-[color:var(--cg-bd)] bg-[var(--cg-menu)] py-1.5 text-start text-[15px] text-[color:var(--cg-fg)] shadow-[0_16px_40px_rgba(15,23,42,0.18)] backdrop-blur-2xl backdrop-saturate-150" role="menu">
+            {items.map((it) => (
+              <button
+                key={it.label}
+                type="button"
+                role="menuitem"
+                className="block w-full cursor-pointer border-0 bg-transparent px-4 py-2.5 text-start font-[inherit] text-[color:var(--cg-fg)] active:bg-[var(--cg-bg)]"
+                onClick={() => {
+                  setOpen(false);
+                  it.onClick();
+                }}
+              >
+                {it.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -161,7 +219,7 @@ function CallBar({ state, name, statusText, onExpand, onToggleMute, onHangUp }) 
           type="button"
           className="relative inline-flex size-9 flex-none cursor-pointer items-center justify-center rounded-full border-0 bg-white/15 text-white before:absolute before:-inset-0.5 before:content-[''] aria-pressed:bg-white aria-pressed:text-[#0b1220] [&_svg]:size-[18px]"
           onClick={onToggleMute}
-          aria-label={state.muted ? "وصل صدا" : "قطع صدا"}
+          aria-label={state.muted ? "وصل صدا" : "بی‌صدا"}
           aria-pressed={!!state.muted}
         >
           <Icon name={state.muted ? "mic-off" : "mic"} />
@@ -339,41 +397,71 @@ export default function VoiceCallOverlay({
         document.body
       );
     }
+    const recorded = state.phase !== "ended";
     content = (
       <CallScreenShell
         label={callTitle}
         video={video}
         kind={`${callTitle} پذیرش۲۴`}
+        showKind={!active}
         name={name}
-        status={statusText ?? <Timer startedAt={state.startedAt} />}
+        status={statusText ?? <RecordedTimer startedAt={state.startedAt} video={video} />}
         photo={state.peerAvatar}
         pulse={state.phase === "outgoing"}
-        footnote={state.phase !== "ended" ? (video ? "تصویر و صدای این تماس ضبط می‌شود." : "این تماس ضبط می‌شود.") : null}
+        footnote={recorded && !active ? (video ? "تصویر و صدای این تماس ضبط می‌شود." : "این تماس ضبط می‌شود.") : null}
+        startAction={
+          state.phase !== "ended" && onMinimize ? (
+            <CallHeaderButton label="برگشت به گفتگو" onClick={onMinimize}>
+              <Icon name="back" />
+            </CallHeaderButton>
+          ) : null
+        }
+        endAction={
+          state.phase !== "ended" ? (
+            <MoreMenu
+              items={[
+                ...(onMinimize ? [{ label: "کوچک کردن تماس", onClick: onMinimize }] : []),
+                ...(active && video && state.camOn && state.canFlip && onFlipCamera ? [{ label: "چرخاندن دوربین", onClick: onFlipCamera }] : []),
+                ...(active && state.speakerSupported ? [{ label: state.speaker ? "پخش از گوشی" : "پخش از بلندگو", onClick: onToggleSpeaker }] : []),
+              ]}
+            />
+          ) : null
+        }
         top={
           <>
             {video && active && state.remoteVideo && !state.remoteCamOff && (
               <VideoView track={state.remoteVideo} className="absolute inset-0 z-0 size-full" />
             )}
             {video && active && state.localVideo && state.camOn && (
-              <VideoView track={state.localVideo} className="absolute start-4 top-[calc(max(10px,env(safe-area-inset-top))+6px)] z-[1] h-32 w-24 rounded-xl border-2 border-white/80 shadow-[0_2px_10px_rgba(0,0,0,0.4)] md:start-auto md:end-4 md:top-auto md:bottom-[calc(190px+env(safe-area-inset-bottom))] md:h-[120px] md:w-40" mirror={state.facing !== "environment"} />
-            )}
-            {state.phase !== "ended" && onMinimize && (
-              <button type="button" className="absolute end-3 top-[max(10px,env(safe-area-inset-top))] z-[2] inline-flex size-12 cursor-pointer items-center justify-center rounded-full border-0 bg-white/10 text-white active:bg-white/20" onClick={onMinimize} aria-label="کوچک کردن" title="کوچک کردن">
-                <Icon name="minimize" />
-              </button>
+              <div className="absolute bottom-[calc(max(22px,env(safe-area-inset-bottom))+128px)] right-4 z-[3] h-[156px] w-[112px] overflow-hidden rounded-[22px] border border-white/40 shadow-[0_6px_20px_rgba(0,0,0,0.35)] md:h-[132px] md:w-44">
+                <VideoView track={state.localVideo} className="size-full" mirror={state.facing !== "environment"} />
+                {state.canFlip && onFlipCamera && (
+                  <button
+                    type="button"
+                    className="absolute right-1.5 top-1.5 inline-flex size-8 cursor-pointer items-center justify-center rounded-full border-0 bg-black/25 p-0 text-white backdrop-blur-md [&_svg]:!size-[18px]"
+                    onClick={onFlipCamera}
+                    aria-label="چرخاندن دوربین"
+                    title="چرخاندن دوربین"
+                  >
+                    <Icon name="flip" />
+                  </button>
+                )}
+              </div>
             )}
           </>
         }
         headExtra={
           <>
             {state.phase === "outgoing" && <Countdown expiresAt={state.expiresAt} />}
-            {active && <QualityBars quality={state.reconnecting ? "lost" : state.quality} />}
+            {active && (state.reconnecting || state.quality === "poor" || state.quality === "lost") && (
+              <QualityBars quality={state.reconnecting ? "lost" : state.quality} />
+            )}
           </>
         }
         middle={
           <>
             {active && state.reconnecting && (
-              <div className="rounded-xl bg-[rgba(255,179,0,0.15)] px-3.5 py-2 text-[0.9rem] text-[#ffd180]" role="status">
+              <div className="rounded-xl bg-amber-400/15 px-3.5 py-2 text-[0.9rem] text-amber-600" role="status">
                 اتصال ضعیف شد. داریم دوباره وصل می‌کنیم.
               </div>
             )}
@@ -385,35 +473,32 @@ export default function VoiceCallOverlay({
           </>
         }
       >
-        <div className="relative z-[2] mb-6 flex w-full max-w-[360px] flex-col items-center gap-8">
-          {active && (
-            <div className="flex w-full justify-center gap-6">
+        {state.phase !== "ended" && (
+          <div dir="ltr" className="flex w-full max-w-[380px] items-start justify-center gap-2">
+            {active && state.speakerSupported && (
+              <RoundButton bare icon="speaker" label="بلندگو" pressed={!!state.speaker} onClick={onToggleSpeaker} />
+            )}
+            {active && (
               <RoundButton
-                compact
+                bare
                 icon={state.muted ? "mic-off" : "mic"}
-                label={state.muted ? "وصل صدا" : "قطع صدا"}
+                label={state.muted ? "وصل صدا" : "بی‌صدا"}
                 pressed={!!state.muted}
                 onClick={onToggleMute}
               />
-              {state.speakerSupported && (
-                <RoundButton compact icon="speaker" label="بلندگو" pressed={!!state.speaker} onClick={onToggleSpeaker} />
-              )}
-              {video && (
-                <RoundButton
-                  compact
-                  icon={state.camOn ? "cam" : "cam-off"}
-                  label={state.camOn ? "خاموش کردن دوربین" : "روشن کردن دوربین"}
-                  pressed={!state.camOn}
-                  onClick={onToggleCamera}
-                />
-              )}
-              {video && state.camOn && state.canFlip && onFlipCamera && (
-                <RoundButton compact icon="flip" label="چرخاندن دوربین" onClick={onFlipCamera} />
-              )}
-            </div>
-          )}
-          {state.phase !== "ended" && <RoundButton icon="hangup" label="پایان" variant="danger" onClick={onHangUp} />}
-        </div>
+            )}
+            {active && video && (
+              <RoundButton
+                bare
+                icon={state.camOn ? "cam" : "cam-off"}
+                label="دوربین"
+                pressed={!state.camOn}
+                onClick={onToggleCamera}
+              />
+            )}
+            <RoundButton bare icon="hangup" label="پایان" variant="danger" onClick={onHangUp} />
+          </div>
+        )}
       </CallScreenShell>
     );
   }
