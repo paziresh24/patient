@@ -1,0 +1,75 @@
+import { CARD_EXP_HOSTS, isPhoneUserAgent } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import { ME_WAIT_MS, isAppWebViewUserAgent, meGet, whoIs, type MeGet } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
+import { FILTER_ROLLOUT_FEATURE, isFilterArm, type FilterArmInfo } from './filterRollout';
+import { FILTER_SHEET_PARAM } from './useFilterSheetPreview';
+
+type MinimalGrowthBook = {
+  ready?: boolean;
+  getFeatures?: () => Record<string, { rules?: unknown[] } | undefined>;
+  getAttributes?: () => Record<string, unknown>;
+  setAttributes?: (attrs: Record<string, unknown>) => unknown;
+  evalFeature?: (key: string) => { value?: unknown } | undefined;
+};
+
+/**
+ * The filter arm GrowthBook gives this visitor, or null (today's page, as for everyone). Never throws, never waits more than
+ * `waitMs` (the same login lookup the card rollout uses, so a visitor already known to this pod costs nothing).
+ *
+ * Out (null) unless ALL hold: the feature has a rule in GrowthBook (no rule ⇒ nothing is looked up for anyone), the main site,
+ * no personal preview (`?filter_sheet_navid` or its cookie), not the phone apps' old web view, a valid login that is not a doctor.
+ * GrowthBook attributes: `user_id` (the hash key), `logged_in`, `is_doctor`, `device` (`mobile` | `desktop`).
+ */
+export const gbFilterArm = async ({
+  growthbook: growthbookIn,
+  host,
+  userAgent,
+  cookies,
+  query,
+  me = meGet,
+  waitMs = ME_WAIT_MS,
+}: {
+  growthbook: unknown;
+  host?: string | null;
+  userAgent?: unknown;
+  cookies?: Record<string, string | undefined>;
+  query?: Record<string, unknown>;
+  me?: MeGet;
+  waitMs?: number;
+}): Promise<FilterArmInfo | null> => {
+  try {
+    const growthbook = growthbookIn as MinimalGrowthBook | null | undefined;
+    if (!growthbook?.ready) return null;
+    const rules = growthbook.getFeatures?.()?.[FILTER_ROLLOUT_FEATURE]?.rules;
+    if (!Array.isArray(rules) || rules.length === 0) return null;
+    if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
+    if (query && FILTER_SHEET_PARAM in query) return null;
+    if (cookies?.[FILTER_SHEET_PARAM] === 'on') return null;
+    if (isAppWebViewUserAgent(userAgent)) return null;
+    const token = cookies?.token;
+    if (!token) return null;
+
+    const { user } = await whoIs(token, me, waitMs);
+    if (!user || user.doctor) return null;
+
+    const device = isPhoneUserAgent(userAgent) ? 'mobile' : 'desktop';
+    // evaluated with this visitor's attributes, then the request's own attributes are put back (the card rollout reads them too)
+    const before = growthbook.getAttributes?.() ?? {};
+    growthbook.setAttributes?.({
+      ...before,
+      id: user.id,
+      user_id: Number.isFinite(Number(user.id)) ? Number(user.id) : user.id,
+      logged_in: true,
+      is_doctor: false,
+      device,
+    });
+    let value: unknown;
+    try {
+      value = growthbook.evalFeature?.(FILTER_ROLLOUT_FEATURE)?.value;
+    } finally {
+      growthbook.setAttributes?.(before);
+    }
+    return isFilterArm(value) ? { arm: value, device } : null;
+  } catch {
+    return null;
+  }
+};

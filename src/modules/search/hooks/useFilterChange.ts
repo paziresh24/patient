@@ -6,6 +6,7 @@ import { useSearch } from './useSearch';
 import { useSearchRouting } from './useSearchRouting';
 import { areaResetHref } from '../functions/areaPages';
 import { useFilterSheetPreview } from './useFilterSheetPreview';
+import { eventValue, trackFilter } from './filterRollout';
 import { applyOptimistic, getOptimistic, setOptimistic, settleOptimistic, useOptimisticFilters } from './optimisticFilters';
 
 export const useFilterChange = () => {
@@ -29,6 +30,7 @@ export const useFilterChange = () => {
   // DR-43: the neighbourhood is a PATH filter: choosing one is a link (its item's href), leaving it is the group's reset_href
   // (the parent listing with the same query) — not a query key to delete.
   const goTo = (href: string) => {
+    trackFilter('filter_goto', { kind: href.includes('?') ? 'link_with_query' : 'link' });
     haptic('selection');
     router.push(href, undefined, { shallow: true, scroll: true });
   };
@@ -54,6 +56,8 @@ export const useFilterChange = () => {
   const later = (fn: () => void) => (preview ? void setTimeout(fn, 40) : fn());
 
   const removeFilter = (name: string) => {
+    // rollout measurement only (nothing is sent for a visitor outside it)
+    trackFilter('filter_remove', { name });
     if (name === 'area') {
       const reset = areaResetHref(backendFilters);
       if (reset) return goTo(reset);
@@ -82,6 +86,7 @@ export const useFilterChange = () => {
 
   const handleChange = (name: string, value: string | boolean | string[]) => {
     const remove = typeof value === 'boolean' && !value;
+    trackFilter(remove ? 'filter_remove' : 'filter_apply', { name, ...(!remove && { value: eventValue(value) }) });
     if (preview && name !== 'area' && name !== 'category' && !Array.isArray(value)) {
       const next = remove ? null : String(value);
       // already showing this choice: a repeated tap changes nothing and sends nothing
@@ -112,6 +117,7 @@ export const useFilterChange = () => {
   /** Several choices in ONE route change (the «اعمال همه» of the previous choices): one request, one history entry. */
   const applyMany = (entries: { name: string; value: string }[]) => {
     if (!entries.length) return;
+    trackFilter('filter_apply_many', { names: entries.map(e => e.name).join(','), count: entries.length });
     haptic('selection');
     delete queries.page;
     const newQueries: Record<string, any> = { ...queries };

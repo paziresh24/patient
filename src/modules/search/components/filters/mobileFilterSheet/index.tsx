@@ -1,7 +1,8 @@
 import Button from '@/common/components/atom/button';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { SearchInsurancePanel } from '@/modules/visitPricePreview/visitPricePreview';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { reportFilterReady } from '@/modules/search/hooks/filterRollout';
 import MobileCategories from '../mobileCategories';
 import {
   CollapsibleListSection,
@@ -38,6 +39,8 @@ interface MobileFilterSheetProps {
  * sheet (the header shows a back arrow), never a sheet over a sheet.
  */
 export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: MobileFilterSheetProps) => {
+  // rollout measurement: this chunk loads on the first tap, so its first paint is the «how long did the sheet take» moment
+  useEffect(() => reportFilterReady('sheet'), []);
   const { filters: backendFilters, total, isLoading } = useSearch();
   // while the keyboard is up for a list search, the bottom bar would sit on the few rows left above it
   const [searching, setSearching] = useState(false);
@@ -122,6 +125,7 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
 
 /** What a top chip (جنسیت، نوع نتایج، تخصص، …) opens: only that filter, in a small bottom sheet; a choice applies and closes it. */
 export const MobileFilterSingle = ({ name, onClose }: { name: string; onClose: () => void }) => {
+  useEffect(() => reportFilterReady('single'), []);
   const { filters: backendFilters } = useSearch();
   const common = { onDone: onClose, hideTitle: true };
 

@@ -11,6 +11,8 @@ import {
 import { noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
 import { gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
+import { FilterArmContext, filterArmTag, setCurrentFilterArm, trackFilter, type FilterArmInfo } from '@/modules/search/hooks/filterRollout';
+import { gbFilterArm } from '@/modules/search/hooks/filterRolloutServer';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
 import { search as searchApi } from '@/common/apis/services/search/search';
@@ -106,7 +108,23 @@ if (typeof window !== 'undefined') {
   loadResultsCode();
 }
 
-const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes, cardSsr }: any) => {
+const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes, cardSsr, filterArm }: any) => {
+  // filter rollout (hooks/filterRollout.ts): the arm the server drew this page in, null for everyone else (nothing changes for them)
+  const filterArmInfo: FilterArmInfo | null = filterArm ?? null;
+  setCurrentFilterArm(filterArmInfo);
+  useEffect(() => {
+    if (!filterArmInfo) return;
+    trackFilter('filter_exposure', {});
+    // page errors of a visitor in an arm (at most 3 per page view): a broken page in one arm shows up within minutes
+    let sent = 0;
+    const onError = (e: ErrorEvent) => {
+      if (sent >= 3) return;
+      sent += 1;
+      trackFilter('page_error', { message: String(e?.message ?? '').slice(0, 160), source: String(e?.filename ?? '').slice(-80) });
+    };
+    window.addEventListener('error', onError);
+    return () => window.removeEventListener('error', onError);
+  }, [filterArmInfo?.arm]);
   const { isMobile } = useResponsive();
   const userInfo = useUserInfoStore(state => state.info);
   const userPending = useUserInfoStore(state => state.pending);
@@ -259,6 +277,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
               user_id: userInfo?.id ?? null,
               user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
               ...(cardArmTag() && { doctor_card_arm: cardArmTag() }),
+              ...(filterArmTag() && { filter_arm: filterArmTag() }),
               ...(!!search?.semantic_search && { semantic_search: search?.semantic_search }),
               ...(responseData?.query_attributes && { query_attributes: responseData.query_attributes }),
               ...(responseData?.personalization && { personalization: responseData.personalization }),
@@ -393,6 +412,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   return (
     // a page the server drew in a card-rollout arm only (doctorCardV2/ssr.ts); null for everyone else
     <CardSsrContext.Provider value={cardSsr ?? null}>
+      <FilterArmContext.Provider value={filterArmInfo}>
       <Fragment name="LocationSelectionScript" />
       {experimentSeo ? (
         <Seo
@@ -550,6 +570,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
       {yaraSearchText && <YaraSymptomInvite text={yaraSearchText} />}
       <ProfileNavigationOverlay />
       <ProfileNavigationPreview />
+      </FilterArmContext.Provider>
     </CardSsrContext.Provider>
   );
 };
@@ -607,6 +628,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let factorModalSlugs: unknown = null;
     // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
     let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
+    // filter rollout (hooks/filterRolloutServer.ts): same idea — started alongside the search, null unless GrowthBook has a rule
+    let filterGbArm: ReturnType<typeof gbFilterArm> = Promise.resolve(null);
 
     const host = getHost(context.req.headers as unknown as HeaderBag);
     const path = context.resolvedUrl;
@@ -627,6 +650,13 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       // read for the card rollout only (the card's own GrowthBook value; doctorCardV2/ssr.ts)
       if (growthbook.ready) factorModalSlugs = growthbook.getFeatureValue<string[]>('search-online-visit-factor-modal', []);
       // card rollout: the arm GrowthBook gives a logged-in phone visitor (doctorCardV2/gbArm.ts); off in GrowthBook ⇒ null, nothing asked
+      filterGbArm = gbFilterArm({
+        growthbook,
+        host,
+        userAgent: context.req.headers['user-agent'],
+        cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
+        query: rawQuery,
+      });
       if (Array.isArray(factorModalSlugs)) {
         cardGbArm = gbCardArm({
           growthbook,
@@ -703,9 +733,11 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         gb: await cardGbArm,
       });
 
+      const filterArm = await filterGbArm;
       return {
         props: {
           ...(cardSsr && { cardSsr }),
+          ...(filterArm && { filterArm }),
           dehydratedState: dehydrate(queryClient),
           fragmentComponents: {
             showPlasmicSuggestion: isMainSite || showPlasmicSuggestion,

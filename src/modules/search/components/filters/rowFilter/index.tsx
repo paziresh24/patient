@@ -19,6 +19,8 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { isLongListFilter, singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
 import type { FilterSheetView } from '../mobileFilterSheet';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
+import { markFilterOpen, trackFilter } from '@/modules/search/hooks/filterRollout';
+import { FilterErrorBoundary, FilterReadyMark } from '../filterErrorBoundary';
 import { useRememberFilters } from '@/modules/search/hooks/previousFilters';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
@@ -371,7 +373,15 @@ export const MobileRowFilter = () => {
       >
         {navFilters.map((item, index) => (
           <Fragment key={index}>
-            <FilterChip {...item} />
+            <FilterChip
+              {...item}
+              handleClick={e => {
+                // rollout measurement only (nothing is sent for a visitor outside it)
+                trackFilter('filter_chip_click', { chip: item.name, active: !!item.isActive });
+                markFilterOpen(String(item.name ?? ''));
+                item.handleClick?.(e);
+              }}
+            />
             {/* opt-in visit-price preview only (renders nothing otherwise): the viewer's insurance, right after «فیلترها» */}
             {index === 0 && <SearchInsuranceChip modern={newFilterSheet} />}
           </Fragment>
@@ -401,9 +411,12 @@ export const MobileRowFilter = () => {
         {...filtersModalProps}
       >
         {newFilterSheet ? (
-          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} view={sheetView} onView={setSheetView} />
+          <FilterErrorBoundary where="mobile_sheet">
+            <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} view={sheetView} onView={setSheetView} />
+          </FilterErrorBoundary>
         ) : (
             <div className="space-y-3 pb-36">
+              <FilterReadyMark shown="legacy_sheet" />
               <div className="flex justify-between" onClick={handleOpenCategoryModal}>
                 <Text fontSize="sm" fontWeight="bold">
                   تخصص ها
@@ -428,7 +441,9 @@ export const MobileRowFilter = () => {
       {newFilterSheet && (
         <Modal name="filter-5" title={singleFilterTitle(singleName, filterItems)} fullScreen={isLongListFilter(singleName, filterItems)} {...singleModalProps}>
           <div className="pb-4">
-            <MobileFilterSingle name={singleName} onClose={handleCloseSingle} />
+            <FilterErrorBoundary where="mobile_single">
+              <MobileFilterSingle name={singleName} onClose={handleCloseSingle} />
+            </FilterErrorBoundary>
           </div>
         </Modal>
       )}
@@ -439,13 +454,16 @@ export const MobileRowFilter = () => {
         fullScreen
       >
         <div className="pb-36">
+          <FilterReadyMark shown="category" />
           <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={handleCloseCategoryModal} modern={newFilterSheet} />
         </div>
       </Modal>
       <Modal name="filter-3" title="مرتب سازی" {...sortsModalProps}>
+        <FilterReadyMark shown="legacy_sort" />
         <RadioFilter items={orderItemsFormatted} name="sortBy" onChange={handleCloseSortsModal} />
       </Modal>
       <Modal name="filter-4" title={selectedFilter?.title} {...modalProps}>
+        <FilterReadyMark shown="legacy_single" />
         <RadioFilter items={selectedFilter?.items ?? []} name={selectedFilter?.name} onChange={handleClose} />
       </Modal>
     </>

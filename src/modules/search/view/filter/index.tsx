@@ -9,6 +9,7 @@ import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import { useSearchRouter } from '../../hooks/useSearchRouter';
 import { useFilterSheetPreview } from '../../hooks/useFilterSheetPreview';
+import { FilterErrorBoundary } from '../../components/filters/filterErrorBoundary';
 const AdvancedSearch = dynamic(() => import('../../components/filters/advancedSearch'));
 const Categories = dynamic(() => import('../../components/filters/categories'));
 const SelectedFilters = dynamic(() => import('../../components/filters/selectedFilters'));
@@ -92,7 +93,9 @@ export const Filter = (props: FilterProps) => {
             <Categories className="hidden md:flex" />
           )}
           {modernDesktop ? (
-            <DesktopFilterPanel onRemoveAll={handleRemoveAllFilters} />
+            <FilterErrorBoundary where="desktop_panel">
+              <DesktopFilterPanel onRemoveAll={handleRemoveAllFilters} />
+            </FilterErrorBoundary>
           ) : showDesktopFilters ? (
             <div className="hidden md:flex">
               <Fragment

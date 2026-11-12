@@ -44,7 +44,7 @@ export type MeUser = DoctorIdentityUser & { id?: number | string | null };
 export type MeGet = (token: string, timeoutMs: number) => Promise<MeUser | null>;
 
 /** The same request the site makes for the logged-in user (`getMe`: /v1/auth/me, first user), with the server's deadline. */
-const meGet: MeGet = async (token, timeoutMs) => {
+export const meGet: MeGet = async (token, timeoutMs) => {
   const base = process.env.API_GATEWAY_BASE_URL || 'https://apigw.paziresh24.com';
   try {
     const { data } = await axios.get(`${base}/v1/auth/me`, { headers: { Authorization: `Bearer ${token}` }, timeout: timeoutMs });
@@ -83,6 +83,7 @@ export const __resetMeBreaker = () => {
   meFailures = 0;
   meBreakerUntil = 0;
   known.clear();
+  inflight.clear();
 };
 
 /** The phone apps' old web views are not in the rollout (the same test the site uses, `isNativeWebView`). */
@@ -105,7 +106,7 @@ export type GbArm = {
 };
 
 /** Who this login cookie is: from this process's memory, else one lookup within `waitMs`. undefined = unknown (out). */
-const whoIs = async (token: string, me: MeGet, waitMs: number): Promise<{ user: Known['user'] | undefined; ms: number }> => {
+const whoIsOnce = async (token: string, me: MeGet, waitMs: number): Promise<{ user: Known['user'] | undefined; ms: number }> => {
   const now = Date.now();
   const hit = known.get(keyOf(token));
   if (hit && hit.until > now) return { user: hit.user, ms: 0 };
@@ -131,6 +132,20 @@ const whoIs = async (token: string, me: MeGet, waitMs: number): Promise<{ user: 
   } finally {
     clearTimeout(timer);
   }
+};
+
+/**
+ * Who this login cookie is (see whoIsOnce). Two rollouts on the same page (card, filters) ask at the same moment: a lookup already
+ * on its way for this cookie is shared instead of sending a second request.
+ */
+const inflight = new Map<string, ReturnType<typeof whoIsOnce>>();
+export const whoIs = (token: string, me: MeGet, waitMs: number): ReturnType<typeof whoIsOnce> => {
+  const key = keyOf(token);
+  const pending = inflight.get(key);
+  if (pending) return pending;
+  const p = whoIsOnce(token, me, waitMs).finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
 };
 
 /**
