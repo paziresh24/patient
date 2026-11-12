@@ -443,7 +443,8 @@ export const PreviousFilters = () => {
             <button
               type="button"
               aria-label={`افزودن ${e.label}`}
-              onClick={() => handleChange(e.name, e.value)}
+              // the specialty is a page (a path), so it goes through the same door as «اعمال همه»
+              onClick={() => (e.name === 'category' ? applyMany([e]) : handleChange(e.name, e.value))}
               className="inline-flex h-8 items-center rounded-full border border-slate-200 bg-white px-3 text-[13px] text-slate-600 transition-colors active:bg-slate-100"
             >
               {e.label}

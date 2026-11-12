@@ -16,7 +16,9 @@ const KEY = 'p24:search:previous-filters';
 const TTL_MS = 30 * 24 * 60 * 60 * 1000;
 /** Choices that mean the same in every city and specialty. Switch filters («خوش برخورد», …) are kept too, whatever their name.
  * Left out ON PURPOSE (owner agreed, 2026-11-12): the neighbourhood (belongs to one city + specialty), the «first free turn» (a
- * «today» chosen days ago is stale) and the sort (not a filter). */
+ * «today» chosen days ago is stale) and the sort (not a filter).
+ * The specialty is kept too, but it is a PAGE, not a filter: it is offered only while no specialty is chosen (a visitor on the «قلب»
+ * page chose it on purpose — offering «پوست» there would swap the page, not narrow it). */
 const RADIOS = ['gender', 'turn_type', 'degree', 'result_type'];
 const TURN_TYPE_LABEL: Record<string, string> = { 'non-consult': 'نوبت حضوری', consult: 'ویزیت آنلاین' };
 
@@ -32,29 +34,39 @@ const subscribe = (l: () => void) => {
 
 const isEntry = (e: any): e is PreviousEntry => !!e && typeof e.name === 'string' && typeof e.value === 'string' && typeof e.label === 'string';
 
+const readStored = (): PreviousEntry[] => {
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(KEY) || 'null');
+    if (raw && Array.isArray(raw.items) && typeof raw.at === 'number' && Date.now() - raw.at < TTL_MS) return raw.items.filter(isEntry).slice(0, 12);
+  } catch {
+    /* blocked or broken storage */
+  }
+  return [];
+};
+
 /** The set stored before this page load (read once). */
 export const loadPrevious = (): PreviousEntry[] => {
   if (snapshot) return snapshot;
   if (typeof window === 'undefined') return EMPTY;
   snapshot = EMPTY;
-  try {
-    const raw = JSON.parse(window.localStorage.getItem(KEY) || 'null');
-    if (raw && Array.isArray(raw.items) && typeof raw.at === 'number' && Date.now() - raw.at < TTL_MS) {
-      const items = raw.items.filter(isEntry).slice(0, 12);
-      if (items.length) snapshot = items;
-    }
-  } catch {
-    /* blocked or broken storage: nothing to offer */
-  }
+  const items = readStored();
+  if (items.length) snapshot = items;
   return snapshot ?? EMPTY;
 };
 
-/** Keep the current choices for the next visit. An empty selection keeps the last non-empty one. */
+/**
+ * Keep the current choices for the next visit. The specialty and the filters are kept apart: opening a specialty page with no filter
+ * on it updates the specialty and keeps the last filters, and a filter chosen where no specialty is set keeps the last specialty.
+ */
 export const rememberFilters = (entries: PreviousEntry[]) => {
   loadPrevious(); // the snapshot must be taken before the first write of this visit
   if (typeof window === 'undefined' || !entries.length) return;
+  const stored = readStored();
+  const category = entries.find(e => e.name === 'category') ?? stored.find(e => e.name === 'category');
+  const filters = entries.filter(e => e.name !== 'category');
+  const items = [...(category ? [category] : []), ...(filters.length ? filters : stored.filter(e => e.name !== 'category'))];
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), items: entries }));
+    window.localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), items }));
   } catch {
     /* ignore */
   }
@@ -76,8 +88,9 @@ export const resetPreviousFilters = () => {
 };
 
 /** What is chosen right now, with the label the visitor saw. */
-export const pickEntries = (groups: any[] = [], selected: Record<string, any> = {}): PreviousEntry[] => {
+export const pickEntries = (groups: any[] = [], selected: Record<string, any> = {}, category?: { value: string; title: string }): PreviousEntry[] => {
   const out: PreviousEntry[] = [];
+  if (category?.value && category.title) out.push({ name: 'category', value: category.value, label: category.title });
   for (const g of groups) {
     const value = selected[g.name];
     if (!value || g.disabled) continue;
@@ -92,8 +105,16 @@ export const pickEntries = (groups: any[] = [], selected: Record<string, any> = 
 };
 
 /** The previous choices that can be offered here: still a real option of this search, and not already chosen. */
-export const offerable = (previous: PreviousEntry[], groups: any[] = [], selected: Record<string, any> = {}): PreviousEntry[] =>
+export const offerable = (
+  previous: PreviousEntry[],
+  groups: any[] = [],
+  selected: Record<string, any> = {},
+  /** this search's specialty list, and whether one is chosen now */
+  categories: any[] = [],
+  hasCategory = true,
+): PreviousEntry[] =>
   previous.filter(e => {
+    if (e.name === 'category') return !hasCategory && categories.some(c => c.value === e.value && typeof c.url === 'string');
     const g = groups.find(i => i.name === e.name);
     if (!g || g.disabled) return false;
     if (selected[e.name] !== undefined && selected[e.name] !== null && selected[e.name] !== '' && String(selected[e.name]) === e.value) return false;
@@ -103,18 +124,18 @@ export const offerable = (previous: PreviousEntry[], groups: any[] = [], selecte
 
 /** Mounted wherever the redesigned filters are on screen: keeps the current choices for the next visit. */
 export const useRememberFilters = (on: boolean) => {
-  const { filters: groups, isLoading } = useSearch();
+  const { filters: groups, isLoading, selectedCategory } = useSearch();
   const { filters: selected } = useFilterChange();
   useEffect(() => {
     if (!on || isLoading) return;
-    rememberFilters(pickEntries(groups, selected));
-  }, [on, isLoading, groups, selected]);
+    rememberFilters(pickEntries(groups, selected, selectedCategory));
+  }, [on, isLoading, groups, selected, selectedCategory]);
 };
 
 /** The previous choices to offer on top of the filter sheet (empty on the server and when there is nothing to offer). */
 export const usePreviousFilters = () => {
-  const { filters: groups } = useSearch();
+  const { filters: groups, categories, selectedCategory } = useSearch();
   const { filters: selected } = useFilterChange();
   const previous = useSyncExternalStore(subscribe, loadPrevious, () => EMPTY);
-  return useMemo(() => offerable(previous, groups, selected), [previous, groups, selected]);
+  return useMemo(() => offerable(previous, groups, selected, categories, !!selectedCategory), [previous, groups, selected, categories, selectedCategory]);
 };

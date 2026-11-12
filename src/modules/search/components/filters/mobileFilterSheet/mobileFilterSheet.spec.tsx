@@ -172,6 +172,15 @@ describe('MobileFilterSheet', () => {
     expect(applyMany).toHaveBeenCalledWith(items);
   });
 
+  it('a previous specialty is offered while none is chosen, and goes to its page', () => {
+    window.localStorage.setItem('p24:search:previous-filters', JSON.stringify({ at: Date.now(), items: [{ name: 'category', value: 'cardiovascular', label: 'قلب و عروق' }] }));
+    resetPreviousFilters();
+    mockSelectedCategory = undefined;
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    fireEvent.click(screen.getByLabelText('افزودن قلب و عروق'));
+    expect(applyMany).toHaveBeenCalledWith([{ name: 'category', value: 'cardiovascular', label: 'قلب و عروق' }]);
+  });
+
   it('wires the footer buttons', () => {
     const onClose = jest.fn();
     const onRemoveAll = jest.fn();

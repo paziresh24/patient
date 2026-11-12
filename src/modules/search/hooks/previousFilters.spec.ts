@@ -26,6 +26,26 @@ describe('previous filters', () => {
     ]);
   });
 
+  it('the specialty is kept, and offered only while no specialty is chosen', () => {
+    const cats = [{ title: 'پوست و مو', value: 'dermatology', url: '/s/tehran/dermatology/' }];
+    expect(pickEntries(groups, {}, cats[0])[0]).toEqual({ name: 'category', value: 'dermatology', label: 'پوست و مو' });
+    const previous = [{ name: 'category', value: 'dermatology', label: 'پوست و مو' }, { name: 'gender', value: 'female', label: 'خانم' }];
+    expect(offerable(previous, groups, {}, cats, false).map(e => e.name)).toEqual(['category', 'gender']);
+    expect(offerable(previous, groups, {}, cats, true).map(e => e.name)).toEqual(['gender']); // on another specialty's page
+    expect(offerable(previous, groups, {}, [], false).map(e => e.name)).toEqual(['gender']); // this search has no such specialty
+  });
+
+  it('opening a specialty page with no filter keeps the last filters; a filter with no specialty keeps the last specialty', () => {
+    rememberFilters([{ name: 'category', value: 'dermatology', label: 'پوست و مو' }, { name: 'gender', value: 'female', label: 'خانم' }]);
+    rememberFilters([{ name: 'category', value: 'cardiovascular', label: 'قلب و عروق' }]);
+    rememberFilters([{ name: 'good_behave_doctor', value: 'true', label: 'خوش برخورد' }]);
+    resetPreviousFilters();
+    expect(loadPrevious()).toEqual([
+      { name: 'category', value: 'cardiovascular', label: 'قلب و عروق' },
+      { name: 'good_behave_doctor', value: 'true', label: 'خوش برخورد' },
+    ]);
+  });
+
   it('offers on the next visit what was chosen on this one, not what was chosen a moment ago', () => {
     expect(loadPrevious()).toEqual([]);
     rememberFilters([{ name: 'gender', value: 'female', label: 'خانم' }]);

@@ -13,7 +13,7 @@ export const useFilterChange = () => {
     query: { params, ...queries },
     ...router
   } = useSearchRouter();
-  const { selectedFilters, filters: backendFilters } = useSearch();
+  const { selectedFilters, filters: backendFilters, categories } = useSearch();
   const { changeRoute } = useSearchRouting();
   // personal preview only (?filter_sheet_navid=1): taps show at once, repeated taps are ignored, the URL stays clean
   const preview = useFilterSheetPreview();
@@ -116,14 +116,27 @@ export const useFilterChange = () => {
     delete queries.page;
     const newQueries: Record<string, any> = { ...queries };
     entries.forEach(({ name, value }) => {
+      if (name === 'category') return;
       if (preview) setOptimistic(name, value);
       newQueries[name] = value;
     });
-    const route = {
-      query: preview ? withoutPathCopies(withoutArea(newQueries)) : withoutArea(newQueries),
-      previousQueries: false,
-    };
-    later(() => changeRoute(route));
+    const query = preview ? withoutPathCopies(withoutArea(newQueries)) : withoutArea(newQueries);
+    // the specialty is a page, not a query key: go to its own link (the same one the specialty list uses), carrying the other choices
+    const category = entries.find(e => e.name === 'category');
+    const categoryUrl = category && (categories as any[])?.find(c => c.value === category.value)?.url;
+    if (typeof categoryUrl === 'string') {
+      const qs = new URLSearchParams();
+      Object.entries(query).forEach(([k, v]) => {
+        // a free-text search does not survive a specialty pick anywhere else on the site either
+        if (k === 'text' || v === undefined || v === null || v === '' || v === false) return;
+        if (Array.isArray(v)) v.forEach(x => qs.append(k, String(x)));
+        else qs.set(k, String(v));
+      });
+      const path = categoryUrl.split('?')[0];
+      const url = qs.toString() ? `${path}?${qs.toString()}` : path;
+      return later(() => router.push(url, undefined, { shallow: true, scroll: true }));
+    }
+    later(() => changeRoute({ query, previousQueries: false }));
   };
 
   return { handleChange, applyMany, filters, removeFilter, goTo };
