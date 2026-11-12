@@ -1,6 +1,7 @@
 import { CENTERS } from '@/common/types/centers';
 import {
   QUEUE_EARLY_CHOICE_MS,
+  RESULT_RECALL_MS,
   RESULT_SPREAD_MS,
   formatLeft,
   formatUntil,
@@ -9,6 +10,7 @@ import {
   openingQueuePhase,
   progressBetween,
   resultAskAt,
+  resultStillRecallable,
   tehranClock,
   untilNextSecond,
 } from './openingQueue';
@@ -39,6 +41,20 @@ describe('openingQueuePhase', () => {
     expect(openingQueuePhase({ window, ticket: { ...ticket, state: 'waiting' }, now: at('2026-11-14T04:31:30Z') })).toBe('waiting');
     expect(openingQueuePhase({ window, ticket: { ...ticket, state: 'booked' }, now: 0 })).toBe('booked');
     expect(openingQueuePhase({ window, ticket: { ...ticket, state: 'not_booked' }, now: 0 })).toBe('not_booked');
+  });
+});
+
+describe('resultStillRecallable', () => {
+  const over = { ...window, active: false };
+
+  it('asks for the ticket again only after the result of an opening that is over, and only for an hour', () => {
+    expect(resultStillRecallable(null, at('2026-11-14T04:33:00Z'))).toBe(false);
+    expect(resultStillRecallable(window, at('2026-11-14T04:33:00Z'))).toBe(false);
+    expect(resultStillRecallable(over, at('2026-11-14T04:31:59Z'))).toBe(false);
+    expect(resultStillRecallable(over, at('2026-11-14T04:32:00Z'))).toBe(true);
+    expect(resultStillRecallable(over, at('2026-11-14T04:32:00Z') + RESULT_RECALL_MS)).toBe(true);
+    expect(resultStillRecallable(over, at('2026-11-14T04:32:01Z') + RESULT_RECALL_MS)).toBe(false);
+    expect(resultStillRecallable({ ...over, result_at: 'x' }, at('2026-11-14T04:33:00Z'))).toBe(false);
   });
 });
 

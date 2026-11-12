@@ -11,7 +11,12 @@ import { noteServerDate } from '@/modules/dabbeh/functions/serverClock';
  */
 
 export type OpeningQueueWindow = {
-  /** false: no queue for this center now, the page takes the normal path (getFreeTurn) */
+  /**
+   * false: no queue for this center now, the page takes the normal path (getFreeTurn). It turns false at
+   * result_at: turns the queue did not give out are booked the usual way from then on. After the result the
+   * service keeps answering with the times of that opening (active false), so a patient who comes back within
+   * the hour is asked for their ticket once and sees their answer (functions resultStillRecallable).
+   */
   active: boolean;
   /** entry opens (ISO) */
   opens_at: string;
@@ -19,7 +24,7 @@ export type OpeningQueueWindow = {
   closes_at: string;
   /** results are ready (ISO) */
   result_at: string;
-  /** the doctor's next opening (ISO), when known: shown to an account that came after entry closed */
+  /** the doctor's next opening (ISO), when known */
   next_opening?: string | null;
 };
 
@@ -62,7 +67,10 @@ export const getOpeningQueueWindow = async (params: OpeningQueueParams) => {
   return data;
 };
 
-/** The signed-in account's ticket for this opening of the center, or null. */
+/**
+ * The signed-in account's ticket for this opening of the center, or null. The ticket is the service's, not the
+ * browser's: the same answer after a reload, on another device, and for at least an hour after result_at.
+ */
 export const getMyOpeningQueueTicket = async (params: OpeningQueueParams) => {
   const sentAt = Date.now();
   const { data, headers } = await apiGatewayClient.get<{ ticket: OpeningQueueTicket | null }>('/booking/v2/opening-queue/tickets/mine', {

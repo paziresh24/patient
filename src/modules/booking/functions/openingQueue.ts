@@ -8,10 +8,10 @@ import { CENTERS } from '@/common/types/centers';
  *
  *   before      entry not open yet: the patient is picked, the button waits for the opening
  *   open        entry open: one tap enters the picked patient
- *   closed      entry closed and this account did not enter
+ *   closed      entry closed and this account did not enter: turns left over open the usual way at result_at
  *   waiting     entered: the result comes at result_at, on this page
  *   booked      the turn is booked for the locked patient
- *   not_booked  final: no turn from this opening, and none will come from it later
+ *   not_booked  final: this entry ends without a turn (the turns of this opening are all taken)
  *
  * Nothing here knows a place, a count of turns or of people: the service never sends them.
  */
@@ -47,6 +47,22 @@ export const openingQueuePhase = ({
 export const RESULT_SPREAD_MS = 6_000;
 /** Next read when the result is not ready yet (or the read failed). */
 export const RESULT_RETRY_MS = 5_000;
+
+/**
+ * How long after result_at a patient who comes back (closed tab, crashed browser, Back, another device) still
+ * gets the answer of their own entry on this page, instead of the normal time step with nothing to explain it.
+ */
+export const RESULT_RECALL_MS = 60 * 60_000;
+
+/**
+ * The opening is over (window.active false) and its result is recent: this account's ticket is asked once more.
+ * Without a ticket the normal time step takes over, exactly as it does for a center that has no queue.
+ */
+export const resultStillRecallable = (window: OpeningQueueWindow | null | undefined, now: number) => {
+  if (!window || window.active) return false;
+  const resultAt = Date.parse(window.result_at);
+  return Number.isFinite(resultAt) && now >= resultAt && now - resultAt <= RESULT_RECALL_MS;
+};
 
 /** Stable per ticket (no Math.random): a reload asks at the same moment as before. */
 const spreadOf = (ticketId: string) => {

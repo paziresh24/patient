@@ -17,6 +17,8 @@ import ResultMark from './resultMark';
 interface OpeningQueuePanelProps {
   queue: OpeningQueue;
   slug: string;
+  /** other doctors to go to, under the result of an entry that ended without a turn (the booking view builds it) */
+  recommend?: React.ReactNode;
 }
 
 /** a block that comes in when its phase starts; `after(ms)` lines several up one after another */
@@ -51,8 +53,12 @@ const Note = ({ children }: { children: React.ReactNode }) => (
  * /booking, time step of an in-person center while its opening queue is on (flag `booking-opening-queue`).
  * The patient sees the opening's three times and what to do now, never a place or a count: the row of people on
  * the waiting screen is a picture (queueMarch.tsx), it follows no number.
+ *
+ * Wording: the texts speak about the turns (limited, booked in order of entry, taken), never about the patient
+ * being slower than someone else. An entry without a turn is told plainly that it is over, then shown where to
+ * go next: the next opening and other doctors.
  */
-export const OpeningQueuePanel = ({ queue, slug }: OpeningQueuePanelProps) => {
+export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelProps) => {
   const router = useRouter();
   const { phase, window, ticket, now } = queue;
 
@@ -106,7 +112,10 @@ export const OpeningQueuePanel = ({ queue, slug }: OpeningQueuePanelProps) => {
                 urgent={untilOpening <= LAST_SECONDS_MS}
               />
               <Text fontSize="sm" className="leading-6 text-slate-700">
-                {`صف فقط ${formatLeft(closesAt - opensAt)} باز است: از ${opens} تا ${closes}. نوبت‌ها به ترتیب ورود داده می‌شود و ممکن است به همه نرسد.`}
+                {`صف از ساعت ${opens} تا ${closes} باز است و نوبت‌ها به ترتیب ورود ثبت می‌شود.`}
+              </Text>
+              <Text fontSize="xs" className="leading-6 text-slate-500">
+                {`اگر نوبتی بماند، از ساعت ${result} مثل همیشه می‌توانید نوبت بگیرید.`}
               </Text>
             </div>
           ) : (
@@ -141,9 +150,7 @@ export const OpeningQueuePanel = ({ queue, slug }: OpeningQueuePanelProps) => {
           loading={queue.entering}
           submitDisabled={phase === 'before'}
           submitButtonText={phase === 'before' ? `ورود به صف از ساعت ${opens}` : 'ورود به صف'}
-          submitButtonClassName={
-            phase === 'open' && !queue.entering ? 'animate-opening-queue-nudge motion-reduce:animate-none' : undefined
-          }
+          submitButtonClassName={phase === 'open' && !queue.entering ? 'animate-opening-queue-nudge motion-reduce:animate-none' : undefined}
           onSubmit={handleSubmit}
         />
       </div>
@@ -169,8 +176,8 @@ export const OpeningQueuePanel = ({ queue, slug }: OpeningQueuePanelProps) => {
         <div className="flex flex-col items-center gap-3 p-4 text-center bg-white border rounded-xl border-slate-100">
           <Text key={step} fontSize="sm" fontWeight="semiBold" className={`leading-6 ${enterClass}`} aria-live="polite">
             {step === 'entry' && 'جای شما در صف ثبت شد'}
-            {step === 'giving' && 'نوبت‌ها به ترتیب ورود داده می‌شود'}
-            {step === 'result' && 'نتیجهٔ شما همین حالا می‌رسد…'}
+            {step === 'giving' && 'نوبت‌ها به ترتیب ورود ثبت می‌شود'}
+            {step === 'result' && 'نتیجه همین حالا می‌رسد…'}
           </Text>
           {untilResult > 0 ? (
             <>
@@ -184,8 +191,11 @@ export const OpeningQueuePanel = ({ queue, slug }: OpeningQueuePanelProps) => {
           )}
         </div>
         <ul className="flex flex-col gap-1">
-          <Note>{`در صف بودن هنوز به معنی نوبت گرفتن نیست. ساعت ${result} همین‌جا می‌بینید نوبت به شما رسید یا نه.`}</Note>
-          <Note>لازم نیست کاری بکنید یا صفحه را تازه کنید. اگر صفحه بسته شد دوباره بازش کنید؛ جای شما در صف می‌ماند.</Note>
+          <Note>{`نوبت‌های این نوبت‌دهی محدود است و به ترتیب ورود ثبت می‌شود؛ ممکن است پیش از رسیدن به درخواست شما پر شود. ساعت ${result} نتیجه را همین‌جا می‌بینید.`}</Note>
+          <Note>
+            لازم نیست کاری بکنید یا صفحه را تازه کنید. اگر از صفحه بیرون رفتید یا مرورگر بسته شد، دوباره همین صفحه را باز کنید؛ جای شما در
+            صف می‌ماند.
+          </Note>
         </ul>
       </div>
     );
@@ -217,42 +227,96 @@ export const OpeningQueuePanel = ({ queue, slug }: OpeningQueuePanelProps) => {
     );
   }
 
-  // not_booked, or entry closed before this account entered: final for this opening, said once and plainly
-  const nextOpening = ticket?.next_opening ?? window.next_opening;
+  const toDoctor = (
+    <Button variant="secondary" block onClick={() => router.push(`/dr/${slug}/`)}>
+      بازگشت به صفحهٔ پزشک
+    </Button>
+  );
+
+  if (phase === 'not_booked') {
+    // final for this entry, said once and plainly; then the two ways on: the next opening and other doctors
+    const nextOpening = ticket?.next_opening ?? window.next_opening;
+    return (
+      <div className="flex flex-col gap-5" data-testid="opening-queue-not_booked">
+        <div
+          className="flex flex-col items-center gap-4 p-5 text-center border rounded-2xl border-slate-200 bg-slate-50"
+          aria-live="polite"
+        >
+          <ResultMark tone="ended" />
+          <Text fontSize="xl" fontWeight="bold" className={enterClass} style={after(250)}>
+            نوبت‌های این بار پر شد
+          </Text>
+          <Text fontSize="sm" className={`leading-7 text-slate-700 ${enterClass}`} style={after(400)}>
+            نوبت‌های این نوبت‌دهی محدود بود و پیش از رسیدن به درخواست شما پر شد. این درخواست بسته شد و دیگر نوبتی از آن ثبت نمی‌شود؛ لازم
+            نیست منتظر بمانید یا صفحه را تازه کنید.
+          </Text>
+          {nextOpening && (
+            <div className={`flex flex-col w-full gap-1 p-4 bg-white border rounded-xl border-slate-100 ${enterClass}`} style={after(500)}>
+              <Text fontSize="xs" className="text-slate-500">
+                نوبت‌دهی بعدی
+              </Text>
+              <Text fontWeight="bold">{tehranDayAndClock(nextOpening)}</Text>
+              <Text fontSize="xs" className="leading-6 text-slate-600">
+                صفحهٔ صف از یک ساعت قبل باز است؛ می‌توانید زودتر بیایید و بیمار را از قبل انتخاب کنید.
+              </Text>
+            </div>
+          )}
+        </div>
+        {recommend && (
+          <div className={enterClass} style={after(650)}>
+            {recommend}
+          </div>
+        )}
+        <div className={enterClass} style={after(750)}>
+          {toDoctor}
+        </div>
+      </div>
+    );
+  }
+
+  // closed: entry is over and this account is not in the queue. The turns are being booked for those who are;
+  // whatever is left opens the usual way at result_at (the hook then hands the step back to the normal path).
+  const untilLeftover = resultAt - now;
   return (
     <div
-      className="flex flex-col items-center gap-4 p-5 text-center border rounded-2xl border-slate-200 bg-slate-50"
-      data-testid={`opening-queue-${phase}`}
-      aria-live="polite"
+      className={`flex flex-col gap-5 p-4 border rounded-2xl border-slate-200 bg-slate-50 ${enterClass}`}
+      data-testid="opening-queue-closed"
     >
-      <ResultMark tone="ended" />
-      <Text fontSize="xl" fontWeight="bold" className={enterClass} style={after(250)}>
-        {phase === 'closed' ? 'صف بسته شد' : 'این بار نوبت به شما نرسید'}
-      </Text>
-      <Text fontSize="sm" className={`leading-7 text-slate-700 ${enterClass}`} style={after(400)}>
-        {phase === 'closed'
-          ? `ورود به صف فقط از ساعت ${opens} تا ${closes} ممکن بود. شما وارد این صف نشده‌اید و از این نوبت‌دهی نوبتی نمی‌گیرید.`
-          : 'همهٔ نوبت‌ها به کسانی رسید که زودتر وارد صف شده بودند. درخواست شما لغو شد و این نتیجه تغییر نمی‌کند؛ لازم نیست منتظر بمانید یا صفحه را تازه کنید.'}
-      </Text>
-      {nextOpening && (
-        <div
-          className={`flex flex-col w-full gap-1 p-4 bg-white border rounded-xl border-slate-100 ${enterClass}`}
-          style={after(500)}
-        >
-          <Text fontSize="xs" className="text-slate-500">
-            نوبت‌دهی بعدی
-          </Text>
-          <Text fontWeight="bold">{tehranDayAndClock(nextOpening)}</Text>
-          <Text fontSize="xs" className="leading-6 text-slate-600">
-            چند دقیقه زودتر همین صفحه را باز کنید تا همان لحظهٔ اول وارد صف شوید.
-          </Text>
-        </div>
-      )}
-      <div className={`w-full ${enterClass}`} style={after(600)}>
-        <Button variant="secondary" block onClick={() => router.push(`/dr/${slug}/`)}>
-          بازگشت به صفحهٔ پزشک
-        </Button>
+      {timeline}
+      <div className="flex flex-col items-center gap-1 text-center">
+        <Text fontSize="xl" fontWeight="bold">
+          نوبت‌ها در حال ثبت است
+        </Text>
+        <Text fontSize="sm" className="leading-6 text-slate-700">
+          {`ورود به صف تا ساعت ${closes} بود. الان نوبت‌ها برای کسانی که در صف‌اند ثبت می‌شود.`}
+        </Text>
       </div>
+      <div className="flex flex-col items-center gap-3 p-4 text-center bg-white border rounded-xl border-slate-100" aria-live="polite">
+        {untilLeftover > 0 ? (
+          <>
+            <Text fontSize="sm" fontWeight="semiBold" className="leading-6">
+              تا مشخص شدن نوبت‌های مانده
+            </Text>
+            <CountdownDigits
+              size="md"
+              value={formatUntil(untilLeftover)}
+              label={`${formatLeft(untilLeftover)} تا مشخص شدن نوبت‌های مانده`}
+            />
+          </>
+        ) : (
+          <>
+            <Text fontSize="sm" fontWeight="semiBold" className="leading-6">
+              در حال بررسی نوبت‌های مانده…
+            </Text>
+            <Loading className="w-8 h-5 fill-primary" />
+          </>
+        )}
+      </div>
+      <ul className="flex flex-col gap-1">
+        <Note>{`اگر نوبتی بماند، ساعت ${result} همین صفحه مثل همیشه باز می‌شود و می‌توانید نوبت بگیرید.`}</Note>
+        <Note>لازم نیست صفحه را تازه کنید؛ همین صفحه خودش ادامه می‌دهد.</Note>
+      </ul>
+      {toDoctor}
     </div>
   );
 };

@@ -6,9 +6,9 @@ import {
   type OpeningQueueTicket,
 } from '@/common/apis/services/booking/openingQueue';
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RESULT_RETRY_MS, openingQueuePhase, resultAskAt, untilNextSecond } from '../functions/openingQueue';
+import { RESULT_RETRY_MS, openingQueuePhase, resultAskAt, resultStillRecallable, untilNextSecond } from '../functions/openingQueue';
 
 interface UseOpeningQueueProps {
   /** flag on, time step of an in-person center with its service chosen */
@@ -38,7 +38,11 @@ const useServerNow = (enabled: boolean) => {
 
 /**
  * The time step's opening queue (functions/openingQueue.ts). Three calls only: the center's window (shared,
- * edge-cached), this account's ticket (once on open / reload, then at result_at), and one entry.
+ * edge-cached), this account's ticket (once each time the page opens, then at result_at), and one entry.
+ *
+ * The ticket lives on the service, never in this browser: leaving the page, Back, a reload, a crashed browser or
+ * another device all come back to the same place in the queue, and for an hour after the result to the same
+ * answer (resultStillRecallable).
  */
 export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, serverId }: UseOpeningQueueProps) => {
   const ready = enabled && !!centerId && !!serviceId && !!userCenterId;
@@ -54,24 +58,36 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
     retry: 2,
   });
   const active = !!windowQuery.data?.active;
+  // the opening is over but its result is recent: someone who comes back still gets the answer of their entry
+  const recall = useMemo(() => resultStillRecallable(windowQuery.data, serverNow()), [windowQuery.data]);
 
-  const mineQuery = useQuery(['opening-queue-mine', params], () => getMyOpeningQueueTicket(params), {
-    enabled: ready && active,
-    staleTime: Infinity,
+  const queryClient = useQueryClient();
+  const mineKey = useMemo(() => ['opening-queue-mine', params], [params]);
+  // asked again each time the page opens (a tab left open must not answer from before the entry)
+  const mineQuery = useQuery(mineKey, () => getMyOpeningQueueTicket(params), {
+    enabled: ready && (active || recall),
+    staleTime: 0,
     refetchOnWindowFocus: false,
     retry: 2,
   });
+  const asksMine = ready && (active || recall) && mineQuery.isLoading;
 
-  const [ticket, setTicket] = useState<OpeningQueueTicket | null>(null);
   const [entering, setEntering] = useState(false);
   const [closedByService, setClosedByService] = useState(false);
   useEffect(() => {
-    setTicket(null);
     setClosedByService(false);
   }, [params]);
 
-  const current = ticket ?? mineQuery.data ?? null;
-  const now = useServerNow(ready && active);
+  const current: OpeningQueueTicket | null = mineQuery.data ?? null;
+  const keepTicket = useCallback(
+    async (next: OpeningQueueTicket) => {
+      // an answer still on its way from before the entry must not put «no ticket» back
+      await queryClient.cancelQueries(mineKey);
+      queryClient.setQueryData(mineKey, next);
+    },
+    [queryClient, mineKey],
+  );
+  const now = useServerNow(ready && (active || current?.state === 'waiting'));
 
   // the result: asked once at this ticket's moment after result_at, then every few seconds until it is final
   useEffect(() => {
@@ -82,7 +98,7 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
       try {
         const next = await getMyOpeningQueueTicket(params);
         if (stopped) return;
-        if (next) setTicket(next);
+        if (next) await keepTicket(next);
         if (next && next.state !== 'waiting') return;
       } catch {
         // keep the waiting screen, ask again
@@ -96,12 +112,23 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
     };
   }, [ready, current?.ticket_id, current?.state, params]);
 
-  // after the results the center leaves the queue (window.active false) and the normal path takes over
+  // After the results the center leaves the queue (window.active false) and the normal path takes over: turns
+  // left over are booked the usual way. The edge may answer «active» a little longer, so it is asked until it
+  // says the opening is over.
   const resultAt = windowQuery.data ? Date.parse(windowQuery.data.result_at) : NaN;
   useEffect(() => {
     if (!ready || !active || current || !Number.isFinite(resultAt)) return;
-    const timer = setTimeout(() => windowQuery.refetch(), Math.max(0, resultAt - serverNow()) + 1_000);
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false;
+    const ask = async () => {
+      const { data } = await windowQuery.refetch();
+      if (!stopped && data?.active !== false) timer = setTimeout(ask, RESULT_RETRY_MS);
+    };
+    timer = setTimeout(ask, Math.max(0, resultAt - serverNow()) + 1_000);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
   }, [ready, active, !!current, resultAt]);
 
   const enter = useCallback(
@@ -110,7 +137,7 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
       setEntering(true);
       try {
         const next = await enterOpeningQueue({ ...params, server_id: serverId ?? '', patient_id: patientId });
-        setTicket(next);
+        await keepTicket(next);
         return next;
       } catch (error: any) {
         if (error?.response?.status === 409 && error?.response?.data?.code === 'closed') {
@@ -122,20 +149,23 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
         setEntering(false);
       }
     },
-    [entering, params, serverId],
+    [entering, params, serverId, keepTicket],
   );
 
   const phase = openingQueuePhase({ window: windowQuery.data, ticket: current, closedByService, now });
 
   return {
-    /** the page must not ask getFreeTurn: the queue is on, or it is still being asked whether it is */
-    holdsTimeStep: ready && (windowQuery.isLoading || (active && !windowQuery.isError) || !!current),
+    /**
+     * the page must not ask getFreeTurn (it would hold a turn for five minutes): the queue is on, it is still
+     * being asked whether it is, or this account has a ticket of this opening
+     */
+    holdsTimeStep: ready && (windowQuery.isLoading || (active && !windowQuery.isError) || !!current || asksMine),
     active,
     failed: windowQuery.isError,
     retry: () => windowQuery.refetch(),
     window: windowQuery.data ?? null,
     ticket: current,
-    phase: mineQuery.isLoading && active ? ('loading' as const) : phase,
+    phase: asksMine ? ('loading' as const) : phase,
     now,
     entering,
     enter,

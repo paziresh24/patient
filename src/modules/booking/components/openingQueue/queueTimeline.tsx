@@ -36,11 +36,15 @@ export const QueueTimeline = ({ progress, reached, marks }: QueueTimelineProps) 
           />
         </div>
         {filled > 0 && filled < 1 && (
-          <div
-            className="absolute inset-0 transition-transform ease-linear duration-1000 motion-reduce:transition-none"
-            style={{ transform: `translateX(${-filled * 100}%)` }}
-          >
-            <span className="absolute right-0 w-2.5 h-2.5 translate-x-1/2 -translate-y-1/2 rounded-full top-1/2 bg-primary ring-4 ring-primary/20" />
+          // the marker's box moves left by part of its own width: clipped here, or the part that has left the line
+          // widens the page (in an RTL page that is room to scroll sideways)
+          <div className="absolute overflow-hidden -inset-x-3 -inset-y-2">
+            <div
+              className="absolute transition-transform ease-linear inset-x-3 inset-y-2 duration-1000 motion-reduce:transition-none"
+              style={{ transform: `translateX(${-filled * 100}%)` }}
+            >
+              <span className="absolute right-0 w-2.5 h-2.5 translate-x-1/2 -translate-y-1/2 rounded-full top-1/2 bg-primary ring-4 ring-primary/20" />
+            </div>
           </div>
         )}
         {MARK_AT.map((at, index) => {

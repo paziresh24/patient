@@ -308,6 +308,30 @@ const BookingSteps = (props: BookingStepsProps) => {
     serverId: center?.server_id,
   });
   const queueMode = openingQueue.holdsTimeStep;
+  // an entry that ended without a turn is shown where else to go, the way the «نوبت پر شده» modal does
+  const queueRecommendGroup = profile?.expertises?.[0]?.expertise_groups?.[0]?.name;
+  const queueRecommend =
+    openingQueue.phase === 'not_booked' && profile && !customize?.partnerKey ? (
+      localSpecialistsConfig ? (
+        <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
+      ) : (
+        <div className="flex flex-col gap-3" data-testid="opening-queue-recommend">
+          <div className="flex flex-col gap-1">
+            <Text fontWeight="bold">نمی‌خواهید تا نوبت‌دهی بعدی صبر کنید؟</Text>
+            <Text fontSize="sm" className="leading-6 text-slate-600">
+              {queueRecommendGroup ? `این پزشکان ${queueRecommendGroup} ویزیت آنلاین دارند.` : 'این پزشکان ویزیت آنلاین دارند.'}
+            </Text>
+          </div>
+          <Recommend
+            doctorId={profile.id}
+            city={profile.city_en_slug}
+            category={profile.expertises?.[0]?.expertise?.name}
+            centerId={center?.id}
+            limit={3}
+          />
+        </div>
+      )
+    ) : undefined;
   useEffect(() => setInlineFreeTurnError(null), [step, center?.id, service?.id]);
   const inPersonCenterIds = useMemo(
     () => (enrichedCenters ?? []).filter((c: any) => String(c.id) !== CENTERS.CONSULT).map((c: any) => String(c.id)),
@@ -1003,7 +1027,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         <Wrapper
           title="صف نوبت‌دهی"
           Component={OpeningQueuePanel}
-          data={{ queue: openingQueue, slug }}
+          data={{ queue: openingQueue, slug, recommend: queueRecommend }}
         />
       )}
       {step === 'SELECT_TIME' && !queueMode && inlineFreeTurnError && localSpecialistsConfig && (
