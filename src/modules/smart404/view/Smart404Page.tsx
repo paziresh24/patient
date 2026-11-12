@@ -16,6 +16,10 @@ import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithV
 import type { ReactNode as Node } from 'react';
 import { useSearchStore } from '@/modules/search/store/search';
 import Suggestion from '@/modules/search/view/suggestion';
+import EmptyStateIcon from '@/common/components/atom/emptyState/emptyStateIcon';
+import ChevronIcon from '@/common/components/icons/chevron';
+import PhoneIcon from '@/common/components/icons/phone';
+import { onlineDoctorPhotos } from '@/modules/search/components/consultBanner/consultBanner';
 import { useQuery } from '@tanstack/react-query';
 import Head from 'next/head';
 import Link from 'next/link';
@@ -25,8 +29,7 @@ import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_
 import type { SearchHit } from '../engine/match';
 import type { Category } from '../engine/parse';
 import { CenterProbe, fallbackResolution, Resolution, resolveMissingPage, Scenario, SearchFn } from '../engine/resolve';
-import { useSmart404Variant } from '../flag';
-import { copyOf, primaryAction } from './copy';
+import { answerOf, buttonsOf, copyOf, onlineOf, otherNamesakesOf, searchIsTheAnswer, searchTextOf } from './copy';
 import { profileLastKnown } from './lastKnown';
 
 /** The site's own search API, in the engine's shape. */
@@ -163,199 +166,167 @@ const SearchBox = ({ initial }: { initial: string }) => {
   );
 };
 
-/** a list card: the new search card keeps its own look, without its search-list margins and border */
+/** a list card: the search page's own white card on its grey page, without the list's margins and border */
 const LIST_CARD =
-  'overflow-hidden bg-white border rounded-lg border-slate-200 [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0';
-/** the site's own button shapes (`areaNotFound`) */
-const PRIMARY_BUTTON = 'flex items-center justify-center w-full min-h-[44px] rounded-lg bg-primary px-4 text-sm font-medium text-white';
-const SECONDARY_BUTTON = 'flex items-center justify-center w-full min-h-[44px] rounded-lg border border-primary px-4 text-sm font-medium text-primary';
+  'overflow-hidden bg-white rounded-lg [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0';
+/** the site's own button shapes (`areaNotFound`, `areaEmpty`) */
+const PRIMARY_BUTTON =
+  'inline-flex items-center justify-center w-full min-h-[44px] px-5 text-sm font-medium text-white rounded-lg bg-primary';
+const SECONDARY_BUTTON =
+  'inline-flex items-center justify-center w-full min-h-[44px] px-5 text-sm font-medium bg-white border rounded-lg border-primary text-primary';
 
-const Cards = ({ hits, testId }: { hits: SearchHit[]; testId: string }) => (
-  <div className="flex flex-col gap-3" data-testid={testId}>
-    {hits.map(hit => (
-      <div key={String(hit.url ?? hit.id)} className={LIST_CARD} data-testid="smart404-card">
-        <HitCard hit={hit} showAddress />
-      </div>
-    ))}
-  </div>
-);
-
-const Heading = ({ title, all }: { title: string; all?: { href: string } }) => (
-  <div className="flex items-center justify-between">
-    <h2 className="text-sm font-bold text-slate-700">{title}</h2>
-    {all && (
-      <Link href={all.href} className="text-xs font-medium text-primary">
-        مشاهده همه
-      </Link>
-    )}
-  </div>
-);
-
-/** the cards a scenario shows: the doctor it found, a few namesakes, or two of the place the button leads to */
-const cardsOf = (resolution: Resolution) => {
-  const match = resolution.sections.find(section => section.id === 'match');
-  const homonyms = resolution.sections.find(section => section.id === 'homonyms');
-  // the cards preview exactly the page the button leads to: the same city first, online visit only when the button is online
-  const byId = (id: string) => resolution.sections.find(section => section.id === id);
-  return { match, homonyms, preview: byId('alternatives') ?? byId('online') ?? byId('fixed') };
-};
-
-const searchTextOf = (resolution: Resolution) =>
-  resolution.searchText ?? (resolution.parsed.latin ? '' : resolution.parsed.nameTokens.join(' '));
-
-/**
- * Design A — the site's own «nothing here» view (`areaNotFound`, `errorPage`): grey like the search page, a short white
- * block (a small red «۴۰۴», the title, one line, one button), then at most three of the search's white cards.
- */
-const DesignA = ({ resolution }: { resolution: Resolution }) => {
-  const copy = copyOf(resolution, 'a');
-  const primary = primaryAction(resolution);
-  const { match, homonyms, preview } = cardsOf(resolution);
-  const withSearch = ['doctor_gone_unknown', 'general'].includes(resolution.scenario) || (resolution.scenario === 'center_gone' && !primary);
+/** 1 — what happened: the site's empty-state picture, «۴۰۴», one title, at most one line, and a button only where no list follows */
+const StatusCard = ({ resolution }: { resolution: Resolution }) => {
+  const copy = copyOf(resolution);
+  const { primary, secondary } = buttonsOf(resolution);
+  const withSearch = searchIsTheAnswer(resolution);
   return (
-    <div className="flex flex-col gap-4" data-scenario={resolution.scenario} data-design="a">
-      <section className="flex flex-col items-center gap-2 p-5 text-center bg-white rounded-lg" data-testid="smart404-header">
-        <span className="text-4xl font-bold text-red-600" aria-hidden="true" data-testid="smart404-mark">
-          ۴۰۴
+    <section className="flex flex-col items-center gap-3 px-5 pt-6 pb-5 text-center bg-white rounded-lg" data-testid="smart404-header">
+      <div className="w-32 [&>svg]:w-full [&>svg]:h-auto" aria-hidden="true">
+        <EmptyStateIcon />
+      </div>
+      <div className="flex items-center gap-2 text-sm" data-testid="smart404-mark">
+        <span className="px-2 py-0.5 font-bold text-red-600 rounded-md bg-red-50">۴۰۴</span>
+        <span className="text-slate-500">{copy.label}</span>
+      </div>
+      <h1 className="text-lg font-bold leading-8 text-slate-800 text-balance" data-testid="smart404-title">
+        {copy.title}
+      </h1>
+      {copy.pill && (
+        <span className="px-3 py-1 text-sm border rounded-full border-slate-200 text-slate-600" data-testid="smart404-pill">
+          {copy.pill}
         </span>
-        <h1 className="text-lg font-bold text-slate-800" data-testid="smart404-title">
-          {copy.title}
-        </h1>
-        {copy.line && <p className="text-sm leading-6 text-slate-600">{copy.line}</p>}
-        <div className="flex flex-col w-full max-w-sm gap-2 mt-2">
+      )}
+      {copy.line && <p className="text-sm leading-6 text-slate-500 text-balance">{copy.line}</p>}
+      {(withSearch || primary || secondary) && (
+        <div className="flex flex-col w-full gap-2 mt-1">
           {withSearch && <SearchBox initial={searchTextOf(resolution)} />}
           {primary && (
             <Link href={primary.href} className={PRIMARY_BUTTON} data-testid="smart404-primary">
               {primary.text}
             </Link>
           )}
-          {resolution.scenario === 'general' && (
-            <Link href="/" className={SECONDARY_BUTTON}>
-              صفحه اصلی
+          {secondary && (
+            <Link href={secondary.href} className={SECONDARY_BUTTON} data-testid="smart404-secondary">
+              {secondary.text}
             </Link>
           )}
         </div>
-      </section>
-      {match && <Cards hits={match.hits.slice(0, 1)} testId="smart404-section-match" />}
-      {resolution.scenario === 'doctor_moved' && resolution.actions[0] && (
-        <Link href={resolution.actions[0].href} className="text-sm font-medium text-center text-primary">
-          {resolution.actions[0].text}
-        </Link>
       )}
-      {homonyms && (
-        <>
-          <Heading title={resolution.title.startsWith('منظورتان') ? 'پزشکان با نام نزدیک' : 'پزشکان با این نام'} all={{ href: `/s/?text=${encodeURIComponent(resolution.parsed.nameTokens.join(' '))}` }} />
-          <Cards hits={homonyms.hits.slice(0, 3)} testId="smart404-section-homonyms" />
-        </>
-      )}
-      {preview && !match && !homonyms && <Cards hits={preview.hits.slice(0, 2)} testId={`smart404-section-${preview.id}`} />}
-    </div>
+    </section>
   );
 };
 
-/** «تهران · متخصص قلب» for one namesake: the chip is the answer to «which one?» and leads to that doctor */
-const namesakeChip = (hit: SearchHit) => {
-  const city = Array.isArray(hit.centers) ? hit.centers.find(center => typeof center?.city_name === 'string')?.city_name : undefined;
-  const expertise = typeof hit.display_expertise === 'string' ? hit.display_expertise.split(/[،,]/)[0].trim() : '';
-  return [city, expertise].filter(Boolean).join(' · ') || String(hit.title ?? '');
+/** 2 — the answer, as the search's own cards; its «همه …» is the one link to the page those cards are the top of */
+const Answer = ({ resolution }: { resolution: Resolution }) => {
+  const answer = answerOf(resolution);
+  if (!answer) return null;
+  const others = otherNamesakesOf(resolution);
+  return (
+    <section className="flex flex-col gap-3" data-testid={`smart404-section-${answer.section.id}`}>
+      {answer.heading && (
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-base font-bold text-slate-800">{answer.heading}</h2>
+        </div>
+      )}
+      {answer.section.hits.slice(0, answer.max).map(hit => (
+        <div key={String(hit.url ?? hit.id)} className={LIST_CARD} data-testid="smart404-card">
+          <HitCard hit={hit} showAddress />
+        </div>
+      ))}
+      {answer.all && (
+        <Link href={answer.all.href} className={SECONDARY_BUTTON} data-testid="smart404-all">
+          {answer.all.text}
+        </Link>
+      )}
+      {others && (
+        <Link href={others.href} className="py-1 text-sm font-medium text-center text-primary" data-testid="smart404-others">
+          {others.text}
+        </Link>
+      )}
+    </section>
+  );
 };
-
-const Chip = ({ href, text }: { href: string; text: string }) => (
-  <Link
-    href={href}
-    className="inline-flex items-center px-3.5 py-2.5 text-sm font-medium border rounded-full border-slate-200 bg-white text-slate-700"
-    data-testid="smart404-chip"
-  >
-    {text}
-  </Link>
-);
 
 /**
- * Design B — the home page with a small 404 line: white, today's «۴۰۴ | صفحه پیدا نشد» in Persian and small, the title,
- * the home page's search box already holding our guess, then chips (each one a single way on) instead of rows of cards.
+ * 3 — online visit of the same specialty, as the search page's own bar (`consultBanner`: the pulsing phone in teal,
+ * «همین الان با پزشک متخصص … گفت‌وگو کنید», the photos of real online doctors, «گفت‌وگو با پزشک»). The full bar won the
+ * site's own A/B (!803, !818); here it leads straight to that specialty's online list.
  */
-const DesignB = ({ resolution }: { resolution: Resolution }) => {
-  const copy = copyOf(resolution, 'b');
-  const primary = primaryAction(resolution);
-  const { match, homonyms } = cardsOf(resolution);
-  const appointment = resolution.scenario === 'appointment';
-  const office = resolution.scenario === 'doctor_office';
+const OnlineBar = ({ resolution }: { resolution: Resolution }) => {
+  const online = onlineOf(resolution);
+  if (!online) return null;
+  const photos = onlineDoctorPhotos(online.hits);
   return (
-    <div className="flex flex-col items-stretch gap-4" data-scenario={resolution.scenario} data-design="b">
-      <div className="flex items-center justify-center gap-3 text-slate-500" data-testid="smart404-mark">
-        <span className="text-xl font-bold" aria-hidden="true">
-          ۴۰۴
+    <Link
+      href={online.more.href}
+      className="relative flex flex-col items-center p-4 space-y-4 overflow-hidden text-teal-700 bg-white rounded-lg"
+      data-testid="smart404-online"
+    >
+      <div className="flex items-center px-3 space-s-2">
+        <span className="relative flex items-center justify-center w-10 h-10 shrink-0 before:absolute before:w-10 before:h-10 before:rounded-full before:bg-teal-700 before:opacity-30 before:animate-ping">
+          <PhoneIcon width={22} height={22} />
         </span>
-        <span className="h-6 border-r border-slate-300" aria-hidden="true" />
-        <span className="text-sm">{copy.label}</span>
+        <span className="text-base font-medium text-balance">همین الان با پزشک متخصص {online.topic} گفت‌وگو کنید</span>
       </div>
-      <h1 className="text-lg font-bold text-center text-slate-800" data-testid="smart404-title">
-        {copy.title}
-      </h1>
-      {office && match && <Cards hits={match.hits.slice(0, 1)} testId="smart404-section-match" />}
-      {resolution.scenario === 'doctor_deleted' && primary ? (
-        <Link href={primary.href} className={PRIMARY_BUTTON} data-testid="smart404-primary">
-          {primary.text}
-        </Link>
-      ) : appointment ? (
-        <Link href="/patient/appointments/" className={PRIMARY_BUTTON} data-testid="smart404-primary">
-          نوبت‌های من
-        </Link>
-      ) : (
-        <SearchBox initial={office ? '' : searchTextOf(resolution)} />
-      )}
-      {!office && match && <Cards hits={match.hits.slice(0, 1)} testId="smart404-section-match" />}
-      {homonyms && (
-        <div className="flex flex-wrap justify-center gap-2" data-testid="smart404-section-homonyms">
-          {homonyms.hits
-            .filter(hit => typeof hit.url === 'string' && !!hit.url)
-            .slice(0, 6)
-            .map(hit => (
-              <Chip
-                key={String(hit.url)}
-                href={String(hit.url)}
-                // near names differ from the address: the chip says whose page it is
-                text={resolution.title.startsWith('منظورتان') ? [hit.title, namesakeChip(hit)].filter(Boolean).join(' · ') : namesakeChip(hit)}
+      <div className={classNames('flex items-end w-full', photos.length ? 'justify-between' : 'justify-end')}>
+        {photos.length > 0 && (
+          <div className="flex items-center" aria-hidden="true">
+            {photos.map((photo, i) => (
+              <img
+                key={photo.id}
+                src={getImageUrl(photo.src, 'https://cdn.paziresh24.com')}
+                alt=""
+                width={44}
+                height={44}
+                decoding="async"
+                loading="lazy"
+                className={classNames('w-11 h-11 shrink-0 rounded-full object-cover border-2 border-white bg-slate-100', { '-ms-3': i > 0 })}
               />
             ))}
-        </div>
-      )}
-      {primary && office && !match && (
-        <Link href={primary.href} className={PRIMARY_BUTTON} data-testid="smart404-primary">
-          {primary.text}
-        </Link>
-      )}
-      {resolution.scenario === 'doctor_deleted' && <DeletedExtras resolution={resolution} />}
-      {primary && !appointment && !office && resolution.scenario !== 'doctor_deleted' && (
-        <div className="flex justify-center">
-          <Chip href={primary.href} text={primary.text} />
-        </div>
-      )}
-    </div>
+          </div>
+        )}
+        <span className="inline-flex items-center justify-between w-32 h-9 px-3 text-sm font-medium text-white rounded-lg bg-primary">
+          گفت‌وگو با پزشک
+          <ChevronIcon dir="left" />
+        </span>
+      </div>
+    </Link>
   );
 };
 
-/** design B, a removed doctor: online visit of the same specialty as one more quiet way on */
-const DeletedExtras = ({ resolution }: { resolution: Resolution }) => {
-  const online = resolution.sections.find(section => section.id === 'online');
-  const primary = primaryAction(resolution);
-  return online?.more && primary?.href !== online.more.href ? (
-    <div className="flex justify-center">
-      <Chip href={online.more.href} text={online.title ?? online.more.text} />
-    </div>
-  ) : null;
-};
+/** 4 — for anything else: the home page's search box, empty */
+const SearchElse = ({ other }: { other: boolean }) => (
+  <section className="flex flex-col gap-3 p-4 bg-white rounded-lg" data-testid="smart404-search-else">
+    <h2 className="text-sm font-bold text-slate-700">{other ? 'دنبال پزشک یا مرکز دیگری هستید؟' : 'دنبال پزشک یا مرکز درمانی هستید؟'}</h2>
+    <SearchBox initial="" />
+  </section>
+);
 
 const Loading = () => (
-  <div className="flex flex-col items-center gap-3 p-5" data-testid="smart404-loading">
-    <Skeleton w="4rem" h="2.5rem" rounded="md" />
-    <Skeleton w="70%" h="1.5rem" rounded="md" />
-    <Skeleton w="100%" h="3rem" rounded="lg" />
+  <div className="flex flex-col items-center gap-3 p-5 bg-white rounded-lg" data-testid="smart404-loading">
+    <Skeleton w="8rem" h="5rem" rounded="md" />
+    <Skeleton w="4rem" h="1.5rem" rounded="md" />
+    <Skeleton w="70%" h="1.75rem" rounded="md" />
+    <Skeleton w="90%" h="1rem" rounded="md" />
   </div>
 );
 
-export const Smart404Content = ({ resolution, variant = 'a' }: { resolution: Resolution; variant?: 'a' | 'b' }) =>
-  variant === 'b' ? <DesignB resolution={resolution} /> : <DesignA resolution={resolution} />;
+export const Smart404Content = ({ resolution }: { resolution: Resolution }) => {
+  const online = onlineOf(resolution);
+  const answer = answerOf(resolution);
+  // the engine's order: online first where the search's own rule says so (ghane §9.1), the same city first for a removed doctor
+  const onlineFirst = !!online && !!answer && resolution.sections.findIndex(s => s.id === 'online') < resolution.sections.findIndex(s => s.id === answer.section.id);
+  return (
+    <div className="flex flex-col gap-3" data-scenario={resolution.scenario}>
+      <StatusCard resolution={resolution} />
+      {onlineFirst && <OnlineBar resolution={resolution} />}
+      <Answer resolution={resolution} />
+      {!onlineFirst && <OnlineBar resolution={resolution} />}
+      {!searchIsTheAnswer(resolution) && <SearchElse other={!['appointment', 'search_fix'].includes(resolution.scenario)} />}
+    </div>
+  );
+};
 
 const Smart404Page = ({ statusCode, withLayout }: { statusCode: number; withLayout: boolean }) => {
   const path = window.location.pathname;
@@ -365,20 +336,19 @@ const Smart404Page = ({ statusCode, withLayout }: { statusCode: number; withLayo
     { staleTime: 5 * 60 * 1000, retry: 0, refetchOnWindowFocus: false },
   );
   const resolution = isError ? fallbackResolution(path) : data;
-  const variant = useSmart404Variant();
   // ours only, never on the page: which scenario the engine chose (turn the preview off with ?smart404=0)
   useEffect(() => {
-    if (resolution) console.info('[smart404]', variant, SCENARIO_LABEL[resolution.scenario], resolution.serverAdvice);
-  }, [resolution, variant]);
+    if (resolution) console.info('[smart404]', SCENARIO_LABEL[resolution.scenario], resolution.serverAdvice);
+  }, [resolution]);
   const page: ReactNode = (
     <SearchGlobalContextsProvider>
       <>
         <Head>
           <title>{`${statusCode === 410 ? 'صفحه در دسترس نیست' : 'صفحه پیدا نشد'} | پذیرش۲۴`}</title>
         </Head>
-        <main className={classNames('w-full', variant === 'a' ? 'bg-gray-100' : 'bg-white')} data-smart404 dir="rtl">
-          <div className={classNames('flex flex-col w-full max-w-md mx-auto pb-28', variant === 'a' ? 'p-4' : 'px-4 pt-8')}>
-            {isLoading || !resolution ? <Loading /> : <Smart404Content resolution={resolution} variant={variant} />}
+        <main className="w-full bg-gray-100" data-smart404 dir="rtl">
+          <div className="flex flex-col w-full max-w-xl p-4 mx-auto pb-28 md:py-8">
+            {isLoading || !resolution ? <Loading /> : <Smart404Content resolution={resolution} />}
           </div>
         </main>
       </>
