@@ -265,6 +265,12 @@ const nextConfig = {
     // Home search-box hint experiment (ghane, owner 2026-10-31): share (0..100) of web visitors with a terminal_id
     // who enter the 3-arm split (today's hint / «جستجو در پذیرش۲۴» / rotating examples). Unset or invalid ⇒ 0 (off).
     SEARCH_HOME_HINT_PERCENT: process.env.SEARCH_HOME_HINT_PERCENT,
+    // No-category consult-bar A/B (owner 2026-11-11; src/modules/search/components/consultBanner/consultBarNocatExperiment.ts):
+    // share 0..100 of terminals that see the no-specialty bar drawn like the specialty bar, inside [START, END) (ISO with
+    // offset, or epoch s/ms; ≤ 7 days). Any of the three unset or invalid ⇒ off, page exactly as today. Restart, no rebuild.
+    CONSULT_BAR_NOCAT_RICH_PCT: process.env.CONSULT_BAR_NOCAT_RICH_PCT,
+    CONSULT_BAR_NOCAT_AB_START: process.env.CONSULT_BAR_NOCAT_AB_START,
+    CONSULT_BAR_NOCAT_AB_END: process.env.CONSULT_BAR_NOCAT_AB_END,
     GROWTHBOOK_API_HOST: process.env.GROWTHBOOK_API_HOST,
     GROWTHBOOK_CLIENT_KEY: process.env.GROWTHBOOK_CLIENT_KEY,
     FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
