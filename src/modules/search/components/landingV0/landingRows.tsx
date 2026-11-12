@@ -72,7 +72,7 @@ import {
 import { BLEED, BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
 import HospitalIcon from '@/common/components/icons/hospital';
 import { NearMeChip } from './landingNearMe';
-import { landingFacts, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
+import { ROW_SORTS, RowSort, sortCards } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
@@ -287,7 +287,6 @@ const DoctorCards = ({
                   searchCardId: card._id ?? card.id,
                   keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
                   avatarVerifiedTick: !card.is_bulk && card.is_bulk !== undefined,
-                  ...(preview ? { landingFacts: landingFacts(card) } : {}),
                 } as object)
               : {})}
           />
