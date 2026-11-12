@@ -74,6 +74,8 @@ beforeEach(() => {
   mockPro = null;
   mockRequirePlus.mockResolvedValue(true);
   resetSmsSync();
+  // the wallet consent is asked once; the tests below that are not about it start with it given
+  window.localStorage.setItem('p24-sms-wallet-consent:7', '1');
 });
 
 test('the list has one row per moment with who gets it; its screen shows the text and a switch per person', async () => {
@@ -85,15 +87,17 @@ test('the list has one row per moment with who gets it; its screen shows the tex
   expect(mockPush).toHaveBeenCalledWith({ query: { smsEvent: 'delete-book' } }, undefined, { shallow: true, scroll: false });
 });
 
-test('the switch on a row turns that moment on for the patient, or off for everyone, without leaving the list', async () => {
+test('the switch on a row turns that moment on for patient, secretary and doctor, or off for everyone, without leaving the list', async () => {
   renderSection();
   fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
-  await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'patient' })));
+  for (const receiver of ['patient', 'assistant', 'doctor'])
+    // the sync writes one rule at a time, a short pause apart
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver })), { timeout: 8000 });
   expect(screen.getByLabelText('پیامک لغو نوبت')).toBeChecked();
   fireEvent.click(screen.getByLabelText('پیامک لغو نوبت'));
-  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 6000 });
+  await waitFor(() => expect(mockDelete).toHaveBeenCalledWith(rules[0]), { timeout: 8000 });
   expect(mockPush).not.toHaveBeenCalled();
-}, 10000);
+}, 30000);
 
 test('without Pro the row switch opens the Pro sheet instead of switching on', async () => {
   mockPro = { active: false, subscription: null, features: [], promo_until: 1797885000, plans: [] };
@@ -108,7 +112,7 @@ test('without Pro the row switch opens the Pro sheet instead of switching on', a
 test('a moment\'s screen: the message as a bubble, a switch per person, a reminder only for the patient', async () => {
   mockQuery = { smsEvent: 'delete-book' };
   renderSection();
-  expect((await screen.findAllByText('نوبت شما لغو شد')).length).toBeGreaterThan(0);
+  expect((await screen.findAllByText(/نوبت شما لغو شد/)).length).toBeGreaterThan(0);
   expect(screen.getByLabelText('لغو نوبت، پیامک نوبت به بیمار')).toBeChecked();
   expect(screen.getByLabelText('لغو نوبت، پیامک نوبت به منشی')).not.toBeChecked();
   cleanup();
@@ -318,8 +322,57 @@ describe('without Pro', () => {
     expect((await screen.findAllByLabelText('امکان پرو')).length).toBe(3);
     fireEvent.click(await screen.findByText('ثبت نوبت'));
     expect(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' })).toBeInTheDocument();
-    expect(screen.getByText('۲۰۰ هزار تومان شارژ رایگان پیامک')).toBeInTheDocument();
+    expect(screen.getAllByText('این امکان با اشتراک پرو فعال می‌شود.').length).toBeGreaterThan(0);
+    expect(screen.getByText('پیامک ثبت و لغو هر نوبت')).toBeInTheDocument();
+    expect(screen.queryByText('۲۰۰ هزار تومان شارژ رایگان پیامک')).not.toBeInTheDocument();
+    expect(screen.queryByText('همهٔ امکانات پرو')).not.toBeInTheDocument();
     expect(mockRequirePlus).not.toHaveBeenCalled();
     expect(mockSave).not.toHaveBeenCalled();
   });
+
+  test('activating from the sheet goes through the gift sheet, turns Pro on, and switches nothing on by itself', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByText('ثبت نوبت'));
+    fireEvent.click(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' }));
+    // after a short wait the gift sheet comes up in its place
+    const activate = await screen.findByRole('button', { name: 'دریافت هدیه' }, { timeout: 3000 });
+    // once activated, Plus reports an active subscription (so an automatic switch-on would go through and be caught)
+    mockRequirePlus.mockImplementation(async () => {
+      mockPro = { ...(mockPro as object), active: true, subscription: { id: 's', state: 'active' } } as typeof mockPro;
+      return true;
+    });
+    fireEvent.click(activate);
+    expect(await screen.findByRole('button', { name: 'باشه' })).toBeInTheDocument();
+    expect(mockRequirePlus).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'باشه' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'باشه' })).not.toBeInTheDocument());
+    // give a switch-on time to reach the server, if one were (wrongly) made
+    await new Promise(resolve => setTimeout(resolve, 1500));
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('پیامک ثبت نوبت')).not.toBeChecked();
+  }, 15000);
+});
+
+describe('wallet consent', () => {
+  beforeEach(() => window.localStorage.removeItem('p24-sms-wallet-consent:7'));
+
+  test('the first SMS switched on asks that each message is paid from the wallet; nothing is sent before they agree', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    expect(await screen.findByText('پیامک‌ها از کیف پول شما پرداخت می‌شوند')).toBeInTheDocument();
+    expect(mockSave).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'موافقم، روشن شود' }));
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'patient' })));
+    expect(window.localStorage.getItem('p24-sms-wallet-consent:7')).toBe('1');
+  }, 10000);
+
+  test('«فعلاً نه» keeps everything off and asks again next time', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    fireEvent.click(await screen.findByRole('button', { name: 'فعلاً نه' }));
+    await new Promise(r => setTimeout(r, 1500));
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('پیامک ثبت نوبت')).not.toBeChecked();
+    expect(window.localStorage.getItem('p24-sms-wallet-consent:7')).toBeNull();
+  }, 10000);
 });

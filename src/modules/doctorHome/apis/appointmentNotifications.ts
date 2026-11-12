@@ -73,9 +73,12 @@ export function parseTokens(raw: unknown): SmsToken[] {
   return Array.isArray(list) ? (list.filter(t => SMS_TOKENS.some(k => k.id === t)) as SmsToken[]) : [];
 }
 
-export function smsPreview(content: string, tokens: SmsToken[], doctorName: string) {
+/** Real-looking values for previews, so a sample reads like a message a patient really gets. */
+export const SMS_EXAMPLE: Partial<Record<SmsToken, string>> = { patientname: 'علی رضایی', booktime: 'فردا ساعت ۱۰:۳۰', refid: '۴۸۲۱۷۳' };
+
+export function smsPreview(content: string, tokens: SmsToken[], doctorName: string, values?: Partial<Record<SmsToken, string>>) {
   const lines = SMS_TOKENS.filter(t => tokens.includes(t.id)).map(
-    t => `${t.label}: ${t.id === 'drname' && doctorName ? doctorName : t.sample}`,
+    t => `${t.label}: ${t.id === 'drname' && doctorName ? doctorName : values?.[t.id] ?? t.sample}`,
   );
   return [stripContent(content), ...lines].filter(Boolean).join('\n');
 }
@@ -100,10 +103,7 @@ export async function getSmsRules(userId: string | number): Promise<SmsRule[]> {
 }
 
 export async function getSmsCatalog(): Promise<{ events: CatalogItem[]; receivers: CatalogItem[] }> {
-  const [events, receivers] = await Promise.all([
-    client.get(`${API}/v1/martin/events`),
-    client.get(`${API}/v1/martin/receivers`),
-  ]);
+  const [events, receivers] = await Promise.all([client.get(`${API}/v1/martin/events`), client.get(`${API}/v1/martin/receivers`)]);
   return {
     events: Array.isArray(events.data) ? events.data : [],
     receivers: Array.isArray(receivers.data) ? receivers.data : [],

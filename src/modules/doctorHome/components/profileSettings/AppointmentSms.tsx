@@ -14,18 +14,32 @@ import classNames from '@/common/utils/classNames';
 import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
 import { ChatSmsRow } from './ChatSmsSection';
 import { SmsPreview } from './ChannelPreviews';
+import { SPARK_PATH } from './Sparkles';
+import { SmsDots, SmsSlide, useSmsCarousel } from './SmsCarousel';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
+import { useSmsWalletConsent } from './SmsWalletConsent';
 import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureValue } from '@growthbook/growthbook-react';
 import { useQuery } from '@tanstack/react-query';
-import { Lock, MessageSquareDot, MessageSquareX, UserCog, MessageSquareText, MessageSquarePlus, Pencil, Plus, Stethoscope, User, type LucideIcon } from 'lucide-react';
+import {
+  Lock,
+  MessageSquareDot,
+  MessageSquareX,
+  UserCog,
+  MessageSquareText,
+  MessageSquarePlus,
+  Pencil,
+  Plus,
+  Stethoscope,
+  User,
+  type LucideIcon,
+} from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
 import { ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
-import { SMS_GIFT_LINE } from '../../../../lib/plus/plusClient';
 import {
   DEFAULT_TOKENS,
   SMS_TOKENS,
@@ -36,6 +50,7 @@ import {
   parseTokens,
   receiverLabel,
   receiversForEvent,
+  SMS_EXAMPLE,
   smsPreview,
   smsRulesQueryKey,
   stripContent,
@@ -62,7 +77,7 @@ const RECEIVER_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
 };
 
 /**
- * Turning an appointment SMS on is a Plus feature. While Plus is free (until Yalda) the paywall is a single
+ * Turning an appointment SMS on is a Plus feature. While Plus is a gift (until its set date) the paywall is a single
  * «فعال‌سازی رایگان» button; once prices exist the same gate asks for payment. GrowthBook `plus-sms-gate` set to
  * false is the kill switch (a missing flag means the gate is on).
  */
@@ -102,8 +117,18 @@ const useSmsData = () => {
 };
 
 const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer: string }> = [
-  { name: 'patient', short: 'بیمار', title: 'پیامک نوبت به بیمار', footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.' },
-  { name: 'assistant', short: 'منشی', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
+  {
+    name: 'patient',
+    short: 'بیمار',
+    title: 'پیامک نوبت به بیمار',
+    footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.',
+  },
+  {
+    name: 'assistant',
+    short: 'منشی',
+    title: 'پیامک نوبت به منشی',
+    footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.',
+  },
   { name: 'doctor', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
 ];
 const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
@@ -113,8 +138,6 @@ const EVENT_CARD: Record<string, { title: string; icon: LucideIcon; gradient: st
   'delete-book': { title: 'لغو نوبت', icon: MessageSquareX, gradient: 'from-[#f2556f] to-[#e8336d]' },
   'remind-book': { title: 'یادآوری پیش از نوبت', icon: MessageSquareDot, gradient: 'from-[#f6a623] to-[#f2711c]' },
 };
-
-
 
 /**
  * «پیامک نوبت‌ها»: the automatic SMS around an appointment, laid out by who receives it (patient, secretary,
@@ -141,8 +164,12 @@ export const AppointmentSmsSection = () => {
     wantSms(userId as string | number, event, receiver, { on });
   };
 
+  // The first SMS switched on asks once that each message is paid from the wallet.
+  const consent = useSmsWalletConsent(userId);
+
   const requestToggle = async (event: string, receiver: string, on: boolean) => {
     if (on && !(await ensurePlus())) return;
+    if (on && !(await consent.ask())) return;
     if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
       setSecretarySheet({ open: true, enableEvent: event });
       return;
@@ -150,12 +177,25 @@ export const AppointmentSmsSection = () => {
     setOn(event, receiver, on);
   };
 
+  /** Turning a moment on from the list sends it to everyone it can go to: patient, secretary and the doctor. */
+  const enableAll = async (event: string) => {
+    if (!(await ensurePlus())) return;
+    if (!(await consent.ask())) return;
+    const names = RECEIVER_ORDER.map(r => r.name).filter(name => event !== 'remind-book' || name === 'patient');
+    names.forEach(name => {
+      if (find(event, name) >= 0) return;
+      // no secretary number yet: the others go on now, the secretary once a number is given
+      if (name === 'assistant' && secretary.isSuccess && !secretary.data) return setSecretarySheet({ open: true, enableEvent: event });
+      setOn(event, name, true);
+    });
+  };
+
   const locked = gateOn && !!pro && !pro.active;
   const [unlock, setUnlock] = useState<{ event: string; receiver: string } | null>(null);
+  const carousel = useSmsCarousel(unlock?.event);
   const eventParam = typeof router.query[EVENT_QUERY_KEY] === 'string' ? (router.query[EVENT_QUERY_KEY] as string) : null;
   const openEvent = (event: string) =>
     router.push({ query: { ...router.query, [EVENT_QUERY_KEY]: event } }, undefined, { shallow: true, scroll: false });
-  const openPro = () => router.push({ query: { ...router.query, screen: 'plus' } }, undefined, { shallow: true, scroll: false });
 
   return (
     <>
@@ -175,7 +215,7 @@ export const AppointmentSmsSection = () => {
             const setAll = (next: boolean) => {
               if (next) {
                 if (locked) return setUnlock({ event, receiver: 'patient' });
-                return requestToggle(event, 'patient', true);
+                return enableAll(event);
               }
               sending.forEach(r => requestToggle(event, r.name, false));
             };
@@ -198,8 +238,8 @@ export const AppointmentSmsSection = () => {
                     <span className="flex items-center gap-1 text-[15px] leading-[23px] text-[#222]">
                       {card.title}
                       {gateOn && (
-                        <svg viewBox="0 0 24 24" width={12} height={12} className="shrink-0 fill-[#d9a93c]" aria-label="امکان پرو">
-                          <path d="M12 0c.9 6.3 5.7 11.1 12 12-6.3.9-11.1 5.7-12 12-.9-6.3-5.7-11.1-12-12C6.3 11.1 11.1 6.3 12 0Z" />
+                        <svg viewBox="0 0 24 24" width={13} height={13} className="shrink-0 fill-[#d9a93c]" aria-label="امکان پرو">
+                          <path d={SPARK_PATH} />
                         </svg>
                       )}
                     </span>
@@ -223,8 +263,8 @@ export const AppointmentSmsSection = () => {
             const index = find(eventParam, name);
             const rule = index >= 0 ? list[index] : null;
             return rule
-              ? smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName)
-              : smsPreview(defaultSmsText(eventParam, name), DEFAULT_TOKENS, doctorName);
+              ? smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName, SMS_EXAMPLE)
+              : smsPreview(defaultSmsText(eventParam, name), DEFAULT_TOKENS, doctorName, SMS_EXAMPLE);
           }}
           onToggle={(name, on) => (locked && on ? setUnlock({ event: eventParam, receiver: name }) : requestToggle(eventParam, name, on))}
           onEdit={name => open(String(find(eventParam, name)))}
@@ -237,28 +277,18 @@ export const AppointmentSmsSection = () => {
           onOpenChange={next => !next && setUnlock(null)}
           icon={MessageSquareText}
           title="پیامک خودکار نوبت"
-          description="با هر نوبت، بیمار، منشی و خودتان پیامک می‌گیرید."
-          preview={
-            unlock && (
-              <div className="flex flex-col items-end gap-1 text-start">
-                <span className="w-fit max-w-[92%] whitespace-pre-line rounded-[16px] rounded-ee-[4px] bg-[#e9e9eb] px-2.5 py-1.5 text-[11.5px] leading-[19px] text-[#1c1c1e]">
-                  {smsPreview(defaultSmsText(unlock.event, unlock.receiver), DEFAULT_TOKENS, doctorName)}
-                </span>
-                <span className="px-1 text-[9.5px] text-[#8e8e93]">{`به ${RECEIVER_ORDER.find(r => r.name === unlock.receiver)?.short}`}</span>
-              </div>
-            )
-          }
-          gift={SMS_GIFT_LINE}
+          description="این امکان با اشتراک پرو فعال می‌شود."
+          perks={[
+            { icon: MessageSquarePlus, text: 'پیامک ثبت و لغو هر نوبت' },
+            { icon: MessageSquareDot, text: 'یادآوری پیش از نوبت به بیمار' },
+            { icon: Pencil, text: 'متن هر پیامک را خودتان تنظیم می‌کنید' },
+          ]}
+          preview={<SmsSlide index={carousel.index} doctorName={doctorName} />}
+          pager={<SmsDots index={carousel.index} onSelect={carousel.setIndex} />}
+          stageProps={carousel.swipe}
           promoUntil={pro.promo_until}
-          onMore={() => {
-            setUnlock(null);
-            openPro();
-          }}
-          onActivated={() => {
-            const target = unlock;
-            setUnlock(null);
-            if (target) requestToggle(target.event, target.receiver, true);
-          }}
+          // Pro turns on, but nothing is switched on for them: they choose which texts to send themselves.
+          onActivated={() => setUnlock(null)}
         />
       )}
       <SecretaryNumberSheet
@@ -270,6 +300,7 @@ export const AppointmentSmsSection = () => {
           if (event) setOn(event, 'assistant', true);
         }}
       />
+      {consent.sheet}
       <AppointmentSmsEditor />
     </>
   );
@@ -346,7 +377,7 @@ const AppointmentSmsEventScreen = ({
           </div>
         </section>
 
-        <SettingsSection title="پیامک برود برای" dividers={false}>
+        <SettingsSection title="ارسال به" dividers={false}>
           {receivers.map(({ name, short, title }) => {
             const on = isOn(name);
             const { icon, color } = RECEIVER_ICONS[name];
@@ -355,15 +386,19 @@ const AppointmentSmsEventScreen = ({
                 key={name}
                 icon={icon}
                 iconColor={color}
-                title={short}
-                onClick={() => onToggle(name, !on)}
-                end={
-                  locked && !on ? (
-                    <Lock size={16} strokeWidth={2.4} className="shrink-0 text-[#c9952a]" aria-label={`${eventLabel(event)}، ${title}`} />
-                  ) : (
-                    <RowSwitch checked={on} label={`${eventLabel(event)}، ${title}`} onChange={next => onToggle(name, next)} />
-                  )
+                title={
+                  <span className="flex items-center gap-1">
+                    {short}
+                    {locked && !on && (
+                      <svg viewBox="0 0 24 24" width={13} height={13} className="shrink-0 fill-[#d9a93c]" aria-label="امکان پرو">
+                        <path d={SPARK_PATH} />
+                      </svg>
+                    )}
+                  </span>
                 }
+                onClick={() => onToggle(name, !on)}
+                // the same switch on every row; a locked one opens the Pro sheet instead of turning on
+                end={<RowSwitch checked={on} label={`${eventLabel(event)}، ${title}`} onChange={next => onToggle(name, next)} />}
               />
             );
           })}
@@ -372,7 +407,14 @@ const AppointmentSmsEventScreen = ({
         {sending.length > 0 && (
           <SettingsSection title="متن پیامک" dividers={false}>
             {sending.map(({ name, short }) => (
-              <SettingsRow key={name} icon={Pencil} iconColor="bg-slate-400" title={`پیامک ${short}`} subtitle={preview(name).split('\n')[0]} onClick={() => onEdit(name)} />
+              <SettingsRow
+                key={name}
+                icon={RECEIVER_ICONS[name].icon}
+                iconColor={RECEIVER_ICONS[name].color}
+                title={`پیامک ${short}`}
+                subtitle="ویرایش متن"
+                onClick={() => onEdit(name)}
+              />
             ))}
           </SettingsSection>
         )}

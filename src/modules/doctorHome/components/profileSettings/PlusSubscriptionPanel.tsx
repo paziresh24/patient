@@ -2,7 +2,7 @@ import Button from '@/common/components/atom/button';
 import { SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BadgeCheck,
   BarChart3,
@@ -26,7 +26,10 @@ import {
   type MyPlusSubscription,
 } from '../../../../lib/plus/plusClient';
 import { DsDrawer } from '../DsDrawer';
-import { Pomegranate, SeedBurst, Snowfall, YALDA_MOTION } from './YaldaArt';
+import { ProCardBadge, ProLogo } from './ProLogo';
+import { SPARK_PATH, SparkField } from './Sparkles';
+import { ConfettiBurst } from './Celebrate';
+import { TiltCard } from './TiltCard';
 
 /** The doctor's own Pro (Plus) subscription, running or not; null while loading, logged out, or when Plus is unreachable. */
 export const usePlusSubscription = () => {
@@ -39,7 +42,6 @@ export const usePlusSubscription = () => {
   });
 };
 
-const PLUS_MARK = 'https://plus.paziresh24.com/sdk/plus-mark.webp';
 const digits = new Intl.NumberFormat('fa-IR');
 
 /** «۳۰ آذر ۱۴۰۵». `endsAt` is the instant the subscription stops (00:00 of the next day), so show the day before it. */
@@ -55,14 +57,6 @@ const planKind = (sub: NonNullable<MyPlusSubscription['subscription']>) =>
  * The top of both Pro pages, in the spirit of Telegram Premium / Apple: a large floating mark in a warm glow with a few
  * twinkling sparks, on the page background itself (no card), then the title. Motion stops for reduced-motion users.
  */
-const SPARKS = [
-  { top: '18%', left: '22%', size: 10, delay: '0s' },
-  { top: '30%', left: '74%', size: 14, delay: '.6s' },
-  { top: '62%', left: '16%', size: 8, delay: '1.2s' },
-  { top: '12%', left: '58%', size: 7, delay: '1.8s' },
-  { top: '58%', left: '82%', size: 9, delay: '.9s' },
-];
-
 export const ProHero = ({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) => (
   <section className="relative px-5 pb-5 pt-9 text-center">
     <style>{`
@@ -70,41 +64,18 @@ export const ProHero = ({ title, subtitle, children }: { title: string; subtitle
       @keyframes pro-twinkle { 0%,100% { opacity: .15; transform: scale(.6) } 50% { opacity: 1; transform: scale(1) } }
       @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }
     `}</style>
-    <style>{YALDA_MOTION}</style>
-    <Snowfall />
     <div
       aria-hidden
       className="pointer-events-none absolute left-1/2 top-2 h-56 w-56 -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(240,200,110,0.55)_0%,rgba(240,200,110,0.18)_45%,rgba(240,200,110,0)_70%)]"
     />
-    <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-48">
-      {SPARKS.map(spark => (
-        <svg
-          key={spark.top + spark.left}
-          viewBox="0 0 24 24"
-          width={spark.size}
-          height={spark.size}
-          className="pro-anim absolute fill-[#d9a93c]"
-          style={{ top: spark.top, left: spark.left, animation: `pro-twinkle 2.6s ease-in-out ${spark.delay} infinite` }}
-        >
-          <path d="M12 0c.9 6.3 5.7 11.1 12 12-6.3.9-11.1 5.7-12 12-.9-6.3-5.7-11.1-12-12C6.3 11.1 11.1 6.3 12 0Z" />
-        </svg>
-      ))}
+    <div className="pointer-events-none absolute inset-x-0 top-0 h-48">
+      <SparkField count={8} clear={34} />
     </div>
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img
-      src={PLUS_MARK}
-      alt=""
-      width={104}
-      height={104}
-      className="pro-anim relative mx-auto h-[104px] w-[104px] rounded-[26px] object-contain shadow-[0_18px_40px_-8px_rgba(184,134,30,0.55)]"
-      style={{ animation: 'pro-float 4s ease-in-out infinite' }}
-    />
-    {/* Yalda's pomegranate tucked against the mark, for the gift season */}
     <span
-      className="yalda-anim absolute left-1/2 top-[108px] ms-[30px] block"
-      style={{ animation: 'yalda-float 4s ease-in-out .6s infinite' }}
+      className="pro-anim relative mx-auto block h-[104px] w-[104px] drop-shadow-[0_18px_28px_rgba(184,134,30,0.45)]"
+      style={{ animation: 'pro-float 4s ease-in-out infinite' }}
     >
-      <Pomegranate size={40} />
+      <ProLogo className="h-full w-full" />
     </span>
     <h1 className="relative mt-5 text-[26px] font-black leading-9 tracking-tight text-[#1c1c1e]">{title}</h1>
     {subtitle && <p className="relative mx-auto mt-1.5 max-w-[280px] text-[15px] leading-6 text-[#6e6e73]">{subtitle}</p>}
@@ -317,17 +288,17 @@ export const PlusIntroView = ({ data, onActivate, busy = false }: { data: MyPlus
 /** The small gold «پرو» mark Telegram puts next to a Premium feature's name. */
 export const ProBadge = () => (
   <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-br from-[#e9c46a] to-[#c9952a] px-2 py-[1px] align-middle text-[11px] font-bold leading-[18px] text-white">
-    <svg viewBox="0 0 24 24" width={10} height={10} className="fill-white" aria-hidden>
-      <path d="M12 0c.9 6.3 5.7 11.1 12 12-6.3.9-11.1 5.7-12 12-.9-6.3-5.7-11.1-12-12C6.3 11.1 11.1 6.3 12 0Z" />
+    <svg viewBox="0 0 24 24" width={11} height={11} className="fill-white" aria-hidden>
+      <path d={SPARK_PATH} />
     </svg>
     پرو
   </span>
 );
 
 /**
- * The invoice shown when Pro is switched on during the gift period, before anything happens: what is included, the
- * total of zero, and the one place that says it is Paziresh24's gift. Its button really activates; then the same
- * sheet turns into the confirmation. Yalda's pomegranate marks the season the gift runs to.
+ * Shown when Pro is switched on during the gift period: a personal gift, not an invoice — a gold gift card (like
+ * Apple's) carrying what is given, and a short note to the doctor by name saying why. Its button really activates;
+ * afterwards the same sheet confirms in place.
  */
 export const ProGiftInvoice = ({
   until,
@@ -341,65 +312,84 @@ export const ProGiftInvoice = ({
   busy: boolean;
   onActivate: () => void;
   onDone: () => void;
-}) => (
-  <div className="relative flex flex-col items-center overflow-hidden px-6 pb-6 pt-7 text-center">
-    <style>{YALDA_MOTION}</style>
-    <Snowfall />
-    <span className="relative">
-      <span
-        className="yalda-anim relative block"
-        style={{ animation: done ? 'yalda-pop .45s cubic-bezier(.2,.8,.3,1) both' : 'yalda-float 4s ease-in-out infinite' }}
-      >
-        <Pomegranate size={68} />
-      </span>
-      {done && <SeedBurst />}
-      {done && (
-        <span
-          className="yalda-anim absolute -bottom-0.5 -end-1 flex h-6 w-6 items-center justify-center rounded-full bg-[#34c759] text-white ring-[3px] ring-white"
-          style={{ animation: 'yalda-pop .4s .25s both' }}
-        >
-          <Check size={14} strokeWidth={3.4} aria-hidden />
-        </span>
-      )}
-    </span>
-    <h2 className="relative mt-3 text-[21px] font-black leading-8 text-[#1c1c1e]">{done ? 'اشتراک پرو فعال شد' : 'اشتراک پرو'}</h2>
-    <p className="relative text-[14px] leading-6 text-[#6e6e73]">{`تا شب یلدا، ${planDay(until, true)}`}</p>
+}) => {
+  const fullName = useUserInfoStore(state => `${state?.info?.name ?? ''} ${state?.info?.family ?? ''}`.trim());
+  return (
+    <div className="flex flex-col items-center px-6 pb-6 pt-6">
+      <style>{`@keyframes pro-welcome { 0% { transform: scale(1) } 40% { transform: scale(1.06) } 100% { transform: none } } @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }`}</style>
+      {/* The card itself: the gift, made out to this therapist by name */}
+      <div className="relative w-full max-w-[280px]">
+        {done && <ConfettiBurst />}
+        <div className="pro-anim" style={{ animation: done ? 'pro-welcome .6s cubic-bezier(.2,.8,.3,1.2) both' : undefined }}>
+          <TiltCard className="relative aspect-[1.586] w-full overflow-hidden rounded-[18px] bg-[linear-gradient(135deg,#b8893a_0%,#946520_32%,#7a4f14_68%,#5e3c0c_100%)] text-start text-[#fff6e0] shadow-[0_18px_36px_-14px_rgba(90,55,10,0.6)] ring-1 ring-inset ring-white/20 [text-shadow:0_1px_1px_rgba(40,25,0,0.35)]">
+            {/* fine brushed-metal grain, the material of a premium card */}
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-0 rounded-[inherit] opacity-60 bg-[repeating-linear-gradient(100deg,rgba(255,255,255,0.05)_0px,rgba(255,255,255,0.05)_1px,rgba(0,0,0,0)_1px,rgba(0,0,0,0)_3px)]"
+            />
+            <div className="relative z-[2] flex h-full flex-col justify-between p-5">
+              <div className="flex items-start justify-between">
+                <ProCardBadge />
+                {done && (
+                  <span
+                    className="pro-anim inline-flex items-center gap-1 rounded-full border border-white/35 bg-white/15 px-2.5 py-1 text-[12.5px] font-bold text-[#fff6e0] shadow-[inset_0_1px_0_rgba(255,255,255,0.6)] backdrop-blur-md"
+                    style={{ animation: 'pro-welcome .5s .5s both' }}
+                  >
+                    <Check size={13} strokeWidth={3.2} aria-hidden />
+                    فعال
+                  </span>
+                )}
+              </div>
+              <div className="flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-semibold text-[#fff6e0]/70">به نام</div>
+                  <div className="truncate text-[17px] font-bold leading-7">{fullName || 'درمانگر گرامی'}</div>
+                </div>
+                <div className="shrink-0 text-end">
+                  <div className="text-[11px] font-semibold text-[#fff6e0]/70">اعتبار تا</div>
+                  <div className="text-[14px] font-bold leading-7">{planDay(until, true)}</div>
+                </div>
+              </div>
+            </div>
+          </TiltCard>
+        </div>
+      </div>
 
-    {!done && (
-      <>
-        <dl className="relative mt-5 w-full max-w-[340px] text-[15px]">
-          <div className="flex items-center justify-between border-t border-black/[0.08] py-3">
-            <dt className="text-[#1c1c1e]">همهٔ امکانات پرو</dt>
-            <dd className="text-[#6e6e73]">{`تا ${planDay(until, true)}`}</dd>
-          </div>
-          <div className="flex items-center justify-between border-t border-black/[0.08] py-3">
-            <dt className="text-[#1c1c1e]">شارژ پیامک</dt>
-            <dd className="text-[#6e6e73]">{`${digits.format(SMS_GIFT_CREDIT_TOMAN)} تومان`}</dd>
-          </div>
-          <div className="flex items-baseline justify-between border-y border-black/[0.08] py-3.5">
-            <dt className="font-bold text-[#1c1c1e]">مبلغ قابل پرداخت</dt>
-            <dd className="text-[20px] font-black text-[#1c1c1e]">{`${digits.format(0)} تومان`}</dd>
-          </div>
-        </dl>
-        <p className="relative mt-4 rounded-full bg-[#fdecee] px-4 py-1.5 text-[14px] font-bold text-[#b4233c]">
-          این هدیهٔ پذیرش۲۴ به شماست
+      {/* The note: a short thanks, then the second gift on its own row */}
+      <div className="mt-6 w-full text-center">
+        <p className="text-[18px] font-bold leading-8 text-[#1c1c1e]">{done ? 'اشتراک پرو شما فعال شد' : 'درمانگر گرامی'}</p>
+        <p className="mx-auto mt-1 max-w-[340px] text-[15px] leading-7 text-[#3c3c43] [text-wrap:balance]">
+          {done ? 'از امروز همهٔ امکانات پرو در اختیار شماست.' : 'سپاس که همراه پذیرش۲۴ هستید؛ اشتراک پرو هدیهٔ ما به شماست.'}
         </p>
-      </>
-    )}
+        {!done && (
+          <>
+            {/* the second gift, quietly on its own line: an icon, the amount, and that it comes with the subscription */}
+            <div className="mx-auto mt-4 flex w-fit items-center gap-2.5 rounded-full bg-[#fff6e0] py-1.5 pe-4 ps-1.5">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#f0cd7a] to-[#c9952a] text-white">
+                <Gift size={15} strokeWidth={2.4} aria-hidden />
+              </span>
+              <span className="text-[14px] leading-6 text-[#5c4210]">
+                <b className="font-bold">{`${digits.format(SMS_GIFT_CREDIT_TOMAN / 1000)} هزار تومان شارژ پیامک`}</b> همراه اشتراک
+              </span>
+            </div>
+          </>
+        )}
+      </div>
 
-    <div className="relative mt-5 w-full max-w-[340px]">
-      {done ? (
-        <Button block size="lg" onClick={onDone}>
-          باشه
-        </Button>
-      ) : (
-        <Button block size="lg" loading={busy} onClick={onActivate}>
-          فعال‌سازی اشتراک
-        </Button>
-      )}
+      <div className="mt-6 w-full">
+        {done ? (
+          <Button block size="lg" onClick={onDone}>
+            باشه
+          </Button>
+        ) : (
+          <Button block size="lg" loading={busy} onClick={onActivate}>
+            دریافت هدیه
+          </Button>
+        )}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /**
  * Telegram's way of saying «this needs Premium»: tapping a locked feature opens a sheet about THAT feature — its
@@ -417,6 +407,9 @@ export const ProFeatureSheet = ({
   promoUntil,
   onActivated,
   onMore,
+  pager,
+  stageProps,
+  perks,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -430,13 +423,39 @@ export const ProFeatureSheet = ({
   promoUntil?: number | null;
   onActivated: () => void;
   onMore?: () => void;
+  /** Page dots for a preview that changes by itself (shown under the stage). */
+  pager?: React.ReactNode;
+  /** Touch handlers for swiping the preview. */
+  stageProps?: React.HTMLAttributes<HTMLDivElement>;
+  /** What exactly comes with it, one short row each (Apple's feature sheet). */
+  perks?: Array<{ icon: LucideIcon; text: string }>;
 }) => {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
-  // feature → (gift period) invoice → done
-  const [step, setStep] = useState<'feature' | 'invoice' | 'done'>('feature');
+  // feature → (a short wait, this sheet goes down) → the gift sheet comes up → done
+  const [phase, setPhase] = useState<'feature' | 'switching' | 'gift' | 'done'>('feature');
+  const [preparing, setPreparing] = useState(false);
+  const timers = useRef<number[]>([]);
+  useEffect(() => {
+    if (!open) {
+      timers.current.forEach(t => window.clearTimeout(t));
+      timers.current = [];
+      setPhase('feature');
+      setPreparing(false);
+    }
+  }, [open]);
+  useEffect(() => () => timers.current.forEach(t => window.clearTimeout(t)), []);
+  const toGift = () => {
+    setPreparing(true);
+    timers.current.push(
+      window.setTimeout(() => {
+        setPreparing(false);
+        setPhase('switching');
+        timers.current.push(window.setTimeout(() => setPhase('gift'), 380));
+      }, 800),
+    );
+  };
   const finish = () => {
-    setStep('feature');
     onOpenChange(false);
     onActivated();
   };
@@ -448,8 +467,8 @@ export const ProFeatureSheet = ({
           queryClient.invalidateQueries(['plus-subscription']),
           queryClient.invalidateQueries(['plus-subscription-page']),
         ]);
-        // During the gift period the invoice turns into the confirmation; after it, the SDK's own checkout did that.
-        if (promoUntil) setStep('done');
+        // During the gift period the gift sheet turns into the welcome; after it, the SDK's own checkout did that.
+        if (promoUntil) setPhase('done');
         else finish();
       }
     } catch {
@@ -459,83 +478,100 @@ export const ProFeatureSheet = ({
     }
   };
   return (
-    <DsDrawer
-      open={open}
-      onOpenChange={next => {
-        if (next) return onOpenChange(true);
-        if (step === 'done') return finish();
-        setStep('feature');
-        onOpenChange(false);
-      }}
-      title={title}
-      description={description}
-      className="!p-0"
-    >
-      {step !== 'feature' && promoUntil ? (
-        <div className="pb-[env(safe-area-inset-bottom)]">
-          <ProGiftInvoice until={promoUntil} done={step === 'done'} busy={busy} onActivate={activate} onDone={finish} />
-        </div>
-      ) : (
-        <div className="flex flex-col pb-[env(safe-area-inset-bottom)]">
-          <style>{`@keyframes pro-twinkle { 0%,100% { opacity: .15; transform: scale(.6) } 50% { opacity: 1; transform: scale(1) } } @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }`}</style>
-          {/* The stage: a warm glow rising from the bottom (white at the top, so it meets the sheet's handle with no seam)
+    <>
+      {promoUntil ? (
+        <DsDrawer
+          open={open && (phase === 'gift' || phase === 'done')}
+          onOpenChange={next => {
+            if (next) return;
+            if (phase === 'done') finish();
+            else onOpenChange(false);
+          }}
+          title="هدیهٔ اشتراک پرو"
+          className="!p-0"
+        >
+          <div className="pb-[env(safe-area-inset-bottom)]">
+            <ProGiftInvoice until={promoUntil} done={phase === 'done'} busy={busy} onActivate={activate} onDone={finish} />
+          </div>
+        </DsDrawer>
+      ) : null}
+      <DsDrawer
+        open={open && phase === 'feature'}
+        onOpenChange={next => {
+          if (!next && phase === 'feature') onOpenChange(false);
+        }}
+        title={title}
+        description={description}
+        className="!p-0"
+      >
+        {
+          <div className="flex flex-col pb-[env(safe-area-inset-bottom)]">
+            <style>{`@keyframes pro-twinkle { 0%,100% { opacity: .4; transform: scale(.7) } 50% { opacity: 1; transform: scale(1) } } @media (prefers-reduced-motion: reduce) { .pro-anim { animation: none !important } }`}</style>
+            {/* The stage: a warm glow rising from the bottom (white at the top, so it meets the sheet's handle with no seam)
             and the feature shown on a phone that comes up from below, as Telegram Premium does. */}
-          <div className="relative h-[232px] overflow-hidden bg-[radial-gradient(70%_75%_at_50%_80%,#f5d68c_0%,#fbe8bd_40%,#fef6e6_65%,#ffffff_90%)]">
-            <div aria-hidden className="pointer-events-none absolute inset-0">
-              {SPARKS.map(spark => (
-                <svg
-                  key={spark.top + spark.left}
-                  viewBox="0 0 24 24"
-                  width={spark.size}
-                  height={spark.size}
-                  className="pro-anim absolute fill-[#d9a93c]"
-                  style={{ top: spark.top, left: spark.left, animation: `pro-twinkle 2.6s ease-in-out ${spark.delay} infinite` }}
-                >
-                  <path d="M12 0c.9 6.3 5.7 11.1 12 12-6.3.9-11.1 5.7-12 12-.9-6.3-5.7-11.1-12-12C6.3 11.1 11.1 6.3 12 0Z" />
-                </svg>
-              ))}
-            </div>
-            <div className="absolute bottom-[-40px] left-1/2 w-[236px] -translate-x-1/2 rounded-[34px] bg-[#1c1c1e] p-[7px] shadow-[0_18px_40px_-10px_rgba(120,80,10,0.55)]">
-              <div className="h-[208px] overflow-hidden rounded-[27px] bg-white">
-                <div className="flex flex-col items-center gap-1 border-b border-black/[0.06] bg-[#f7f7f9] pb-2 pt-3">
-                  <span className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[#f0cd7a] to-[#c9952a] text-white">
-                    <Icon size={16} strokeWidth={2.3} aria-hidden />
-                  </span>
-                  <span className="text-[11px] font-semibold text-[#1c1c1e]">پذیرش۲۴</span>
+            <div
+              {...stageProps}
+              className="relative h-[206px] overflow-hidden bg-[radial-gradient(52%_66%_at_50%_44%,#f5d68c_0%,#fae6b6_38%,#fdf5e4_62%,#ffffff_84%)]"
+            >
+              <SparkField count={10} clear={64} />
+              <div className="absolute bottom-[-44px] left-1/2 w-[236px] -translate-x-1/2 rounded-[34px] bg-[#1c1c1e] p-[7px] shadow-[0_18px_40px_-10px_rgba(120,80,10,0.55)]">
+                <div className="h-[208px] overflow-hidden rounded-[27px] bg-white">
+                  <div className="flex flex-col items-center gap-0.5 border-b border-black/[0.06] bg-[#f7f7f9] pb-1.5 pt-2.5">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#f0cd7a] to-[#c9952a] text-white">
+                      <Icon size={13} strokeWidth={2.4} aria-hidden />
+                    </span>
+                    <span className="text-[10.5px] font-semibold text-[#1c1c1e]">پذیرش۲۴</span>
+                  </div>
+                  <div className="px-2.5 py-2.5">{preview}</div>
                 </div>
-                <div className="px-2.5 py-2.5">{preview}</div>
+              </div>
+              {/* The phone sinks into the sheet instead of ending at a hard line. */}
+              <div
+                aria-hidden
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-8 bg-[linear-gradient(to_top,#fff_0%,rgba(255,255,255,0.75)_30%,rgba(255,255,255,0.3)_65%,rgba(255,255,255,0)_100%)]"
+              />
+            </div>
+
+            <div className="px-6 pb-6 pt-5 text-center">
+              {pager && <div className="-mt-1 mb-3">{pager}</div>}
+              <ProBadge />
+              <h2 className="mt-2 text-[22px] font-black leading-8 text-[#1c1c1e]">{title}</h2>
+              <p className="mx-auto mt-1 max-w-[300px] text-[14.5px] leading-6 text-[#6e6e73]">{description}</p>
+              {perks && perks.length > 0 && (
+                <ul className="mx-auto mt-4 flex w-fit max-w-[320px] flex-col gap-2.5 text-start">
+                  {perks.map(({ icon: PerkIcon, text }) => (
+                    <li key={text} className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[9px] bg-[#fff4d9] text-[#b8861e]">
+                        <PerkIcon size={17} strokeWidth={2.2} aria-hidden />
+                      </span>
+                      <span className="text-[14.5px] leading-6 text-[#1c1c1e]">{text}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {gift && (
+                <p className="mx-auto mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#fff4d9] px-3.5 py-1.5 text-[13.5px] font-bold text-[#8a6416]">
+                  <Gift size={16} strokeWidth={2.3} aria-hidden />
+                  {gift}
+                </p>
+              )}
+
+              <div className="mx-auto mt-5 max-w-[340px]">
+                <Button block size="lg" loading={busy || preparing} onClick={promoUntil ? toGift : activate}>
+                  {promoUntil ? 'فعال‌سازی اشتراک پرو' : 'دریافت اشتراک پرو'}
+                </Button>
+                {onMore && (
+                  <button type="button" onClick={onMore} className="mt-1.5 py-1 text-[14px] font-semibold text-primary active:opacity-70">
+                    همهٔ امکانات پرو
+                  </button>
+                )}
               </div>
             </div>
-            {/* The phone sinks into the sheet instead of ending at a hard line. */}
-            <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-9 bg-gradient-to-t from-white to-transparent" />
           </div>
-
-          <div className="px-6 pb-6 pt-5 text-center">
-            <ProBadge />
-            <h2 className="mt-2 text-[22px] font-black leading-8 text-[#1c1c1e]">{title}</h2>
-            <p className="mx-auto mt-1 max-w-[300px] text-[14.5px] leading-6 text-[#6e6e73]">{description}</p>
-
-            {gift && (
-              <p className="mx-auto mt-3.5 inline-flex items-center gap-1.5 rounded-full bg-[#fff4d9] px-3.5 py-1.5 text-[13.5px] font-bold text-[#8a6416]">
-                <Gift size={16} strokeWidth={2.3} aria-hidden />
-                {gift}
-              </p>
-            )}
-
-            <div className="mx-auto mt-5 max-w-[340px]">
-              <Button block size="lg" loading={busy} onClick={promoUntil ? () => setStep('invoice') : activate}>
-                {promoUntil ? 'فعال‌سازی اشتراک پرو' : 'دریافت اشتراک پرو'}
-              </Button>
-              {onMore && (
-                <button type="button" onClick={onMore} className="mt-1.5 py-1 text-[14px] font-semibold text-primary active:opacity-70">
-                  همهٔ امکانات پرو
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </DsDrawer>
+        }
+      </DsDrawer>
+    </>
   );
 };
 
@@ -546,6 +582,15 @@ export const PlusSubscriptionPanel = (_props: { onClose: () => void }) => {
   const [busy, setBusy] = useState(false);
   // The gift invoice: open while choosing, `done` once Pro is really on.
   const [invoice, setInvoice] = useState<{ until: number; done: boolean } | null>(null);
+  // a short wait on the button before the gift sheet comes up, so it reads as being prepared
+  const [preparing, setPreparing] = useState(false);
+  const openGift = (until: number) => {
+    setPreparing(true);
+    window.setTimeout(() => {
+      setPreparing(false);
+      setInvoice({ until, done: false });
+    }, 800);
+  };
 
   const activate = async () => {
     setBusy(true);
@@ -591,11 +636,7 @@ export const PlusSubscriptionPanel = (_props: { onClose: () => void }) => {
   const promoUntil = query.data.promo_until;
   return (
     <>
-      <PlusIntroView
-        data={query.data}
-        onActivate={promoUntil ? () => setInvoice({ until: promoUntil, done: false }) : activate}
-        busy={busy}
-      />
+      <PlusIntroView data={query.data} onActivate={promoUntil ? () => openGift(promoUntil) : activate} busy={busy || preparing} />
       {invoiceSheet}
     </>
   );

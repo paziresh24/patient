@@ -1,11 +1,12 @@
-import { DEFAULT_TOKENS, defaultSmsText, smsPreview } from '../../apis/appointmentNotifications';
+import { DEFAULT_TOKENS, SMS_TOKENS, defaultSmsText } from '../../apis/appointmentNotifications';
 
 /**
  * Minimal pictures at the top of the two cards, so the channel is recognised rather than explained:
  * the app's notification banner dropping in, and a text the doctor receives (incoming, so on the left with its tail
  * at the bottom, like iOS Messages) popping in. Same soft background as the event screen's message preview; white cards on it.
  */
-const FRAME = 'flex min-h-[92px] items-center py-3 overflow-hidden border-b border-black/[0.06] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4';
+const FRAME =
+  'flex min-h-[92px] items-center py-3 overflow-hidden border-b border-black/[0.06] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4';
 
 // One-time entrance, skipped for users who ask for reduced motion.
 const MOTION = `
@@ -17,7 +18,12 @@ const MOTION = `
 `;
 
 // The doctor's own new-appointment text, in the exact shape we send (default text + token lines).
-const DOCTOR_SAMPLE = smsPreview(defaultSmsText('submit-book', 'doctor'), DEFAULT_TOKENS, '');
+const SAMPLE: Record<string, string> = { patientname: 'علی رضایی', booktime: 'فردا ساعت ۱۰:۳۰' };
+// sample values, so it reads as a text that arrived, not a template
+const DOCTOR_SAMPLE = [
+  defaultSmsText('submit-book', 'doctor'),
+  ...SMS_TOKENS.filter(t => DEFAULT_TOKENS.includes(t.id)).map(t => `${t.label}: ${SAMPLE[t.id] ?? t.sample}`),
+].join('\n');
 
 const Motion = () => <style>{MOTION}</style>;
 

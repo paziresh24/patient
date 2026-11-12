@@ -118,19 +118,23 @@ describe('ProGiftInvoice (gift period)', () => {
   test('before activation: what is included, a zero total, the gift line, and a button that activates', () => {
     const onActivate = jest.fn();
     render(<ProGiftInvoice until={1797885000} done={false} busy={false} onActivate={onActivate} onDone={() => {}} />);
-    expect(screen.getByText('شارژ پیامک')).toBeInTheDocument();
-    expect(screen.getByText('۲۰۰٬۰۰۰ تومان')).toBeInTheDocument();
-    expect(screen.getByText('۰ تومان')).toBeInTheDocument();
-    expect(screen.getByText('این هدیهٔ پذیرش۲۴ به شماست')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'فعال‌سازی اشتراک' }));
+    expect(screen.getByText('۳۰ آذر ۱۴۰۵')).toBeInTheDocument();
+    expect(screen.queryByText(/یلدا/)).not.toBeInTheDocument();
+    expect(screen.getByText(/اشتراک پرو هدیهٔ ما به شماست/)).toBeInTheDocument();
+    expect(screen.getByText('۲۰۰ هزار تومان شارژ پیامک')).toBeInTheDocument();
+    // the date is on the card only, not repeated in the note
+    expect(screen.getAllByText(/۳۰ آذر ۱۴۰۵/).length).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'دریافت هدیه' }));
     expect(onActivate).toHaveBeenCalledTimes(1);
   });
 
   test('after activation it confirms and only closes', () => {
     const onDone = jest.fn();
     render(<ProGiftInvoice until={1797885000} done busy={false} onActivate={() => {}} onDone={onDone} />);
-    expect(screen.getByText('اشتراک پرو فعال شد')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'فعال‌سازی اشتراک' })).not.toBeInTheDocument();
+    expect(screen.getByText(/اشتراک پرو شما فعال شد/)).toBeInTheDocument();
+    // the SMS credit was already shown before activation; it is not repeated here
+    expect(screen.queryByText(/شارژ پیامک/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'دریافت هدیه' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'باشه' }));
     expect(onDone).toHaveBeenCalledTimes(1);
   });
