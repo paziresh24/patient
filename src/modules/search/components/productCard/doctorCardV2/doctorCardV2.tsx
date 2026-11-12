@@ -967,31 +967,6 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </Link>
   );
 
-  // DR-56 landing cards (`cardDesign`; owner 2026-11-12: «نمیخوام تبلیغ ویزیت حضوری کنم»): the online visit keeps its box, the
-  // in-person visit is one quiet line under it — the same link and the first free turn, no second box.
-  const inPersonLine = (
-    <Link
-      href={cleanLink(inPerson?.url)}
-      {...inPersonClick}
-      className={`flex items-center justify-between gap-2 px-1 py-1 text-[11px] md:text-[12px] text-[#62748e] hover:text-[#155dfc] group${vppBox}`}
-      data-testid="card-in-person-line"
-    >
-      {inPersonTap}
-      <span className="flex items-center min-w-0 gap-1 truncate">
-        <Building2 className="w-3.5 h-3.5 shrink-0" strokeWidth={2} />
-        <span className="font-medium text-[#45556c]">ویزیت حضوری</span>
-        {inPersonTime && (
-          <span className="truncate">
-            {' · '}
-            {inPersonTime.label}
-            <strong className={timeValueClass(inPersonTime.value, 'text-[#314158] font-semibold')}>{inPersonTime.value}</strong>
-          </span>
-        )}
-      </span>
-      <ChevronLeft className="w-3 h-3 shrink-0" strokeWidth={2.5} />
-    </Link>
-  );
-
   let boxes: React.ReactNode = null;
 
   if ((kind === 'both' || kind === 'expert_both') && desk) {
@@ -1005,9 +980,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   } else if ((kind === 'both' || kind === 'expert_both') && stacked) {
     // طرحِ دوم (محمد 2026-11-09): دو کارتِ افقیِ جدا، اول ویزیت آنلاین و زیرش ویزیت حضوری — همان باکس‌های تکِ طرحِ اول
     boxes = (
-      <div className={onLanding ? 'mt-2.5 flex flex-col gap-1' : 'mt-2.5 flex flex-col gap-2'}>
+      <div className="mt-2.5 flex flex-col gap-2">
         {renderOnlineRow(true)}
-        {onLanding ? inPersonLine : inPersonRow}
+        {inPersonRow}
       </div>
     );
   } else if (kind === 'both' || kind === 'expert_both') {
@@ -1207,7 +1182,14 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           )}
       </div>
   );
-  const tags = keywords.length > 0 && (
+  // DR-56 rows (owner 2026-11-12: «کارد ها خیلی بی ریخت و بد شدن»): a card without tags keeps the tag row's height, so the
+  // visit boxes of cards side by side start on one line.
+  const noTags = onLanding && keywords.length === 0 && (
+    <div className="mt-2.5" aria-hidden>
+      <span className="invisible inline-block px-2.5 py-0.5 text-[10px] md:text-[11px] font-medium">&nbsp;</span>
+    </div>
+  );
+  const tags = keywords.length > 0 ? (
     <div className={desk === 'split' ? 'mt-auto pt-3' : 'mt-2.5'}>
       <ScrollRow className="flex items-center gap-1">
         {keywords.map((keyword, index) => (
@@ -1220,6 +1202,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         ))}
       </ScrollRow>
     </div>
+  ) : (
+    noTags
   );
   const profile = (
     <div className={desk === 'split' ? 'min-w-0 flex-1 flex flex-col' : 'min-w-0'}>
