@@ -9,7 +9,6 @@ import {
   SettingsBarActionHost,
   SettingsRow,
   SettingsSection,
-  settingsImageIcon,
 } from '@/common/components/settings/settingsList';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import useCustomize from '@/common/hooks/useCustomize';
@@ -18,6 +17,8 @@ import useShare from '@/common/hooks/useShare';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
+import { ProLogoIcon } from './profileSettings/ProLogo';
+import { SparkField } from './profileSettings/Sparkles';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
@@ -87,7 +88,7 @@ type ScreenProps = { onClose: () => void; onOpenDeskKit?: () => void; onOpen?: (
 const SCREENS = {
   account: { title: 'حساب کاربری' },
   notifications: {
-    title: 'اعلان‌ها',
+    title: 'اعلان‌ها و پیامک‌ها',
     Component: dynamic(() => import('./profileSettings/NotificationsPanel')) as ComponentType<ScreenProps>,
   },
   qr: {
@@ -148,20 +149,26 @@ const SCREENS = {
   },
   paymentCard: {
     title: 'ثبت با شماره کارت',
-    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentCardPanel as ComponentType<any>)) as ComponentType<ScreenProps>,
+    Component: dynamic(() =>
+      import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentCardPanel as ComponentType<any>),
+    ) as ComponentType<ScreenProps>,
   },
   paymentIban: {
     title: 'ثبت با شماره شبا',
-    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentIbanPanel as ComponentType<any>)) as ComponentType<ScreenProps>,
+    Component: dynamic(() =>
+      import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentIbanPanel as ComponentType<any>),
+    ) as ComponentType<ScreenProps>,
   },
   paymentProfile: {
     title: 'اطلاعات حقوقی',
-    Component: dynamic(() => import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentProfilePanel as ComponentType<any>)) as ComponentType<ScreenProps>,
+    Component: dynamic(() =>
+      import('./profileSettings/PaymentSettingsPanel').then(m => m.PaymentProfilePanel as ComponentType<any>),
+    ) as ComponentType<ScreenProps>,
   },
   storage: { title: 'داده‌ها و ذخیره‌سازی' },
   profileEdit: { title: 'ویرایش پروفایل' },
   plus: {
-    title: 'اشتراک پلاس',
+    title: 'اشتراک پرو',
     Component: dynamic(() => import('./profileSettings/PlusSubscriptionPanel')) as ComponentType<ScreenProps>,
   },
   rules: {
@@ -170,7 +177,6 @@ const SCREENS = {
   },
 };
 type ScreenId = keyof typeof SCREENS;
-const PlusMarkIcon = settingsImageIcon('https://plus.paziresh24.com/sdk/plus-mark.webp');
 const isScreenId = (value: unknown): value is ScreenId => typeof value === 'string' && value in SCREENS;
 
 const DOCTOR_PROFILE_FRAME_SRC = 'https://providers.paziresh24.com/app/profile';
@@ -379,12 +385,14 @@ const StorageScreen = ({ appVersion }: { appVersion: string | null }) => {
         />
       </SettingsSection>
 
-      <SettingsSection
-        title="اگر صفحه‌ای درست باز نمی‌شود"
-        footer="اپ را دوباره باز می‌کند تا آخرین نسخهٔ صفحه‌ها را بگیرد."
-      >
+      <SettingsSection title="اگر صفحه‌ای درست باز نمی‌شود" footer="اپ را دوباره باز می‌کند تا آخرین نسخهٔ صفحه‌ها را بگیرد.">
         <SettingsActionRow icon={RefreshCw} title="بارگذاری دوبارهٔ برنامه" onClick={() => location.reload()} />
-        <SettingsRow icon={Smartphone} iconColor="bg-green-500" title="نسخهٔ برنامه" value={appVersion ? <bdi dir="ltr">{appVersion}</bdi> : 'وب'} />
+        <SettingsRow
+          icon={Smartphone}
+          iconColor="bg-green-500"
+          title="نسخهٔ برنامه"
+          value={appVersion ? <bdi dir="ltr">{appVersion}</bdi> : 'وب'}
+        />
       </SettingsSection>
     </div>
   );
@@ -449,8 +457,9 @@ export const DoctorProfileSettings = () => {
     router.replace({ query }, undefined, { shallow: true, scroll: false });
   };
 
-  // Shown only while a Plus subscription is running; no row (and no request error) otherwise.
+  // Pro is shown only to a doctor who has it running: the row, and sparks around the photo.
   const plusSubscription = usePlusSubscription().data;
+  const hasPro = !!plusSubscription?.active;
 
   const fullName = `${user.name ?? ''} ${user.family ?? ''}`.trim();
   const slug = user.provider?.slug;
@@ -526,7 +535,15 @@ export const DoctorProfileSettings = () => {
               iconColor="bg-teal-500"
               title="شمارهٔ منشی"
               subtitle="پیامک نوبت‌های منشی به این شماره می‌رود"
-              value={secretaryNumber.isSuccess ? (secretaryNumber.data ? <bdi dir="ltr">{formatMobile(secretaryNumber.data)}</bdi> : 'ثبت نشده') : undefined}
+              value={
+                secretaryNumber.isSuccess ? (
+                  secretaryNumber.data ? (
+                    <bdi dir="ltr">{formatMobile(secretaryNumber.data)}</bdi>
+                  ) : (
+                    'ثبت نشده'
+                  )
+                ) : undefined
+              }
               onClick={() => setSecretarySheetOpen(true)}
             />
             <SettingsRow
@@ -683,12 +700,19 @@ export const DoctorProfileSettings = () => {
                 event.target.value = '';
               }}
             />
-            <button type="button" onClick={() => setAvatarMenuOpen(true)} className="relative" aria-label="گزینه‌های عکس پروفایل">
-              <Avatar src={avatarPreview ?? user.image ?? ''} name={fullName} width={84} height={84} alt={fullName} />
-              <span className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-[#F2F2F2] bg-primary text-white">
-                <Camera size={15} strokeWidth={2.2} aria-hidden />
-              </span>
-            </button>
+            <div className="relative flex">
+              {hasPro && (
+                <div className="pointer-events-none absolute -inset-x-16 -inset-y-4">
+                  <SparkField count={7} clear={46} />
+                </div>
+              )}
+              <button type="button" onClick={() => setAvatarMenuOpen(true)} className="relative" aria-label="گزینه‌های عکس پروفایل">
+                <Avatar src={avatarPreview ?? user.image ?? ''} name={fullName} width={84} height={84} alt={fullName} />
+                <span className="absolute -bottom-0.5 -right-0.5 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-[#F2F2F2] bg-primary text-white">
+                  <Camera size={15} strokeWidth={2.2} aria-hidden />
+                </span>
+              </button>
+            </div>
             <button type="button" onClick={() => openScreen('account')} className="mt-3 flex flex-col items-center active:opacity-70">
               <span className="text-[20px] font-semibold leading-8 text-[#222]">{fullName}</span>
               {loginMobile && (
@@ -702,116 +726,121 @@ export const DoctorProfileSettings = () => {
           {/* a secretary's profile has none of the doctor's own settings: account, payment, chat tools, patient menu */}
           {!acting && (
             <>
-          <SettingsSection dividers={false}>
-            <SettingsRow
-              icon={UserRound}
-              iconColor="bg-blue-500"
-              title="حساب کاربری"
-              subtitle="ویرایش اطلاعات پروفایل و شماره موبایل ورود"
-              onClick={() => openScreen('account')}
-            />
-            <SettingsRow
-              icon={Bell}
-              iconColor="bg-red-500"
-              title="اعلان‌ها"
-              subtitle={isApp ? 'اعلان گوشی و پیامک نوبت‌ها برای بیمار، منشی و شما' : 'پیامک نوبت‌ها و گفت‌وگو برای بیمار، منشی و شما'}
-              onClick={() => openScreen('notifications')}
-            />
-            <SettingsRow
-              icon={KeyRound}
-              iconColor="bg-green-500"
-              title="حریم خصوصی و امنیت"
-              subtitle="ورود با رمز ثابت و تأیید دومرحله‌ای گفت‌وگو"
-              onClick={() => openScreen('security')}
-            />
-            {secretaryFeature && (
-              <SettingsRow
-                icon={UserRoundCog}
-                iconColor="bg-teal-500"
-                title="منشی‌ها"
-                subtitle="ورود منشی با شمارهٔ خودش، بدون دسترسی به امور مالی"
-                onClick={() => openScreen('secretaries')}
-              />
-            )}
-            {isApp && (
-              <SettingsRow
-                icon={PieChart}
-                iconColor="bg-indigo-500"
-                title="داده‌ها و ذخیره‌سازی"
-                subtitle="حافظهٔ موقت اپ و پاک کردن آن"
-                onClick={() => openScreen('storage')}
-              />
-            )}
-            <SettingsRow
-              icon={Wallet}
-              iconColor="bg-violet-500"
-              title="تنظیمات پرداخت"
-              subtitle="حساب بانکی و تسویهٔ خودکار"
-              onClick={() => openScreen('payment')}
-            />
-            {plusSubscription?.subscription && (
-              <SettingsRow
-                icon={PlusMarkIcon}
-                iconColor="bg-[#fff4d9]"
-                title="اشتراک پلاس"
-                subtitle="مشاهده اشتراک و امکانات پلاس"
-                onClick={() => openScreen('plus')}
-              />
-            )}
-          </SettingsSection>
+              {/* Like Telegram Premium: its own card above the settings, for everyone — members open it, others are invited. */}
+              <SettingsSection dividers={false}>
+                <SettingsRow
+                  icon={UserRound}
+                  iconColor="bg-blue-500"
+                  title="حساب کاربری"
+                  subtitle="ویرایش اطلاعات پروفایل و شماره موبایل ورود"
+                  onClick={() => openScreen('account')}
+                />
+                <SettingsRow
+                  icon={Bell}
+                  iconColor="bg-red-500"
+                  title="اعلان‌ها و پیامک‌ها"
+                  subtitle={isApp ? 'اعلان گوشی و پیامک نوبت‌ها برای بیمار، منشی و شما' : 'پیامک نوبت‌ها و گفت‌وگو برای بیمار، منشی و شما'}
+                  onClick={() => openScreen('notifications')}
+                />
+                <SettingsRow
+                  icon={KeyRound}
+                  iconColor="bg-green-500"
+                  title="حریم خصوصی و امنیت"
+                  subtitle="ورود با رمز ثابت و تأیید دومرحله‌ای گفت‌وگو"
+                  onClick={() => openScreen('security')}
+                />
+                {secretaryFeature && (
+                  <SettingsRow
+                    icon={UserRoundCog}
+                    iconColor="bg-teal-500"
+                    title="منشی‌ها"
+                    subtitle="ورود منشی با شمارهٔ خودش، بدون دسترسی به امور مالی"
+                    onClick={() => openScreen('secretaries')}
+                  />
+                )}
+                {isApp && (
+                  <SettingsRow
+                    icon={PieChart}
+                    iconColor="bg-indigo-500"
+                    title="داده‌ها و ذخیره‌سازی"
+                    subtitle="حافظهٔ موقت اپ و پاک کردن آن"
+                    onClick={() => openScreen('storage')}
+                  />
+                )}
+                <SettingsRow
+                  icon={Wallet}
+                  iconColor="bg-violet-500"
+                  title="تنظیمات پرداخت"
+                  subtitle="حساب بانکی و تسویهٔ خودکار"
+                  onClick={() => openScreen('payment')}
+                />
+              </SettingsSection>
 
-          <SettingsSection title="ابزارهای ویزیت" dividers={false}>
-            <SettingsRow
-              icon={MessagesSquare}
-              iconColor="bg-teal-500"
-              title="گفت‌وگو"
-              subtitle="تماس امن، پاسخ‌های سریع و تنظیمات بستن گفت‌وگو"
-              onClick={() => openScreen('chat')}
-            />
-            {showPrescription && (
-              <SettingsRow
-                icon={FilePen}
-                iconColor="bg-cyan-600"
-                title="نسخهٔ الکترونیک"
-                subtitle="احراز تأمین اجتماعی و بیمه سلامت"
-                onClick={() => openScreen('prescription')}
-              />
-            )}
-          </SettingsSection>
+              {/* Pro: a plain row of its own between the first and the second section. */}
+              {hasPro && (
+                <SettingsSection dividers={false}>
+                  <SettingsRow
+                    icon={ProLogoIcon}
+                    iconColor="bg-transparent"
+                    title="اشتراک پرو"
+                    subtitle="مشاهده اشتراک و امکانات پرو"
+                    onClick={() => openScreen('plus')}
+                  />
+                </SettingsSection>
+              )}
 
-          {/* Doctors get sick too (owner, 2026-10-14): the patient pages, same as the patient profile menu. */}
-          <SettingsSection title="امکانات بیمار" dividers={false}>
-            <SettingsRow
-              icon={CalendarDays}
-              iconColor="bg-blue-500"
-              title="نوبت‌های من"
-              subtitle="نوبت‌هایی که برای خودتان گرفته‌اید"
-              onClick={() => router.push('/patient/appointments?referrer=profile')}
-            />
-            <SettingsRow
-              icon={UserRoundPlus}
-              iconColor="bg-green-500"
-              title="کاربران زیرمجموعه"
-              subtitle="نوبت گرفتن برای خانواده و اطرافیان"
-              onClick={() => router.push('/patient/subuser?referrer=profile')}
-            />
-            {customize.bookMark && (
-              <SettingsRow
-                icon={Heart}
-                iconColor="bg-rose-500"
-                title="لیست پزشکان من"
-                subtitle="پزشکانی که ذخیره کرده‌اید"
-                onClick={() => router.push('/patient/bookmarks?referrer=profile')}
-              />
-            )}
-            <SettingsRow
-              icon={MessageSquareText}
-              iconColor="bg-amber-500"
-              title="نظرات من"
-              subtitle="نظرهایی که برای پزشکان ثبت کرده‌اید"
-              onClick={() => router.push('/patient/reviews?referrer=profile')}
-            />
-          </SettingsSection>
+              <SettingsSection title="ابزارهای ویزیت" dividers={false}>
+                <SettingsRow
+                  icon={MessagesSquare}
+                  iconColor="bg-teal-500"
+                  title="گفت‌وگو"
+                  subtitle="تماس امن، پاسخ‌های سریع و تنظیمات بستن گفت‌وگو"
+                  onClick={() => openScreen('chat')}
+                />
+                {showPrescription && (
+                  <SettingsRow
+                    icon={FilePen}
+                    iconColor="bg-cyan-600"
+                    title="نسخهٔ الکترونیک"
+                    subtitle="احراز تأمین اجتماعی و بیمه سلامت"
+                    onClick={() => openScreen('prescription')}
+                  />
+                )}
+              </SettingsSection>
+
+              {/* Doctors get sick too (owner, 2026-10-14): the patient pages, same as the patient profile menu. */}
+              <SettingsSection title="امکانات بیمار" dividers={false}>
+                <SettingsRow
+                  icon={CalendarDays}
+                  iconColor="bg-blue-500"
+                  title="نوبت‌های من"
+                  subtitle="نوبت‌هایی که برای خودتان گرفته‌اید"
+                  onClick={() => router.push('/patient/appointments?referrer=profile')}
+                />
+                <SettingsRow
+                  icon={UserRoundPlus}
+                  iconColor="bg-green-500"
+                  title="کاربران زیرمجموعه"
+                  subtitle="نوبت گرفتن برای خانواده و اطرافیان"
+                  onClick={() => router.push('/patient/subuser?referrer=profile')}
+                />
+                {customize.bookMark && (
+                  <SettingsRow
+                    icon={Heart}
+                    iconColor="bg-rose-500"
+                    title="لیست پزشکان من"
+                    subtitle="پزشکانی که ذخیره کرده‌اید"
+                    onClick={() => router.push('/patient/bookmarks?referrer=profile')}
+                  />
+                )}
+                <SettingsRow
+                  icon={MessageSquareText}
+                  iconColor="bg-amber-500"
+                  title="نظرات من"
+                  subtitle="نظرهایی که برای پزشکان ثبت کرده‌اید"
+                  onClick={() => router.push('/patient/reviews?referrer=profile')}
+                />
+              </SettingsSection>
             </>
           )}
 
@@ -825,7 +854,14 @@ export const DoctorProfileSettings = () => {
               />
             )}
             <SettingsRow icon={HelpCircle} iconColor="bg-sky-500" title="پرسش‌های متداول" onClick={() => router.push('/faq')} />
-            {!acting && <SettingsRow icon={FileText} iconColor="bg-slate-500" title="قوانین پذیرش۲۴ برای پزشکان" onClick={() => openScreen('rules')} />}
+            {!acting && (
+              <SettingsRow
+                icon={FileText}
+                iconColor="bg-slate-500"
+                title="قوانین پذیرش۲۴ برای پزشکان"
+                onClick={() => openScreen('rules')}
+              />
+            )}
             <SettingsRow
               icon={ShieldCheck}
               iconColor="bg-green-500"

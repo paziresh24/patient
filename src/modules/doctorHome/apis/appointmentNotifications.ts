@@ -30,6 +30,17 @@ export const SMS_TOKENS: Array<{ id: SmsToken; label: string; sample: string }> 
 
 export const DEFAULT_TOKENS: SmsToken[] = ['patientname', 'booktime'];
 
+/** A patient must always be able to tell which doctor the text is from and quote its tracking code. */
+export const REQUIRED_PATIENT_TOKENS: SmsToken[] = ['drname', 'refid'];
+export const requiredTokens = (receiver: string): SmsToken[] => (receiver === 'patient' ? REQUIRED_PATIENT_TOKENS : []);
+/** The attachments a new message starts with: the patient's always carry the doctor's name and the tracking code. */
+export const defaultTokens = (receiver: string): SmsToken[] => withRequiredTokens(receiver, DEFAULT_TOKENS);
+/** Adds whatever this receiver must always get, in the order the lines are printed. */
+export const withRequiredTokens = (receiver: string, tokens: SmsToken[]): SmsToken[] => {
+  const all = new Set<SmsToken>([...tokens, ...requiredTokens(receiver)]);
+  return SMS_TOKENS.map(t => t.id).filter(id => all.has(id));
+};
+
 const RECEIVER_LABELS: Record<string, string> = { doctor: 'پزشک', assistant: 'منشی', patient: 'بیمار' };
 const EVENT_LABELS: Record<string, string> = {
   'submit-book': 'ثبت نوبت',
@@ -73,9 +84,12 @@ export function parseTokens(raw: unknown): SmsToken[] {
   return Array.isArray(list) ? (list.filter(t => SMS_TOKENS.some(k => k.id === t)) as SmsToken[]) : [];
 }
 
-export function smsPreview(content: string, tokens: SmsToken[], doctorName: string) {
+/** Real-looking values for previews, so a sample reads like a message a patient really gets. */
+export const SMS_EXAMPLE: Partial<Record<SmsToken, string>> = { patientname: 'علی رضایی', booktime: 'فردا ساعت ۱۰:۳۰', refid: '۴۸۲۱۷۳' };
+
+export function smsPreview(content: string, tokens: SmsToken[], doctorName: string, values?: Partial<Record<SmsToken, string>>) {
   const lines = SMS_TOKENS.filter(t => tokens.includes(t.id)).map(
-    t => `${t.label}: ${t.id === 'drname' && doctorName ? doctorName : t.sample}`,
+    t => `${t.label}: ${t.id === 'drname' && doctorName ? doctorName : values?.[t.id] ?? t.sample}`,
   );
   return [stripContent(content), ...lines].filter(Boolean).join('\n');
 }
@@ -100,10 +114,7 @@ export async function getSmsRules(userId: string | number): Promise<SmsRule[]> {
 }
 
 export async function getSmsCatalog(): Promise<{ events: CatalogItem[]; receivers: CatalogItem[] }> {
-  const [events, receivers] = await Promise.all([
-    client.get(`${API}/v1/martin/events`),
-    client.get(`${API}/v1/martin/receivers`),
-  ]);
+  const [events, receivers] = await Promise.all([client.get(`${API}/v1/martin/events`), client.get(`${API}/v1/martin/receivers`)]);
   return {
     events: Array.isArray(events.data) ? events.data : [],
     receivers: Array.isArray(receivers.data) ? receivers.data : [],
@@ -125,7 +136,8 @@ export async function saveSmsRule(input: {
       channels: 'sms',
       user_id: input.userId,
       content: input.content,
-      objectofcontent: JSON.stringify(input.tokens),
+      // whatever the editor sent, a patient's text never goes out without the doctor's name and the tracking code
+      objectofcontent: JSON.stringify(withRequiredTokens(input.receiver, input.tokens)),
     },
   });
   if (data?.message !== 'successful') throw new Error(data?.message || 'save failed');

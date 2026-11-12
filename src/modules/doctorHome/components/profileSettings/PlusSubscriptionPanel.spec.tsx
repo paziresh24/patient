@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { PlusSubscriptionView } from './PlusSubscriptionPanel';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { PlusIntroView, PlusSubscriptionView, ProGiftInvoice, SmsCreditUsage, planPrice } from './PlusSubscriptionPanel';
 import type { MyPlusSubscription } from '../../../../lib/plus/plusClient';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {} }));
@@ -50,4 +50,92 @@ test('lists what the subscription includes, and nothing when the product shows n
   expect(screen.getByText('ارسال پیامک برای نوبت')).toBeInTheDocument();
   rerender(<PlusSubscriptionView data={data({}, [])} now={now} />);
   expect(screen.queryByText('امکانات شما')).not.toBeInTheDocument();
+});
+
+describe('PlusIntroView (no running subscription)', () => {
+  const intro = (over: Partial<MyPlusSubscription> = {}): MyPlusSubscription => ({
+    active: false,
+    subscription: null,
+    features: [{ title: 'پیام اطلاع‌رسانی نوبت', description: 'ارسال پیامک برای نوبت' }],
+    promo_until: 1797885000,
+    ...over,
+  });
+
+  test('during the gift period: what Pro includes, the dated sequence with the SMS gift credit and no price, and the activate button', () => {
+    const onActivate = jest.fn();
+    render(<PlusIntroView data={intro({ plans: [{ months: 1, amount: 2000000 }] })} onActivate={onActivate} />);
+    expect(screen.getByText('اشتراک پرو')).toBeInTheDocument();
+    expect(screen.getByText('پیام اطلاع‌رسانی نوبت')).toBeInTheDocument();
+    expect(screen.getByText('تا ۳۰ آذر ۱۴۰۵')).toBeInTheDocument();
+    expect(screen.getByText('از ۱ دی ۱۴۰۵')).toBeInTheDocument();
+    expect(screen.getByText('همهٔ امکانات پرو، همراه با ۲۰۰ هزار تومان شارژ رایگان پیامک')).toBeInTheDocument();
+    expect(screen.getByText('ادامه با خرید اشتراک')).toBeInTheDocument();
+    expect(screen.queryByText(/۲٬۰۰۰٬۰۰۰/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/اشتراک رایگان|رایگان است/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'فعال‌سازی اشتراک' }));
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  test('a longer plan is named by its length', () => {
+    expect(planPrice({ months: 3, amount: 5000000 })).toBe('۵٬۰۰۰٬۰۰۰ تومان برای ۳ ماه');
+  });
+
+  test('outside the free period the button asks for the subscription', () => {
+    render(<PlusIntroView data={intro({ promo_until: null })} onActivate={() => {}} />);
+    expect(screen.getByRole('button', { name: 'دریافت اشتراک پرو' })).toBeInTheDocument();
+  });
+
+  test('while activating the button is busy and cannot be tapped again', () => {
+    const onActivate = jest.fn();
+    render(<PlusIntroView data={intro()} onActivate={onActivate} busy />);
+    const button = screen.getByRole('button');
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(onActivate).not.toHaveBeenCalled();
+  });
+});
+
+describe('SMS gift credit under the SMS feature', () => {
+  test('with a known figure: spent of the credit, and what is left', () => {
+    render(<SmsCreditUsage used={46500} />);
+    expect(screen.getByText('۴۶٬۵۰۰ از ۲۰۰٬۰۰۰ تومان مصرف شده')).toBeInTheDocument();
+    expect(screen.getByText('۱۵۳٬۵۰۰ تومان مانده')).toBeInTheDocument();
+  });
+
+  test('without a figure it only names the credit, never a made-up usage', () => {
+    render(<SmsCreditUsage used={null} />);
+    expect(screen.getByText('۲۰۰٬۰۰۰ تومان')).toBeInTheDocument();
+    expect(screen.queryByText(/مصرف شده/)).not.toBeInTheDocument();
+  });
+
+  test('the subscription page shows it under the SMS feature only', () => {
+    render(<PlusSubscriptionView data={{ ...data(), sms_used_toman: 1000 }} now={now} />);
+    expect(screen.getByText('۱٬۰۰۰ از ۲۰۰٬۰۰۰ تومان مصرف شده')).toBeInTheDocument();
+  });
+});
+
+describe('ProGiftInvoice (gift period)', () => {
+  test('before activation: what is included, a zero total, the gift line, and a button that activates', () => {
+    const onActivate = jest.fn();
+    render(<ProGiftInvoice until={1797885000} done={false} busy={false} onActivate={onActivate} onDone={() => {}} />);
+    expect(screen.getByText('۳۰ آذر ۱۴۰۵')).toBeInTheDocument();
+    expect(screen.queryByText(/یلدا/)).not.toBeInTheDocument();
+    expect(screen.getByText(/اشتراک پرو هدیهٔ ما به شماست/)).toBeInTheDocument();
+    expect(screen.getByText('۲۰۰ هزار تومان شارژ پیامک')).toBeInTheDocument();
+    // the date is on the card only, not repeated in the note
+    expect(screen.getAllByText(/۳۰ آذر ۱۴۰۵/).length).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'دریافت هدیه' }));
+    expect(onActivate).toHaveBeenCalledTimes(1);
+  });
+
+  test('after activation it confirms and only closes', () => {
+    const onDone = jest.fn();
+    render(<ProGiftInvoice until={1797885000} done busy={false} onActivate={() => {}} onDone={onDone} />);
+    expect(screen.getByText(/اشتراک پرو شما فعال شد/)).toBeInTheDocument();
+    // the SMS credit was already shown before activation; it is not repeated here
+    expect(screen.queryByText(/شارژ پیامک/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'دریافت هدیه' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'باشه' }));
+    expect(onDone).toHaveBeenCalledTimes(1);
+  });
 });

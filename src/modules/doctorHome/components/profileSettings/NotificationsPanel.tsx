@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react';
 import { syncNotificationPrefs } from '../../utils/settingsSyncHandlers';
 import { useNativePushPrompt } from '../../hooks/useNativePushPrompt';
 import { AppointmentSmsSection } from './AppointmentSms';
-import { ChatSmsSection } from './ChatSmsSection';
+import { AppBannerPreview } from './ChannelPreviews';
 import { canOpenNativePushSettings, isNativePushCapable, isNativePushEnabled, nativePushSettingsUrl } from '../../utils/nativePush';
 
 
@@ -92,12 +92,15 @@ export const NotificationsPanel = () => {
       ) : (
         <>
           <SettingsSection
+            dividers={false}
+            // Only the actionable case keeps a note under the section.
             footer={
               needsPermission && denied
                 ? 'اندروید اجازهٔ اعلان را نداد. از «باز کردن تنظیمات اندروید» اجازه را بدهید، بعد دوباره این کلید را روشن کنید.'
-                : 'تماس‌ها همیشه می‌رسند. اعلانی که روی گوشی نیاید از بین نمی‌رود و در فهرست اعلان‌ها می‌ماند.'
+                : undefined
             }
           >
+            <AppBannerPreview />
             <SettingsRow
               icon={Bell}
               iconColor="bg-red-500"
@@ -127,8 +130,6 @@ export const NotificationsPanel = () => {
           </SettingsSection>
         </>
       )}
-
-      <ChatSmsSection />
 
       <AppointmentSmsSection />
     </div>

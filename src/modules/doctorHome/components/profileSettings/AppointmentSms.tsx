@@ -11,19 +11,39 @@ import {
   SettingsSection,
 } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
-import { RowsSkeleton } from './chatSettingsUi';
+import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
+import { ChatSmsRow } from './ChatSmsSection';
+import { SmsPreview } from './ChannelPreviews';
+import { SPARK_PATH } from './Sparkles';
+import { SmsDots, SmsSlide, useSmsCarousel } from './SmsCarousel';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
+import { useSmsWalletConsent } from './SmsWalletConsent';
 import { subscribeSmsWants, wantSms, withWants } from '../../utils/smsSync';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useFeatureValue } from '@growthbook/growthbook-react';
 import { useQuery } from '@tanstack/react-query';
-import { CalendarCheck, CalendarClock, CalendarX, MessageSquarePlus, Pencil, Plus, type LucideIcon } from 'lucide-react';
+import {
+  Lock,
+  MessageSquareDot,
+  MessageSquareX,
+  UserCog,
+  MessageSquareText,
+  MessageSquarePlus,
+  Pencil,
+  Plus,
+  Stethoscope,
+  User,
+  type LucideIcon,
+} from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { requirePlusUpgrade } from '../../../../lib/plus/plusClient';
+import { ProFeatureSheet, usePlusSubscription } from './PlusSubscriptionPanel';
 import {
-  DEFAULT_TOKENS,
+  defaultTokens,
+  requiredTokens,
+  withRequiredTokens,
   SMS_TOKENS,
   defaultSmsText,
   eventLabel,
@@ -32,6 +52,7 @@ import {
   parseTokens,
   receiverLabel,
   receiversForEvent,
+  SMS_EXAMPLE,
   smsPreview,
   smsRulesQueryKey,
   stripContent,
@@ -40,17 +61,25 @@ import {
 } from '../../apis/appointmentNotifications';
 
 const EVENT_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
-  'submit-book': { icon: CalendarCheck, color: 'bg-green-500' },
-  'delete-book': { icon: CalendarX, color: 'bg-red-500' },
-  'remind-book': { icon: CalendarClock, color: 'bg-amber-500' },
+  // Every SMS row is a message bubble, so it reads apart from the bell of in-app notifications without any extra text.
+  'submit-book': { icon: MessageSquarePlus, color: 'bg-green-500' },
+  'delete-book': { icon: MessageSquareX, color: 'bg-green-500' },
+  'remind-book': { icon: MessageSquareDot, color: 'bg-green-500' },
 };
 const eventIcon = (code: string) => EVENT_ICONS[code] ?? EVENT_ICONS['submit-book'];
 
 /** `?sms=new` or `?sms=<index>` opens the editor over the «اعلان‌ها» screen (Android back closes it). */
 const QUERY_KEY = 'sms';
+/** `?smsEvent=<event>` opens that moment's own screen (who gets it, a preview, the texts), like Telegram's sub-screens. */
+const EVENT_QUERY_KEY = 'smsEvent';
+const RECEIVER_ICONS: Record<string, { icon: LucideIcon; color: string }> = {
+  patient: { icon: User, color: 'bg-blue-500' },
+  assistant: { icon: UserCog, color: 'bg-violet-500' },
+  doctor: { icon: Stethoscope, color: 'bg-teal-500' },
+};
 
 /**
- * Turning an appointment SMS on is a Plus feature. While Plus is free (until Yalda) the paywall is a single
+ * Turning an appointment SMS on is a Plus feature. While Plus is a gift (until its set date) the paywall is a single
  * «فعال‌سازی رایگان» button; once prices exist the same gate asks for payment. GrowthBook `plus-sms-gate` set to
  * false is the kill switch (a missing flag means the gate is on).
  */
@@ -90,16 +119,27 @@ const useSmsData = () => {
 };
 
 const RECEIVER_ORDER: Array<{ name: string; short: string; title: string; footer: string }> = [
-  { name: 'patient', short: 'بیمار', title: 'پیامک نوبت به بیمار', footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.' },
-  { name: 'assistant', short: 'منشی', title: 'پیامک نوبت به منشی', footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.' },
+  {
+    name: 'patient',
+    short: 'بیمار',
+    title: 'پیامک نوبت به بیمار',
+    footer: 'بیمار بعد از ثبت یا لغو نوبت و پیش از ویزیت، این پیامک‌ها را می‌گیرد. برای ویرایش متن، روی هر ردیف بزنید.',
+  },
+  {
+    name: 'assistant',
+    short: 'منشی',
+    title: 'پیامک نوبت به منشی',
+    footer: 'به شمارهٔ منشی‌ای می‌رود که در اطلاعات مطب ثبت کرده‌اید؛ با هر نوبت تازه یا لغوشده خبردار می‌شود تا هماهنگ کند.',
+  },
   { name: 'doctor', short: 'خودتان', title: 'پیامک نوبت به خودتان', footer: 'شمارهٔ خودتان هم با هر نوبت تازه یا لغوشده پیامک می‌گیرد.' },
 ];
-const EVENT_WHEN: Record<string, string> = {
-  'submit-book': 'وقتی نوبت ثبت شد، پیامک برود برای',
-  'delete-book': 'وقتی نوبت لغو شد، پیامک برود برای',
-  'remind-book': 'پیش از نوبت، پیامک یادآوری برود برای',
-};
 const EVENT_ORDER = ['submit-book', 'delete-book', 'remind-book'];
+/** Each moment of an appointment as a card: a gradient tile (the Pro page's language), a short title, then who gets it. */
+const EVENT_CARD: Record<string, { title: string; icon: LucideIcon; gradient: string }> = {
+  'submit-book': { title: 'ثبت نوبت', icon: MessageSquarePlus, gradient: 'from-[#3cc96b] to-[#22a65a]' },
+  'delete-book': { title: 'لغو نوبت', icon: MessageSquareX, gradient: 'from-[#f2556f] to-[#e8336d]' },
+  'remind-book': { title: 'یادآوری پیش از نوبت', icon: MessageSquareDot, gradient: 'from-[#f6a623] to-[#f2711c]' },
+};
 
 /**
  * «پیامک نوبت‌ها»: the automatic SMS around an appointment, laid out by who receives it (patient, secretary,
@@ -110,6 +150,9 @@ export const AppointmentSmsSection = () => {
   const router = useRouter();
   const { userId, rules } = useSmsData();
   const ensurePlus = usePlusGate();
+  const gateOn = useFeatureValue<boolean>(PLUS_SMS_GATE_FLAG, true);
+  const pro = usePlusSubscription().data;
+  const doctorName = useUserInfoStore(state => `${state.info?.name ?? ''} ${state.info?.family ?? ''}`.trim());
   // The secretary's number: an SMS to the secretary needs one, so turning it on without a number asks for it first.
   const secretary = useQuery(secretaryNumberKey, getSecretaryNumber, { retry: false, staleTime: 60_000 });
   const [secretarySheet, setSecretarySheet] = useState<{ open: boolean; enableEvent: string | null }>({ open: false, enableEvent: null });
@@ -118,13 +161,32 @@ export const AppointmentSmsSection = () => {
   const list = rules.data ?? [];
   const find = (event: string, receiver: string) => list.findIndex(rule => rule.events === event && rule.receivers === receiver);
 
+  // A patient's text saved before the doctor's name and tracking code were required is resent once with them,
+  // keeping the doctor's own text and attachments.
+  const repaired = useRef(new Set<string>());
+  useEffect(() => {
+    if (!userId || !rules.data) return;
+    rules.data.forEach(rule => {
+      const tokens = parseTokens(rule.objectofcontent);
+      const fixedTokens = withRequiredTokens(rule.receivers, tokens);
+      const k = `${rule.events}:${rule.receivers}`;
+      if (fixedTokens.length === tokens.length || repaired.current.has(k)) return;
+      repaired.current.add(k);
+      wantSms(userId as string | number, rule.events, rule.receivers, { on: true, content: stripContent(rule.content), tokens: fixedTokens });
+    });
+  }, [userId, rules.data]);
+
   // The chip flips at once; the change is sent in the background (see utils/smsSync).
   const setOn = (event: string, receiver: string, on: boolean) => {
     wantSms(userId as string | number, event, receiver, { on });
   };
 
+  // The first SMS switched on asks once that each message is paid from the wallet.
+  const consent = useSmsWalletConsent(userId);
+
   const requestToggle = async (event: string, receiver: string, on: boolean) => {
     if (on && !(await ensurePlus())) return;
+    if (on && !(await consent.ask())) return;
     if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
       setSecretarySheet({ open: true, enableEvent: event });
       return;
@@ -132,61 +194,123 @@ export const AppointmentSmsSection = () => {
     setOn(event, receiver, on);
   };
 
+  /** Turning a moment on from the list sends it to everyone it can go to: patient, secretary and the doctor. */
+  const enableAll = async (event: string) => {
+    if (!(await ensurePlus())) return;
+    if (!(await consent.ask())) return;
+    const names = RECEIVER_ORDER.map(r => r.name).filter(name => event !== 'remind-book' || name === 'patient');
+    names.forEach(name => {
+      if (find(event, name) >= 0) return;
+      // no secretary number yet: the others go on now, the secretary once a number is given
+      if (name === 'assistant' && secretary.isSuccess && !secretary.data) return setSecretarySheet({ open: true, enableEvent: event });
+      setOn(event, name, true);
+    });
+  };
+
+  const locked = gateOn && !!pro && !pro.active;
+  const [unlock, setUnlock] = useState<{ event: string; receiver: string } | null>(null);
+  const carousel = useSmsCarousel(unlock?.event);
+  const eventParam = typeof router.query[EVENT_QUERY_KEY] === 'string' ? (router.query[EVENT_QUERY_KEY] as string) : null;
+  const openEvent = (event: string) =>
+    router.push({ query: { ...router.query, [EVENT_QUERY_KEY]: event } }, undefined, { shallow: true, scroll: false });
+
   return (
     <>
       {rules.isLoading && <RowsSkeleton rows={3} />}
       {!rules.isLoading && (
-        <>
+        // Telegram's notifications list: the text opens the moment's own screen, the switch after a hairline turns it
+        // on or off right there. Pro moments carry a small gold mark; without Pro the switch opens the Pro sheet.
+        <SettingsSection dividers={false}>
+          <SmsPreview />
+          <ChatSmsRow />
           {EVENT_ORDER.map(event => {
+            const card = EVENT_CARD[event];
+            const Icon = card.icon;
             const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
+            const sending = receivers.filter(r => find(event, r.name) >= 0);
+            const on = sending.length > 0;
+            const setAll = (next: boolean) => {
+              if (next) {
+                if (locked) return setUnlock({ event, receiver: 'patient' });
+                return enableAll(event);
+              }
+              sending.forEach(r => requestToggle(event, r.name, false));
+            };
             return (
-              <SettingsSection
-                key={event}
-                title={EVENT_WHEN[event] ?? eventLabel(event)}
-                footer={event === EVENT_ORDER[EVENT_ORDER.length - 1] ? 'روی هر نفر بزنید تا پیامک برایش روشن یا خاموش شود. با مداد، متن پیامک را عوض کنید.' : undefined}
-              >
-                {/* One row of three 36px chips: never wraps, comfortable for a finger without crowding the card. */}
-                <div className="grid grid-cols-3 gap-2 px-4 pb-3.5 pt-1.5">
-                  {receivers.map(({ name, short, title }) => {
-                    const index = find(event, name);
-                    const on = index >= 0;
-                    return (
-                      <span
-                        key={name}
-                        className={classNames(
-                          'flex h-9 min-w-0 items-stretch overflow-hidden rounded-full border text-[13.5px] font-medium',
-                          'transition-colors duration-150',
-                          on ? 'border-primary bg-primary text-white' : 'border-dashed border-[#c9c9c9] bg-white text-[#666]',
-                        )}
-                      >
-                        <button
-                          type="button"
-                          aria-pressed={on}
-                          aria-label={`${eventLabel(event)}، ${title}`}
-                          onClick={() => requestToggle(event, name, !on)}
-                          className="flex min-w-0 flex-1 items-center justify-center gap-1 px-2 active:opacity-70"
-                        >
-                          {!on && <Plus size={14} strokeWidth={2.4} className="shrink-0" aria-hidden />}
-                          <span className="truncate">{short}</span>
-                        </button>
-                        {on && (
-                          <button
-                            type="button"
-                            aria-label={`ویرایش متن پیامک ${short}`}
-                            onClick={() => open(String(index))}
-                            className="inline-flex w-7 shrink-0 items-center justify-center border-s border-white/30 active:opacity-70"
-                          >
-                            <Pencil size={13} strokeWidth={2.3} aria-hidden />
-                          </button>
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
-              </SettingsSection>
+              <div key={event} className="flex w-full items-center gap-[19px] ps-[18px]">
+                {/* the icon opens the moment too (the button beside it is the one for keyboard and screen readers) */}
+                <span
+                  aria-hidden
+                  onClick={() => openEvent(event)}
+                  className={classNames(
+                    'relative flex h-[28px] w-[28px] shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-[8px] text-white active:opacity-60 after:pointer-events-none after:absolute after:inset-0 after:bg-gradient-to-b after:from-white/20 after:to-black/[0.08] after:content-[""]',
+                    eventIcon(event).color,
+                  )}
+                >
+                  <Icon size={20} strokeWidth={2.1} className="relative z-[1]" aria-hidden />
+                </span>
+                <span className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 self-stretch pe-4">
+                  <button
+                    type="button"
+                    // always opens the moment's screen, even without Pro, so they can see what it sends
+                    onClick={() => openEvent(event)}
+                    className="min-w-0 flex-1 py-1.5 text-start active:opacity-60"
+                  >
+                    <span className="flex items-center gap-1 text-[15px] leading-[23px] text-[#222]">
+                      {card.title}
+                      {gateOn && (
+                        <svg viewBox="0 0 24 24" width={13} height={13} className="shrink-0 fill-[#d9a93c]" aria-label="امکان پرو">
+                          <path d={SPARK_PATH} />
+                        </svg>
+                      )}
+                    </span>
+                    <span className="mt-1 block truncate text-[12.5px] leading-[19px] text-[#767c86]">
+                      {on ? sending.map(r => r.short).join('، ') : 'خاموش'}
+                    </span>
+                  </button>
+                  <span aria-hidden className="h-7 w-px shrink-0 bg-black/[0.1]" />
+                  <RowSwitch checked={on} label={`پیامک ${card.title}`} onChange={setAll} />
+                </span>
+              </div>
             );
           })}
-        </>
+        </SettingsSection>
+      )}
+      {eventParam && EVENT_CARD[eventParam] && !rules.isLoading && (
+        <AppointmentSmsEventScreen
+          event={eventParam}
+          isOn={name => find(eventParam, name) >= 0}
+          preview={name => {
+            const index = find(eventParam, name);
+            const rule = index >= 0 ? list[index] : null;
+            return rule
+              ? smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName, SMS_EXAMPLE)
+              : smsPreview(defaultSmsText(eventParam, name), defaultTokens(name), doctorName, SMS_EXAMPLE);
+          }}
+          onToggle={(name, on) => (locked && on ? setUnlock({ event: eventParam, receiver: name }) : requestToggle(eventParam, name, on))}
+          onEdit={name => open(String(find(eventParam, name)))}
+          locked={locked}
+        />
+      )}
+      {pro && (
+        <ProFeatureSheet
+          open={!!unlock}
+          onOpenChange={next => !next && setUnlock(null)}
+          icon={MessageSquareText}
+          title="پیامک خودکار نوبت"
+          description="این امکان با اشتراک پرو فعال می‌شود."
+          perks={[
+            { icon: MessageSquarePlus, text: 'پیامک ثبت و لغو هر نوبت' },
+            { icon: MessageSquareDot, text: 'یادآوری پیش از نوبت به بیمار' },
+            { icon: Pencil, text: 'متن هر پیامک را خودتان تنظیم می‌کنید' },
+          ]}
+          preview={<SmsSlide index={carousel.index} doctorName={doctorName} />}
+          pager={<SmsDots index={carousel.index} onSelect={carousel.setIndex} />}
+          stageProps={carousel.swipe}
+          promoUntil={pro.promo_until}
+          // Pro turns on, but nothing is switched on for them: they choose which texts to send themselves.
+          onActivated={() => setUnlock(null)}
+        />
       )}
       <SecretaryNumberSheet
         open={secretarySheet.open}
@@ -197,12 +321,126 @@ export const AppointmentSmsSection = () => {
           if (event) setOn(event, 'assistant', true);
         }}
       />
+      {consent.sheet}
       <AppointmentSmsEditor />
     </>
   );
 };
 
 export default AppointmentSmsSection;
+
+/**
+ * One moment of the appointment on its own screen (Telegram/iOS sub-screen): a preview of what is sent on a soft
+ * chat background, a switch per person, and a row per message that is on to edit its text.
+ */
+const AppointmentSmsEventScreen = ({
+  event,
+  isOn,
+  preview,
+  onToggle,
+  onEdit,
+  locked,
+}: {
+  event: string;
+  isOn: (receiver: string) => boolean;
+  preview: (receiver: string) => string;
+  onToggle: (receiver: string, on: boolean) => void;
+  onEdit: (receiver: string) => void;
+  locked: boolean;
+}) => {
+  const router = useRouter();
+  const card = EVENT_CARD[event];
+  const [scrolled, setScrolled] = useState(false);
+  const receivers = RECEIVER_ORDER.filter(({ name }) => event !== 'remind-book' || name === 'patient');
+  const sending = receivers.filter(r => isOn(r.name));
+  const shown = sending.length ? sending : receivers.slice(0, 1);
+  useEffect(() => {
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={card.title}
+      onScroll={e => setScrolled(e.currentTarget.scrollTop > 2)}
+      className={classNames(
+        'fixed inset-0 z-[55] flex flex-col overflow-y-auto overscroll-contain animate-[profileScreenIn_220ms_cubic-bezier(0.2,0,0,1)]',
+        SETTINGS_PAGE_BG,
+      )}
+    >
+      <AppBar
+        title={card.title}
+        backButton
+        onBackClick={() => router.back()}
+        notification={false}
+        largeTitle
+        className={classNames(
+          'shrink-0 !shadow-none transition-colors duration-150',
+          scrolled ? '!bg-white shadow-[0_1px_0_rgba(0,0,0,0.06)]' : '!bg-[#F2F2F2]',
+        )}
+      />
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 px-3 pb-6 pt-1">
+        {/* Preview, like Telegram's chat-appearance box: the messages on a soft background, faded while off. */}
+        <section className="overflow-hidden rounded-[14px] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4 py-4">
+          <div className={classNames('flex flex-col gap-3', !sending.length && 'opacity-50')}>
+            {shown.map(({ name, short }) => (
+              <div key={name} className="flex flex-col items-end gap-1">
+                <span className="px-1 text-[11.5px] font-medium text-[#6e6e73]">{short}</span>
+                <div className="flex w-full items-end justify-end gap-2">
+                  {/* a message that is on is edited from right beside it */}
+                  {isOn(name) && (
+                    <button
+                      type="button"
+                      onClick={() => onEdit(name)}
+                      aria-label={`ویرایش متن پیامک ${short}`}
+                      className="mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/80 text-primary shadow-[0_1px_2px_rgba(0,0,0,0.08)] backdrop-blur active:opacity-60"
+                    >
+                      <Pencil size={15} strokeWidth={2.2} aria-hidden />
+                    </button>
+                  )}
+                  <span className="w-fit max-w-[80%] whitespace-pre-line rounded-[18px] rounded-ee-[5px] bg-white px-3 py-2 text-[13.5px] leading-[22px] text-[#1c1c1e] shadow-[0_1px_1px_rgba(0,0,0,0.06)]">
+                    {preview(name) || '—'}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <SettingsSection title="ارسال به" dividers={false}>
+          {receivers.map(({ name, short, title }) => {
+            const on = isOn(name);
+            const { icon, color } = RECEIVER_ICONS[name];
+            return (
+              <SettingsRow
+                key={name}
+                icon={icon}
+                iconColor={color}
+                title={
+                  <span className="flex items-center gap-1">
+                    {short}
+                    {locked && !on && (
+                      <svg viewBox="0 0 24 24" width={13} height={13} className="shrink-0 fill-[#d9a93c]" aria-label="امکان پرو">
+                        <path d={SPARK_PATH} />
+                      </svg>
+                    )}
+                  </span>
+                }
+                onClick={() => onToggle(name, !on)}
+                // the same switch on every row; a locked one opens the Pro sheet instead of turning on
+                end={<RowSwitch checked={on} label={`${eventLabel(event)}، ${title}`} onChange={next => onToggle(name, next)} />}
+              />
+            );
+          })}
+        </SettingsSection>
+      </div>
+    </div>
+  );
+};
 
 const AppointmentSmsEditor = () => {
   const router = useRouter();
@@ -235,7 +473,7 @@ const AppointmentSmsEditor = () => {
       setEvent(editing.events);
       setReceiver(editing.receivers);
       setContent(stripContent(editing.content));
-      setTokens(parseTokens(editing.objectofcontent));
+      setTokens(withRequiredTokens(editing.receivers, parseTokens(editing.objectofcontent)));
     } else if (events.length) {
       const first = events.find(e => e.name === (presetEvent || 'submit-book'))?.name ?? events[0].name;
       const to = receiversForEvent(first, catalog.data?.receivers ?? []);
@@ -243,11 +481,11 @@ const AppointmentSmsEditor = () => {
       setEvent(first);
       setReceiver(who);
       setContent(defaultSmsText(first, who));
-      setTokens([...DEFAULT_TOKENS]);
+      setTokens(defaultTokens(who));
     }
-    // Reset only when the editor opens or the rule changes, not on every catalog refetch.
+    // Reset only when the editor opens or another rule is picked, not on every refetch of the same rule.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, editing, events.length]);
+  }, [open, editing && `${editing.events}:${editing.receivers}`, events.length]);
 
   useEffect(() => {
     if (!open) return;
@@ -285,13 +523,17 @@ const AppointmentSmsEditor = () => {
     if (!content.trim() || content === defaultSmsText(event, receiver)) setContent(defaultSmsText(name, who));
     setEvent(name);
     setReceiver(who);
+    setTokens(prev => withRequiredTokens(who, prev));
   };
   const pickReceiver = (name: string) => {
     if (!content.trim() || content === defaultSmsText(event, receiver)) setContent(defaultSmsText(event, name));
     setReceiver(name);
+    setTokens(prev => withRequiredTokens(name, prev));
   };
+  // the doctor's name and the tracking code cannot be taken off a patient's text
+  const fixed = requiredTokens(receiver);
   const toggleToken = (id: SmsToken, on: boolean) =>
-    setTokens(prev => (on ? [...prev.filter(t => t !== id), id] : prev.filter(t => t !== id)));
+    !fixed.includes(id) && setTokens(prev => (on ? [...prev.filter(t => t !== id), id] : prev.filter(t => t !== id)));
 
   const title = editing ? `${eventLabel(editing.events)}، پیامک به ${receiverLabel(editing.receivers)}` : 'پیامک خودکار جدید';
 
@@ -389,7 +631,14 @@ const AppointmentSmsEditor = () => {
             </label>
           </SettingsSection>
 
-          <SettingsSection title="پیوست به متن" footer="این موارد زیر متن شما در پیامک می‌آید.">
+          <SettingsSection
+            title="پیوست به متن"
+            footer={
+              fixed.length
+                ? 'این موارد زیر متن شما در پیامک می‌آید. نام پزشک و کد پیگیری همیشه برای بیمار فرستاده می‌شود.'
+                : 'این موارد زیر متن شما در پیامک می‌آید.'
+            }
+          >
             {SMS_TOKENS.map(token => (
               <SettingsRow
                 key={token.id}
@@ -399,6 +648,7 @@ const AppointmentSmsEditor = () => {
                   <span onClick={e => e.stopPropagation()}>
                     <Switch
                       checked={tokens.includes(token.id)}
+                      disabled={fixed.includes(token.id)}
                       aria-label={token.label}
                       onChange={e => toggleToken(token.id, e.target.checked)}
                     />
@@ -410,7 +660,7 @@ const AppointmentSmsEditor = () => {
 
           <SettingsSection title="پیش‌نمایش">
             <div className="px-4 py-3">
-              <p className="w-fit max-w-[85%] whitespace-pre-line rounded-[16px] rounded-ss-[4px] bg-[#EFEFF4] px-3 py-2 text-[13px] leading-6 text-[#222]">
+              <p className="ms-auto w-fit max-w-[85%] whitespace-pre-line rounded-[16px] rounded-ee-[4px] bg-[#EFEFF4] px-3 py-2 text-[13px] leading-6 text-[#222]">
                 {smsPreview(content, tokens, doctorName) || '—'}
               </p>
             </div>
