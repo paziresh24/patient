@@ -335,10 +335,19 @@ let hideGen = 0;
 /** The generation of a hide whose failsafe has not run yet (0: none pending). */
 let pendingHide = 0;
 /**
+ * The searches whose new cards were not drawn in time: each of them, and only it, keeps today's card. Owner 2026-11-12
+ * («اگر باگی هست اینجا باید رفع بشه کامل»): one slow search used to mark the whole document (`CARD_TIMEOUT_ATTR`), so
+ * every later search of the visit fell back to today's card. The attribute stays, for the measurement only.
+ */
+const heldKeys = new Set<string>();
+/** The search on screen was held (its new cards were not drawn in time): for the measurement, per search. */
+export const isHeldSearch = () =>
+  typeof window !== 'undefined' && heldKeys.has(searchKeyOf(window.location.pathname, window.location.search));
+/**
  * Hides a design arm's list (JS side: a search reached inside the app, a new search, Back) and starts its failsafe.
  * Only the latest hide's timer acts. The pre-paint script hides the first search of a page load with its own timer.
  */
-const hideUntilDrawn = (root: HTMLElement) => {
+const hideUntilDrawn = (root: HTMLElement, key: string) => {
   const gen = ++hideGen;
   pendingHide = gen;
   (window as unknown as Record<string, number>)[GEN_KEY] = gen;
@@ -347,6 +356,7 @@ const hideUntilDrawn = (root: HTMLElement) => {
     if (pendingHide === gen) pendingHide = 0;
     if (gen !== hideGen || root.hasAttribute(CARD_READY_ATTR)) return;
     if (!document.querySelector(CARD_IN_LIST)) return void root.setAttribute(CARD_READY_ATTR, '');
+    heldKeys.add(key);
     root.setAttribute(CARD_TIMEOUT_ATTR, '');
     const hook = (window as unknown as Record<string, (() => void) | undefined>)[HELD_HOOK];
     try {
@@ -365,7 +375,7 @@ let lastCardKey: string | undefined;
  * <html> as soon as it runs, so «no attribute» only means a search reached inside the app: decided now, and the list
  * is hidden the same way until its cards are drawn). Within the document the arm never changes, so «more results»,
  * Back and the next search never turn a card on screen into another; the window's end applies to a new search only.
- * `held`: the failsafe fired before the new cards were drawn ⇒ the document keeps today's card (reported as held).
+ * `held`: the failsafe fired before this search's new cards were drawn ⇒ this search (only) keeps today's card.
  * Client only.
  */
 export const readCardView = (
@@ -438,13 +448,14 @@ export const readCardView = (
             : Date.now() < cardExpWindow().end && !env().doctorDevice)));
     frozen.set(key, on);
   }
-  const held = key !== ssrKey && root.hasAttribute(CARD_TIMEOUT_ATTR);
+  // only the search that was slow keeps today's card; the next search is drawn in the arm again
+  const held = key !== ssrKey && heldKeys.has(key);
   // a page load the server did not draw in the arm: today's card for the whole page load (reported as an entry)
   const entry = root.hasAttribute(CARD_ENTRY_ATTR);
   if (fromCard && on && !entry && (docArm === 'design1' || docArm === 'design2') && !held && key !== lastCardKey) {
     // a card of a search not drawn just before (the first one inside the app, a new search, Back): its list is hidden
     // until its cards are drawn. The search of the page load itself was drawn by the server: nothing to hide.
-    if (key !== ssrKey) hideUntilDrawn(root);
+    if (key !== ssrKey) hideUntilDrawn(root, key);
   }
   // a design arm's document drawing a search outside the arm (window over, a doctor found): its list hides nothing
   if (fromCard && !on && !pendingHide && !root.hasAttribute(CARD_READY_ATTR) && (docArm === 'design1' || docArm === 'design2')) {
@@ -499,6 +510,12 @@ export const writeArmCookie = (arm: CardArm | null, current: unknown, now: numbe
 
 export const readCardArm = (env: Parameters<typeof readCardView>[0]): CardArm | null => readCardView(env).arm;
 
+/** tests only: the failsafe gave up on the search on screen (as `hideUntilDrawn` does after 4 s) */
+export const __holdCurrentSearch = () => {
+  heldKeys.add(searchKeyOf(window.location.pathname, window.location.search));
+  document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
+};
+
 /** tests only */
 export const __resetCardArm = () => {
   frozen.clear();
@@ -506,6 +523,7 @@ export const __resetCardArm = () => {
   jsDecided = false;
   ssrKey = undefined;
   lastCardKey = undefined;
+  heldKeys.clear();
   hideGen++;
   pendingHide = 0;
   delete (window as unknown as Record<string, unknown>)[GEN_KEY];
