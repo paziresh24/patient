@@ -1001,9 +1001,9 @@ const BookingSteps = (props: BookingStepsProps) => {
       )}
       {step === 'SELECT_TIME' && queueMode && (
         <Wrapper
-          title="ثبت در صف نوبت‌دهی"
+          title="صف نوبت‌دهی"
           Component={OpeningQueuePanel}
-          data={{ queue: openingQueue, slug, centerName: center?.name }}
+          data={{ queue: openingQueue, slug }}
         />
       )}
       {step === 'SELECT_TIME' && !queueMode && inlineFreeTurnError && localSpecialistsConfig && (

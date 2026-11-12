@@ -2,11 +2,15 @@ import { CENTERS } from '@/common/types/centers';
 import {
   QUEUE_EARLY_CHOICE_MS,
   RESULT_SPREAD_MS,
+  formatLeft,
   formatUntil,
   letOpeningCentersInEarly,
+  openingProgress,
   openingQueuePhase,
+  progressBetween,
   resultAskAt,
   tehranClock,
+  untilNextSecond,
 } from './openingQueue';
 
 const window = {
@@ -50,11 +54,49 @@ describe('resultAskAt', () => {
   });
 });
 
+describe('untilNextSecond', () => {
+  it('lands just after the next whole second of the clock, wherever in the second it is read', () => {
+    const opens = at(window.opens_at);
+    expect(opens - 400 + untilNextSecond(opens - 400)).toBe(opens + 20);
+    expect(opens + untilNextSecond(opens)).toBe(opens + 1020);
+    expect(opens + 20 + untilNextSecond(opens + 20)).toBe(opens + 1020);
+    expect(untilNextSecond(opens + 999)).toBe(21);
+  });
+});
+
 describe('formatting', () => {
   it('Tehran clock and the time left in Persian digits', () => {
     expect(tehranClock(window.opens_at)).toBe('۸:۰۰');
     expect(formatUntil(83_400)).toBe('۰۱:۲۴');
     expect(formatUntil(-5)).toBe('۰۰:۰۰');
+  });
+
+  it('the time left in words', () => {
+    expect(formatLeft(46_200)).toBe('۴۷ ثانیه');
+    expect(formatLeft(120_000)).toBe('۲ دقیقه');
+    expect(formatLeft(125_000)).toBe('۲ دقیقه و ۵ ثانیه');
+    expect(formatLeft(-5)).toBe('۰ ثانیه');
+  });
+});
+
+describe('openingProgress', () => {
+  it('is empty before entry opens, half when it closes and full at the result', () => {
+    expect(openingProgress(window, at('2026-11-14T04:00:00Z'))).toBe(0);
+    expect(openingProgress(window, at('2026-11-14T04:30:00Z'))).toBe(0);
+    expect(openingProgress(window, at('2026-11-14T04:30:30Z'))).toBe(0.25);
+    expect(openingProgress(window, at('2026-11-14T04:31:00Z'))).toBe(0.5);
+    expect(openingProgress(window, at('2026-11-14T04:31:30Z'))).toBe(0.75);
+    expect(openingProgress(window, at('2026-11-14T04:32:00Z'))).toBe(1);
+    expect(openingProgress(window, at('2026-11-14T05:00:00Z'))).toBe(1);
+  });
+
+  it('a window with a broken time never gives a number outside 0 to 1', () => {
+    expect(progressBetween(5, NaN, 10)).toBe(0);
+    expect(progressBetween(15, NaN, 10)).toBe(1);
+    expect(progressBetween(5, 10, 10)).toBe(0);
+    const broken = openingProgress({ ...window, result_at: 'x' }, at('2026-11-14T04:30:30Z'));
+    expect(broken).toBeGreaterThanOrEqual(0);
+    expect(broken).toBeLessThanOrEqual(1);
   });
 });
 

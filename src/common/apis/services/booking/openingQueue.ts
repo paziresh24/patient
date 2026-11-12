@@ -19,6 +19,8 @@ export type OpeningQueueWindow = {
   closes_at: string;
   /** results are ready (ISO) */
   result_at: string;
+  /** the doctor's next opening (ISO), when known: shown to an account that came after entry closed */
+  next_opening?: string | null;
 };
 
 export type OpeningQueueBook = {

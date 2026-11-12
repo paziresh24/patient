@@ -8,7 +8,7 @@ import {
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RESULT_RETRY_MS, openingQueuePhase, resultAskAt } from '../functions/openingQueue';
+import { RESULT_RETRY_MS, openingQueuePhase, resultAskAt, untilNextSecond } from '../functions/openingQueue';
 
 interface UseOpeningQueueProps {
   /** flag on, time step of an in-person center with its service chosen */
@@ -19,14 +19,19 @@ interface UseOpeningQueueProps {
   serverId?: string;
 }
 
-/** Ticks once a second by the queue's clock while the queue is shown. */
+/** Ticks on every whole second of the queue's clock while the queue is shown (functions untilNextSecond). */
 const useServerNow = (enabled: boolean) => {
   const [now, setNow] = useState(() => serverNow());
   useEffect(() => {
     if (!enabled) return;
-    setNow(serverNow());
-    const timer = setInterval(() => setNow(serverNow()), 1000);
-    return () => clearInterval(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const current = serverNow();
+      setNow(current);
+      timer = setTimeout(tick, untilNextSecond(current));
+    };
+    tick();
+    return () => clearTimeout(timer);
   }, [enabled]);
   return now;
 };

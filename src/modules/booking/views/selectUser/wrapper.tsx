@@ -13,6 +13,8 @@ interface SelectTimeWrapperProps {
   submitButtonText: string;
   /** opening queue: the patient can be picked before the button may be used */
   submitDisabled?: boolean;
+  /** opening queue: the button draws the eye while entry is open */
+  submitButtonClassName?: string;
   className?: string;
   showTermsAndConditions?: boolean;
   shouldShowMessengers: boolean;
@@ -26,6 +28,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
     loading,
     submitButtonText,
     submitDisabled,
+    submitButtonClassName,
     className,
     showTermsAndConditions = true,
     shouldShowMessengers,
@@ -83,7 +86,12 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
           // opt-in visit-price preview only: the chosen person's amount next to the button, as on the factor
           <div className="flex items-center w-full gap-3 md:w-auto">
             <SelectStepPayable slug={router?.query?.slug} />
-            <Button loading={loading} disabled={submitDisabled} className="flex-1 md:flex-none md:w-48" onClick={() => handleSubmit(userSelected)}>
+            <Button
+              loading={loading}
+              disabled={submitDisabled}
+              className={classNames('flex-1 md:flex-none md:w-48', submitButtonClassName)}
+              onClick={() => handleSubmit(userSelected)}
+            >
               {submitButtonText}
             </Button>
           </div>
@@ -91,7 +99,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
           <Button
             loading={loading}
             disabled={submitDisabled}
-            className={classNames('self-end w-full md:w-1/5', { '!w-full': !showTermsAndConditions })}
+            className={classNames('self-end w-full md:w-1/5', { '!w-full': !showTermsAndConditions }, submitButtonClassName)}
             onClick={() => handleSubmit(userSelected)}
           >
             {submitButtonText}

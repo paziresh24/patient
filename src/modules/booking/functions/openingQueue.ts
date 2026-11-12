@@ -60,6 +60,14 @@ export const resultAskAt = (ticket: Pick<OpeningQueueTicket, 'ticket_id' | 'resu
   return (Number.isFinite(resultAt) ? resultAt : 0) + spreadOf(ticket.ticket_id);
 };
 
+/**
+ * How long the page waits before it reads the queue's clock again: until just after that clock's next whole
+ * second. Every device then counts down in step, and entry opens on the second for all of them, not up to a
+ * second late for some (the order of entry is the order of turns).
+ */
+export const TICK_SLACK_MS = 20;
+export const untilNextSecond = (now: number) => 1000 - (((now % 1000) + 1000) % 1000) + TICK_SLACK_MS;
+
 const clockFormat = new Intl.DateTimeFormat('fa-IR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Tehran' });
 const dayFormat = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' });
 
@@ -74,6 +82,30 @@ export const formatUntil = (ms: number) => {
   const total = Math.max(0, Math.ceil(ms / 1000));
   const pad = (value: number) => `${value}`.padStart(2, '0');
   return digitsEnToFa(`${pad(Math.floor(total / 60))}:${pad(total % 60)}`);
+};
+
+/** «۴۷ ثانیه» / «۲ دقیقه و ۵ ثانیه» left (whole seconds, never below zero). */
+export const formatLeft = (ms: number) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  if (!minutes) return `${digitsEnToFa(seconds)} ثانیه`;
+  return seconds ? `${digitsEnToFa(minutes)} دقیقه و ${digitsEnToFa(seconds)} ثانیه` : `${digitsEnToFa(minutes)} دقیقه`;
+};
+
+/** How much of the way from `from` to `to` has passed at `now`, 0 to 1. */
+export const progressBetween = (now: number, from: number, to: number) => {
+  if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return now >= to ? 1 : 0;
+  return Math.min(1, Math.max(0, (now - from) / (to - from)));
+};
+
+/**
+ * The fill of the opening's timeline (its three marks: entry opens, entry closes, result): 0 until entry opens,
+ * half when it closes, full at the result. Only the three times of the window, never a place in the queue.
+ */
+export const openingProgress = (window: Pick<OpeningQueueWindow, 'opens_at' | 'closes_at' | 'result_at'>, now: number) => {
+  const closesAt = Date.parse(window.closes_at);
+  return (progressBetween(now, Date.parse(window.opens_at), closesAt) + progressBetween(now, closesAt, Date.parse(window.result_at))) / 2;
 };
 
 /** How early before its opening an in-person center can be chosen, so the patient is picked before entry opens. */
