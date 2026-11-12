@@ -7,6 +7,8 @@ import {
   cardExpWindow,
   searchKeyOf,
   CARD_READY_ATTR,
+  CARD_READY_TIMEOUT_MS,
+  isHeldSearch,
   __resetCardArm,
   armOfBucket,
   cardArmFor,
@@ -440,23 +442,16 @@ describe('readCardArm: one arm per page view', () => {
     expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(true);
   });
 
-  it('held: the failsafe fired before the new cards were drawn ⇒ the whole page load keeps today’s card', () => {
-    jest.spyOn(Date, 'now').mockReturnValue(IN);
-    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
-    document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
-    expect(readCardView(env(null))).toEqual({ arm: 'design1', held: true, entry: false });
-    go('/s/mashhad/');
-    expect(readCardView(env(null))).toEqual({ arm: 'design1', held: true, entry: false });
-  });
-
-  it('held arriving after hydration (failsafe at 4s on a page that already read its arm) is seen by the next read', () => {
+  it('the timeout attribute alone (measurement) holds nothing: only a search whose own failsafe fired is held (owner 2026-11-12)', () => {
     jest.spyOn(Date, 'now').mockReturnValue(IN);
     document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');
     const before = readCardView(env(null));
     expect(before).toEqual({ arm: 'design2', held: false, entry: false });
     expect(readCardView(env(null))).toBe(before); // same object: no re-render while nothing changed
     document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
-    expect(readCardView(env(null))).toEqual({ arm: 'design2', held: true, entry: false });
+    expect(readCardView(env(null))).toBe(before);
+    go('/s/mashhad/');
+    expect(readCardView(env(null))).toEqual({ arm: 'design2', held: false, entry: false });
   });
 
   it('«more results» (?page=N) is the same search: no switch, not after the window ends either', () => {
@@ -534,16 +529,40 @@ describe('readCardArm: one arm per page view', () => {
     now.mockRestore();
   });
 
-  it('a later search held by the failsafe never makes the server-drawn search «held» (Back shows the same cards)', () => {
-    jest.spyOn(Date, 'now').mockReturnValue(IN);
-    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
-    document.documentElement.setAttribute(CARD_SSR_ATTR, 'design1');
-    expect(readCardView(env(null), true).held).toBe(false);
-    go('/s/mashhad/');
-    document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
-    expect(readCardView(env(null), true).held).toBe(true);
-    go('/s/tehran/');
-    expect(readCardView(env(null), true)).toEqual({ arm: 'design1', held: false, entry: false });
+  it('one slow search keeps today’s card for itself only: the server-drawn search and every later search stay in the arm (owner 2026-11-12)', () => {
+    jest.useFakeTimers();
+    const list = document.createElement('div');
+    list.className = 'PlasmicSearchResults_resultCardsVerticalStack2';
+    list.innerHTML = '<div data-doctor-slug="dr-a"></div>';
+    document.body.appendChild(list);
+    try {
+      jest.spyOn(Date, 'now').mockReturnValue(IN);
+      document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
+      document.documentElement.setAttribute(CARD_SSR_ATTR, 'design1');
+      document.documentElement.setAttribute(CARD_READY_ATTR, '');
+      expect(readCardView(env(null), true).held).toBe(false);
+      // a search inside the app whose new cards are not drawn within the failsafe: held
+      go('/s/mashhad/');
+      expect(readCardView(env(null), true).held).toBe(false);
+      jest.advanceTimersByTime(CARD_READY_TIMEOUT_MS + 1);
+      expect(readCardView(env(null), true)).toEqual({ arm: 'design1', held: true, entry: false });
+      expect(isHeldSearch()).toBe(true);
+      // the next search is drawn in the arm again (it used to keep today's card for the rest of the visit)
+      go('/s/shiraz/');
+      expect(readCardView(env(null), true)).toEqual({ arm: 'design1', held: false, entry: false });
+      expect(isHeldSearch()).toBe(false); // its «ready» event no longer says timed_out
+      document.documentElement.setAttribute(CARD_READY_ATTR, '');
+      jest.advanceTimersByTime(CARD_READY_TIMEOUT_MS + 1);
+      expect(readCardView(env(null), true).held).toBe(false);
+      // Back: the server-drawn search and the slow one each show what they showed
+      go('/s/tehran/');
+      expect(readCardView(env(null), true)).toEqual({ arm: 'design1', held: false, entry: false });
+      go('/s/mashhad/');
+      expect(readCardView(env(null), true).held).toBe(true);
+    } finally {
+      list.remove();
+      jest.useRealTimers();
+    }
   });
 
   it('a leaked page (the server drew an arm this browser is not in): that page stays, every later search is out', () => {

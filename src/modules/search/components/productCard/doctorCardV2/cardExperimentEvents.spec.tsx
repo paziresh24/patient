@@ -5,7 +5,7 @@
 const sendEvent = jest.fn();
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent, sendBatchEvent: jest.fn() }) }));
 
-import { CARD_READY_ATTR, CARD_TIMEOUT_ATTR, __resetCardArm } from './experiment';
+import { CARD_READY_ATTR, CARD_TIMEOUT_ATTR, __holdCurrentSearch, __resetCardArm } from './experiment';
 import { cardArmTag, trackCardArmError, trackCardArmView } from './cardExperimentClient';
 import { CARD_ARM_ATTR, __setCardExpStart } from './experiment';
 
@@ -62,7 +62,7 @@ describe('card rollout events', () => {
 
   it('the failsafe is visible in the numbers: timed_out on the ready event', async () => {
     trackCardArmView('design1', { query_id: 'q3' });
-    document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
+    __holdCurrentSearch();
     document.documentElement.setAttribute(CARD_READY_ATTR, '');
     await flushFrames();
     expect(events('card_exp_ready')[0].event.timed_out).toBe(true);
@@ -101,7 +101,7 @@ describe('card rollout events', () => {
     jest.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-10T10:30:00+03:30'));
     window.history.replaceState({}, '', '/s/tehran/');
     document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
-    document.documentElement.setAttribute(CARD_TIMEOUT_ATTR, '');
+    __holdCurrentSearch();
     expect(cardArmTag()).toBe('design1');
     document.documentElement.setAttribute('data-dcard-qa', '');
     expect(cardArmTag()).toBe('qa_design1');

@@ -2,7 +2,7 @@ import ProductCard from '.plasmic/ProductCard';
 import { __resetDoctorPresenceCache } from '@/modules/search/hooks/useDoctorPresence';
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from './config';
 import { __resetRismanCache } from './gate';
-import { CARD_ARM_ATTR, CARD_READY_ATTR, __resetCardArm, __setCardExpStart } from './experiment';
+import { CARD_ARM_ATTR, CARD_READY_ATTR, __holdCurrentSearch, __resetCardArm, __setCardExpStart } from './experiment';
 import { act, render, waitFor } from '@testing-library/react';
 import React from 'react';
 
@@ -73,7 +73,7 @@ describe('ProductCard in the measured rollout (the arm the pre-paint script set)
   });
 
   it('held (the failsafe showed the list first): this view keeps today’s card, no late switch', async () => {
-    document.documentElement.setAttribute('data-dcard-timeout', '');
+    __holdCurrentSearch();
     const c = await cardOf('design1');
     expect(c.querySelector('[data-doctor-card-v2]')).toBeNull();
   });
@@ -92,7 +92,7 @@ describe('ProductCard in the measured rollout (the arm the pre-paint script set)
     const c = await cardOf('design1');
     await waitFor(() => expect(c.querySelector('[data-doctor-card-v2]')).not.toBeNull());
     document.documentElement.removeAttribute(CARD_READY_ATTR); // as if the new card were still loading at 4s
-    document.documentElement.setAttribute('data-dcard-timeout', '');
+    __holdCurrentSearch();
     await act(async () => (window as unknown as { __dcardHeld?: () => void }).__dcardHeld?.());
     await waitFor(() => expect(c.querySelector('[data-doctor-card-v2]')).toBeNull());
     expect(c.querySelector('[data-doctor-slug]')).not.toBeNull();

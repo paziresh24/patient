@@ -17,7 +17,6 @@ import {
   CARD_GB_STICKY_ATTR,
   CARD_SSR_PRINT_ATTR,
   type CardView,
-  CARD_TIMEOUT_ATTR,
   type CardArm,
   DOCTOR_DEVICE_KEY,
   HELD_HOOK,
@@ -36,6 +35,8 @@ import {
   viewOf,
   writeArmCookie,
   cardUserId,
+  searchKeyOf,
+  isHeldSearch,
 } from './experiment';
 import type { RismanDoctor } from './gate';
 import { isAppWebViewUserAgent } from './gbArm';
@@ -141,16 +142,18 @@ export const cardArmTag = (): string | null => {
 
 const listeners = new Set<() => void>();
 /**
- * The failsafe (pre-paint script or `startFailsafe`) calls window[HELD_HOOK] when the new cards were not drawn in time:
- * every card re-reads its view and draws today's card under the still-hidden list. Installed only on a search page
+ * The failsafe (`hideUntilDrawn`) calls window[HELD_HOOK] when a search's new cards were not drawn in time: every card
+ * re-reads its view and draws today's card for that search (only) under the still-hidden list. Installed only on a search page
  * of a visitor in a design arm, so nobody else's page gets a listener.
  */
-let heldSent = false;
+/** One `card_exp_held` per held search (a later slow search of the same visit is its own hold). */
+const heldSent = new Set<string>();
 const onHeld = () => {
   try {
     const { arm } = currentCardView();
-    if (arm && !heldSent) {
-      heldSent = true;
+    const heldKey = searchKeyOf(window.location.pathname, window.location.search);
+    if (arm && !heldSent.has(heldKey)) {
+      heldSent.add(heldKey);
       // the moment a page load (or a search) gave up on the new card: the view event may already have said held: false
       send('card_exp_held', { arm, pathname: window.location.pathname, viewport_width: window.innerWidth, query_id: lastQueryId });
       (window as unknown as { clarity?: (...a: unknown[]) => void }).clarity?.('set', 'doctor_card_arm', `${isQaView() ? 'qa_' : ''}${arm}_held`);
@@ -295,7 +298,7 @@ const trackCardArmReady = (arm: CardArm, query_id: unknown) => {
         ms_since_load: Math.round(performance.now()),
         // a search made inside the app: the wait from this search's view, not from the page load
         ms_since_view: Math.round(performance.now() - viewAt),
-        timed_out: root.hasAttribute(CARD_TIMEOUT_ATTR),
+        timed_out: isHeldSearch(),
         pathname: window.location.pathname,
         ...countCards(),
         ...pageTimings(),
