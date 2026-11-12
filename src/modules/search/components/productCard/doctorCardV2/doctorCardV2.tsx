@@ -561,7 +561,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   );
   const amount = priceAmount(props.price);
   const profileHref = cleanLink(props.url?.destination);
-  const avatar = realAvatar(props.avatarSrc);
+  // DR-56 cards (live 2026-11-12): a photo that fails to load showed its alt text (the doctor's name) inside the circle;
+  // there the placeholder is drawn instead.
+  const [avatarBroken, setAvatarBroken] = useState(false);
+  const avatar = onLanding && avatarBroken ? undefined : realAvatar(props.avatarSrc);
   const isExpert = isExpertName(props.avatarAltText, props.url?.title, slug);
   const name = isExpert && props.title ? `${props.title} (کارشناس)` : props.title;
   // محمد 2026-11-11 (طرحِ عمودی): «یکم وزن فونت اسم رو کمتر کن … فقط یکم» — فونتِ متغیر: ۸۰۰ ← ۷۵۰.
@@ -1234,6 +1237,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                   loading="lazy"
                   decoding="async"
                   className="w-full h-full rounded-full object-cover"
+                  {...(onLanding ? { onError: () => setAvatarBroken(true) } : {})}
                 />
               ) : (
                 <div className="w-full h-full rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#90a1b9]">

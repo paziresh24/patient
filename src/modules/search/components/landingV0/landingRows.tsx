@@ -8,6 +8,7 @@ import useModal from '@/common/hooks/useModal';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import ProductCard from '.plasmic/ProductCard';
 import { useDoctorCardLiveFlag, useDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
+import { cardKind, DoctorCardV2Action, DoctorCardV2Center, mayBeExternal } from '@/modules/search/components/productCard/doctorCardV2/gate';
 import { getBookmarksList } from '@/common/apis/services/bookmarks/getBookmarksList';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { corporateCardPrice } from '@/modules/corporate/livePrices';
@@ -122,6 +123,14 @@ const cardClick =
     const href = anchor?.getAttribute('href') ?? own;
     onClick(block, samePath(href, own) ? 'doctor' : 'action', String(card.id ?? ''), position, href, extra);
   };
+
+/** A card a visitor can book on paziresh24 itself: an online visit, or an in-person turn that is not another site's. */
+const bookableHere = (card: LandingCard) => {
+  const actions = card.actions as DoctorCardV2Action[] | undefined;
+  const kind = cardKind(actions, card.centers as DoctorCardV2Center[] | undefined);
+  if (kind === 'both' || kind === 'online_only') return true;
+  return (kind === 'clinic' || kind === 'hospital') && !mayBeExternal(actions);
+};
 
 /**
  * Mohammad's mobile redesign of this page (2026-11-11): only in a browser that opened our own link
@@ -479,7 +488,9 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       seen.add(cardKey(card));
       return [card];
     });
-    const random = pickCards(result(randomQuery), { size: SHELF_SIZE, seen });
+    // Our link only (live 2026-11-12, «گفتاردرمانی کودکان»: four of five cards were «آدرس و اطلاعات بیشتر» or another site):
+    // the day's specialty row shows only doctors who can be booked here, online or in person.
+    const random = pickCards(preview ? result(randomQuery).filter(bookableHere) : result(randomQuery), { size: SHELF_SIZE, seen });
     return { your, shelfRows, pick, random };
   }, [
     yours.dataUpdatedAt,
@@ -490,6 +501,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     randomQuery.dataUpdatedAt,
     shelves,
     cityName,
+    preview,
   ]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pos = (blockId: string) => blockPosition(isConsult, blockId, national);
