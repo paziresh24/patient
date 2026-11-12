@@ -152,6 +152,8 @@ const Header = ({ resolution }: { resolution: Resolution }) => (
     <span className="text-6xl font-bold text-red-600" aria-hidden="true" data-testid="smart404-mark">
       ۴۰۴
     </span>
+    {/* only an office link the site itself named says why: «این صفحه جابه‌جا شده است» */}
+    {resolution.scenario === 'doctor_office' && <span className="text-sm text-slate-500">{resolution.markLine}</span>}
     <h1 className="mt-2 text-xl font-bold leading-8 text-slate-800" data-testid="smart404-title">
       {resolution.title}
     </h1>

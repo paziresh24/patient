@@ -60,6 +60,8 @@ export interface Resolution {
 
 /** a few cards, never a wall: the visitor wanted one doctor (Mohammad 2026-11-12: «تبلیغ … خشک و بده») */
 const MAX_ALTERNATIVES = 3;
+/** online visit comes first but stays short: two cards, then the same city */
+const MAX_ONLINE = 2;
 const MAX_HOMONYMS = 5;
 
 /** courtesy words in a doctor's slug, never part of the name */
@@ -120,7 +122,7 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
     safeSearch(search, `ir/${specialty.slug}`, { turn_type: 'consult' }),
     safeSearch(search, `${city?.slug ?? 'ir'}/${specialty.slug}`),
   ]);
-  const onlineDoctors = bookableFirst(online.result, 2);
+  const onlineDoctors = bookableFirst(online.result, MAX_ONLINE);
   const shown = new Set(onlineDoctors.map(hit => hit.url ?? hit.id));
   const local = bookableFirst(
     (city ? here.result.filter(hit => inCity(hit, city.name)) : here.result).filter(hit => !shown.has(hit.url ?? hit.id)),
