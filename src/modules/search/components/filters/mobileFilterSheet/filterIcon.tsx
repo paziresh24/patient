@@ -48,7 +48,7 @@ export const FilterIcon = ({ name, maskSrc, size = 'md', className }: { name: st
   if (!Glyph) return null;
   return (
     <span aria-hidden className={classNames('flex shrink-0 items-center justify-center', size === 'sm' ? 'h-5 w-5' : 'h-6 w-6')}>
-      <Glyph size={size === 'sm' ? 17 : 21} strokeWidth={1.5} className={classNames(tone, className)} />
+      <Glyph size={size === 'sm' ? 16 : 21} strokeWidth={1.5} className={classNames(tone, className)} />
     </span>
   );
 };

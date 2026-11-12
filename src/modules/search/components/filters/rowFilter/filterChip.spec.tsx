@@ -35,7 +35,7 @@ describe('FilterChip', () => {
 
   it('modern look: same content (label, ✕ removes the filter), compact shape', () => {
     const { rerender } = render(<FilterChip modern name="gender" title="جنسیت" />);
-    expect(screen.getByText('جنسیت').closest('[role="button"]')?.className).toContain('h-8');
+    expect(screen.getByText('جنسیت').closest('[role="button"]')?.className).toContain('h-[30px]');
     rerender(<FilterChip modern name="gender" title="آقا" isActive removable />);
     fireEvent.click(screen.getByRole('button', { name: 'حذف آقا' }));
     expect(removeFilter).toHaveBeenCalledWith('gender');

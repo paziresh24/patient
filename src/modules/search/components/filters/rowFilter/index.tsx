@@ -79,7 +79,7 @@ const ModernChip = (props: FilterProps) => {
       aria-label={iconOnly && typeof title === 'string' ? title : undefined}
       aria-disabled={disabled || undefined}
       // a chosen chip is a quiet tint (soft border, light fill, medium weight): it marks the choice without shouting over the results
-      className={`relative shrink-0 h-8 ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-8 justify-center') : 'ps-2.5 pe-2.5'} rounded-[10px] border inline-flex items-center gap-1.5 text-[13px] whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      className={`relative shrink-0 h-[30px] ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-[30px] justify-center') : 'ps-2 pe-2'} rounded-[9px] border inline-flex items-center gap-1 text-xs whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
           ? 'text-primary border-primary/30 bg-[#F4F6FF] font-medium active:bg-[#EAEEFF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
@@ -101,14 +101,14 @@ const ModernChip = (props: FilterProps) => {
             ev.stopPropagation();
             removeFilter(name);
           }}
-          className="relative w-[18px] h-[18px] shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-2.5"
+          className="relative w-4 h-4 shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-3"
         >
-          <svg width="9" height="9" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+          <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
             <path d="m2 2 6 6M8 2 2 8" />
           </svg>
         </button>
       ) : (
-        opens && <ChevronDown size={14} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" />
+        opens && <ChevronDown size={13} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" />
       )}
     </div>
   );
@@ -373,7 +373,7 @@ export const MobileRowFilter = () => {
       <div
         className={
           newFilterSheet
-            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-2 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >
