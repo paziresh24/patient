@@ -52,7 +52,7 @@ const ModernCategories = ({ className, onClickSubCategory }: { className?: strin
           const isOpen = open.includes(item.value);
           const isChosen = selectedCategory?.value === item.value;
           return (
-            <li key={item.title} ref={selectedCategory?.value === item.value ? openRow : undefined} data-keep-scroll className="scroll-mt-2">
+            <li key={item.title} ref={selectedCategory?.value === item.value ? openRow : undefined} className="scroll-mt-2">
               <button
                 type="button"
                 aria-expanded={isOpen}

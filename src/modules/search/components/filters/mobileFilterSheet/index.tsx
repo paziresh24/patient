@@ -1,7 +1,7 @@
 import Button from '@/common/components/atom/button';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { SearchInsurancePanel } from '@/modules/visitPricePreview/visitPricePreview';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import MobileCategories from '../mobileCategories';
 import {
   CollapsibleListSection,
@@ -43,9 +43,20 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
   const [searching, setSearching] = useState(false);
   const isSearchField = (el: EventTarget) => (el as HTMLElement).matches?.('input[type="search"]');
 
+  // every page of the sheet (the list, the specialty picker, the insurance picker) opens at its top: the sheet body keeps the
+  // scroll of the page before it otherwise. Done here, for this sheet only — the shared Modal is not touched.
+  // (a layout effect: it runs before the specialty picker's own effect brings the chosen specialty into view)
+  const top = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    for (let el: HTMLElement | null = top.current; el; el = el.parentElement) {
+      if (el.scrollTop) el.scrollTop = 0;
+    }
+  }, [view]);
+
   if (view === 'category') {
     return (
       <div className="pb-10" data-testid="filter-sheet-category">
+        <span ref={top} />
         <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={() => onView('main')} modern />
       </div>
     );
@@ -53,6 +64,7 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
   if (view === 'insurance') {
     return (
       <div className="pb-4" data-testid="filter-sheet-insurance">
+        <span ref={top} />
         <SearchInsurancePanel onDone={() => onView('main')} />
       </div>
     );
@@ -69,6 +81,7 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
       onFocusCapture={e => isSearchField(e.target) && setSearching(true)}
       onBlurCapture={e => isSearchField(e.target) && setSearching(false)}
     >
+      <span ref={top} />
       <PreviousFilters />
       <SelectedSummary />
       <div>
