@@ -1,5 +1,4 @@
 import { PREVIEW_SORT } from '@/modules/visitPricePreview/visitPricePreview';
-import { consultBarNocatArmField } from '@/modules/search/components/consultBanner/consultBarNocatExperiment';
 import {
   CardExperimentPrePaint,
   CardSsrContext,
@@ -260,9 +259,6 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
               user_id: userInfo?.id ?? null,
               user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
               ...(cardArmTag() && { doctor_card_arm: cardArmTag() }),
-              // no-category consult-bar A/B (owner 2026-11-11): the arm of this page load while the test runs, absent otherwise;
-              // only on searches without a specialty (the only ones that can show the tested bar)
-              ...(!selectedCategory?.title && consultBarNocatArmField()),
               ...(!!search?.semantic_search && { semantic_search: search?.semantic_search }),
               ...(responseData?.query_attributes && { query_attributes: responseData.query_attributes }),
               ...(responseData?.personalization && { personalization: responseData.personalization }),
