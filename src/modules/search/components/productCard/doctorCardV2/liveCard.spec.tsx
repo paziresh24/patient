@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { readDoctorCardLiveFlag } from './config';
 import { DoctorCardV2 } from './doctorCardV2';
 
@@ -114,6 +114,23 @@ describe('real-data card (?doctor_card_live=)', () => {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('اولین نوبت: فردا')]} />);
       expect(container.textContent).not.toContain('نوبت اینترنتی ندارد');
       expect(container.querySelectorAll('.vpp-box')).toHaveLength(1);
+      unmount();
+    }
+  });
+
+  it('the DR-56 landing strip (cardDesign) is not changed: booking tap stays, no «نوبت اینترنتی ندارد»', () => {
+    const { container } = render(<DoctorCardV2 {...base} variant="stack" cardDesign="stack" actionButtons={[online, office('')]} />);
+    expect(container.textContent).not.toContain('نوبت اینترنتی ندارد');
+    expect(container.querySelectorAll('.vpp-box')).toHaveLength(1);
+  });
+
+  it('a tap on the in-person box without a slot sends the card click once', () => {
+    for (const variant of ['icon', 'stack'] as const) {
+      const eventTrigger = jest.fn();
+      const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} eventTrigger={eventTrigger} actionButtons={[online, office('')]} />);
+      const box = Array.from(container.querySelectorAll('a')).find(a => a.textContent?.includes('ویزیت حضوری'))!;
+      fireEvent.click(box);
+      expect([variant, eventTrigger.mock.calls]).toEqual([variant, [['action-button', 'نوبت‌دهی']]]);
       unmount();
     }
   });

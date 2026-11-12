@@ -546,7 +546,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // پزشک می‌رود، نه به نوبت‌گیری (که «نوبت پزشک پر شده» نشان می‌داد). فقط نسخه‌ی واقعی؛ پیش‌نمایش‌ها دست نخورده.
   const NO_SLOT = 'فعلاً نوبت اینترنتی ندارد';
   const inPersonSlot = splitTopTitle(inPerson?.top_title);
-  const noSlot = !!props.live && !!inPerson && !inPersonSlot;
+  // صفحه‌ی تخصص و شهر (DR-56، `cardDesign`) مالِ آقای قانع است و دست نمی‌خورد (محمد 2026-11-11: «کاری به اون صفحه تخصص نداشته باش»).
+  const noSlot = !!props.live && !props.cardDesign && !!inPerson && !inPersonSlot;
   const inPersonTime = inPersonSlot ?? (noSlot ? { label: '', value: NO_SLOT } : props.live ? null : { label: 'اولین نوبت: ', value: UNKNOWN });
   const timeValueClass = (value: string, known: string) =>
     value === UNKNOWN || value === '…' || value === NO_SLOT
