@@ -149,11 +149,13 @@ describe('ConsultBanner is the full (pre-!647) bar for everyone (owner 2026-11-1
     expect(mockChangeRoute).not.toHaveBeenCalled();
   });
 
-  it('without a category: the old one-line shape (no picture) that goes straight to the online list, with a click-bar event', () => {
+  it('without a category: the photos + button bar (A/B winner 2026-11-12) that goes straight to the online list, with a click-bar event', () => {
     mockLive = { selectedCategory: undefined, isConsult: false };
     render(<ConsultBanner />);
     const bar = screen.getByTestId('consult-banner');
-    expect(bar.textContent).toContain('همین الان با پزشک متخصص');
+    expect(bar.textContent).toContain('همین الان با پزشک متخصص گفت‌وگو کنید');
+    expect(bar.textContent).toContain('گفت‌وگو با پزشک');
+    // no results to take photos from: the button without photos
     expect(bar.querySelector('img')).toBeNull();
     fireEvent.click(bar);
     expect(mockChangeRoute).toHaveBeenCalledWith({ query: { turn_type: 'consult' } });

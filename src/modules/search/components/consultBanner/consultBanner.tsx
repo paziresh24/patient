@@ -10,32 +10,22 @@ import useModal from '@/common/hooks/useModal';
 import { splunkInstance } from '@/common/services/splunk';
 import { doctorSlugFromSearchHit, useRaviCardRate } from '@/modules/profile/hooks/useDoctorRateDetails';
 import random from 'lodash/random';
-import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { isDefaultDoctorProfileImage } from '@/modules/profile/utils/doctorProfileImageUrl';
 import getConfig from 'next/config';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useSearch as useSearchUtils } from '../../hooks/useSearch';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import SearchCard from '../card/card';
 // import استاتیک (مثل marker.png در atom/map) تا زیر /_next/static/media سرو شود؛
 // مسیر /images/* روی www به اپ Next نمی‌رسد (به یک origin قدیمی می‌رود و 404 می‌دهد) — DR-08.
 import doctorGroupImage from './doctor-group.webp';
-import {
-  CONSULT_BAR_NOCAT_CSS,
-  CONSULT_BAR_NOCAT_VARIANT_ATTR,
-  type ConsultBarNocatArm,
-  consultBarNocatArmField,
-  consultBarNocatScript,
-  runtimeConsultBarNocatConfig,
-  syncConsultBarNocatArm,
-} from './consultBarNocatExperiment';
 
 const ONLINE_VISIT_ACTION = 'ویزیت آنلاین';
-const RICH_PHOTOS = 4;
+const BAR_PHOTOS = 4;
 
 /**
- * No-category A/B, «rich» arm: photos of the doctors in the results on screen whose card offers «ویزیت آنلاین», in result
+ * The no-category bar's picture: photos of the doctors in the results on screen whose card offers «ویزیت آنلاین», in result
  * order, at most 4 — real doctors this search already returned, no extra request. The stock «noimage» silhouette is not a
  * photo (doctorCardV2 treats it the same). None ⇒ the button without photos.
  */
@@ -44,7 +34,7 @@ export const onlineDoctorPhotos = (result: unknown): { id: string; src: string; 
   const out: { id: string; src: string; alt: string }[] = [];
   const seen = new Set<string>();
   for (const item of result) {
-    if (out.length >= RICH_PHOTOS) break;
+    if (out.length >= BAR_PHOTOS) break;
     if (item?.type !== 'doctor') continue;
     const image = typeof item?.image === 'string' ? item.image.trim() : '';
     const online = Array.isArray(item?.actions) && item.actions.some((a: any) => a?.title === ONLINE_VISIT_ACTION);
@@ -118,6 +108,10 @@ const PhoneIcon = () => (
  * برداشته شد (envهای CONSULT_BAR_* دیگر خوانده نمی‌شوند). دکمهٔ «بستن» ندارد (owner ۲۰۲۶-۱۱-۰۹).
  * تفاوتِ نادیدنی با 9ff1e2a47: مودال دیگر داخلِ جعبهٔ قابل‌لمس نیست — مودال portal است و هر لمس داخلش (کارتِ
  * پزشک، «مشاهده سایر…») به جعبه bubble می‌کرد و `open-modal` را دوباره می‌فرستاد.
+ * بدونِ تخصص (مثلاً /s/?text=سردرد): همان قالب با عکسِ پزشکانِ ویزیت آنلاینِ همین نتایج و دکمهٔ «گفت‌وگو با پزشک»
+ * که مستقیم به فهرستِ ویزیت آنلاین می‌رود. برندهٔ A/Bِ یک‌ساعتهٔ ۲۰۲۶-۱۱-۱۲ (!818) در برابرِ نوارِ یک‌خطی: لمسِ
+ * نوار/دکمه ۳٫۹۴٪ در برابر ۲٫۰۹٪ به ازای ترمینالِ دیده‌شده — owner: برای همه، A/B برداشته شد (envهای
+ * CONSULT_BAR_NOCAT_* دیگر خوانده نمی‌شوند).
  */
 export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const live = useSearchUtils();
@@ -134,30 +128,15 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const visible = !(isConsult || isInPersonView || !shown.current);
   const hasCategory = !!selectedCategory?.title;
 
-  // No-category A/B (consultBarNocatExperiment.ts). `nocatAb` depends on env only — never on time or cookie — so the
-  // server and the browser draw the same markup; which bar shows is CSS on `html[data-consult-bar-nocat]`. Specialty
-  // pages never enter it.
-  const abConfig = runtimeConsultBarNocatConfig();
-  const nocatAb = !!abConfig && !hasCategory;
-  // undefined until the layout effect has read this page load's arm (null = outside the test): no bar-view before that,
-  // or the impression would be sent twice (once without the arm, once with it)
-  const [arm, setArm] = useState<ConsultBarNocatArm | null | undefined>(undefined);
-  // before paint: on a client-side visit no pre-paint script ran, and the window may have closed since the last search
-  useIsomorphicLayoutEffect(() => {
-    if (nocatAb) setArm(syncConsultBarNocatArm());
-  }, [nocatAb, abConfig?.pct, abConfig?.start, abConfig?.end, hold, shown.current?.search?.query_id, searchCity?.en_slug]);
-  const armField = (): { consult_bar_nocat_arm?: ConsultBarNocatArm } => (nocatAb ? consultBarNocatArmField() : {});
-
   const barRef = useRef<HTMLDivElement>(null);
-  const richRef = useRef<HTMLDivElement>(null);
   const lastView = useRef<string | null>(null);
   const viewKey = `${shown.current?.search?.query_id ?? ''}|${searchCity?.en_slug ?? ''}/${categorySlug ?? ''}`;
   // The bar's impression (the denominator of its taps): once per search shown, only when it is really on screen
-  // (not held under the skeleton, not on desktop where it is md:hidden). In the A/B: whichever of the two bars is shown.
+  // (not held under the skeleton, not on desktop where it is md:hidden).
   useEffect(() => {
-    if (hold || !visible || (nocatAb && arm === undefined) || lastView.current === viewKey) return;
-    const box = [barRef.current, richRef.current].find(el => !!el && el.getClientRects().length > 0);
-    if (!box) return;
+    if (hold || !visible || lastView.current === viewKey) return;
+    const box = barRef.current;
+    if (!box || !box.getClientRects().length) return;
     lastView.current = viewKey;
     splunkInstance('search').sendEvent({
       group: 'search_visit_online_doctor_recommendation',
@@ -167,7 +146,6 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         category: categorySlug ?? null,
         city: searchCity?.en_slug ?? null,
         query_id: shown.current?.search?.query_id ?? null,
-        ...armField(),
       },
     });
   });
@@ -227,18 +205,18 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     splunkInstance('search').sendEvent({
       group: 'search_visit_online_doctor_recommendation',
       type: 'search_visit_online_doctor_recommendation-click-bar',
-      event: { has_category: false, ...armField() },
+      event: { has_category: false },
     });
     handleClick();
   };
 
-  // No-category A/B, rich arm: the button has its own event (and not click-bar); it goes where the box goes.
-  const handleClickRichButton = (e: { stopPropagation: () => void }) => {
+  // Without a category: the button has its own event (and not click-bar); it goes where the box goes.
+  const handleClickButton = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
     splunkInstance('search').sendEvent({
       group: 'search_visit_online_doctor_recommendation',
       type: 'search_visit_online_doctor_recommendation-click-button',
-      event: { has_category: false, ...armField() },
+      event: { has_category: false },
     });
     handleClick();
   };
@@ -246,69 +224,48 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   if (!visible) return null;
 
   if (!hasCategory) {
-    const plain = (
-      <div
-        ref={barRef}
-        data-testid="consult-banner"
-        onClick={handleClickBar}
-        className="relative flex items-center p-5 px-6 mb-3 overflow-hidden text-teal-700 bg-white rounded-lg md:hidden space-s-3"
-        {...(nocatAb ? { [CONSULT_BAR_NOCAT_VARIANT_ATTR]: 'plain' } : {})}
-      >
-        <PhoneIcon />
-        <Text fontWeight="medium" fontSize="sm" className="text-balance">
-          همین الان با پزشک متخصص {selectedCategory?.title} گفت‌وگو کنید
-        </Text>
-      </div>
-    );
-    if (!nocatAb || !abConfig) return plain;
     // the accumulated list (not `search.result`, which is only the last page): «load more» keeps the same photos
     const photos = onlineDoctorPhotos(shown.current?.result ?? shown.current?.search?.result);
     const cdn = getConfig()?.publicRuntimeConfig?.CDN_BASE_URL;
     return (
-      <>
-        <style dangerouslySetInnerHTML={{ __html: CONSULT_BAR_NOCAT_CSS }} />
-        <script dangerouslySetInnerHTML={{ __html: consultBarNocatScript(abConfig) }} />
-        {/* rich arm: the specialty bar's box, copy size and button; the picture is real online-visit doctors */}
-        <div
-          ref={richRef}
-          data-testid="consult-banner-rich"
-          onClick={handleClickBar}
-          className="relative flex flex-col items-center p-4 space-y-4 mb-3 overflow-hidden text-teal-700 bg-white rounded-lg md:hidden"
-          {...{ [CONSULT_BAR_NOCAT_VARIANT_ATTR]: 'rich' }}
-        >
-          <div className="flex items-center space-s-2 px-3">
-            <PhoneIcon />
-            <Text fontWeight="medium" fontSize="base" className="text-balance">
-              همین الان با پزشک متخصص گفت‌وگو کنید
-            </Text>
-          </div>
-          <div className={`flex items-end w-full ${photos.length ? 'justify-between' : 'justify-end'}`}>
-            {photos.length > 0 && (
-              // decorative: a tap goes to the online-visit list, not to these doctors
-              <div className="flex items-center" aria-hidden="true">
-                {photos.map((photo, i) => (
-                  <img
-                    key={photo.id}
-                    src={getImageUrl(photo.src, cdn)}
-                    alt=""
-                    width={44}
-                    height={44}
-                    decoding="async"
-                    // the plain arm (this box is display:none for it) does not download the photos
-                    loading="lazy"
-                    className={`w-11 h-11 shrink-0 rounded-full object-cover border-2 border-white bg-slate-100${i ? ' -ms-3' : ''}`}
-                  />
-                ))}
-              </div>
-            )}
-            <Button size="sm" className="w-32 justify-between items-center" onClick={handleClickRichButton}>
-              <Text>گفت‌وگو با پزشک</Text>
-              <ChevronIcon dir="left" />
-            </Button>
-          </div>
+      // the specialty bar's box, copy size and button; the picture is real online-visit doctors
+      <div
+        ref={barRef}
+        data-testid="consult-banner"
+        onClick={handleClickBar}
+        className="relative flex flex-col items-center p-4 space-y-4 mb-3 overflow-hidden text-teal-700 bg-white rounded-lg md:hidden"
+      >
+        <div className="flex items-center space-s-2 px-3">
+          <PhoneIcon />
+          <Text fontWeight="medium" fontSize="base" className="text-balance">
+            همین الان با پزشک متخصص گفت‌وگو کنید
+          </Text>
         </div>
-        {plain}
-      </>
+        <div className={`flex items-end w-full ${photos.length ? 'justify-between' : 'justify-end'}`}>
+          {photos.length > 0 && (
+            // decorative: a tap goes to the online-visit list, not to these doctors
+            <div className="flex items-center" aria-hidden="true">
+              {photos.map((photo, i) => (
+                <img
+                  key={photo.id}
+                  src={getImageUrl(photo.src, cdn)}
+                  alt=""
+                  width={44}
+                  height={44}
+                  decoding="async"
+                  // md:hidden on desktop: the photos are not downloaded there
+                  loading="lazy"
+                  className={`w-11 h-11 shrink-0 rounded-full object-cover border-2 border-white bg-slate-100${i ? ' -ms-3' : ''}`}
+                />
+              ))}
+            </div>
+          )}
+          <Button size="sm" className="w-32 justify-between items-center" onClick={handleClickButton}>
+            <Text>گفت‌وگو با پزشک</Text>
+            <ChevronIcon dir="left" />
+          </Button>
+        </div>
+      </div>
     );
   }
 

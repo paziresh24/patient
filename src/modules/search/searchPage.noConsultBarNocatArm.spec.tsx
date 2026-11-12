@@ -1,28 +1,23 @@
 /**
- * No-category consult-bar A/B (owner 2026-11-11): while a page load is in an arm, `search_view` carries
- * `consult_bar_nocat_arm`, so a terminal's searches join to its arm in Splunk. Env off (the default) ⇒ search_view exactly
- * as before.
+ * The no-category consult-bar A/B (owner 2026-11-11, !818) is over: its «rich» arm is everyone's bar since 2026-11-12.
+ * `search_view` no longer carries `consult_bar_nocat_arm`, even while the old CONSULT_BAR_NOCAT_* env is still set and the
+ * clock is inside the old window.
  */
 import { render, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SearchPage from '../../pages/s/[[...params]]';
 
 // read through getters: modules read the config at import time, before this file's own lets exist
-const envHolder = window as unknown as { __consultBarNocatEnv?: Record<string, string | undefined> };
-envHolder.__consultBarNocatEnv = { SEARCH_LANDING_V0_PERCENT: '0' };
+const envHolder = window as unknown as { __consultBarEnv?: Record<string, string | undefined> };
+envHolder.__consultBarEnv = { SEARCH_LANDING_V0_PERCENT: '0' };
 jest.mock('next/config', () => {
-  const read = (key: string) => (window as any).__consultBarNocatEnv?.[key];
+  const read = (key: string) => (window as any).__consultBarEnv?.[key];
   const publicRuntimeConfig = {};
   ['SEARCH_LANDING_V0_PERCENT', 'CONSULT_BAR_NOCAT_RICH_PCT', 'CONSULT_BAR_NOCAT_AB_START', 'CONSULT_BAR_NOCAT_AB_END'].forEach(key =>
     Object.defineProperty(publicRuntimeConfig, key, { get: () => read(key), enumerable: true }),
   );
   return { __esModule: true, default: () => ({ publicRuntimeConfig, serverRuntimeConfig: {} }) };
 });
-import {
-  CONSULT_BAR_NOCAT_ATTR,
-  __resetConsultBarNocatArm,
-  decideConsultBarNocatArm,
-} from '@/modules/search/components/consultBanner/consultBarNocatExperiment';
 jest.mock('uuid', () => ({ v4: () => 'id' }));
 jest.mock('next/dynamic', () => ({ __esModule: true, default: () => () => null }));
 jest.mock('../../pages/_app', () => ({ growthbook: { ready: true } }));
@@ -96,17 +91,17 @@ beforeEach(() => {
   route = { asPath: '/s/tehran/', query: { params: ['tehran'] } };
 });
 
-const START = '2026-11-12T10:00:00+03:30';
-const END = '2026-11-12T11:00:00+03:30';
-const startMs = Date.parse(START);
-const config = { pct: 50, start: startMs, end: Date.parse(END) };
-const terminalIn = (arm: 'rich' | 'plain') =>
-  Array.from({ length: 500 }, (_, i) => `term-${i}`).find(
-    id => decideConsultBarNocatArm({ config, terminalId: id, now: startMs }) === arm,
-  )!;
+const START = '2026-11-12T09:30:00+03:30';
+const END = '2026-11-12T10:30:00+03:30';
+const leftoverEnv = {
+  SEARCH_LANDING_V0_PERCENT: '0',
+  CONSULT_BAR_NOCAT_RICH_PCT: '50',
+  CONSULT_BAR_NOCAT_AB_START: START,
+  CONSULT_BAR_NOCAT_AB_END: END,
+};
 const searchView = () => sendEvent.mock.calls.map(c => c[0]).find(e => e.type === 'search_view');
 
-describe('no-category consult-bar A/B: the arm on search_view', () => {
+describe('search_view after the no-category consult-bar A/B', () => {
   beforeEach(() => {
     jest
       .useFakeTimers({
@@ -121,56 +116,29 @@ describe('no-category consult-bar A/B: the arm on search_view', () => {
           'clearImmediate',
         ],
       })
-      .setSystemTime(startMs + 60_000);
+      .setSystemTime(Date.parse(START) + 60_000);
   });
   afterEach(() => {
     jest.useRealTimers();
-    envHolder.__consultBarNocatEnv = { SEARCH_LANDING_V0_PERCENT: '0' };
-    document.documentElement.removeAttribute(CONSULT_BAR_NOCAT_ATTR);
-    __resetConsultBarNocatArm();
+    envHolder.__consultBarEnv = { SEARCH_LANDING_V0_PERCENT: '0' };
+    document.documentElement.removeAttribute('data-consult-bar-nocat');
   });
 
-  it('env off: no consult_bar_nocat_arm (today)', async () => {
-    document.cookie = `terminal_id=${terminalIn('rich')}; path=/`;
-    renderPage();
-    await settle();
-    expect(searchView().event).not.toHaveProperty('consult_bar_nocat_arm');
-  });
+  // with 50% and these terminals, both old arms were represented (term-1..term-6)
+  it.each(['term-1', 'term-2', 'term-3', 'term-4', 'term-5', 'term-6'])(
+    'leftover env inside the old window, terminal %s: no consult_bar_nocat_arm, nothing on <html>',
+    async terminal => {
+      envHolder.__consultBarEnv = leftoverEnv;
+      document.cookie = `terminal_id=${terminal}; path=/`;
+      renderPage();
+      await settle();
+      expect(searchView().event).not.toHaveProperty('consult_bar_nocat_arm');
+      expect(document.documentElement.hasAttribute('data-consult-bar-nocat')).toBe(false);
+    },
+  );
 
-  it.each(['rich', 'plain'] as const)('env on, %s arm: search_view carries consult_bar_nocat_arm', async arm => {
-    envHolder.__consultBarNocatEnv = {
-      SEARCH_LANDING_V0_PERCENT: '0',
-      CONSULT_BAR_NOCAT_RICH_PCT: '50',
-      CONSULT_BAR_NOCAT_AB_START: START,
-      CONSULT_BAR_NOCAT_AB_END: END,
-    };
-    document.cookie = `terminal_id=${terminalIn(arm)}; path=/`;
-    renderPage();
-    await settle();
-    expect(searchView().event.consult_bar_nocat_arm).toBe(arm);
-  });
-
-  it('env on, a specialty page: no consult_bar_nocat_arm (the tested bar never shows there)', async () => {
-    envHolder.__consultBarNocatEnv = {
-      SEARCH_LANDING_V0_PERCENT: '0',
-      CONSULT_BAR_NOCAT_RICH_PCT: '50',
-      CONSULT_BAR_NOCAT_AB_START: START,
-      CONSULT_BAR_NOCAT_AB_END: END,
-    };
-    document.cookie = `terminal_id=${terminalIn('rich')}; path=/`;
-    searchState = { ...searchState, selectedCategory: { title: 'قلب و عروق', value: 'cardiovascular' } };
-    renderPage();
-    await settle();
-    expect(searchView().event).not.toHaveProperty('consult_bar_nocat_arm');
-  });
-
-  it('env on, but no terminal: no consult_bar_nocat_arm', async () => {
-    envHolder.__consultBarNocatEnv = {
-      SEARCH_LANDING_V0_PERCENT: '0',
-      CONSULT_BAR_NOCAT_RICH_PCT: '50',
-      CONSULT_BAR_NOCAT_AB_START: START,
-      CONSULT_BAR_NOCAT_AB_END: END,
-    };
+  it('no env: no consult_bar_nocat_arm', async () => {
+    document.cookie = 'terminal_id=term-1; path=/';
     renderPage();
     await settle();
     expect(searchView().event).not.toHaveProperty('consult_bar_nocat_arm');

@@ -56,7 +56,8 @@ describe('ConsultBanner on the server (DR-08 §۱۸ — it is an LCP candidate)'
   });
 });
 
-describe('no-category consult-bar A/B on the server (owner 2026-11-11)', () => {
+describe('no-category bar on the server: the photos + button bar for everyone (owner 2026-11-12)', () => {
+  // the env of the finished A/B (!818), possibly still set in gitops
   const nocatEnv = {
     CONSULT_BAR_NOCAT_RICH_PCT: '50',
     CONSULT_BAR_NOCAT_AB_START: new Date(now - 3_600_000).toISOString(),
@@ -76,29 +77,27 @@ describe('no-category consult-bar A/B on the server (owner 2026-11-11)', () => {
     mockLive = heartLive;
   });
 
-  it('env off: the no-category HTML is today’s one-line bar, nothing else', () => {
+  it('one bar with the online doctor photo and the button, and no A/B machinery', () => {
     mockLive = noCategory;
     const html = renderToString(<ConsultBanner />);
     expect(html.match(/data-testid="consult-banner"/g)).toHaveLength(1);
+    expect(html).toContain('همین الان با پزشک متخصص');
+    expect(html).toContain('گفت‌وگو با پزشک');
+    expect(html).toContain('src="https://pic.paziresh24.com/api/image/1"');
     expect(html).not.toContain('consult-banner-rich');
     expect(html).not.toContain('<script');
     expect(html).not.toContain('<style');
     expect(html).not.toContain('data-consult-bar-nocat');
   });
 
-  it('env on: both bars, the CSS switch and the pre-paint script before them, the same HTML for every visitor', () => {
-    mockEnv = nocatEnv;
+  it('ignores the leftover CONSULT_BAR_NOCAT_* env: the same HTML as without it', () => {
     mockLive = noCategory;
-    const html = renderToString(<ConsultBanner />);
-    expect(html.indexOf('<style')).toBeLessThan(html.indexOf('consult-banner-rich'));
-    expect(html.indexOf('<script')).toBeLessThan(html.indexOf('consult-banner-rich'));
-    expect(html).toContain('data-consult-bar-nocat-variant="rich"');
-    expect(html).toContain('data-consult-bar-nocat-variant="plain"');
-    expect(html.match(/data-testid="consult-banner"/g)).toHaveLength(1);
-    expect(html).toContain('src="https://pic.paziresh24.com/api/image/1"');
+    const plain = renderToString(<ConsultBanner />);
+    mockEnv = nocatEnv;
+    expect(renderToString(<ConsultBanner />)).toBe(plain);
   });
 
-  it('env on: specialty pages are the same HTML as without it', () => {
+  it('specialty pages: the same HTML with and without that env', () => {
     const plain = renderToString(<ConsultBanner />);
     mockEnv = nocatEnv;
     expect(renderToString(<ConsultBanner />)).toBe(plain);
