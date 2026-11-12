@@ -47,11 +47,14 @@ const scrolledBoxes = (body: HTMLElement | null) => {
  * A row you tap that is replaced by other content (province → its cities) leaves the sheet scrolled to where the old list ended,
  * so the new list opens at its LAST rows. When the tapped row changed or disappeared, send the scrolled boxes back to the top.
  * A tap that changes nothing in its own row (a checkbox, a pill) never moves the scroll.
+ * A control that goes away by design after its tap («پاک کردن», a chosen filter's ×, a folding list) sits inside `data-keep-scroll`:
+ * the page under the finger must not move.
  */
 const useResetScrollOnListSwap = () =>
   React.useCallback((e: React.MouseEvent<HTMLElement>) => {
     const body = e.currentTarget;
     const target = e.target as HTMLElement;
+    if (target.closest?.('[data-keep-scroll]')) return;
     // a Plasmic list row is a plain div, so the tapped element itself is the fallback
     const row = (target.closest?.('li, a, button, [role="button"], [class*="cursor-pointer"]') as HTMLElement | null) ?? target;
     if (!row || !scrolledBoxes(body).length) return;

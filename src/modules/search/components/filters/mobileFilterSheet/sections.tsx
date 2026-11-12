@@ -170,7 +170,7 @@ export const DegreeSection = ({ onDone, hideTitle }: SectionProps) => {
       hideTitle={hideTitle}
       action={
         selected?.degree ? (
-          <button type="button" onClick={() => clear('degree')} className="text-xs font-bold text-primary whitespace-nowrap">
+          <button type="button" data-keep-scroll onClick={() => clear('degree')} className="text-xs font-bold text-primary whitespace-nowrap">
             پاک کردن
           </button>
         ) : null
@@ -224,7 +224,7 @@ export const SortRowSection = () => {
   if (!entries.length) return null;
   const chosen = entries.find(([value]) => value === selected?.sortBy);
   return (
-    <section id="fs-sortBy" className="border-t border-slate-100 py-1 first:border-t-0 first:pt-0" data-testid="sort-row">
+    <section id="fs-sortBy" className="border-t border-slate-100 py-1 first:border-t-0 first:pt-0" data-testid="sort-row" data-keep-scroll>
       <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex min-h-[56px] w-full items-center justify-between gap-3 text-right active:opacity-70">
         <span className="inline-flex items-center gap-2.5 text-[15px] font-semibold text-[#222]">
           <FilterIcon name="sortBy" />
@@ -398,7 +398,7 @@ export const SelectedSummary = () => {
   }, [groups, selected]);
   if (!entries.length) return null;
   return (
-    <div className="mb-5" data-testid="selected-summary">
+    <div className="mb-5" data-testid="selected-summary" data-keep-scroll>
       <p className="mb-2 text-xs font-medium text-slate-500">انتخاب‌های شما</p>
       <ul className="flex flex-wrap gap-2">
         {entries.map(e => (
@@ -432,7 +432,7 @@ export const PreviousFilters = () => {
   const { handleChange, applyMany } = useFilterChange();
   if (!entries.length) return null;
   return (
-    <div className="mb-5 rounded-2xl bg-slate-50 p-3" data-testid="previous-filters">
+    <div className="mb-5 rounded-2xl bg-slate-50 p-3" data-testid="previous-filters" data-keep-scroll>
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
           <History size={15} strokeWidth={1.7} aria-hidden />
@@ -474,7 +474,7 @@ export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: s
   const { filters: selected } = useFilterChange();
   const current = filter.items?.find((i: any) => i.value === selected?.[filter.name]);
   return (
-    <section id={`fs-${filter.name}`} className="border-t border-slate-100 py-1">
+    <section id={`fs-${filter.name}`} className="border-t border-slate-100 py-1" data-keep-scroll>
       <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex min-h-[56px] w-full items-center justify-between gap-3 text-right active:opacity-70">
         <span className="inline-flex items-center gap-2.5 text-[15px] font-semibold text-[#222]">
           {icon && <FilterIcon name={icon} />}
