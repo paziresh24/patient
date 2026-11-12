@@ -116,19 +116,23 @@ export const useFilterChange = () => {
     delete queries.page;
     const newQueries: Record<string, any> = { ...queries };
     entries.forEach(({ name, value }) => {
-      if (name === 'category') return;
+      if (name === 'category' || name === 'area') return;
       if (preview) setOptimistic(name, value);
       newQueries[name] = value;
     });
     const query = preview ? withoutPathCopies(withoutArea(newQueries)) : withoutArea(newQueries);
-    // the specialty is a page, not a query key: go to its own link (the same one the specialty list uses), carrying the other choices
+    // the specialty and the neighbourhood are pages, not query keys: go to that page's own link (the one the specialty list / the
+    // neighbourhood list uses), carrying the other choices along
     const category = entries.find(e => e.name === 'category');
-    const categoryUrl = category && (categories as any[])?.find(c => c.value === category.value)?.url;
+    const area = entries.find(e => e.name === 'area');
+    const categoryUrl =
+      (category && (categories as any[])?.find(c => c.value === category.value)?.url) ??
+      (area && (backendFilters as any[])?.find(f => f.name === 'area')?.items?.find((i: any) => i.value === area.value)?.href);
     if (typeof categoryUrl === 'string') {
       const qs = new URLSearchParams();
       Object.entries(query).forEach(([k, v]) => {
         // a free-text search does not survive a specialty pick anywhere else on the site either
-        if (k === 'text' || v === undefined || v === null || v === '' || v === false) return;
+        if ((category && k === 'text') || v === undefined || v === null || v === '' || v === false) return;
         if (Array.isArray(v)) v.forEach(x => qs.append(k, String(x)));
         else qs.set(k, String(v));
       });

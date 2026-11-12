@@ -1398,7 +1398,7 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
           ) : (
             <ShieldPlus size={19} strokeWidth={1.5} className="text-[#3d4651]" aria-hidden />
           )}
-          <span className="max-w-[110px] truncate">{has ? shortIns(ins) : 'انتخاب بیمه'}</span>
+          <span className="max-w-[110px] truncate">{has ? shortIns(ins) : 'بیمه شما'}</span>
           {has ? (
             <button
               type="button"

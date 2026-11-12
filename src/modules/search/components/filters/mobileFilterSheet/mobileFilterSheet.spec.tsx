@@ -112,7 +112,7 @@ describe('MobileFilterSheet', () => {
     expect(pills.querySelector('[aria-pressed="true"]')?.textContent).toBe('پیش‌فرض');
     fireEvent.click(screen.getByText('نزدیک‌ترین نوبت'));
     expect(handleChange).toHaveBeenCalledWith('sortBy', 'clinic_first_freeturn');
-    expect(screen.getByTestId('search-insurance-row').textContent).toContain('انتخاب بیمه');
+    expect(screen.getByTestId('search-insurance-row').textContent).toContain('انتخاب کنید');
   });
 
   it('the insurance page replaces the list inside the same sheet (no list, no footer under it)', () => {
@@ -179,6 +179,16 @@ describe('MobileFilterSheet', () => {
     render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     fireEvent.click(screen.getByLabelText('افزودن قلب و عروق'));
     expect(applyMany).toHaveBeenCalledWith([{ name: 'category', value: 'cardiovascular', label: 'قلب و عروق' }]);
+  });
+
+  it('a previous neighbourhood is offered where this search has it, and goes to its page; the first free turn is offered too', () => {
+    window.localStorage.setItem('p24:search:previous-filters', JSON.stringify({ at: Date.now(), items: [{ name: 'area', value: 'a3', label: 'سعادت‌آباد' }, { name: 'freeturn', value: 'today', label: 'امروز' }] }));
+    resetPreviousFilters();
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    fireEvent.click(screen.getByLabelText('افزودن سعادت‌آباد'));
+    expect(applyMany).toHaveBeenCalledWith([{ name: 'area', value: 'a3', label: 'سعادت‌آباد' }]);
+    fireEvent.click(screen.getByLabelText('افزودن امروز'));
+    expect(handleChange).toHaveBeenCalledWith('freeturn', 'today');
   });
 
   it('wires the footer buttons', () => {
@@ -252,7 +262,7 @@ describe('MobileFilterSingle (what a top chip opens)', () => {
   it('the «تخصص‌ها» row of the full sheet opens the specialty list (another view), nothing expands inline', () => {
     const onView = jest.fn();
     render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={onView} />);
-    fireEvent.click(screen.getByText('انتخاب کنید'));
+    fireEvent.click(screen.getAllByText('انتخاب کنید')[0]);
     expect(onView).toHaveBeenCalledWith('category');
     // the insurance row opens the insurance page of the same sheet, never a second sheet
     fireEvent.click(screen.getByTestId('search-insurance-row'));

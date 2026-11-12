@@ -1,10 +1,11 @@
 jest.mock('./useFilterChange', () => ({ useFilterChange: () => ({ filters: {} }) }));
 jest.mock('./useSearch', () => ({ useSearch: () => ({ filters: [] }) }));
+jest.mock('../components/filters/sort', () => ({ freeturnItems: { all: 'هر زمان', today: 'امروز', tomorrow: 'تا فردا' } }));
 
 import { forgetPrevious, loadPrevious, offerable, pickEntries, rememberFilters, resetPreviousFilters } from './previousFilters';
 
 const groups = [
-  { name: 'area', type: 'radio', title: 'محله', items: [{ title: 'ونک', value: 'vanak' }] },
+  { name: 'area', type: 'radio', title: 'محله', items: [{ title: 'ونک', value: 'vanak', href: '/s/tehran/dermatology/vanak/' }] },
   { name: 'gender', type: 'radio', title: 'جنسیت پزشک', items: [{ title: 'آقا', value: 'male' }, { title: 'خانم', value: 'female' }] },
   { name: 'turn_type', type: 'radio', title: 'خدمت', items: [{ title: 'x', value: 'consult' }] },
   { name: 'good_behave_doctor', type: 'switch', title: 'خوش برخورد', items: [] },
@@ -17,13 +18,26 @@ describe('previous filters', () => {
     resetPreviousFilters();
   });
 
-  it('picks what is chosen with its label; the neighbourhood, the first free turn and the sort are not kept', () => {
+  it('picks everything that is chosen, with its label: neighbourhood and first free turn included; the sort is not a filter', () => {
     const picked = pickEntries(groups, { area: 'vanak', gender: 'female', turn_type: 'consult', good_behave_doctor: 'true', freeturn: 'today', sortBy: 'x' });
     expect(picked).toEqual([
+      { name: 'area', value: 'vanak', label: 'ونک' },
       { name: 'gender', value: 'female', label: 'خانم' },
       { name: 'turn_type', value: 'consult', label: 'ویزیت آنلاین' },
       { name: 'good_behave_doctor', value: 'true', label: 'خوش برخورد' },
+      { name: 'freeturn', value: 'today', label: 'امروز' },
     ]);
+    expect(pickEntries(groups, { freeturn: 'all' })).toEqual([]);
+  });
+
+  it('the neighbourhood is offered only where this search lists it; the first free turn everywhere', () => {
+    const previous = [
+      { name: 'area', value: 'vanak', label: 'ونک' },
+      { name: 'freeturn', value: 'today', label: 'امروز' },
+    ];
+    expect(offerable(previous, groups, {}).map(e => e.name)).toEqual(['area', 'freeturn']);
+    expect(offerable(previous, groups.filter(g => g.name !== 'area'), {}).map(e => e.name)).toEqual(['freeturn']);
+    expect(offerable(previous, groups, { area: 'vanak', freeturn: 'today' })).toEqual([]);
   });
 
   it('the specialty is kept, and offered only while no specialty is chosen', () => {

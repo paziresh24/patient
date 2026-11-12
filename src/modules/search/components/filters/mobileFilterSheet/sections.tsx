@@ -245,7 +245,7 @@ export const InsuranceSection = ({ onOpen }: { onOpen: () => void }) => {
   return (
     <Section id="insurance" icon="insurance" title="بیمهٔ شما">
       <button type="button" data-testid="search-insurance-row" onClick={onOpen} className={openRowClass}>
-        <span className={classNames('text-sm line-clamp-1 text-right', has ? 'font-bold text-primary' : 'font-medium text-slate-500')}>{has ? text : 'انتخاب بیمه'}</span>
+        <span className={classNames('text-sm line-clamp-1 text-right', has ? 'font-bold text-primary' : 'font-medium text-slate-500')}>{has ? text : 'انتخاب کنید'}</span>
         {openRowChevron}
       </button>
     </Section>
@@ -443,8 +443,8 @@ export const PreviousFilters = () => {
             <button
               type="button"
               aria-label={`افزودن ${e.label}`}
-              // the specialty is a page (a path), so it goes through the same door as «اعمال همه»
-              onClick={() => (e.name === 'category' ? applyMany([e]) : handleChange(e.name, e.value))}
+              // the specialty and the neighbourhood are pages (a path), so they go through the same door as «اعمال همه»
+              onClick={() => (e.name === 'category' || e.name === 'area' ? applyMany([e]) : handleChange(e.name, e.value))}
               className="inline-flex h-8 items-center rounded-full border border-slate-200 bg-white px-3 text-[13px] text-slate-600 transition-colors active:bg-slate-100"
             >
               {e.label}
