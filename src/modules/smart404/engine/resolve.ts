@@ -120,7 +120,7 @@ const alternatives = async (search: SearchFn, specialty: Specialty, city?: Place
     safeSearch(search, `ir/${specialty.slug}`, { turn_type: 'consult' }),
     safeSearch(search, `${city?.slug ?? 'ir'}/${specialty.slug}`),
   ]);
-  const onlineDoctors = bookableFirst(online.result, MAX_ALTERNATIVES);
+  const onlineDoctors = bookableFirst(online.result, 2);
   const shown = new Set(onlineDoctors.map(hit => hit.url ?? hit.id));
   const local = bookableFirst(
     (city ? here.result.filter(hit => inCity(hit, city.name)) : here.result).filter(hit => !shown.has(hit.url ?? hit.id)),

@@ -1,18 +1,12 @@
 import { search } from '@/common/apis/services/search/search';
+import Button from '@/common/components/atom/button';
 import Skeleton from '@/common/components/atom/skeleton';
 import useResponsive from '@/common/hooks/useResponsive';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
-import CalenderIcon from '@/common/components/icons/calender';
-import CheckIcon from '@/common/components/icons/check';
-import ChevronIcon from '@/common/components/icons/chevron';
-import CloseIcon from '@/common/components/icons/close';
-import { DoctorIcon } from '@/common/components/icons/doctor';
-import SearchIcon from '@/common/components/icons/search';
 import classNames from '@/common/utils/classNames';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { cardActions, cardAddress, cardUrl, fullName } from '@/modules/search/components/landingV0/landingPick';
 import { hasV2Data, LANDING_CARD_DESIGN, v2Actions } from '@/modules/search/components/landingV0/landingRows';
-import { ItemsBox, LandingBox, Scroller } from '@/modules/search/components/landingV0/landingTiles';
 import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
@@ -21,12 +15,12 @@ import { corporateCardPrice } from '@/modules/corporate/livePrices';
 import { useCorporateMember } from '@/modules/corporate/rollout';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import type { ReactNode as Node } from 'react';
-import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { useSearchStore } from '@/modules/search/store/search';
 import Suggestion from '@/modules/search/view/suggestion';
 import { useQuery } from '@tanstack/react-query';
 import Head from 'next/head';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useState } from 'react';
 import ProductCard from '.plasmic/ProductCard';
 import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
@@ -80,33 +74,6 @@ const SCENARIO_LABEL: Record<Scenario, string> = {
   search_fix: 'جستجوی نزدیک',
   appointment: 'لینک نوبت',
   general: 'صفحه عمومی',
-};
-
-type Tone = 'found' | 'missing' | 'info';
-/** «صفحه تازه» only where the site itself named the page (an office); the namesake cases are questions */
-const toneOf = (scenario: Scenario): Tone =>
-  scenario === 'doctor_office'
-    ? 'found'
-    : scenario === 'appointment'
-    ? 'info'
-    : 'missing';
-
-/** A small status line above the title: what happened, in two words, before anything else is read. */
-const StatusChip = ({ tone }: { tone: Tone }) => {
-  const style = {
-    found: { text: 'صفحه تازه', className: 'bg-green-50 text-green-700', icon: <CheckIcon className="w-3.5 h-3.5" /> },
-    missing: { text: 'این صفحه پیدا نشد', className: 'bg-slate-100 text-slate-600', icon: <SearchIcon className="w-3.5 h-3.5" /> },
-    info: { text: 'لینک نوبت', className: 'bg-primary/10 text-primary', icon: <CalenderIcon className="w-3.5 h-3.5" /> },
-  }[tone];
-  return (
-    <span
-      className={classNames('inline-flex items-center self-start gap-1 px-2.5 py-1 text-xs font-medium rounded-full', style.className)}
-      data-testid="smart404-status"
-    >
-      {style.icon}
-      {style.text}
-    </span>
-  );
 };
 
 /**
@@ -170,101 +137,65 @@ const HitCard = ({ hit, showAddress }: { hit: SearchHit; showAddress: boolean })
   );
 };
 
-/** One card of a horizontal strip: the landing rows' own frame (equal heights, buttons on one line). */
-const ROW_CARD =
-  'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 bg-white md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*:not([data-doctor-card-v2])]:flex [&>*:not([data-doctor-card-v2])]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0';
-/** the landing's doctor rows: no box of their own around the strip */
-const DOCTOR_BAND = '!bg-transparent !shadow-none !px-0 !py-1';
+/** a list card: the new search card keeps its own look, without its search-list margins and border */
 const LIST_CARD =
   'overflow-hidden bg-white border rounded-lg border-slate-200 [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0';
 
-/** The doctor or center the address meant: one card, full width, with its address. */
-const MatchSection = ({ section }: { section: Section }) => (
-  <div className="flex flex-col gap-3" data-testid={`smart404-section-${section.id}`}>
+/**
+ * Redesign 2026-11-12 (Mohammad: «اون لوگو وسط … اصلا خوب نیست … دیزاین ها و اصولی که انتخاب کردی اصلا خوب نیست … یه ریدیزاین کن»).
+ * Built only from the site's own two references: the home page (white, one centred column, the framed search box) and the
+ * profile's own error page (`profile/components/errorPage`: a big «۴۰۴», a title, one line, the site's `Button`s).
+ * No badges, no strips, no grey boxes, no mark of our own.
+ */
+const Header = ({ resolution }: { resolution: Resolution }) => (
+  <header className="flex flex-col items-center gap-2 text-center" data-testid="smart404-header">
+    <span className="text-6xl font-bold text-red-600" aria-hidden="true" data-testid="smart404-mark">
+      ۴۰۴
+    </span>
+    <h1 className="mt-2 text-xl font-bold leading-8 text-slate-800" data-testid="smart404-title">
+      {resolution.title}
+    </h1>
+    <p className="max-w-sm text-sm leading-6 text-slate-500">{resolution.subtitle}</p>
+  </header>
+);
+
+/** A titled list of cards, one under the other (never a sideways strip: the visitor wanted one doctor). */
+const CardList = ({ section }: { section: Section }) => (
+  <section className="flex flex-col gap-3" data-testid={`smart404-section-${section.id}`}>
+    {(section.title || section.more) && (
+      <div className="flex items-end justify-between gap-3">
+        <div className="flex flex-col">
+          {section.title && <h2 className="text-sm font-bold text-slate-700">{section.title}</h2>}
+          {section.note && <span className="text-xs text-slate-500">{section.note}</span>}
+        </div>
+        {section.more && (
+          <Link href={section.more.href} className="text-xs font-medium shrink-0 text-primary">
+            مشاهده همه
+          </Link>
+        )}
+      </div>
+    )}
     {section.hits.map(hit => (
       <div key={String(hit.url ?? hit.id)} className={LIST_CARD} data-testid="smart404-card">
-        <HitCard hit={hit} showAddress />
+        <HitCard hit={hit} showAddress={section.id === 'match' || section.id === 'homonyms'} />
       </div>
     ))}
-  </div>
+  </section>
 );
 
-/** Namesakes: a list to choose from, the city and the specialty under each name. */
-const ListSection = ({ section }: { section: Section }) => (
-  <LandingBox
-    title="پزشکان با همین نام"
-    subtitle="شهر و تخصص هر پزشک زیر نامش آمده است"
-    allHref={section.more?.href}
-    className={DOCTOR_BAND}
-    testId={`smart404-section-${section.id}`}
-  >
-    <div className="flex flex-col gap-3">
-      {section.hits.map(hit => (
-        <div key={String(hit.url ?? hit.id)} className={LIST_CARD} data-testid="smart404-card">
-          <HitCard hit={hit} showAddress />
-        </div>
-      ))}
-    </div>
-  </LandingBox>
-);
-
-/** Alternatives: the landing rows' strip — one card in view, the next one peeking, «مشاهده همه» on the title line. */
-const RowSection = ({ section, showAddress }: { section: Section; showAddress: boolean }) => (
-  <LandingBox
-    title={section.title ?? ''}
-    subtitle={section.note}
-    allHref={section.more?.href}
-    className={DOCTOR_BAND}
-    testId={`smart404-section-${section.id}`}
-  >
-    <Scroller count={section.hits.length}>
-      {section.hits.map(hit => (
-        <div key={String(hit.url ?? hit.id)} className={ROW_CARD} data-testid="smart404-card">
-          <HitCard hit={hit} showAddress={showAddress} />
-        </div>
-      ))}
-    </Scroller>
-  </LandingBox>
-);
-
-const SectionBlock = ({ section }: { section: Section }) => {
-  if (section.id === 'match') return <MatchSection section={section} />;
-  if (section.id === 'homonyms') return <ListSection section={section} />;
-  return (
-    <>
-      {/* a soft sentence first, so the other doctors read as an offer, not an ad */}
-      {section.lead && (
-        <p className="pt-2 text-sm leading-6 text-slate-500" data-testid="smart404-lead">
-          {section.lead}
-        </p>
-      )}
-      <RowSection section={section} showAddress={false} />
-    </>
-  );
-};
-
-/** Every specialty group with the home page's icons, a strip and the rest in the site's own sheet. */
-const Specialties = ({ chips }: { chips: NonNullable<Resolution['chips']> }) => (
-  <ItemsBox
-    title="دنبال کدام تخصص بودید؟"
-    items={chips.map(chip => ({ id: chip.href, label: chip.text, href: chip.href, icon: getSpecialtyIcon(chip.href) }))}
-    kind="tiles"
-    visible={10}
-    testId="smart404-specialties"
-    onItem={() => undefined}
-  />
-);
+const sectionTitle = (section: Section): Section =>
+  section.id === 'homonyms' ? { ...section, title: section.title ?? 'پزشکان با این نام' } : section;
 
 /** The home page's search box, with the name from the address already typed in (cleared again when the page goes). */
 const SearchBox = ({ initial }: { initial: string }) => {
   const [value, setValue] = useState(initial);
   const setUserSearchValue = useSearchStore(state => state.setUserSearchValue);
+  const { isMobile } = useResponsive();
   useEffect(() => {
     if (!initial) return;
     setUserSearchValue(initial);
     return () => setUserSearchValue('');
   }, [initial, setUserSearchValue]);
-  const { isMobile } = useResponsive();
   // the very classes of the home page's search box (homePageBody.tsx): framed on mobile, the site's own pill on desktop
   return (
     <div className="w-full" data-testid="smart404-search">
@@ -280,124 +211,82 @@ const SearchBox = ({ initial }: { initial: string }) => {
   );
 };
 
-/** Actions: a real button only where it is the page's one way forward; otherwise quiet links. */
-const Actions = ({ resolution }: { resolution: Resolution }) => {
-  if (!resolution.actions.length) return null;
-  const leading = resolution.scenario === 'appointment' || (resolution.scenario === 'doctor_office' && !resolution.sections.length);
-  const [first, ...rest] = resolution.actions;
-  return (
-    <div className="flex flex-col gap-2" data-testid="smart404-actions">
-      {leading && (
-        <Link
-          href={first.href}
-          className="flex items-center justify-center px-4 text-sm font-bold text-white rounded-lg h-11 bg-primary press"
-        >
-          {first.text}
+/** The engine's own links («جستجوی … در همه شهرها»، «بیمارستان‌های …»), quiet, under the search box. */
+const Links = ({ links }: { links: Resolution['actions'] }) =>
+  links.length ? (
+    <div className="flex flex-wrap justify-center gap-x-4 gap-y-2" data-testid="smart404-actions">
+      {links.map(link => (
+        <Link key={link.href} href={link.href} className="text-sm font-medium text-primary">
+          {link.text}
         </Link>
-      )}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-        {(leading ? rest : resolution.actions).map(action => (
-          <Link key={action.href} href={action.href} className="flex items-center gap-1 py-1.5 text-sm font-medium text-primary">
-            {action.text}
-            <ChevronIcon dir="left" className="w-3 h-3" />
-          </Link>
-        ))}
-      </div>
+      ))}
     </div>
-  );
-};
+  ) : null;
 
-/**
- * The page has to read as a 404 at first sight (محمد 2026-11-12: «این صفحات … شباهتی به صفحه ۴۰۴ ندارد»): a large «۴۰۴»
- * whose zero is the site's stethoscope, and one plain line under it. The help comes after it, never instead of it.
- */
-const NotFoundMark = ({ resolution }: { resolution: Resolution }) => (
-  <div className="flex flex-col items-center gap-2 pt-4 pb-1 text-center" data-testid="smart404-mark">
-    <div className="flex items-center gap-1.5 text-7xl font-black leading-none select-none text-slate-800" aria-hidden="true">
-      <span>۴</span>
-      <span className="flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 text-primary ring-8 ring-primary/5">
-        <DoctorIcon className="w-9 h-9" />
-      </span>
-      <span>۴</span>
-    </div>
-    <p className="text-base font-bold text-slate-700">
-      {resolution.markLine}
-    </p>
-  </div>
-);
-
-const Hero = ({ resolution }: { resolution: Resolution }) => {
-  const tone = toneOf(resolution.scenario);
+/** The profile error page's own two buttons, for every scenario. */
+const Footer = ({ appointment }: { appointment: boolean }) => {
+  const router = useRouter();
   return (
-    <>
-      <NotFoundMark resolution={resolution} />
-      <section className="flex flex-col gap-3 p-4 bg-white rounded-lg shadow-card md:p-5" data-testid="smart404-header">
-        {/* «پیدا نشد» is already the mark's line: the chip only says what we found in its place */}
-        {tone === 'found' && <StatusChip tone={tone} />}
-        <div className="flex flex-col gap-1">
-          <h1 className="text-lg font-bold leading-8 text-slate-800" data-testid="smart404-title">
-            {resolution.title}
-          </h1>
-          <p className="text-sm leading-6 text-slate-500">{resolution.subtitle}</p>
-        </div>
-        {resolution.searchText !== undefined && <SearchBox initial={resolution.searchText} />}
-        <Actions resolution={resolution} />
-      </section>
-    </>
+    <div className="flex justify-center gap-3" data-testid="smart404-footer">
+      <Button variant={appointment ? 'primary' : 'secondary'} onClick={() => router.push('/patient/appointments/')}>
+        نوبت‌های من
+      </Button>
+      <Button variant="secondary" onClick={() => router.push('/')}>
+        بازگشت به صفحه اصلی
+      </Button>
+    </div>
   );
 };
 
 const Loading = () => (
-  <div className="flex flex-col gap-5" data-testid="smart404-loading">
-    <div className="flex flex-col gap-3 p-4 bg-white rounded-lg shadow-card">
-      <Skeleton w="6rem" h="1.5rem" rounded="full" />
-      <Skeleton w="75%" h="1.5rem" rounded="md" />
-      <Skeleton w="95%" h="1rem" rounded="md" />
-    </div>
-    <Skeleton w="40%" h="1.25rem" rounded="md" />
-    <div className="flex gap-3 overflow-hidden">
-      <Skeleton w="85%" h="12rem" rounded="lg" />
-      <Skeleton w="15%" h="12rem" rounded="lg" />
-    </div>
+  <div className="flex flex-col items-center gap-3" data-testid="smart404-loading">
+    <Skeleton w="6rem" h="3.5rem" rounded="md" />
+    <Skeleton w="70%" h="1.5rem" rounded="md" />
+    <Skeleton w="85%" h="1rem" rounded="md" />
+    <Skeleton w="100%" h="3.5rem" rounded="lg" />
   </div>
 );
 
-/** The preview's own line, in the page flow (never over the content): which scenario the engine chose, and ✕. */
-const PreviewBar = ({ resolution }: { resolution?: Resolution }) => (
-  <div
-    className="flex items-center justify-between gap-2 px-3 py-1.5 text-xs rounded-full bg-slate-800/90 text-white/90"
-    data-testid="smart404-preview-bar"
-  >
-    <span className="truncate">
-      پیش‌نمایش ۴۰۴
-      {resolution &&
-        ` · ${SCENARIO_LABEL[resolution.scenario]}${
-          resolution.serverAdvice.status === 301 ? ' · پیشنهاد برای سرور: ۳۰۱' : ''
-        }`}
+/** Ours only, at the very bottom and small: which scenario the engine chose, and a way out of the preview. */
+const PreviewLine = ({ resolution }: { resolution?: Resolution }) => (
+  <div className="flex items-center justify-center gap-2 text-[11px] text-slate-400" data-testid="smart404-preview-bar">
+    <span>
+      پیش‌نمایش ۴۰۴{resolution && ` · ${SCENARIO_LABEL[resolution.scenario]}`}
+      {resolution?.serverAdvice.status === 301 && ' · پیشنهاد برای سرور: ۳۰۱'}
     </span>
     <button
       type="button"
-      aria-label="خاموش کردن پیش‌نمایش"
-      className="flex items-center justify-center w-6 h-6 rounded-full shrink-0 bg-white/15"
+      className="underline"
       onClick={() => {
         turnSmart404Off();
         window.location.reload();
       }}
     >
-      <CloseIcon className="w-3.5 h-3.5" />
+      خاموش
     </button>
   </div>
 );
 
-export const Smart404Content = ({ resolution }: { resolution: Resolution }) => (
-  <div className="flex flex-col gap-5" data-scenario={resolution.scenario}>
-    <Hero resolution={resolution} />
-    {resolution.sections.map(section => (
-      <SectionBlock key={section.id} section={section} />
-    ))}
-    {resolution.chips && resolution.chips.length > 0 && <Specialties chips={resolution.chips} />}
-  </div>
-);
+export const Smart404Content = ({ resolution }: { resolution: Resolution }) => {
+  const found = resolution.sections.filter(section => section.id === 'match' || section.id === 'homonyms');
+  const others = resolution.sections.filter(section => !found.includes(section));
+  const appointment = resolution.scenario === 'appointment';
+  const searchText = resolution.searchText ?? (resolution.parsed.latin ? '' : resolution.parsed.nameTokens.join(' '));
+  return (
+    <div className="flex flex-col gap-6" data-scenario={resolution.scenario}>
+      <Header resolution={resolution} />
+      {found.map(section => (
+        <CardList key={section.id} section={sectionTitle(section)} />
+      ))}
+      {!appointment && resolution.scenario !== 'doctor_office' && <SearchBox initial={searchText} />}
+      <Links links={resolution.actions.filter(link => link.href !== '/' && link.href !== '/patient/appointments/')} />
+      {others.map(section => (
+        <CardList key={section.id} section={section} />
+      ))}
+      <Footer appointment={appointment} />
+    </div>
+  );
+};
 
 const Smart404Page = ({ statusCode, withLayout }: { statusCode: number; withLayout: boolean }) => {
   const path = window.location.pathname;
@@ -413,9 +302,11 @@ const Smart404Page = ({ statusCode, withLayout }: { statusCode: number; withLayo
         <Head>
           <title>{`${statusCode === 410 ? 'صفحه در دسترس نیست' : 'صفحه پیدا نشد'} | پذیرش۲۴`}</title>
         </Head>
-        <main className="flex flex-col w-full max-w-2xl gap-3 px-4 pt-3 pb-28 mx-auto md:pt-6" data-smart404 dir="rtl">
-          <PreviewBar resolution={resolution} />
-          {isLoading || !resolution ? <Loading /> : <Smart404Content resolution={resolution} />}
+        <main className="w-full bg-white" data-smart404 dir="rtl">
+          <div className="flex flex-col w-full max-w-md gap-8 px-4 pt-10 pb-28 mx-auto md:pt-16">
+            {isLoading || !resolution ? <Loading /> : <Smart404Content resolution={resolution} />}
+            <PreviewLine resolution={resolution} />
+          </div>
         </main>
       </>
     </SearchGlobalContextsProvider>
