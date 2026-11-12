@@ -1,9 +1,10 @@
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
+import { forgetPrevious, usePreviousFilters } from '@/modules/search/hooks/previousFilters';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
 import { ReactNode, useMemo, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { History, Plus, Search, X } from 'lucide-react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
 import { LONG_LIST_FROM } from './singleFilterTitle';
@@ -403,6 +404,51 @@ export const SelectedSummary = () => {
                 </svg>
               </button>
             </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
+/**
+ * «انتخاب‌های قبلی شما» on top of the sheet (like Booking.com's «your previous filters»): what this browser chose on an earlier visit,
+ * offered — one tap adds one, «اعمال همه» adds them all — and never applied by itself. Shows nothing when there is nothing to offer.
+ */
+export const PreviousFilters = () => {
+  const entries = usePreviousFilters();
+  const { handleChange, applyMany } = useFilterChange();
+  if (!entries.length) return null;
+  return (
+    <div className="mb-5 rounded-2xl bg-slate-50 p-3" data-testid="previous-filters">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+          <History size={15} strokeWidth={1.7} aria-hidden />
+          انتخاب‌های قبلی شما
+        </p>
+        <span className="flex items-center gap-1">
+          {entries.length > 1 && (
+            <button type="button" data-testid="previous-apply-all" onClick={() => applyMany(entries)} className="rounded-lg px-2 py-1 text-xs font-bold text-primary active:bg-primary/10">
+              اعمال همه
+            </button>
+          )}
+          <button type="button" aria-label="پاک کردن انتخاب‌های قبلی" data-testid="previous-forget" onClick={forgetPrevious} className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 active:bg-slate-200">
+            <X size={15} strokeWidth={2} aria-hidden />
+          </button>
+        </span>
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {entries.map(e => (
+          <li key={e.name}>
+            <button
+              type="button"
+              aria-label={`افزودن ${e.label}`}
+              onClick={() => handleChange(e.name, e.value)}
+              className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white ps-2 pe-3 text-[13px] font-medium text-[#222] transition-colors active:bg-slate-100"
+            >
+              <Plus size={14} strokeWidth={2.2} className="text-primary" aria-hidden />
+              {e.label}
+            </button>
           </li>
         ))}
       </ul>

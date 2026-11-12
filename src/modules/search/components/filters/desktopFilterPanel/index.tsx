@@ -1,12 +1,14 @@
 import { SlidersHorizontal } from 'lucide-react';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
+import { useRememberFilters } from '@/modules/search/hooks/previousFilters';
 import {
   CollapsibleListSection,
   DegreeSection,
   GenderSection,
   HANDLED_FILTERS,
   OtherFilterSection,
+  PreviousFilters,
   ResultTypeSection,
   SelectedSummary,
   TurnTypeSection,
@@ -24,6 +26,7 @@ const COUNTED = ['result_type', 'gender', 'turn_type', 'degree', 'freeturn'];
 export const DesktopFilterPanel = ({ onRemoveAll }: { onRemoveAll: () => void }) => {
   const { filters: backendFilters, total } = useSearch();
   const { filters: selected } = useFilterChange();
+  useRememberFilters(true);
 
   const others = (backendFilters ?? []).filter((f: any) => !HANDLED_FILTERS.includes(f.name) && ['radio', 'switch'].includes(f.type));
   const radios = others.filter((f: any) => f.type === 'radio');
@@ -53,6 +56,7 @@ export const DesktopFilterPanel = ({ onRemoveAll }: { onRemoveAll: () => void })
           </button>
         )}
       </header>
+      <PreviousFilters />
       <SelectedSummary />
       <div>
         {radios.map((item: any) => (

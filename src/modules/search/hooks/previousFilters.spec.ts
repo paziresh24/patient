@@ -1,0 +1,67 @@
+jest.mock('./useFilterChange', () => ({ useFilterChange: () => ({ filters: {} }) }));
+jest.mock('./useSearch', () => ({ useSearch: () => ({ filters: [] }) }));
+
+import { forgetPrevious, loadPrevious, offerable, pickEntries, rememberFilters, resetPreviousFilters } from './previousFilters';
+
+const groups = [
+  { name: 'area', type: 'radio', title: 'محله', items: [{ title: 'ونک', value: 'vanak' }] },
+  { name: 'gender', type: 'radio', title: 'جنسیت پزشک', items: [{ title: 'آقا', value: 'male' }, { title: 'خانم', value: 'female' }] },
+  { name: 'turn_type', type: 'radio', title: 'خدمت', items: [{ title: 'x', value: 'consult' }] },
+  { name: 'good_behave_doctor', type: 'switch', title: 'خوش برخورد', items: [] },
+  { name: 'less_waiting_time_doctor', type: 'switch', title: 'کمترین معطلی', items: [], disabled: true },
+];
+
+describe('previous filters', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    resetPreviousFilters();
+  });
+
+  it('picks what is chosen with its label; the neighbourhood, the first free turn and the sort are not kept', () => {
+    const picked = pickEntries(groups, { area: 'vanak', gender: 'female', turn_type: 'consult', good_behave_doctor: 'true', freeturn: 'today', sortBy: 'x' });
+    expect(picked).toEqual([
+      { name: 'gender', value: 'female', label: 'خانم' },
+      { name: 'turn_type', value: 'consult', label: 'ویزیت آنلاین' },
+      { name: 'good_behave_doctor', value: 'true', label: 'خوش برخورد' },
+    ]);
+  });
+
+  it('offers on the next visit what was chosen on this one, not what was chosen a moment ago', () => {
+    expect(loadPrevious()).toEqual([]);
+    rememberFilters([{ name: 'gender', value: 'female', label: 'خانم' }]);
+    expect(loadPrevious()).toEqual([]); // same visit: still the snapshot from the page load
+    resetPreviousFilters(); // a new page load
+    expect(loadPrevious()).toEqual([{ name: 'gender', value: 'female', label: 'خانم' }]);
+  });
+
+  it('an empty selection keeps the last one; forgetting clears it; an old or broken record is ignored', () => {
+    rememberFilters([{ name: 'gender', value: 'female', label: 'خانم' }]);
+    rememberFilters([]);
+    resetPreviousFilters();
+    expect(loadPrevious()).toHaveLength(1);
+    forgetPrevious();
+    expect(loadPrevious()).toEqual([]);
+    resetPreviousFilters();
+    expect(loadPrevious()).toEqual([]);
+
+    window.localStorage.setItem('p24:search:previous-filters', JSON.stringify({ at: Date.now() - 31 * 24 * 3600 * 1000, items: [{ name: 'gender', value: 'female', label: 'خانم' }] }));
+    resetPreviousFilters();
+    expect(loadPrevious()).toEqual([]);
+    window.localStorage.setItem('p24:search:previous-filters', '{broken');
+    resetPreviousFilters();
+    expect(loadPrevious()).toEqual([]);
+  });
+
+  it('offers only real options of this search that are not already chosen', () => {
+    const previous = [
+      { name: 'gender', value: 'female', label: 'خانم' },
+      { name: 'turn_type', value: 'consult', label: 'ویزیت آنلاین' },
+      { name: 'good_behave_doctor', value: 'true', label: 'خوش برخورد' },
+      { name: 'less_waiting_time_doctor', value: 'true', label: 'کمترین معطلی' }, // no result now
+      { name: 'degree', value: 'فلوشیپ', label: 'فلوشیپ' }, // this search has no such group
+    ];
+    expect(offerable(previous, groups, { turn_type: 'consult' }).map(e => e.name)).toEqual(['gender', 'good_behave_doctor']);
+    // another value of the same filter is chosen now: the previous one is still an offer (it would replace it)
+    expect(offerable(previous, groups, { gender: 'male' }).map(e => e.name)).toContain('gender');
+  });
+});

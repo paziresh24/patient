@@ -8,7 +8,8 @@ let mockSelectedCategory: any;
 jest.mock('next/dynamic', () => () => () => null);
 jest.mock('next/link', () => ({ children, href, ...rest }: any) => <a href={href}>{children}</a>);
 const goTo = jest.fn();
-jest.mock('@/modules/search/hooks/useFilterChange', () => ({ useFilterChange: () => ({ handleChange, removeFilter, goTo, filters: selected }) }));
+const applyMany = jest.fn();
+jest.mock('@/modules/search/hooks/useFilterChange', () => ({ useFilterChange: () => ({ handleChange, applyMany, removeFilter, goTo, filters: selected }) }));
 jest.mock('@/modules/search/hooks/useSearch', () => ({
   useSearch: () => ({
     total: 1075,
@@ -42,12 +43,15 @@ jest.mock('@/modules/search/hooks/useSearch', () => ({
   }),
 }));
 
+import { resetPreviousFilters } from '@/modules/search/hooks/previousFilters';
 import MobileFilterSheet, { MobileFilterSingle, singleFilterTitle } from './index';
 
 describe('MobileFilterSheet', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     selected = {};
+    window.localStorage.clear();
+    resetPreviousFilters();
   });
 
   it('renders only the real backend options', () => {
@@ -122,6 +126,49 @@ describe('MobileFilterSheet', () => {
     const { container } = render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     const ids = Array.from(container.querySelectorAll('section[id^="fs-"]')).map(el => el.id);
     expect(ids.slice(0, 4)).toEqual(['fs-sortBy', 'fs-category', 'fs-area', 'fs-insurance']);
+  });
+
+  it('«انتخاب‌های قبلی شما»: nothing on a first visit; an earlier visit\'s choices are offered on top, one by one or all at once, and can be forgotten', () => {
+    const first = render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    expect(screen.queryByTestId('previous-filters')).toBeNull();
+    first.unmount();
+
+    window.localStorage.setItem(
+      'p24:search:previous-filters',
+      JSON.stringify({
+        at: Date.now(),
+        items: [
+          { name: 'gender', value: 'female', label: 'خانم' },
+          { name: 'turn_type', value: 'consult', label: 'ویزیت آنلاین' },
+          { name: 'degree', value: 'نیست', label: 'گزینه‌ای که دیگر نیست' },
+        ],
+      }),
+    );
+    resetPreviousFilters();
+    selected = { turn_type: 'consult' }; // already chosen now: not offered again
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    const box = screen.getByTestId('previous-filters');
+    expect(box.textContent).toContain('خانم');
+    expect(box.textContent).not.toContain('ویزیت آنلاین');
+    expect(box.textContent).not.toContain('گزینه‌ای که دیگر نیست');
+    expect(screen.queryByTestId('previous-apply-all')).toBeNull(); // a single offer needs no «اعمال همه»
+    fireEvent.click(screen.getByLabelText('افزودن خانم'));
+    expect(handleChange).toHaveBeenCalledWith('gender', 'female');
+    act(() => fireEvent.click(screen.getByTestId('previous-forget')));
+    expect(screen.queryByTestId('previous-filters')).toBeNull();
+    expect(window.localStorage.getItem('p24:search:previous-filters')).toBeNull();
+  });
+
+  it('«اعمال همه» sends every previous choice in one go', () => {
+    const items = [
+      { name: 'gender', value: 'female', label: 'خانم' },
+      { name: 'turn_type', value: 'consult', label: 'ویزیت آنلاین' },
+    ];
+    window.localStorage.setItem('p24:search:previous-filters', JSON.stringify({ at: Date.now(), items }));
+    resetPreviousFilters();
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    fireEvent.click(screen.getByTestId('previous-apply-all'));
+    expect(applyMany).toHaveBeenCalledWith(items);
   });
 
   it('wires the footer buttons', () => {

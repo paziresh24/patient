@@ -11,6 +11,7 @@ import {
   HANDLED_FILTERS,
   InsuranceSection,
   OtherFilterSection,
+  PreviousFilters,
   ResultTypeSection,
   SelectedSummary,
   SortPillsSection,
@@ -68,6 +69,7 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
       onFocusCapture={e => isSearchField(e.target) && setSearching(true)}
       onBlurCapture={e => isSearchField(e.target) && setSearching(false)}
     >
+      <PreviousFilters />
       <SelectedSummary />
       <div>
         <SortPillsSection />

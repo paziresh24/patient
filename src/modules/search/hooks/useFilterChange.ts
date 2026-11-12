@@ -109,5 +109,22 @@ export const useFilterChange = () => {
     later(() => changeRoute(route));
   };
 
-  return { handleChange, filters, removeFilter, goTo };
+  /** Several choices in ONE route change (the «اعمال همه» of the previous choices): one request, one history entry. */
+  const applyMany = (entries: { name: string; value: string }[]) => {
+    if (!entries.length) return;
+    haptic('selection');
+    delete queries.page;
+    const newQueries: Record<string, any> = { ...queries };
+    entries.forEach(({ name, value }) => {
+      if (preview) setOptimistic(name, value);
+      newQueries[name] = value;
+    });
+    const route = {
+      query: preview ? withoutPathCopies(withoutArea(newQueries)) : withoutArea(newQueries),
+      previousQueries: false,
+    };
+    later(() => changeRoute(route));
+  };
+
+  return { handleChange, applyMany, filters, removeFilter, goTo };
 };

@@ -19,6 +19,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { isLongListFilter, singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
 import type { FilterSheetView } from '../mobileFilterSheet';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
+import { useRememberFilters } from '@/modules/search/hooks/previousFilters';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
 import { freeturnItems } from '../sort';
@@ -173,6 +174,8 @@ export const MobileRowFilter = () => {
   const { changeRoute } = useSearchRouting();
   // personal preview: only a browser that opened ?filter_sheet_navid=1 gets the redesigned sheet; everyone else keeps the old one
   const newFilterSheet = useFilterSheetPreview();
+  // the visitor's choices are kept in this browser and offered on top of the sheet on a later visit
+  useRememberFilters(newFilterSheet);
   // new sheet: a top chip opens ONLY its own filter in a small sheet (like the old pop-ups, new look); the «فیلترها» chip opens the whole list
   const { handleOpen: handleOpenSingle, handleClose: handleCloseSingle, modalProps: singleModalProps } = useModal();
   const [singleName, setSingleName] = useState<string>('');
