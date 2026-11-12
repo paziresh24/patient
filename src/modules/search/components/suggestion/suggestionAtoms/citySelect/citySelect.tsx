@@ -63,17 +63,9 @@ export const CitySelect = (props: CitySelectProps) => {
     }
   }, [getCitiesAndProvince.status, modalProps.isOpen, customize.provinceId]);
 
-  // the list's own box does not scroll — the modal body around it does — so every scrolled ancestor goes back to the top
   const scrollTop = () => {
-    for (let el: HTMLElement | null = containerRef.current; el; el = el.parentElement) {
-      if (el.scrollTop) el.scrollTop = 0;
-    }
+    if (containerRef.current) containerRef.current.scrollTop = 0;
   };
-
-  // a new list (province → its cities, back, or a search) always starts at its first row
-  useEffect(() => {
-    scrollTop();
-  }, [filtredLocation, stepSelect, userSearchInput]);
 
   const handleClickProvince = (provinceId: string) => {
     setStepSelect('cities');
