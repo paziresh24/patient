@@ -60,7 +60,7 @@ describe('real-data card (?doctor_card_live=)', () => {
           <DoctorCardV2 {...base} variant={variant} kind={kind} actionButtons={actions as never} centers={kind === 'hospital' ? [{ id: 'h', center_type: 2 }] : undefined} />,
         );
         expect(container.textContent).not.toContain('اولین نوبت');
-        // the only «نامشخص» left is the online box's «آخرین بازدید» (kept on purpose)
+        // the only «نامشخص» left is the online box's «پاسخ» when search sends none (kept on purpose)
         const unknowns = (container.textContent?.match(/نامشخص/g) ?? []).length;
         expect(unknowns).toBe(kind === 'both' ? 1 : 0);
         unmount();

@@ -289,6 +289,15 @@ describe('DoctorCardV2', () => {
     expect(screen.queryByText(/آخرین بازدید|آنلاین در پیام رسان/)).toBeNull();
   });
 
+  it('DR-56 landing cards (cardDesign) keep «آخرین بازدید: …» from presence, untouched', () => {
+    const { rerender } = render(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" />);
+    expect(screen.getByText('آخرین بازدید:')).toBeInTheDocument();
+    expect(screen.getByText('۴ ساعت پیش')).toBeInTheDocument();
+    expect(screen.queryByText('پاسخ:')).toBeNull();
+    rerender(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" presence={{ resolved: false, presence: null }} />);
+    expect(screen.getByText('…')).toBeInTheDocument();
+  });
+
   it('«پاسخ: آنلاین و آماده مشاوره»: only «آنلاین و آماده مشاوره», no label, even when presence says offline', () => {
     render(<DoctorCardV2 {...baseProps} presence={{ resolved: true, presence: { slug: 'x', online: false, last_seen: 'حدود ۴ ساعت پیش آنلاین بوده' } }} />);
     expect(screen.getByText('آنلاین و آماده مشاوره')).toBeInTheDocument();
