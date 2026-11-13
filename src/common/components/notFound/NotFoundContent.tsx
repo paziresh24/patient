@@ -76,7 +76,7 @@ export const NotFoundContent = ({
           data-nf-action="back"
           variant="secondary"
           className="min-w-[10rem] bg-white"
-          icon={<ChevronIcon dir="right" />}
+          icon={<ChevronIcon dir="left" />}
           onClick={goBack}
         >
           بازگشت به صفحه قبل
