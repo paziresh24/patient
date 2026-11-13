@@ -542,8 +542,16 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-11 (طرحِ عمودی): «آنلاین و آماده مشاوره» ← «آنلاین و آماده ویزیت».
   const isStack = variant === 'stack';
   const LIVE = isStack ? 'آنلاین و آماده ویزیت' : 'آنلاین و آماده مشاوره';
+  // محمد 2026-11-13: «پاسخ رو بنویسه» — کارت‌های خودِ محمد (افقی و عمودی) همان «پاسخ: …»ِ جستجو را نشان می‌دهند، نه
+  // «آخرین بازدید» از حضورِ حامی. داده از قبل در `top_title`ِ دکمه‌ی آنلاین است: بی درخواستِ تازه و بی «…» تا رسیدنِ جواب.
+  // «پاسخ: آنلاین و آماده مشاوره» همان جمله‌ی سبزِ بی برچسب می‌ماند (11-09). صفحه‌ی DR-56 (`onLanding`) دست نخورده.
+  const onlineReply = splitTopTitle(online?.top_title);
   const onlineTime = props.inPersonView
     ? null
+    : !onLanding
+    ? onlineReply && /آنلاین و آماده مشاوره/.test(onlineReply.value)
+      ? { label: '', value: LIVE }
+      : onlineReply ?? { label: 'پاسخ: ', value: UNKNOWN }
     : props.presence?.presence?.online
     ? { label: '', value: LIVE }
     : lastSeenValue(props.presence?.presence?.last_seen) ?? { label: 'آخرین بازدید: ', value: props.presence?.resolved ? UNKNOWN : '…' };

@@ -231,7 +231,8 @@ describe('DoctorCardV2', () => {
     expect(screen.getByText('آنژیوگرافی')).toBeInTheDocument();
     expect(screen.getByText('ویزیت آنلاین').closest('a')).toHaveAttribute('href', BOTH[0].url);
     expect(screen.getByText('ویزیت حضوری').closest('a')?.getAttribute('href')).toMatch(/^\/dr\/dr-a\/?$/);
-    expect(screen.getByText('۴ ساعت پیش')).toBeInTheDocument();
+    expect(screen.getByText('آنلاین و آماده مشاوره')).toBeInTheDocument();
+    expect(screen.queryByText('۴ ساعت پیش')).toBeNull(); // presence is not shown any more (Mohammad 2026-11-13)
     expect(screen.getByText('تا ۳ ساعت دیگر')).toBeInTheDocument();
     expect(screen.getByText('۶۱۸٬۰۰۰')).toBeInTheDocument();
     // no invented data: the design's in-person price and insurance share are not in search data
@@ -268,17 +269,28 @@ describe('DoctorCardV2', () => {
     expect(screen.queryByText('✓')).toBeNull();
   });
 
-  it('«آخرین بازدید: …» and «اولین نوبت: …» are always there: «نامشخص» without data, «…» while presence loads', () => {
-    const noTurn = [BOTH[0], { ...BOTH[1], top_title: '' }];
-    const { rerender } = render(<DoctorCardV2 {...baseProps} actionButtons={noTurn} presence={{ resolved: true, presence: null }} />);
-    expect(screen.getByText('آخرین بازدید:')).toBeInTheDocument();
+  it('«پاسخ: …» and «اولین نوبت: …» are always there: «نامشخص» without data, never «…» (no presence wait)', () => {
+    const noTimes = [{ ...BOTH[0], top_title: '' }, { ...BOTH[1], top_title: '' }];
+    const { rerender } = render(<DoctorCardV2 {...baseProps} actionButtons={noTimes} presence={{ resolved: false, presence: null }} />);
+    expect(screen.getByText('پاسخ:')).toBeInTheDocument();
     expect(screen.getAllByText('نامشخص')).toHaveLength(2);
-    rerender(<DoctorCardV2 {...baseProps} actionButtons={noTurn} presence={{ resolved: false, presence: null }} />);
-    expect(screen.getByText('…')).toBeInTheDocument();
+    expect(screen.queryByText('…')).toBeNull();
+    expect(screen.queryByText(/آخرین بازدید/)).toBeNull();
+    rerender(<DoctorCardV2 {...baseProps} actionButtons={noTimes} presence={{ resolved: true, presence: null }} />);
+    expect(screen.getByText('پاسخ:')).toBeInTheDocument();
   });
 
-  it('a doctor online right now: only «آنلاین و آماده مشاوره», no «آخرین بازدید»', () => {
-    render(<DoctorCardV2 {...baseProps} presence={{ resolved: true, presence: { slug: 'x', online: true, last_seen: 'حدود ۴ ساعت پیش آنلاین بوده' } }} />);
+  it('Mohammad 2026-11-13: the online box shows the search «پاسخ: …», whatever presence says', () => {
+    const later = [{ ...BOTH[0], top_title: '<span>پاسخ: <b>امروز حدود 5 عصر</b></span>' }, BOTH[1]];
+    render(<DoctorCardV2 {...baseProps} actionButtons={later} presence={{ resolved: true, presence: { slug: 'x', online: true, last_seen: 'آنلاین در پیام رسان' } }} />);
+    expect(screen.getByText('پاسخ:')).toBeInTheDocument();
+    expect(screen.getByText('امروز 5 عصر')).toBeInTheDocument(); // «حدود» dropped like every top title (compactTopTitle)
+    expect(screen.queryByText('آنلاین و آماده مشاوره')).toBeNull();
+    expect(screen.queryByText(/آخرین بازدید|آنلاین در پیام رسان/)).toBeNull();
+  });
+
+  it('«پاسخ: آنلاین و آماده مشاوره»: only «آنلاین و آماده مشاوره», no label, even when presence says offline', () => {
+    render(<DoctorCardV2 {...baseProps} presence={{ resolved: true, presence: { slug: 'x', online: false, last_seen: 'حدود ۴ ساعت پیش آنلاین بوده' } }} />);
     expect(screen.getByText('آنلاین و آماده مشاوره')).toBeInTheDocument();
     expect(screen.queryByText(/آخرین بازدید/)).toBeNull();
     expect(screen.queryByText('۴ ساعت پیش')).toBeNull();
@@ -297,8 +309,9 @@ describe('DoctorCardV2', () => {
   });
 
 
-  it('in-person view hides «آخرین بازدید: …» like the current card', () => {
+  it('in-person view hides «پاسخ: …» like the current card', () => {
     render(<DoctorCardV2 {...baseProps} inPersonView />);
+    expect(screen.queryByText('آنلاین و آماده مشاوره')).toBeNull();
     expect(screen.queryByText('۴ ساعت پیش')).toBeNull();
   });
 
@@ -413,14 +426,14 @@ describe('DoctorCardV2 states', () => {
     expect(screen.queryByLabelText('تومان')).toBeNull();
   });
 
-  it('design 2 (stack): online and in-person are two separate full-width boxes, online first; «آخرین بازدید: …» under the title', () => {
+  it('design 2 (stack): online and in-person are two separate full-width boxes, online first; «پاسخ: …» under the title', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" />);
     const boxes = Array.from(container.querySelectorAll('a.block.rounded-lg')).map(a => a.textContent ?? '');
     expect(boxes).toHaveLength(2);
     expect(boxes[0]).toContain('ویزیت آنلاین');
     // RTL: the first child of the second row sits on the right, under the title
     const row2 = container.querySelector('a.block.rounded-lg')!.children[1];
-    expect(row2.firstElementChild!.textContent).toContain('آخرین بازدید:');
+    expect(row2.firstElementChild!.textContent).toContain('آنلاین و آماده ویزیت');
     expect(row2.lastElementChild!.textContent).toContain('متنی');
     expect(boxes[1]).toContain('ویزیت حضوری');
     expect(container.querySelector('.grid-cols-2')).toBeNull();

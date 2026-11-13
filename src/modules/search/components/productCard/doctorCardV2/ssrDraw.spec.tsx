@@ -123,7 +123,7 @@ describe('a page the server drew in a design arm', () => {
     expect(box.querySelector('[data-card-placeholder]')).toBeNull(); // no pending box
     expect(box.textContent).toContain('نوبت در سامانه‌ی دیگر'); // risman's answer from the server
     expect(box.textContent).toContain('تلفنی'); // the doctor's channels, read by the server
-    expect(box.textContent).toContain('۳ ساعت پیش'); // presence, read by the server
+    expect(box.textContent).not.toContain('۳ ساعت پیش'); // presence is not drawn on the card any more (Mohammad 2026-11-13)
     expect(box.textContent).not.toContain('…'); // no placeholder waiting to be filled
   });
 
