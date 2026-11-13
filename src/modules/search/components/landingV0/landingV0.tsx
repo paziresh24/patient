@@ -400,7 +400,8 @@ export const LandingV0Top = () => {
               }`}
               data-testid={`landing-services-tab-${group.id}`}
             >
-              {group.label}
+              {/* the tab is short; the group's whole name stays the strip's (hidden) title and the sheet's */}
+              {group.label.replace(/ و پاراکلینیک$/, '')}
             </button>
           ))}
         </div>
@@ -417,9 +418,10 @@ export const LandingV0Top = () => {
                   href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
                 }))}
                 kind="chips"
+                allChip
                 testId={`landing-services-${group.id}`}
                 // the tab names the group: its title stays for screen readers and the «مشاهده همه» sheet only
-                className={`[&_h2]:sr-only ${BLEED}`}
+                className={`[&>div:first-child]:sr-only ${BLEED}`}
                 onItem={clickOf(`services_${group.id}`, 'service')}
                 onOpenAll={expandOf(`services_${group.id}`)}
               />

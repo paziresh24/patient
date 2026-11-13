@@ -63,6 +63,8 @@ export const SearchSeoBox = () => {
     return (
       <>
         <div className="pwa:hidden md:mx-4" data-testid="landing-seo-box">
+          {/* the page keeps its one h1 (the heading itself is no longer drawn on our link) */}
+          {!!seoInfo?.heading && <h1 className="sr-only">{seoInfo.heading}</h1>}
           <Accordion title={place ? `درباره ${place}` : 'درباره این صفحه'} className="!bg-white shadow-card">
             <div className="space-y-3 text-sm leading-6 text-slate-600">
               {!!seoInfo?.description && <p>{seoInfo.description}</p>}
