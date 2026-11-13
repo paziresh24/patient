@@ -72,14 +72,10 @@ export const NotFoundContent = ({
         >
           صفحه اصلی
         </Button>
-        <Button
-          data-nf-action="back"
-          variant="secondary"
-          className="min-w-[10rem] bg-white"
-          icon={<ChevronIcon dir="left" />}
-          onClick={goBack}
-        >
+        <Button data-nf-action="back" variant="secondary" className="min-w-[10rem] bg-white" onClick={goBack}>
           بازگشت به صفحه قبل
+          {/* after the text, i.e. on the left in RTL, pointing left */}
+          <ChevronIcon dir="left" />
         </Button>
       </div>
     </div>
