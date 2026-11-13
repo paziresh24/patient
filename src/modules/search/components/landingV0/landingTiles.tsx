@@ -312,6 +312,7 @@ export const ItemsBox = ({
   openSignal = 0,
   bare = false,
   noAll = false,
+  allChip = false,
   titleIcon,
   onTap,
   onItem,
@@ -323,6 +324,8 @@ export const ItemsBox = ({
   bare?: boolean;
   /** A short list shown whole: no «مشاهده همه» (the sheet would repeat it). */
   noAll?: boolean;
+  /** Our link: «مشاهده همه» as the last chip of the strip, not a header line of its own (a bare box with no title). */
+  allChip?: boolean;
   titleIcon?: ReactNode;
   /** A tap on the strip handled on the page (true: the link is not followed; the href stays for crawlers). */
   onTap?: (item: BoxItem) => boolean;
@@ -372,7 +375,7 @@ export const ItemsBox = ({
       titleIcon={titleIcon}
       {...(preview && items.length > strip.length ? { allCount: items.length } : {})}
       onAll={
-        hasMore
+        hasMore && !allChip
           ? () => {
               onOpenAll?.();
               setOpens(n => n + 1);
@@ -405,6 +408,25 @@ export const ItemsBox = ({
               onItem(item, i + 1, false);
               if (onTap?.(item)) event.preventDefault();
             }),
+          )}
+          {allChip && hasMore && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                onOpenAll?.();
+                setOpens(n => n + 1);
+              }}
+              className="shrink-0"
+              data-testid="landing-see-all"
+            >
+              <Chips className={`!bg-primary/10 !text-primary border border-primary/30 ${CHIP}`}>
+                <span className="flex items-center gap-1">
+                  {SEE_ALL}
+                  <ChevronIcon dir="left" className="w-3 h-3" />
+                </span>
+              </Chips>
+            </button>
           )}
         </Scroller>
       )}
