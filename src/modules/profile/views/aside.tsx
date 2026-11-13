@@ -17,6 +17,7 @@ import {
   type CenterFacilitiesMap,
 } from '@/modules/profile/utils/cheraghFacilitiesProfile';
 import type { SectionId } from '@/modules/profile/utils/sectionReadiness';
+import { OFFICE_NAME_WITHOUT_LINK } from '@/modules/profile/utils/officeNameWithoutLink';
 
 const RecommendWrapper = dynamic(() => import('./recommend'));
 const PlasmicBookingAddressesWrapper = dynamic(() => import('.plasmic/plasmic/paziresh_24_booking/PlasmicBookingAddressesWrapper'));
@@ -336,6 +337,8 @@ export const Aside = (data: any) => {
                       displayNumberArray: center.display_number_array,
                       slug: center.slug,
                       centerType: center.center_type == 1 ? 'office' : 'hospital',
+                      // An office's name is plain text (its link was a 404); hospitals and clinics keep theirs
+                      ...(center.center_type == 1 && { link: OFFICE_NAME_WITHOUT_LINK }),
                       description: removeHtmlTagInString(center.description ?? '').trim(),
                       userCenterId: center.user_center_id,
                       centerName: center.name,

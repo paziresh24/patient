@@ -1,4 +1,5 @@
 import Button from '@/common/components/atom/button';
+import NotFoundContent from '@/common/components/notFound/NotFoundContent';
 import { Smart404Gate } from '@/modules/smart404/Smart404Gate';
 import { sendCenterProfileEvent, sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
 import { useRouter } from 'next/router';
@@ -87,6 +88,21 @@ const ErrorPage = ({
 
   const error: any = statusCode ? errors[statusCode ?? 500] || errors[500] : {};
 
+  // A missing page (404/410): the site's 404 — «صفحه اصلی» and «بازگشت به صفحه قبل», no «تلاش مجدد»
+  if (error.status === 404 || error.status === 410) {
+    return (
+      <Smart404Gate statusCode={statusCode} withLayout={false}>
+        <NotFoundContent
+          status={error.status}
+          title={error.title}
+          message={message || error.message}
+          source={pageType === 'center' ? 'center_profile' : 'doctor_profile'}
+          extra={{ slug: resolvedSlug ?? null }}
+        />
+      </Smart404Gate>
+    );
+  }
+
   return (
     <Smart404Gate statusCode={statusCode} withLayout={false}>
       <div className="flex flex-col items-center justify-center flex-grow bg-gray-100 text-center p-6">
@@ -97,7 +113,7 @@ const ErrorPage = ({
           <Button className="mt-6" onClick={refresh}>
             تلاش مجدد
           </Button>
-          {(error.status === 404 || error.status === 410 || error.status === 503) && (
+          {error.status === 503 && (
             <Button variant="secondary" className="mt-6" onClick={() => router.push('/')}>
               بازگشت به صفحه اصلی
             </Button>
