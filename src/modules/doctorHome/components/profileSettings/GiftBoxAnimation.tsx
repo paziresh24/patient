@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ProCoinOverlay } from './ProCoinOverlay';
 
 /**
  * A gift box (based on Telegram Web's open-source gift animation, GPL) restyled for Paziresh24: brand blue, the
- * Paziresh24 logo printed on the box, «24» on the coins and a gold «24» in place of the star. Played with lottie-web's
+ * Paziresh24 logo printed on the box, and the Pro page's metal «پرو» coin in place of the star (laid over the animation, see ProCoinOverlay). Played with lottie-web's
  * light SVG player, loaded only when the sheet opens. Plays once and rests on its last frame; `replay` changes to play
  * it again (after activation). Once it has played, a tap squashes the box and bursts it open again.
  *
@@ -49,6 +50,8 @@ type Player = {
 export const GiftBoxAnimation = ({ size = 180, replay = 0 }: { size?: number; replay?: number }) => {
   const slot = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
+  // the player's own node (it empties it on destroy), apart from the metal coin laid over it
+  const stage = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const anim = useRef<Player | null>(null);
   const reduce = useRef(false);
@@ -82,16 +85,16 @@ export const GiftBoxAnimation = ({ size = 180, replay = 0 }: { size?: number; re
     reduce.current = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     preloadGiftBox()
       .then(([lottie, data]) => {
-        if (cancelled || !box.current) return;
+        if (cancelled || !stage.current) return;
         const player = lottie.loadAnimation({
-          container: box.current,
+          container: stage.current,
           renderer: 'svg',
           loop: false,
           autoplay: !reduce.current,
           // the player writes into the data it is given, so each box gets its own copy
           animationData: structuredClone(data),
         });
-        // without motion, show the open box with the «24» out
+        // without motion, show the open box with the coin out
         if (reduce.current) player.addEventListener('DOMLoaded', () => player.goToAndStop(player.totalFrames - 1, true));
         anim.current = player;
       })
@@ -139,7 +142,10 @@ export const GiftBoxAnimation = ({ size = 180, replay = 0 }: { size?: number; re
               aria-hidden
               className="pointer-events-none fixed"
               style={{ width: size, height: size, left: -9999, top: 0, zIndex: LAYER_Z }}
-            />,
+            >
+              <div ref={stage} className="absolute inset-0" />
+              <ProCoinOverlay stage={stage} />
+            </div>,
             document.body,
           )
         : null}

@@ -34,7 +34,7 @@ import toast from 'react-hot-toast';
 import { useRouter } from 'next/router';
 import { getSmsRules, smsRulesQueryKey } from '../../apis/appointmentNotifications';
 import { Pro24Burst } from './Pro24Burst';
-import { Pro24Mark, ProHeroBadge, SPARK_PATH, SparkField } from './Sparkles';
+import { Pro24Mark, ProHeroBadge, ProMetalFace, SPARK_PATH, SparkField } from './Sparkles';
 import { GiftBoxAnimation, preloadGiftBox } from './GiftBoxAnimation';
 import { PartyPopperAnimation, preloadPartyPopper } from './PartyPopperAnimation';
 import { ConfettiRain } from './ConfettiRain';
@@ -409,8 +409,7 @@ export const PlusIntroView = ({ data, onActivate, busy = false }: { data: MyPlus
 /** The small gold «پرو» mark Telegram puts next to a Premium feature's name. */
 export const ProBadge = () => (
   <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-br from-[#e9c46a] to-[#c9952a] px-2 py-[1px] align-middle text-[11px] font-bold leading-[18px] text-white">
-    <Pro24Mark height={10} tone="light" />
-    پرو
+    <Pro24Mark height={11} tone="light" />
   </span>
 );
 
@@ -438,9 +437,7 @@ export const ProGiftInvoice = ({
       // the same weight as the message icon: both sit in a soft tinted circle
       icon: (
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#fff3d6]">
-          <span className="block w-[30px]">
-            <Pro24Mark fill />
-          </span>
+          <ProMetalFace width={40} />
         </span>
       ),
       title: 'اشتراک پرو',

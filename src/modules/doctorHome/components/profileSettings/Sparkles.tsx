@@ -61,9 +61,9 @@ export const SparkField = ({ count = 9, clear = 44, color = '#d9a93c' }: { count
   );
 };
 
-/** «24» in Saira Black Italic, as outlines (box -0.8,-69.6 → 125.6,0). */
-const PRO_24_MARK_PATH =
-  'M51.70 0L-0.80 0L1.40-10.40Q2.60-16 3.80-20.15Q5-24.30 6.65-27.40Q8.30-30.50 10.85-32.70Q13.40-34.90 17.20-36.50L17.20-36.50L32.40-42.40Q34.50-43.20 35.75-44Q37-44.80 37.70-45.75Q38.40-46.70 38.60-47.85Q38.80-49 38.80-50.30L38.80-50.30Q38.80-51.50 38.15-52.05Q37.50-52.60 35.95-52.75Q34.40-52.90 31.80-52.90L31.80-52.90Q29.70-52.90 26.45-52.70Q23.20-52.50 19.35-52.20Q15.50-51.90 11.40-51.40L11.40-51.40L14.70-67.20Q18.20-67.90 22.55-68.45Q26.90-69 31.40-69.30Q35.90-69.60 39.70-69.60L39.70-69.60Q44.40-69.60 48.55-69Q52.70-68.40 55.85-66.85Q59-65.30 60.80-62.40Q62.60-59.50 62.60-55L62.60-55Q62.60-53.70 62.45-52.15Q62.30-50.60 61.90-48.90L61.90-48.90Q60.90-44.10 59.45-40.70Q58-37.30 56.15-35.05Q54.30-32.80 52.05-31.35Q49.80-29.90 47.20-29L47.20-29L29.40-22.30Q28.10-21.80 27.20-21.20Q26.30-20.60 25.85-19.85Q25.40-19.10 25.20-18.10L25.20-18.10L25-17L55.30-17L51.70 0ZM112.10 0L89.30 0L92-12.50L61.50-12.50L64.60-27.40L93.10-68.80L118.80-68.80L88.60-29.20L96.60-29.20L106.40-41.60L121-41.60L118.30-29.20L125.60-29.20L122.10-12.50L114.80-12.50L112.10 0Z';
+/** «پرو» in the site's own font (IRANSansX Black), as outlines: the same heavy word everywhere, no font to load. */
+const PRO_MARK_PATH =
+  'M0 -22.7C8.8 -24.63 15.67 -26.63 20.6 -28.7C25.53 -30.77 29 -33.23 31 -36.1C29.33 -35.9 27.67 -35.8 26 -35.8C20.87 -35.8 16.32 -36.77 12.35 -38.7C8.38 -40.63 5.6 -43.43 4 -47.1C2.8 -49.7 2.2 -52.8 2.2 -56.4C2.2 -60.67 3.1 -64.9 4.9 -69.1C6.7 -73.3 9.17 -76.73 12.3 -79.4C15.43 -82.07 18.93 -83.4 22.8 -83.4C26.93 -83.4 30.73 -81.67 34.2 -78.2C37.67 -74.73 40.4 -70.1 42.4 -64.3C44.4 -58.5 45.4 -52.2 45.4 -45.4C45.4 -38.73 43.82 -32.73 40.65 -27.4C37.48 -22.07 32.93 -17.62 27 -14.05C21.07 -10.48 14.03 -7.97 5.9 -6.5C5.9 -6.5 0 -22.7 0 -22.7ZM15 -57.8C16.13 -56.67 18.27 -55.75 21.4 -55.05C24.53 -54.35 27.97 -54.03 31.7 -54.1C30.63 -57.97 29.12 -61.1 27.15 -63.5C25.18 -65.9 23.17 -67.1 21.1 -67.1C19.23 -67.1 17.65 -66.28 16.35 -64.65C15.05 -63.02 14.4 -61.37 14.4 -59.7C14.4 -58.97 14.6 -58.33 15 -57.8ZM89.1 -36C87.1 -36 85.3 -36.3 83.7 -36.9C82.9 -30.7 79.93 -25.03 74.8 -19.9C69.67 -14.77 62.9 -10.3 54.5 -6.5C54.5 -6.5 46.6 -22.2 46.6 -22.2C51.07 -24.2 55.18 -26.38 58.95 -28.75C62.72 -31.12 65.72 -33.33 67.95 -35.4C70.18 -37.47 71.3 -39.1 71.3 -40.3C71.3 -42.97 69.23 -50.9 65.1 -64.1C65.1 -64.1 78.6 -69.5 78.6 -69.5C79.6 -66.9 80.37 -64.4 80.9 -62C81.77 -59.4 82.82 -57.55 84.05 -56.45C85.28 -55.35 86.97 -54.8 89.1 -54.8C89.1 -54.8 90.2 -54.8 90.2 -54.8C90.2 -54.8 91.2 -45.4 91.2 -45.4C91.2 -45.4 90.2 -36 90.2 -36C90.2 -36 89.1 -36 89.1 -36ZM88.2 -45.4C88.2 -45.4 89.2 -54.8 89.2 -54.8C89.2 -54.8 100.3 -54.8 100.3 -54.8C106.5 -54.8 110.92 -55.3 113.55 -56.3C116.18 -57.3 117.5 -58.7 117.5 -60.5C117.5 -62.17 115.67 -67.4 112 -76.2C112 -76.2 124.7 -83.2 124.7 -83.2C126.03 -80.4 127.38 -76.65 128.75 -71.95C130.12 -67.25 130.8 -63.03 130.8 -59.3C130.8 -51.83 128.47 -46.08 123.8 -42.05C119.13 -38.02 112.3 -36 103.3 -36C103.3 -36 89.2 -36 89.2 -36ZM98.9 -29C98.9 -29 107.8 -20.1 107.8 -20.1C107.8 -20.1 98.9 -11.4 98.9 -11.4C98.9 -11.4 90.2 -20.1 90.2 -20.1ZM108.6 -15.5C108.6 -15.5 116.3 -7.7 116.3 -7.7C116.3 -7.7 108.6 0 108.6 0C108.6 0 100.9 -7.7 100.9 -7.7ZM118.1 -29C118.1 -29 126.9 -20.1 126.9 -20.1C126.9 -20.1 118.1 -11.4 118.1 -11.4C118.1 -11.4 109.3 -20.1 109.3 -20.1Z';
 
 /** Warm honey gold — friendlier than a brassy one. Shared by the Pro marks. */
 export const PRO_GOLD_STOPS: Array<[string, string]> = [
@@ -118,7 +118,7 @@ export const RandomTwinkles = ({
 };
 
 /**
- * The little Pro mark beside a Pro feature's name: Paziresh24's «24» in heavy italic honey gold, with tiny sparkles
+ * The little Pro mark beside a Pro feature's name: the word «پرو» in heavy honey gold, with tiny sparkles
  * flashing at random spots on it.
  */
 export const Pro24Mark = ({
@@ -137,29 +137,29 @@ export const Pro24Mark = ({
   const id = useId().replace(/:/g, '');
   return (
     <svg
-      viewBox="-3 -72 131 74"
+      viewBox="-3 -85.4 136.8 87.4"
       height={fill ? undefined : height}
-      width={fill ? '100%' : (height * 131) / 74}
+      width={fill ? '100%' : (height * 136.8) / 87.4}
       className={`shrink-0 overflow-visible ${className}`}
       aria-label="امکان پرو"
       role="img"
     >
       <defs>
-        <linearGradient id={`${id}-gold`} x1="0" y1="-70" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+        <linearGradient id={`${id}-gold`} x1="0" y1="-84" x2="0" y2="0" gradientUnits="userSpaceOnUse">
           {PRO_GOLD_STOPS.map(([offset, color]) => (
             <stop key={offset} offset={offset} stopColor={color} />
           ))}
         </linearGradient>
       </defs>
-      <path d={PRO_24_MARK_PATH} fill={tone === 'light' ? '#fff8e6' : `url(#${id}-gold)`} />
-      <RandomTwinkles box={{ x: 4, y: -70, w: 118, h: 66 }} size={64} count={1} period={4200} />
+      <path d={PRO_MARK_PATH} fill={tone === 'light' ? '#fff8e6' : `url(#${id}-gold)`} />
+      <RandomTwinkles box={{ x: 6, y: -79.4, w: 118.8, h: 75.4 }} size={64} count={1} period={4200} />
     </svg>
   );
 };
 
 /**
  * The Pro mark next to a member's name (as Telegram puts the Premium star after the name): a small gold capsule with the
- * white «24», a glint that sweeps across it every few seconds and one spark twinkling at its corner. Still for
+ * white «پرو», a glint that sweeps across it every few seconds and one spark twinkling at its corner. Still for
  * reduced-motion users.
  */
 export const ProNameBadge = ({ className = '' }: { className?: string }) => (
@@ -170,7 +170,7 @@ export const ProNameBadge = ({ className = '' }: { className?: string }) => (
       @media (prefers-reduced-motion: reduce) { .pro-badge-anim { animation: none !important; opacity: 0 } }
     `}</style>
     <span className="relative inline-flex h-[17px] items-center overflow-hidden rounded-full bg-gradient-to-br from-[#f3d27e] via-[#e3ad3f] to-[#c58a1f] px-[7px] shadow-[0_2px_6px_-2px_rgba(184,134,30,0.7)]">
-      <Pro24Mark height={9} tone="light" />
+      <Pro24Mark height={11.5} tone="light" />
       <span
         aria-hidden
         className="pro-badge-anim absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-white/70 to-transparent"
@@ -353,7 +353,7 @@ export const ProHeroBadge = ({ className = '' }: { className?: string }) => {
                 className="absolute inset-0 opacity-[0.15] mix-blend-overlay"
                 style={{ background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.35) 0 1px, rgba(0,0,0,0.12) 1px 2px, transparent 2px 4px)' }}
               />
-              {/* the 24 stamped into the metal: a light lower edge and a dark upper edge */}
+              {/* the word stamped into the metal: a light lower edge and a dark upper edge */}
               <span className="relative" style={{ filter: 'drop-shadow(0 1.2px 0 rgba(255,246,210,0.9)) drop-shadow(0 -1px 0 rgba(95,58,0,0.55))' }}>
                 <Pro24Mark height={30} tone="light" />
               </span>
@@ -377,7 +377,7 @@ export const ProHeroBadge = ({ className = '' }: { className?: string }) => {
               />
             </span>
           </span>
-          {/* the back of the coin, so the 24 reads right while it turns */}
+          {/* the back of the coin, so the word reads right while it turns */}
           <span
             aria-hidden className="absolute inset-0 block rounded-full p-[3px] [backface-visibility:hidden] [transform:rotateY(180deg)]"
             style={{
@@ -398,7 +398,7 @@ export const ProHeroBadge = ({ className = '' }: { className?: string }) => {
                 className="absolute inset-0 opacity-[0.15] mix-blend-overlay"
                 style={{ background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.35) 0 1px, rgba(0,0,0,0.12) 1px 2px, transparent 2px 4px)' }}
               />
-              {/* the 24 stamped into the metal: a light lower edge and a dark upper edge */}
+              {/* the word stamped into the metal: a light lower edge and a dark upper edge */}
               <span className="relative" style={{ filter: 'drop-shadow(0 1.2px 0 rgba(255,246,210,0.9)) drop-shadow(0 -1px 0 rgba(95,58,0,0.55))' }}>
                 <Pro24Mark height={30} tone="light" />
               </span>
@@ -424,6 +424,66 @@ export const ProHeroBadge = ({ className = '' }: { className?: string }) => {
           </span>
         </button>
       </span>
+      </span>
+    </span>
+  );
+};
+
+/** Size of the metal capsule face at scale 1 (rim included): the Pro page badge without its tilt and motion. */
+export const PRO_METAL_FACE = { w: 105, h: 66 };
+
+/**
+ * The polished-gold capsule of the Pro page (rim, metal bands, brushed texture, the stamped «پرو», a slow glint), still,
+ * at any width: the gift box and the «you are Pro now» moment show this same coin rather than a flat drawing of it.
+ */
+export const ProMetalFace = ({ width = PRO_METAL_FACE.w, className = '' }: { width?: number; className?: string }) => {
+  const scale = width / PRO_METAL_FACE.w;
+  return (
+    <span
+      aria-hidden
+      className={`relative block shrink-0 ${className}`}
+      style={{ width, height: PRO_METAL_FACE.h * scale }}
+    >
+      <style>{`@keyframes pro-metal-glint { 0%, 60% { transform: translateX(-120%) skewX(-18deg); opacity: 0 } 66% { opacity: 1 } 94% { opacity: 1 } 100% { transform: translateX(220%) skewX(-18deg); opacity: 0 } }
+        @media (prefers-reduced-motion: reduce) { .pro-metal-anim { animation: none !important; opacity: 0 } }`}</style>
+      <span
+        className="absolute left-0 top-0 block origin-top-left"
+        style={{ width: PRO_METAL_FACE.w, height: PRO_METAL_FACE.h, transform: `scale(${scale})` }}
+      >
+        <span
+          className="relative block rounded-full p-[3px] shadow-[0_14px_24px_-12px_rgba(120,80,10,0.85)]"
+          style={{ background: 'linear-gradient(150deg, #fffbe6 0%, #c79a2e 22%, #fff3c4 46%, #8c5d0a 70%, #f6dc8c 100%)' }}
+        >
+          <span
+            className="relative flex h-[60px] items-center justify-center overflow-hidden rounded-full"
+            style={{
+              background:
+                'linear-gradient(115deg, #f9e3a0 0%, #e8bb52 18%, #b07a16 36%, #d9a63c 50%, #f2cf74 60%, #c99128 74%, #8f600c 88%, #d8a845 100%)',
+              boxShadow: 'inset 0 2px 1px rgba(255,255,255,0.75), inset 0 -3px 4px rgba(90,55,0,0.55)',
+            }}
+          >
+            <span
+              className="absolute inset-0 opacity-[0.15] mix-blend-overlay"
+              style={{ background: 'repeating-linear-gradient(90deg, rgba(255,255,255,0.35) 0 1px, rgba(0,0,0,0.12) 1px 2px, transparent 2px 4px)' }}
+            />
+            <span className="relative" style={{ filter: 'drop-shadow(0 1.2px 0 rgba(255,246,210,0.9)) drop-shadow(0 -1px 0 rgba(95,58,0,0.55))' }}>
+              <Pro24Mark height={30} tone="light" />
+            </span>
+            <span
+              className="pointer-events-none absolute inset-0 rounded-full mix-blend-screen"
+              style={{ background: 'radial-gradient(ellipse at 50% 30%, rgba(255,255,255,0.25) 0%, transparent 50%)' }}
+            />
+            <span
+              className="pro-metal-anim absolute -inset-y-2 left-0 w-3/5 mix-blend-soft-light"
+              style={{
+                background:
+                  'linear-gradient(90deg, transparent 0%, rgba(255,250,230,0.25) 30%, rgba(255,250,230,0.6) 50%, rgba(255,250,230,0.25) 70%, transparent 100%)',
+                filter: 'blur(6px)',
+                animation: 'pro-metal-glint 6s ease-in-out infinite',
+              }}
+            />
+          </span>
+        </span>
       </span>
     </span>
   );

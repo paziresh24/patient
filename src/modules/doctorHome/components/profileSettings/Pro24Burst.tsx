@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import { ProLogo } from './ProLogo';
+import { ProCoinOverlay } from './ProCoinOverlay';
 
 /**
- * The «you are Pro now» moment: the gold «24» pops out of a gold ring with a ring of sparks and settles (the motion of
- * Telegram's Premium star, from its open-source app, GPL, with the star replaced by our «24»). Plays once, then hands
+ * The «you are Pro now» moment: the Pro page's metal «پرو» coin pops out of a gold ring with a ring of sparks and settles (the motion of
+ * Telegram's Premium star, from its open-source app, GPL, with the star replaced by our coin, laid over it by ProCoinOverlay). Plays once, then hands
  * back to the resting ProLogo. Loaded with lottie-web's light SVG player only when it plays.
  */
 const SRC = '/images/pro/pro-24-burst.json';
 
 export const Pro24Burst = ({ className }: { className?: string }) => {
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLSpanElement>(null);
   const [over, setOver] = useState(false);
 
   useEffect(() => {
@@ -38,7 +39,10 @@ export const Pro24Burst = ({ className }: { className?: string }) => {
   // the burst's canvas is larger than the logo so the sparks can fly past it
   return (
     <span className={`relative block ${className ?? ''}`}>
-      <span ref={box} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[150%] w-[150%] -translate-x-1/2 -translate-y-1/2" />
+      <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[150%] w-[150%] -translate-x-1/2 -translate-y-1/2">
+        <span ref={box} className="absolute inset-0" />
+        <ProCoinOverlay stage={box} />
+      </span>
     </span>
   );
 };
