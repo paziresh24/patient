@@ -481,7 +481,7 @@ describe('booking steps (preview on)', () => {
     expect(screen.getByTestId('visit-price-notes').textContent).toMatch(/اینجا پرداختی ندارید/);
     expect(screen.queryByTestId('visit-price-cancel')).toBeNull();
     const factor = fs.readFileSync(path.join(__dirname, '../booking/views/factor/factor.tsx'), 'utf8');
-    expect(factor).toMatch(/\{!previewOffice && \(\s*<PaymentMethods/);
+    expect(factor).toMatch(/\{!previewOffice && !hidePaymentMethods && \(\s*<PaymentMethods/);
     const wrapper = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
     expect(wrapper).toMatch(/previewOffice\s*\?\s*'ثبت نوبت'/);
     expect(wrapper).toMatch(/if \(previewOffice\) return void \(window\.location\.href = `\/receipt\//);
@@ -546,7 +546,9 @@ describe('booking steps (preview on)', () => {
 
   it('factor wrapper: the pay button is disabled while the online preview invoice shows', () => {
     const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
-    expect(src).toMatch(/disabled=\{disabled \|\| \(previewAmount !== null && !previewOffice\)/);
+    // sample invoice: never payable; only the prepaid test doctor's real booking (visitFeeV2) pays, through Katibe
+    expect(src).toMatch(/visitFeeV2\.active\s*\?\s*!visitFeeV2\.ready\s*:\s*disabled \|\| \(previewAmount !== null && !previewOffice\)/);
+    expect(src).toMatch(/if \(visitFeeV2\.active\) return visitFeeV2\.pay\(\);/);
   });
 
   it('receipt and «نوبت‌های من»: one quiet line; the receipt adds the full-refund deadline as a date and a way to report a second payment', async () => {
@@ -748,5 +750,28 @@ describe('booking steps (preview on)', () => {
     expect(a!.slice(2)).toEqual(['خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد.', 'قانون مطب']);
     expect(b).toEqual(['خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد.', 'قانون مطب']);
     expect(c).toEqual(['قانون مطب']);
+  });
+});
+
+describe('prepaid test doctor (visitFeeV2): the same screens with the real price', () => {
+  const { setVisitFeeV2Price } = require('@/modules/visitFeeV2/visitFeeV2');
+  const { sampleVisitPrice: realOrSample } = require('./visitPricePreview');
+  const slug = 'دکتر-آیدا-اردانی-0';
+  beforeEach(() => sessionStorage.clear());
+  it('no sample price for it: nothing until its real price is known', () => {
+    expect(realOrSample(slug)).toBeNull();
+  });
+  it('the real price, online-paid, no insurance share, the quote’s refund hours', () => {
+    setVisitFeeV2Price(slug, { price_toman: 10001, cancel_hours: 5 });
+    expect(realOrSample(`/dr/${encodeURIComponent(slug)}/`)).toMatchObject({
+      price: 10001,
+      places: ['online'],
+      base: [],
+      supp: [],
+      cancel: { hours: 5, self: 'بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۵ ساعت قبل از زمان نوبت.' },
+    });
+  });
+  it('other doctors keep their sample', () => {
+    expect(realOrSample('دکتر-نمونه')).not.toBeNull();
   });
 });

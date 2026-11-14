@@ -48,6 +48,8 @@ interface FactorProps {
   onPayableAmountChange?: (amount?: number) => void;
   /** Doctor slug — only the opt-in visit-price preview reads it. */
   previewSlug?: string;
+  /** Prepaid test doctor (visitFeeV2): Katibe's own payment page takes the method, so none is offered here. */
+  hidePaymentMethods?: boolean;
   /** Psychologist: «مبلغ جلسه» / «درمانگر پرداخت کرده» instead of «مبلغ ویزیت» / «پزشک پرداخت کرده». */
   isPsychologist?: boolean;
 }
@@ -73,6 +75,7 @@ export const Factor = (props: FactorProps) => {
     onExtraWalletTopupTomanChange,
     onPayableAmountChange,
     previewSlug,
+    hidePaymentMethods = false,
     isPsychologist = false,
   } = props;
 
@@ -200,7 +203,7 @@ export const Factor = (props: FactorProps) => {
     <div className="flex flex-col space-y-2 md:space-y-5">
       {/* opt-in visit-price preview: what is paid comes first, then how */}
       {visitPricePreview && <FactorPricePreview slug={previewSlug} rules={rules} />}
-      {!previewOffice && (
+      {!previewOffice && !hidePaymentMethods && (
         <PaymentMethods
           paymentMethods={paymentMethods}
           additionalContent={additionalContent}

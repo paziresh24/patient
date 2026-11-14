@@ -57,6 +57,7 @@ import Loading from '@/common/components/atom/loading/loading';
 import { v4 as uuidV4 } from 'uuid';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
 import { useFactorPreviewAmount, useFactorPreviewMode } from '@/modules/visitPricePreview/visitPricePreview';
+import { useVisitFeeV2Factor } from '@/modules/visitFeeV2/useVisitFeeV2Factor';
 
 interface FactorWrapperProps {
   disabled?: boolean;
@@ -85,7 +86,10 @@ interface FactorWrapperProps {
 
 const FactorWrapper = (props: FactorWrapperProps) => {
   const { isMobile } = useResponsive();
-  const { previewSlug } = props;
+  const { bookId: bookIdForV2 } = props;
+  // نوبتِ پیش‌پرداختِ پزشکِ آزمایشی (visitFeeV2): همین فاکتور، با جلسه و درگاهِ کتیبه
+  const visitFeeV2 = useVisitFeeV2Factor(bookIdForV2);
+  const previewSlug = props.previewSlug ?? visitFeeV2.slug;
   const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, disabled = false, earlyServiceId, earlyUserCenterId } = props;
   // opt-in visit-price preview only: the amount its invoice shows (null for everyone else)
   const previewAmountRaw = useFactorPreviewAmount(previewSlug);
@@ -201,7 +205,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   // TEMP: price still missing 10s after login → invoice never loaded. The payload carries
   // the price-source diagnostics (which leg failed/slowed) so the alert is attributable.
   useEffect(() => {
-    if (disabled || !isLogin || invoice.price) return;
+    // the prepaid test booking (visitFeeV2) has no legacy invoice by design: not a price-not-loaded case
+    if (disabled || !isLogin || invoice.price || visitFeeV2.active) return;
     const timer = setTimeout(
       () =>
         logFactorIssue('price_not_loaded', {
@@ -211,7 +216,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       10_000,
     );
     return () => clearTimeout(timer);
-  }, [disabled, isLogin, invoice.price, userCenterId, serviceId, invoice.priceDiagnostics]);
+  }, [disabled, isLogin, invoice.price, userCenterId, serviceId, invoice.priceDiagnostics, visitFeeV2.active]);
 
   // Top of the funnel: every open of this page, logged in or not. view-factor-page below needs a login and a
   // price, so a drop in users who leave at the login step is invisible without this.
@@ -710,7 +715,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </Alert>
       )}
       {/* a live book in the preview: the invoice is a sample that cannot be paid, so the way on is the receipt */}
-      {previewAmount !== null && !previewOffice && !isBookDeleted && bookId && (
+      {previewAmount !== null && !previewOffice && !isBookDeleted && bookId && !visitFeeV2.active && (
         <Alert severity="info" className="p-3 flex items-center justify-between gap-2">
           <Text fontSize="sm">پرداخت در پیش‌نمایش فعال نیست.</Text>
           <a href={`/receipt/${centerId}/${bookId}/`} className="text-sm font-medium shrink-0 text-primary">
@@ -756,6 +761,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         }
         rules={getRules()?.filter(Boolean) as string[]}
         previewSlug={previewSlug}
+        hidePaymentMethods={visitFeeV2.active}
       />
       </fieldset>
       {topupReturning && topupResume === 'idle' && (
@@ -836,8 +842,13 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         </button>
         <Button
           // the opt-in visit-price preview shows a sample invoice: never charge the real amount under it
-          disabled={disabled || (previewAmount !== null && !previewOffice) || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
+          disabled={
+            visitFeeV2.active
+              ? !visitFeeV2.ready
+              : disabled || (previewAmount !== null && !previewOffice) || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))
+          }
           onClick={() => {
+            if (visitFeeV2.active) return visitFeeV2.pay();
             if (previewOffice) return void (window.location.href = `/receipt/${centerId}/${bookId}/`);
             // «ویزیت آنلاین سازمانی» is shown to one account but not wired to a backend yet: nothing is booked.
             if (selectedPaymentMethod === CORPORATE_PAYMENT_METHOD) {
@@ -880,7 +891,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
             });
           }}
           className="flex-1 max-w-[65%] lg:flex-none lg:!w-[220px] lg:max-w-none lg:mr-auto !w-auto !px-4 !text-sm !font-semibold min-h-[48px]"
-          loading={(isTopupFirstOn && (paymentActionPending || topupResume === 'booking')) || postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
+          loading={visitFeeV2.active ? visitFeeV2.loading : (isTopupFirstOn && (paymentActionPending || topupResume === 'booking')) || postLoginPaymentPending || centerPayment.isLoading || consultPayment.isLoading || bookLoading || getFirstFreeTime?.loading || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))}
         >
           {sessionWordingFor(
             isPsychologistExpertiseName(groupExpertise),

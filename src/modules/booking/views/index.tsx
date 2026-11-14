@@ -50,9 +50,16 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
-import { previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
+import { isVisitPricePreviewOn, previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
 import { markJustBooked } from '@/modules/visitPricePreview/receiptRedesign';
-import { isVisitFeeV2Center, startVisitFeeV2, VisitFeeV2Error } from '@/modules/visitFeeV2/visitFeeV2';
+import {
+  fullRefundHours,
+  isVisitFeeV2Center,
+  loadVisitFeeV2State,
+  setVisitFeeV2Price,
+  startVisitFeeV2,
+  VisitFeeV2Error,
+} from '@/modules/visitFeeV2/visitFeeV2';
 import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
 
 // Global Store
@@ -269,6 +276,15 @@ const BookingSteps = (props: BookingStepsProps) => {
   ) : null;
   const { handleBook, isLoading: bookLoading } = useBooking();
   const visitFeeV2Busy = useRef(false);
+  // پزشکِ آزمایشیِ «آزادسازی حق ویزیت»، فقط برای بیننده‌ای که پیش‌نمایشِ قیمت را روشن کرده (کلاینت)
+  const [previewOn, setPreviewOn] = useState(false);
+  useEffect(() => setPreviewOn(isVisitPricePreviewOn()), []);
+  const visitFeeV2On = previewOn && isVisitFeeV2Center(center) && center?.id !== CENTERS.CONSULT;
+  useEffect(() => {
+    // کارتِ مراجعه‌کننده و دکمهٔ «ادامه» مبلغِ همین خدمت را نشان دهند، نه نمونه
+    if (visitFeeV2On && slug && typeof service?.free_price === 'number')
+      setVisitFeeV2Price(slug, { price_toman: Math.round(service.free_price / 10) });
+  }, [visitFeeV2On, slug, service?.id, service?.free_price]);
   const [visitFeeV2Loading, setVisitFeeV2Loading] = useState(false);
   const getNationalCodeConfirmation = useGetNationalCodeConfirmation();
   const inquiryIdentityInformation = useInquiryIdentityInformation();
@@ -527,7 +543,8 @@ const BookingSteps = (props: BookingStepsProps) => {
     }
 
     // «آزادسازی حق ویزیت» (فقط مطب‌های VISIT_FEE_V2_USER_CENTERS): پیش‌فاکتورِ لوتولی ⇒ نگه‌داشتِ نوبت‌دهیِ v2 ⇒ پرداختِ کتیبه
-    if (isVisitFeeV2Center(center) && center.id !== CENTERS.CONSULT) {
+    // فقط وقتی پیش‌نمایشِ قیمت برای همین بیننده روشن است (?visit_price_preview=1): برای بقیه مسیرِ امروز
+    if (visitFeeV2On) {
       // این مطب هرگز به /api/bookِ قدیم نمی‌رود: بی زمانِ معلوم (مثلاً بعد از reload) از نو زمان بگیرد
       if (!profile?.id || !service?.id || !slotFrom) {
         toast.error('لطفاً زمانِ نوبت را دوباره انتخاب کنید.');
@@ -553,7 +570,12 @@ const BookingSteps = (props: BookingStepsProps) => {
         });
         haptic('success');
         if (result.kind === 'confirmed') return void router.replace(`/receipt/${center.id}/${result.bookId}`);
-        return void router.replace(`/visit-fee/${center.id}/${result.bookId}/`);
+        // همان فاکتورِ پیش‌نمایش، با مبلغ و شرطِ لغوِ واقعیِ پیش‌فاکتور
+        const held = loadVisitFeeV2State(result.bookId);
+        const payable = held?.display?.payable?.amount;
+        if (slug && typeof payable === 'number')
+          setVisitFeeV2Price(slug, { price_toman: Math.round(payable / 10), cancel_hours: fullRefundHours(held?.display?.cancellation_policy) });
+        return void router.replace(`/factor/${center.id}/${result.bookId}`);
       } catch (error) {
         const message = error instanceof VisitFeeV2Error ? error.message : 'ثبتِ نوبت انجام نشد؛ دوباره تلاش کنید.';
         toast.error(message, { duration: 10000 });
@@ -1277,7 +1299,7 @@ const BookingSteps = (props: BookingStepsProps) => {
                 return;
               }
               if (addonResult === 'no_addon' || addonResult === 'error') {
-                if (isBookingInsuranceEnabled(centerWithSettings?.settings?.booking_enable_insurance)) {
+                if (!visitFeeV2On && isBookingInsuranceEnabled(centerWithSettings?.settings?.booking_enable_insurance)) {
                   handleOpenInsuranceModal();
                   return;
                 }
@@ -1285,7 +1307,8 @@ const BookingSteps = (props: BookingStepsProps) => {
                 return;
               }
 
-              if (isBookingInsuranceEnabled(centerWithSettings?.settings?.booking_enable_insurance)) {
+              // پزشکِ آزمایشیِ پیش‌پرداخت: بیمه همان کارتِ مراجعه‌کنندهٔ پیش‌نمایش است، نه پنجرهٔ قدیم
+              if (!visitFeeV2On && isBookingInsuranceEnabled(centerWithSettings?.settings?.booking_enable_insurance)) {
                 handleOpenInsuranceModal();
                 return;
               }
