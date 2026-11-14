@@ -1,0 +1,273 @@
+/**
+ * «آزادسازی حق ویزیت» — مسیرِ تازهٔ نوبت حضوری با پیش‌پرداخت (ghane docs/specs/visit-fee-payment-architecture.md §۵).
+ *
+ *   پیش‌فاکتور  luthuli  POST /v1/luthuli/providers/p24-owner-server/{owner}_{server}/quotes
+ *   نگه‌داشت    booking  POST https://clinic.paziresh24.com/booking/v2/reservations   (quote_token)
+ *   پرداخت      katibe   POST /katibe/v1/checkouts (quote_token + hold_token) ⇒ payment_url
+ *   برگشت       katibe   GET  /katibe/v1/checkouts/{id}  (pending | paid_confirmed | expired | refunded)
+ *
+ * هر سه سرویس ورودِ خودِ بیمار (کوکیِ gozargah) را می‌پذیرند و CORS را برای www با credentials باز کرده‌اند
+ * (سنجیده ۲۰۲۶-۱۱-۱۴). اپ هیچ مبلغی نمی‌سازد: مبلغِ نمایش از پیش‌فاکتور و مبلغِ نهایی از کتیبه است.
+ *
+ * فقط برای مطب‌های فهرستِ زیر روشن است؛ هر مطبِ دیگر دقیقاً مسیرِ امروز را می‌رود.
+ */
+
+/** user_center_idهایی که نوبت‌دهی (p24core) برایشان `commerce_mode=v2` دارد. */
+export const VISIT_FEE_V2_USER_CENTERS: readonly string[] = [
+  // مطبِ پزشکِ آزمایشیِ «دکتر آیدا اردانی» (slug دکتر-آیدا-اردانی-0، user 14985374) — rollout آزمایشی، ابراهیم ۲۰۲۶-۱۱-۱۴
+  '3c7bfc72-a09a-4882-af1e-594e7961ae10',
+];
+
+export const VISIT_FEE_V2_BASES = {
+  luthuli: 'https://apigw.paziresh24.com/v1/luthuli',
+  booking: 'https://clinic.paziresh24.com/booking/v2',
+  katibe: 'https://apigw.paziresh24.com/katibe/v1',
+} as const;
+
+type CenterLike = { id?: string; user_center_id?: string | null; server_id?: number | string | null } | null | undefined;
+
+export const isVisitFeeV2Center = (center: CenterLike) =>
+  !!center?.user_center_id && VISIT_FEE_V2_USER_CENTERS.includes(center.user_center_id) && String(center.server_id ?? '1') === '1';
+
+export class VisitFeeV2Error extends Error {
+  constructor(public code: string, message: string, public status?: number) {
+    super(message);
+  }
+}
+
+const TEHRAN_OFFSET_S = 3.5 * 3600;
+
+/** epoch (ثانیه) ⇒ ISO با منطقهٔ تهران، همان شکلی که لوتولی و نوبت‌دهی در slot_from می‌خواهند. */
+export const toTehranIso = (epochSeconds: number) =>
+  `${new Date((epochSeconds + TEHRAN_OFFSET_S) * 1000).toISOString().slice(0, 19)}+03:30`;
+
+/** «00:15:00» ⇒ ۹۰۰ ثانیه؛ نامعلوم ⇒ ۱۵ دقیقه. */
+export const durationSeconds = (duration?: string | null) => {
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(duration ?? '');
+  const s = m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3] ?? 0) : 0;
+  return s > 0 ? s : 15 * 60;
+};
+
+/** موبایل به شکلِ ۱۱ رقمیِ 09…؛ نوبت‌دهی شکلِ ۱۰ رقمی (بی صفر، همان که حساب نگه می‌دارد) را bad_request می‌کند. */
+export const normalizeCell = (cell?: string | null) => {
+  let d = String(cell ?? '')
+    .replace(/[۰-۹]/g, c => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c)))
+    .replace(/[٠-٩]/g, c => String('٠١٢٣٤٥٦٧٨٩'.indexOf(c)))
+    .replace(/\D/g, '');
+  if (d.startsWith('0098')) d = d.slice(4);
+  else if (d.startsWith('98') && d.length === 12) d = d.slice(2);
+  if (d.length === 10 && d.startsWith('9')) d = `0${d}`;
+  return /^09\d{9}$/.test(d) ? d : undefined;
+};
+
+export const decodeJwtClaims = (token?: string | null): Record<string, any> | null => {
+  try {
+    const part = String(token).split('.')[1];
+    const b64 = part
+      .replace(/-/g, '+')
+      .replace(/_/g, '/')
+      .padEnd(Math.ceil(part.length / 4) * 4, '=');
+    const bin = atob(b64);
+    // UTF-8 بی TextDecoder (WebViewهای قدیمی و jsdom)
+    return JSON.parse(decodeURIComponent(Array.from(bin, c => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join('')));
+  } catch {
+    return null;
+  }
+};
+
+type Json = Record<string, any>;
+
+const request = async (url: string, init: { method?: string; body?: Json } = {}) => {
+  let res: Response;
+  try {
+    res = await fetch(url, {
+      method: init.method ?? 'GET',
+      credentials: 'include',
+      headers: init.body ? { 'content-type': 'application/json' } : undefined,
+      body: init.body ? JSON.stringify(init.body) : undefined,
+    });
+  } catch {
+    throw new VisitFeeV2Error('network', 'ارتباط برقرار نشد؛ اینترنت را بررسی کنید و دوباره تلاش کنید.');
+  }
+  let json: Json | null = null;
+  try {
+    json = await res.json();
+  } catch {
+    json = null;
+  }
+  return { status: res.status, json };
+};
+
+const codeOf = (json: Json | null) => String(json?.code ?? json?.error ?? '');
+
+const MESSAGES: Record<string, string> = {
+  slot_taken: 'این زمان همین حالا گرفته شد؛ لطفاً زمانِ دیگری انتخاب کنید.',
+  slot_unavailable: 'این زمان دیگر خالی نیست؛ لطفاً زمانِ دیگری انتخاب کنید.',
+  invalid_slot_from: 'این زمان قابلِ نوبت‌دهی نیست؛ لطفاً زمانِ دیگری انتخاب کنید.',
+  invalid_national_code: 'کد ملیِ مراجعه‌کننده درست نیست.',
+  bad_national_code: 'کد ملیِ مراجعه‌کننده درست نیست.',
+  quote_expired: 'مهلتِ این پیش‌فاکتور تمام شد؛ دوباره تلاش کنید.',
+  quote_invalid: 'پیش‌فاکتور معتبر نیست؛ دوباره تلاش کنید.',
+  quote_used: 'این پیش‌فاکتور قبلاً استفاده شده؛ دوباره تلاش کنید.',
+  quote_patient_mismatch: 'اطلاعاتِ مراجعه‌کننده با پیش‌فاکتور یکی نیست؛ دوباره تلاش کنید.',
+};
+
+const fail = (step: string, status: number, json: Json | null): never => {
+  const code = codeOf(json);
+  if (status === 401 || status === 403) throw new VisitFeeV2Error('unauthorized', 'لطفاً دوباره وارد حساب کاربری شوید.', status);
+  throw new VisitFeeV2Error(
+    code || `${step}_${status}`,
+    MESSAGES[code] ?? json?.message ?? 'ثبتِ نوبت انجام نشد؛ دوباره تلاش کنید.',
+    status,
+  );
+};
+
+export type VisitFeeV2Patient = { name?: string; family?: string; national_code?: string; cell?: string };
+
+export type VisitFeeV2State = {
+  v: 1;
+  book_id: string;
+  center_id: string;
+  reservation_id: string;
+  quote_token: string;
+  hold_token: string;
+  hold_expires_at?: string;
+  slot_from: string;
+  display?: Json;
+  doctor?: { name?: string; slug?: string };
+  center?: { name?: string; address?: string };
+  service?: { title?: string };
+  checkout?: { id: string; payment_url?: string; amount?: Json; expires_at?: string };
+  /** زمانِ رفتن به درگاه؛ صفحهٔ برگشت با آن چند دقیقه وضعیت را دوباره می‌پرسد */
+  paying_at?: number;
+};
+
+const KEY = (bookId: string) => `visit_fee_v2:${bookId}`;
+
+export const saveVisitFeeV2State = (state: VisitFeeV2State) => {
+  try {
+    localStorage.setItem(KEY(state.book_id), JSON.stringify(state));
+  } catch {
+    /* بی ذخیره هم صفحهٔ پرداخت از همین تب کار می‌کند */
+  }
+};
+
+export const loadVisitFeeV2State = (bookId: string): VisitFeeV2State | null => {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY(bookId)) ?? 'null');
+    return s?.v === 1 ? s : null;
+  } catch {
+    return null;
+  }
+};
+
+export type StartVisitFeeV2Input = {
+  ownerId: string;
+  serverId: string | number;
+  center: { id: string; user_center_id: string; name?: string; address?: string };
+  service: { id: string; alias_title?: string; duration?: string | null };
+  from: number; // epoch seconds
+  patient: VisitFeeV2Patient;
+  doctor?: { name?: string; slug?: string };
+  /** پیش از نگه‌داشت: آزاد کردنِ وقتی که مسیرِ قدیم برای همین بیمار معلق کرده (وگرنه نوبت‌دهی «وقت پر است» می‌گوید) */
+  beforeReserve?: () => Promise<unknown>;
+};
+
+export type StartVisitFeeV2Result = { kind: 'held' | 'confirmed'; bookId: string; reservationId: string };
+
+/** پیش‌فاکتور ⇒ نگه‌داشت. برای پیش‌پرداخت، وضعیت را برای صفحهٔ پرداخت نگه می‌دارد. */
+export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<StartVisitFeeV2Result> => {
+  const { ownerId, serverId, center, service, from, patient } = input;
+  const nationalCode = String(patient.national_code ?? '').trim();
+  if (!/^\d{10}$/.test(nationalCode))
+    throw new VisitFeeV2Error('no_national_code', 'برای این نوبت کد ملیِ ۱۰ رقمیِ مراجعه‌کننده لازم است.');
+
+  const cell = normalizeCell(patient.cell);
+  const slotFrom = toTehranIso(from);
+  const slotTo = toTehranIso(from + durationSeconds(service.duration));
+
+  const q = await request(`${VISIT_FEE_V2_BASES.luthuli}/providers/p24-owner-server/${ownerId}_${serverId}/quotes`, {
+    method: 'POST',
+    body: {
+      user_center_id: center.user_center_id,
+      service_id: service.id,
+      center_id: center.id,
+      slot_from: slotFrom,
+      patient: { national_code: nationalCode },
+    },
+  });
+  if (q.status !== 201 && q.status !== 200) fail('quote', q.status, q.json);
+  const quoteToken: string | undefined = q.json?.token;
+  if (!quoteToken) throw new VisitFeeV2Error('quote_no_token', 'قیمتِ این خدمت هنوز آمادهٔ پرداخت نیست.');
+
+  if (input.beforeReserve) await input.beforeReserve().catch(() => null);
+
+  const r = await request(`${VISIT_FEE_V2_BASES.booking}/reservations`, {
+    method: 'POST',
+    body: {
+      quote_token: quoteToken,
+      slot_from: slotFrom,
+      slot_to: slotTo,
+      patient: {
+        name: patient.name ?? '',
+        family: patient.family ?? '',
+        national_code: nationalCode,
+        ...(cell ? { cell } : {}),
+      },
+    },
+  });
+  if (r.status !== 200 && r.status !== 201) fail('reservation', r.status, r.json);
+  const res = r.json ?? {};
+  const holdToken: string | undefined = res.hold_token ?? res.order_ref_token;
+  const claims = decodeJwtClaims(holdToken);
+  const reservationId = String(res.reservation_id ?? res.receipt_id ?? '');
+  const bookId = String(claims?.metadata?.book_id ?? res.book_id ?? reservationId);
+
+  if (res.status === 'confirmed' || !holdToken) return { kind: 'confirmed', bookId, reservationId };
+
+  saveVisitFeeV2State({
+    v: 1,
+    book_id: bookId,
+    center_id: center.id,
+    reservation_id: reservationId,
+    quote_token: quoteToken,
+    hold_token: holdToken,
+    hold_expires_at: res.hold_expires_at,
+    slot_from: slotFrom,
+    display: q.json?.display,
+    doctor: input.doctor,
+    center: { name: center.name, address: center.address },
+    service: { title: service.alias_title },
+  });
+  return { kind: 'held', bookId, reservationId };
+};
+
+export const visitFeeV2ReturnUrl = (state: Pick<VisitFeeV2State, 'center_id' | 'book_id'>) =>
+  `${typeof window !== 'undefined' ? window.location.origin : 'https://www.paziresh24.com'}/visit-fee/${encodeURIComponent(
+    state.center_id,
+  )}/${encodeURIComponent(state.book_id)}/`;
+
+/** جلسهٔ پرداختِ کتیبه؛ تکرار با همان دو توکن همان جلسه را برمی‌گرداند. */
+export const createVisitFeeV2Checkout = async (state: VisitFeeV2State) => {
+  const r = await request(`${VISIT_FEE_V2_BASES.katibe}/checkouts`, {
+    method: 'POST',
+    body: { quote_token: state.quote_token, hold_token: state.hold_token, return_url: visitFeeV2ReturnUrl(state) },
+  });
+  if (r.status !== 200 && r.status !== 201) fail('checkout', r.status, r.json);
+  const checkout = {
+    id: String(r.json?.checkout_id),
+    payment_url: r.json?.payment_url,
+    amount: r.json?.amount,
+    expires_at: r.json?.expires_at,
+  };
+  saveVisitFeeV2State({ ...state, checkout });
+  return checkout;
+};
+
+export type VisitFeeV2CheckoutStatus = 'pending' | 'paid_confirmed' | 'expired' | 'refunded' | string;
+
+export const getVisitFeeV2Checkout = async (checkoutId: string) => {
+  const r = await request(`${VISIT_FEE_V2_BASES.katibe}/checkouts/${encodeURIComponent(checkoutId)}`);
+  if (r.status !== 200) fail('checkout_status', r.status, r.json);
+  return r.json as { status: VisitFeeV2CheckoutStatus; amount?: Json; receipt_id?: string; expires_at?: string };
+};
