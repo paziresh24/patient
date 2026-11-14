@@ -139,7 +139,7 @@ const runScript = ({
   const gbWrite = writes.filter(w => w.startsWith(`${CARD_GB_COOKIE}=`));
   return { attrs, arm: attrs[CARD_ARM_ATTR] || null, writes, gbWrite, gbCookie: jar.get(CARD_GB_COOKIE) ?? null };
 };
-const TO_END = Math.ceil((Date.parse('2026-11-13T09:00:00+03:30') - NOW) / 1000);
+const TO_END = Math.ceil((Date.parse('2026-11-16T09:00:00+03:30') - NOW) / 1000);
 const maxAge = (w: string) => Number(/max-age=(\d+)/.exec(w)?.[1]);
 const gbPage = (over: Partial<{ arm: string; at: number; print: string }> = {}) => ({ arm: 'design2', gb: true, at: NOW, print: idPrint(USER), ...over });
 
@@ -159,10 +159,10 @@ describe('pre-paint: a page the server drew in a GrowthBook arm keeps the arm fo
   // Mohammad 2026-11-12: «کوکی رو تا آخر فاز نگه دار». Measured the same day: ~10% of the later searches in every arm
   // lost the arm because the visitor came back through a page that was not a search more than 15 minutes after the
   // last search page. Red before the change: max-age was 900.
-  it('the end of the phase is Tehran 09:00 on 2026-11-13; after it, 15 minutes from the draw as before', () => {
-    expect(CARD_GB_KEEP_UNTIL).toBe('2026-11-13T09:00:00+03:30');
-    expect(TO_END).toBe(11.5 * 3600);
-    const late = Date.parse('2026-11-13T05:40:00Z');
+  it('the end of the phase is Tehran 09:00 on 2026-11-16; after it, 15 minutes from the draw as before', () => {
+    expect(CARD_GB_KEEP_UNTIL).toBe('2026-11-16T09:00:00+03:30');
+    expect(TO_END).toBe(83.5 * 3600);
+    const late = Date.parse('2026-11-16T05:40:00Z');
     expect(maxAge(runScript({ ssr: gbPage({ at: late }), now: late }).gbWrite[0])).toBe(900);
     expect(maxAge(runScript({ ssr: gbPage({ at: late - 10 * 60 * 1000 }), now: late }).gbWrite[0])).toBe(300);
   });
@@ -420,7 +420,7 @@ describe('dcard_gb is kept going by the searches the visitor sees in the arm', (
   });
 
   it('after the end of the phase: never refreshed', () => {
-    (Date.now as jest.Mock).mockReturnValue(Date.parse('2026-11-13T05:31:00Z'));
+    (Date.now as jest.Mock).mockReturnValue(Date.parse('2026-11-16T05:31:00Z'));
     go('/s/orumieh/');
     serverDrewDesign2();
     readCardView(env(), true);
