@@ -21,6 +21,7 @@ import {
   setCurrentFilterArm,
   stopFilterArm,
   trackFilter,
+  trackResultTap,
   type FilterArmInfo,
 } from '@/modules/search/hooks/filterRollout';
 import { gbFilterArm, inCardRollout } from '@/modules/search/hooks/filterRolloutServer';
@@ -156,7 +157,13 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
       trackFilter('page_error', { message: String(e?.message ?? '').slice(0, 160), source: String(e?.filename ?? '').slice(-80) });
     };
     window.addEventListener('error', onError);
-    return () => window.removeEventListener('error', onError);
+    // CTR / CTA of the results, tagged «after a filter or not» (capture: runs before the card navigates away)
+    const onTap = (e: MouseEvent) => trackResultTap(e.target);
+    document.addEventListener('click', onTap, true);
+    return () => {
+      window.removeEventListener('error', onError);
+      document.removeEventListener('click', onTap, true);
+    };
   }, [filterArmInfo?.arm, filterGbReady]);
   const { isMobile } = useResponsive();
   const userInfo = useUserInfoStore(state => state.info);

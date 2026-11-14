@@ -19,7 +19,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { isLongListFilter, singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
 import type { FilterSheetView } from '../mobileFilterSheet';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
-import { markFilterOpen, trackFilter } from '@/modules/search/hooks/filterRollout';
+import { markFilterOpen, reportFilterVisible, trackFilter } from '@/modules/search/hooks/filterRollout';
 import { FilterErrorBoundary, FilterReadyMark } from '../filterErrorBoundary';
 import { useRememberFilters } from '@/modules/search/hooks/previousFilters';
 import RadioFilter from '../advancedSearch/sections/radio';
@@ -179,19 +179,9 @@ export const MobileRowFilter = () => {
   const newFilterSheet = useFilterSheetPreview();
   // the visitor's choices are kept in this browser and offered on top of the sheet on a later visit
   useRememberFilters(newFilterSheet);
-  // the new sheet's code is a separate chunk: fetched once the page is idle, so the first tap does not wait for the download
-  // (measured on local: first open ~1.1 s with the download, the old sheet ~0.3 s)
-  useEffect(() => {
-    if (!newFilterSheet || typeof window === 'undefined') return;
-    const load = () => void import('../mobileFilterSheet').catch(() => {});
-    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-    if (w.requestIdleCallback) {
-      const id = w.requestIdleCallback(load, { timeout: 3000 });
-      return () => w.cancelIdleCallback?.(id);
-    }
-    const t = setTimeout(load, 1500);
-    return () => clearTimeout(t);
-  }, [newFilterSheet]);
+  // the new sheet's code is fetched on the first tap only (owner 2026-11-14: run 2 showed the page's main paint later on weak
+  // phones in the new arm; the idle prefetch of this chunk competed with the page's own images)
+  useEffect(() => reportFilterVisible(newFilterSheet ? 'new' : 'old'), []);
   // new sheet: a top chip opens ONLY its own filter in a small sheet (like the old pop-ups, new look); the «فیلترها» chip opens the whole list
   const { handleOpen: handleOpenSingle, handleClose: handleCloseSingle, modalProps: singleModalProps } = useModal();
   const [singleName, setSingleName] = useState<string>('');
