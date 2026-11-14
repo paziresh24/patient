@@ -138,6 +138,7 @@ const activeFilters = () => {
  * filter by hand before it. `kind`: `cta` = a button that starts a booking / consult, `profile` = the name, photo or card.
  */
 const CTA_WORDS = /نوبت|رزرو|مشاوره|گفتگو|گفت‌وگو|تماس|ویزیت/;
+let lastTapAt = 0;
 export const trackResultTap = (target: EventTarget | null) => {
   if (!current || typeof window === 'undefined' || !(target instanceof Element)) return;
   const link = target.closest('a[href*="/dr/"], a[href*="/center/"]') as HTMLAnchorElement | null;
@@ -148,10 +149,35 @@ export const trackResultTap = (target: EventTarget | null) => {
   const text = (button?.textContent ?? '').trim().slice(0, 30);
   if (!slug && !CTA_WORDS.test(text)) return;
   const uf = readUserFilter();
+  lastTapAt = Date.now();
   trackFilter('result_tap', {
     kind: button && button !== link && CTA_WORDS.test(text) ? 'cta' : CTA_WORDS.test(text) ? 'cta' : 'profile',
     slug: slug.slice(0, 60),
     cta_text: text,
+    after_filter: !!uf,
+    user_filters: uf?.names.join(',') ?? '',
+    secs_since_filter: uf ? Math.round((Date.now() - uf.at) / 1000) : -1,
+    active_filters: activeFilters(),
+  });
+};
+
+/**
+ * The same tap seen from the result card's own click handler (`eventTrigger`, the one behind `search_click_position`).
+ * A tap on the card body has no `/dr/` link in the DOM, so the document listener above misses it; this fills that gap.
+ * The capture listener runs first, so a tap it already counted (within 1.5 s) is not sent twice.
+ */
+export const trackCardTap = (url: string, elementName?: string, elementContent?: string) => {
+  if (!current || typeof window === 'undefined') return;
+  if (Date.now() - lastTapAt < 1500) return;
+  lastTapAt = Date.now();
+  const slug = (String(url ?? '').match(/\/(?:dr|center)\/([^/?#]+)/) ?? [])[1] ?? '';
+  const text = String(elementContent ?? '').replace('risman_', '').trim().slice(0, 30);
+  const uf = readUserFilter();
+  trackFilter('result_tap', {
+    kind: elementName === 'action-button' && CTA_WORDS.test(text) ? 'cta' : 'profile',
+    slug: decodeURIComponent(slug).slice(0, 60),
+    cta_text: text,
+    source: 'card',
     after_filter: !!uf,
     user_filters: uf?.names.join(',') ?? '',
     secs_since_filter: uf ? Math.round((Date.now() - uf.at) / 1000) : -1,

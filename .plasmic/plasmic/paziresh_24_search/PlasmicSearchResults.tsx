@@ -1,4 +1,5 @@
 import { cardArmTag, cardRingTag } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
+import { trackCardTap } from '@/modules/search/hooks/filterRollout';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
 import { corporateCardPrice } from '@/modules/corporate/livePrices';
@@ -1314,6 +1315,8 @@ function PlasmicSearchResults__RenderFunc(props: {
                   })()}
                   eventTrigger={async (elementName, elementContent) => {
                     const $steps = {};
+                    // filter rollout: CTR/CTA «after a filter» for taps on the card body (no /dr/ link in the DOM)
+                    try { trackCardTap(currentItem?.url ?? "", elementName, elementContent); } catch (e) {}
 
                     // DR-07 §13/M-5 (docs/dev-requests/dr-07-online-visit-suggestion-to-backend.md):
                     // the injected index-3 card (`currentItem.is_promoted`, stamped by
