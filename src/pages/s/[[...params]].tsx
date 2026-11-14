@@ -22,7 +22,7 @@ import {
   trackFilter,
   type FilterArmInfo,
 } from '@/modules/search/hooks/filterRollout';
-import { gbFilterArm } from '@/modules/search/hooks/filterRolloutServer';
+import { gbFilterArm, inCardRollout } from '@/modules/search/hooks/filterRolloutServer';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
 import { search as searchApi } from '@/common/apis/services/search/search';
@@ -746,16 +746,23 @@ export const getServerSideProps: GetServerSideProps = withCSR(
 
       // Card rollout (doctorCardV2/ssr.ts): only for a page drawn in an arm (`?dcard_qa=`, or the arm cookie once the CDN
       // keys on it); everyone else's props stay exactly as before (no key added).
+      const cardGb = await cardGbArm;
       const cardSsr = await cardSsrFor({
         host,
         query: rawQuery,
         cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
         searchData,
         factorModalSlugs,
-        gb: await cardGbArm,
+        gb: cardGb,
       });
 
-      const filterArm = await filterGbArm;
+      // never two rollouts on one visitor: someone the card rollout holds keeps today's filters (filterRolloutServer.ts)
+      const filterArmRaw = await filterGbArm;
+      const filterArm =
+        filterArmRaw &&
+        !inCardRollout({ cardGb, cardSsr, cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies })
+          ? filterArmRaw
+          : null;
       return {
         props: {
           ...(cardSsr && { cardSsr }),

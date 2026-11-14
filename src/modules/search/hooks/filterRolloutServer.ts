@@ -1,4 +1,4 @@
-import { CARD_EXP_HOSTS, isPhoneUserAgent } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import { CARD_ARM_COOKIE, CARD_EXP_HOSTS, CARD_GB_COOKIE, isPhoneUserAgent, parseArmCookie } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { ME_WAIT_MS, isAppWebViewUserAgent, meGet, whoIs, type MeGet } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import { FILTER_ROLLOUT_FEATURE, isFilterArm, type FilterArmInfo } from './filterRollout';
 import { FILTER_SHEET_PARAM } from './useFilterSheetPreview';
@@ -76,4 +76,24 @@ export const gbFilterArm = async ({
   } catch {
     return null;
   }
+};
+
+/**
+ * Never two rollouts on one visitor (owner 2026-11-14: «با کارت سرچ تداخل نداشته باشیم … با هم به کاربر نشون داده نشه»).
+ * A visitor the card rollout already holds — its GrowthBook arm for this request, a page drawn in a card arm, or the card's
+ * own cookies from earlier in the visit — gets no filter arm: today's filters, no filter events. Both filter arms lose the
+ * same share (the two splits are independent), so the filter comparison stays fair and the card rollout is left untouched.
+ */
+export const inCardRollout = ({
+  cardGb,
+  cardSsr,
+  cookies,
+}: {
+  cardGb?: unknown;
+  cardSsr?: unknown;
+  cookies?: Record<string, string | undefined>;
+}): boolean => {
+  if (cardGb || cardSsr) return true;
+  if (parseArmCookie(cookies?.[CARD_ARM_COOKIE])) return true;
+  return /^(control|design1|design2)\./.test(String(cookies?.[CARD_GB_COOKIE] ?? ''));
 };
