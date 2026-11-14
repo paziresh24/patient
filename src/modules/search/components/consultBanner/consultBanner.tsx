@@ -296,7 +296,10 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
           from /_next/static/media/… which provably routes to the app and is edge-cached.
           `decoding="async"` keeps the decode off the main thread, which already has ~9s of work.
         */}
-          <img src={doctorGroupImage.src} alt="ویزیت آنلاین" height={44} width={144} decoding="async" />
+          {/* owner 2026-11-14, filter rollout run 3: on phones this picture was painted ~2.7 s after the banner's text (median, 17
+          visitors), which made it the page's LCP and the page ~0.7 s «slower». The file is 21KB and loads in ~0.3 s: the delay was
+          the async decode waiting for a busy main thread. Decode it with the text, in the same frame, and fetch it early. */}
+          <img src={doctorGroupImage.src} alt="ویزیت آنلاین" height={44} width={144} decoding="sync" loading="eager" fetchPriority="high" />
           <Button size="sm" className="w-32 justify-between items-center">
             <Text>گفت‌وگو با پزشک</Text>
             <ChevronIcon dir="left" />
