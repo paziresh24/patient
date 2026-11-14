@@ -79,10 +79,94 @@ export const trackFilter = (type: string, fields: Record<string, unknown> = {}) 
       group: FILTER_EVENT_GROUP,
       type,
       event: { filter_arm: current.arm, device: current.device, path: window.location.pathname, ...fields },
+      keepalive: true,
     });
   } catch {
     // never let measurement break the page
   }
+  if (USER_FILTER_TYPES.has(type)) noteUserFilter(String(fields.name ?? fields.names ?? fields.kind ?? type));
+};
+
+/**
+ * «با کمک فیلتر» (owner 2026-11-14): a result click or booking counts as helped by the filter only when THIS visitor changed a
+ * filter by hand earlier in the visit (apply / apply many / a filter link) — not a page that merely arrived with a filter in its URL.
+ * Kept in memory and in sessionStorage (the profile and booking pages are other pages of the same tab), so a booking can be
+ * matched to the click that led to it by the doctor's slug.
+ */
+const USER_FILTER_TYPES = new Set(['filter_apply', 'filter_apply_many', 'filter_goto']);
+const ATTR_KEY = 'p24_filter_attr';
+type UserFilter = { names: string[]; at: number };
+let userFilter: UserFilter | null = null;
+const readUserFilter = (): UserFilter | null => {
+  if (userFilter) return userFilter;
+  try {
+    const raw = window.sessionStorage.getItem(ATTR_KEY);
+    const v = raw ? JSON.parse(raw) : null;
+    if (v && Array.isArray(v.names) && typeof v.at === 'number') userFilter = { names: v.names, at: v.at };
+  } catch {
+    // storage blocked: memory only
+  }
+  return userFilter;
+};
+export const noteUserFilter = (name: string) => {
+  if (typeof window === 'undefined') return;
+  const prev = readUserFilter();
+  const names = Array.from(new Set([...(prev?.names ?? []), ...name.split(',').filter(Boolean)])).slice(-8);
+  userFilter = { names, at: Date.now() };
+  try {
+    window.sessionStorage.setItem(ATTR_KEY, JSON.stringify({ ...userFilter, arm: current?.arm }));
+  } catch {
+    // ignore
+  }
+};
+
+/** The query keys of the current URL that are filters (the active filters a click happened under). */
+const NOT_FILTERS = new Set(['text', 'page', 'lat', 'lon', 'ref', 'utm_source', 'utm_medium', 'utm_campaign', 'filter_sheet_navid']);
+const activeFilters = () => {
+  try {
+    return Array.from(new URLSearchParams(window.location.search).keys())
+      .filter(k => !NOT_FILTERS.has(k) && !k.startsWith('utm_'))
+      .join(',')
+      .slice(0, 60);
+  } catch {
+    return '';
+  }
+};
+
+/**
+ * A tap on a doctor in the results (CTR) and on its booking button (CTA), each tagged with whether the visitor had used a
+ * filter by hand before it. `kind`: `cta` = a button that starts a booking / consult, `profile` = the name, photo or card.
+ */
+const CTA_WORDS = /نوبت|رزرو|مشاوره|گفتگو|گفت‌وگو|تماس|ویزیت/;
+export const trackResultTap = (target: EventTarget | null) => {
+  if (!current || typeof window === 'undefined' || !(target instanceof Element)) return;
+  const link = target.closest('a[href*="/dr/"], a[href*="/center/"]') as HTMLAnchorElement | null;
+  const button = target.closest('button, a') as HTMLElement | null;
+  if (!link && !button?.closest('[data-doctor-card], article, li')) return;
+  const href = link?.getAttribute('href') ?? '';
+  const slug = (href.match(/\/(?:dr|center)\/([^/?#]+)/) ?? [])[1] ?? '';
+  const text = (button?.textContent ?? '').trim().slice(0, 30);
+  if (!slug && !CTA_WORDS.test(text)) return;
+  const uf = readUserFilter();
+  trackFilter('result_tap', {
+    kind: button && button !== link && CTA_WORDS.test(text) ? 'cta' : CTA_WORDS.test(text) ? 'cta' : 'profile',
+    slug: slug.slice(0, 60),
+    cta_text: text,
+    after_filter: !!uf,
+    user_filters: uf?.names.join(',') ?? '',
+    secs_since_filter: uf ? Math.round((Date.now() - uf.at) / 1000) : -1,
+    active_filters: activeFilters(),
+  });
+};
+
+/** How long after the page started the filter row was on screen (once per page load). */
+let visibleSent = false;
+export const reportFilterVisible = (ui: 'new' | 'old') => {
+  if (!current || visibleSent || typeof window === 'undefined') return;
+  visibleSent = true;
+  requestAnimationFrame(() =>
+    trackFilter('filter_visible', { ui, ms: Math.round(now()), active_filters: activeFilters(), after_filter: !!readUserFilter() }),
+  );
 };
 
 /**
