@@ -128,6 +128,31 @@ export const CARD_SSR_PRINT_ATTR = 'data-dcard-ssr-print';
 /** On <html>: the arm of this page load came from `dcard_gb` (reported as `gb_sticky`). */
 export const CARD_GB_STICKY_ATTR = 'data-dcard-gb-sticky';
 
+/**
+ * The avatar ring + verified tick colour, a second split inside the design arms only (Mohammad 2026-11-14): half of
+ * each design arm sees them in the blue of before 2026-11-14 (`blue`), half in today's grey (`grey`). Decided on the
+ * server by its own GrowthBook feature (`search:doctor-card-ring`, hash `user_id`, its own seed), together with the arm.
+ * No value (feature off, control, QA without `dcard_qa_ring`) => null => the card exactly as today (grey).
+ * Kept for the visit like the arm: `dcard_ring=<ring>.<print of the user id>`, written and removed with `dcard_gb`.
+ */
+export type CardRing = 'blue' | 'grey';
+export const CARD_RING_FEATURE = 'search:doctor-card-ring';
+export const CARD_RING_COOKIE = 'dcard_ring';
+/** On the arm marker: the ring the server drew this page with. */
+export const CARD_SSR_RING_ATTR = 'data-dcard-ssr-ring';
+/** On <html>: this page load's ring (set by the pre-paint script from the marker, or from `dcard_ring` inside the app). */
+export const CARD_RING_ATTR = 'data-dcard-ring';
+/** QA only, with `?dcard_qa=1|2`: `?dcard_qa_ring=blue|grey` (part of the URL, so the CDN keeps that page apart). */
+export const CARD_QA_RING_PARAM = 'dcard_qa_ring';
+export const isCardRing = (v: unknown): v is CardRing => v === 'blue' || v === 'grey';
+/** `dcard_ring` -> the ring, only for the same user; anything else -> null. */
+export const gbCookieRing = (raw: unknown, userId: unknown): CardRing | null => {
+  const id = userId === undefined || userId === null ? '' : String(userId);
+  const m = /^(blue|grey)\.([0-9a-z]+)$/.exec(String(raw ?? ''));
+  if (!m || !id) return null;
+  return m[2] === idPrint(id) ? (m[1] as CardRing) : null;
+};
+
 const fnv1a32Of = (input: string): number => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {
@@ -304,9 +329,10 @@ export const cardArmScript = (): string => {
   const seedFrom = Number.isFinite(start) ? start - CARD_EXP_SEED_MS : 'Infinity';
   const ck = CARD_ARM_COOKIE;
   const gk = CARD_GB_COOKIE;
+  const rk = CARD_RING_COOKIE;
   const stickyMs = CARD_GB_STICKY_MS;
   const stickyS = Math.round(CARD_GB_STICKY_MS / 1000);
-  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){var gu=Math.ceil((${gbKeepUntilMs()}-Date.now())/1000);G(a+'.'+gp,gu>gt?gu:gt);gw=true;}}if(!mg&&!mq&&GV)G('',0);d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}if(GV)G('',0);var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
+  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');if(!s&&RV())R('',0);};var RV=function(){return /(?:^|; )${rk}=/.test(document.cookie);};var R=function(v,s){document.cookie='${rk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var rg=M.getAttribute('${CARD_SSR_RING_ATTR}');if(rg!=='blue'&&rg!=='grey')rg='';if(rg&&(a==='design1'||a==='design2'))d.setAttribute('${CARD_RING_ATTR}',rg);var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){var gu=Math.ceil((${gbKeepUntilMs()}-Date.now())/1000);G(a+'.'+gp,gu>gt?gu:gt);if(rg)R(rg+'.'+gp,gu>gt?gu:gt);else if(RV())R('',0);gw=true;}}if(!mg&&!mq&&GV)G('',0);d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}if(GV)G('',0);var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
 };
 
 /** Hides only the result list, only for a design arm, only until the new cards are drawn. */
@@ -336,6 +362,8 @@ let jsDecided = false;
 let ssrKey: string | undefined;
 /** The print of the user this document's GrowthBook arm was given to (server marker or `dcard_gb`); null otherwise. */
 let docGbPrint: string | null = null;
+/** This document's ring (see `CardRing`), decided with the arm; null = today's card. */
+let docRing: CardRing | null = null;
 /** Per search: shown in the arm or not (frozen, so the window's end never changes cards on screen). */
 const frozen = new Map<string, boolean>();
 export type CardView = { arm: CardArm | null; held: boolean; entry: boolean };
@@ -410,6 +438,13 @@ export const readCardView = (
     /** the user the site loaded (`useUserInfoStore`) and `dcard_gb` (the arm GrowthBook gave that user on an earlier page load) */
     userId?: string | number | null;
     gbCookie?: unknown;
+    /** `dcard_ring`: the ring GrowthBook gave that user with the arm */
+    ringCookie?: unknown;
+    /**
+     * The ring the browser's own GrowthBook gives that user (same rules, same seed, same attributes as the server), for a
+     * visitor whose `dcard_gb` was written before the ring split began (no `dcard_ring` yet); null when it has no rules.
+     */
+    gbRing?: (userId: string | number) => CardRing | null;
     /** a phone browser by its user agent and not an old app web view: the server's own test for a GrowthBook arm */
     phoneUa?: boolean;
     /** the browser's own GrowthBook is loaded and still has rules for the rollout (a stop = production off = no rules) */
@@ -438,6 +473,14 @@ export const readCardView = (
         docGbPrint = idPrint(e.userId);
         root.setAttribute(CARD_SSR_GB_ATTR, '');
         root.setAttribute(CARD_GB_STICKY_ATTR, '');
+        const ring =
+          gbArm === 'design1' || gbArm === 'design2'
+            ? gbCookieRing(e.ringCookie, e.userId) ?? (e.userId !== undefined && e.userId !== null ? e.gbRing?.(e.userId) ?? null : null)
+            : null;
+        if (ring) {
+          docRing = ring;
+          root.setAttribute(CARD_RING_ATTR, ring);
+        }
       } else writeArmCookie(arm ?? cardArmFor({ ...e, now, host: window.location.hostname, seed: true }), e.armCookie, now);
       root.setAttribute(CARD_ARM_ATTR, arm ?? '');
       // a design arm's list is hidden by the first card that asks (below), not here: the page may ask long before
@@ -450,6 +493,8 @@ export const readCardView = (
       jsDecided = true;
     } else {
       docArm = isArm(attr) ? attr : null;
+      const ring = root.getAttribute(CARD_RING_ATTR);
+      docRing = (docArm === 'design1' || docArm === 'design2') && isCardRing(ring) ? ring : null;
       if (docArm && root.hasAttribute(CARD_SSR_GB_ATTR) && !root.hasAttribute(CARD_QA_ATTR)) {
         const p = document.querySelector(`[${CARD_SSR_PRINT_ATTR}]`)?.getAttribute(CARD_SSR_PRINT_ATTR) ?? '';
         docGbPrint = /^[0-9a-z]+$/.test(p) ? p : null;
@@ -528,6 +573,10 @@ const keepGbArm = (env: () => { userId?: string | number | null; doctorDevice: b
     if (idPrint(e.userId) !== docGbPrint) return; // another user logged in on this page load: never theirs
     const secure = window.location.protocol === 'https:' ? '; secure' : '';
     document.cookie = `${CARD_GB_COOKIE}=${docArm}.${docGbPrint}; path=/; max-age=${ttl}; samesite=lax${secure}`;
+    // the ring kept with it, only the very same one (never brought back once removed)
+    const ringNow = new RegExp(`(?:^|; )${CARD_RING_COOKIE}=([^;]*)`).exec(document.cookie)?.[1];
+    if (docRing && ringNow === `${docRing}.${docGbPrint}`)
+      document.cookie = `${CARD_RING_COOKIE}=${docRing}.${docGbPrint}; path=/; max-age=${ttl}; samesite=lax${secure}`;
   } catch {
     // never breaks the page
   }
@@ -538,6 +587,7 @@ export const dropGbCookie = () => {
   try {
     const secure = window.location.protocol === 'https:' ? '; secure' : '';
     document.cookie = `${CARD_GB_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
+    document.cookie = `${CARD_RING_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
   } catch {
     // never breaks the page
   }
@@ -579,6 +629,7 @@ export const __resetCardArm = () => {
   jsDecided = false;
   ssrKey = undefined;
   docGbPrint = null;
+  docRing = null;
   lastCardKey = undefined;
   heldKeys.clear();
   hideGen++;
@@ -617,3 +668,10 @@ export const markCardsReady = () => {
   if (document.querySelector(`[${CARD_PENDING_ATTR}]`)) return;
   document.documentElement.setAttribute(CARD_READY_ATTR, '');
 };
+
+/**
+ * The ring of the search on screen: the document's ring while this view is in a design arm (held and entry views draw
+ * today's card, so they only report the assigned ring, like the arm); else null.
+ */
+export const cardRingOf = (view: CardView): CardRing | null =>
+  view.arm === 'design1' || view.arm === 'design2' ? docRing : null;

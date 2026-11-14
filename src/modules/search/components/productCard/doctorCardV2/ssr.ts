@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { idPrint, ssrCardArm } from './experiment';
+import { CARD_QA_RING_PARAM, idPrint, isCardRing, ssrCardArm } from './experiment';
 import type { GbArm } from './gbArm';
 import { mayBeExternal, type DoctorCardV2Action, type RismanDoctor } from './gate';
 import type { CardSsr } from './cardExperimentClient';
@@ -253,9 +253,22 @@ export const cardSsrFor = async ({
             gbInfo: { experiment: gb.experiment, variation: gb.variation, hash: gb.hash, meMs: gb.meMs, drawnAt: now },
           }
         : {};
+    // the ring colour (design arms only): GrowthBook's for a GrowthBook arm, `?dcard_qa_ring=` on a QA look; none = today's card
+    const qaRing = query?.[CARD_QA_RING_PARAM];
+    const ring =
+      decided.arm === 'control' ? undefined : decided.gb ? gb?.ring : decided.qa && isCardRing(qaRing) ? qaRing : undefined;
     if (decided.arm === 'control')
       return { arm: decided.arm, qa: decided.qa, risman: {}, factorModalSlugs: slugs, phoneCall: {}, presence: {}, ...viaGb };
-    return { arm: decided.arm, qa: decided.qa, risman, factorModalSlugs: slugs, phoneCall, presence: presenceBySlug, ...viaGb };
+    return {
+      arm: decided.arm,
+      qa: decided.qa,
+      risman,
+      factorModalSlugs: slugs,
+      phoneCall,
+      presence: presenceBySlug,
+      ...viaGb,
+      ...(ring && { ring }),
+    };
   } catch {
     return null;
   }

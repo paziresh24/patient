@@ -1,4 +1,4 @@
-import { cardArmTag } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
+import { cardArmTag, cardRingTag } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
 import { corporateCardPrice } from '@/modules/corporate/livePrices';
@@ -611,7 +611,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                                 group: "search_metrics",
                                 type: "search_top_suggested_card_click",
                                 data: {
-                                  ...(cardArmTag() ? { doctor_card_arm: cardArmTag() } : {}),
+                                  ...(cardArmTag() ? { doctor_card_arm: cardArmTag() } : {}), ...(cardRingTag() ? { doctor_card_ring: cardRingTag() } : {}),
                                   card_data: {
                                     action:
                                       $props?.searchConsultResponse?.search?.result?.[0].actions?.map?.(
@@ -692,7 +692,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                             group: "search_metrics",
                             type: "search_top_suggested_card_click",
                             data: {
-                              ...(cardArmTag() ? { doctor_card_arm: cardArmTag() } : {}),
+                              ...(cardArmTag() ? { doctor_card_arm: cardArmTag() } : {}), ...(cardRingTag() ? { doctor_card_ring: cardRingTag() } : {}),
                               card_data: {
                                 action:
                                   $props.searchConsultResponse.search.result[0].actions?.map?.(
@@ -1330,7 +1330,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                                   return {
                                     event_group: "search_metrics",
                                     event_type: "search_click_position",
-                                    ...(cardArmTag() ? { doctor_card_arm: cardArmTag() } : {}),
+                                    ...(cardArmTag() ? { doctor_card_arm: cardArmTag() } : {}), ...(cardRingTag() ? { doctor_card_ring: cardRingTag() } : {}),
                                     url: {
                                       href: window.location?.href ?? "",
                                       query: window.location?.search ?? "",
@@ -1470,7 +1470,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                                     group: "search_metrics",
                                     type: "search_top_suggested_card_click",
                                     data: {
-                                      ...(cardArmTag() ? { doctor_card_arm: cardArmTag() } : {}),
+                                      ...(cardArmTag() ? { doctor_card_arm: cardArmTag() } : {}), ...(cardRingTag() ? { doctor_card_ring: cardRingTag() } : {}),
                                       card_data: {
                                         action:
                                           currentItem?.actions?.map?.(

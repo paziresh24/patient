@@ -385,6 +385,11 @@ export interface DoctorCardV2Props {
   avatarSrc?: string;
   avatarAltText?: string;
   avatarVerifiedTick?: boolean;
+  /**
+   * The rollout's ring split (design arms only, Mohammad 2026-11-14): `blue` = the avatar ring and verified tick in the
+   * blue they had before 2026-11-14; anything else = today's grey. Not used on the DR-56 landing (its own colours).
+   */
+  ringTone?: 'blue' | 'grey' | null;
   rateCount?: number;
   satisfactionPercent?: number;
   badges?: Array<{ title?: string; icon?: string | null }>;
@@ -1272,6 +1277,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 props.avatarVerifiedTick
                   ? onLanding
                     ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
+                    : props.ringTone === 'blue'
+                    ? // نیمی از هر بازوی طرح (آزمایشِ رنگ، 2026-11-14): همان آبیِ پیش از 2026-11-14
+                      `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
                     : // محمد 2026-11-14: «نوار دور … با رنگ cta یه جور نباشه»، «بجای ابی از رنگ ملایم تری … مشکی مشکی نه یکم خاکستری»
                       'border-2 border-[#94a3b8] bg-[#f8fafc]'
                   : 'border border-[#e2e8f0] bg-[#f8fafc]'
@@ -1297,7 +1305,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             {/* تیک آبی فقط برای پزشک تأییدشده. محمد 2026-11-09: «اون تیک زیاد از پروفایل رفته بیرون، باید بیاد داخل‌تر» —
                 مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
             {props.avatarVerifiedTick && (
-              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${onLanding ? (isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]') : 'bg-[#94a3b8]'} text-white flex items-center justify-center border-2 border-white`}>
+              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${onLanding || props.ringTone === 'blue' ? (isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]') : 'bg-[#94a3b8]'} text-white flex items-center justify-center border-2 border-white`}>
                 {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                 <svg
                   viewBox="0 0 12 12"
