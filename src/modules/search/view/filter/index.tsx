@@ -93,9 +93,14 @@ export const Filter = (props: FilterProps) => {
             <Categories className="hidden md:flex" />
           )}
           {modernDesktop ? (
-            <FilterErrorBoundary where="desktop_panel">
-              <DesktopFilterPanel onRemoveAll={handleRemoveAllFilters} />
-            </FilterErrorBoundary>
+            // `hidden md:flex` like the old column: `isMobile` is false on the server and until hydration, so without it a phone
+            // in the new arm got this whole desktop panel above the results for ~4 s, then lost it — the page jumped (CLS ~0.7)
+            // and its LCP moved to the consult banner's picture (filter rollout runs 3 and 4, 2026-11-14)
+            <div className="hidden md:flex w-full">
+              <FilterErrorBoundary where="desktop_panel">
+                <DesktopFilterPanel onRemoveAll={handleRemoveAllFilters} />
+              </FilterErrorBoundary>
+            </div>
           ) : showDesktopFilters ? (
             <div className="hidden md:flex">
               <Fragment
