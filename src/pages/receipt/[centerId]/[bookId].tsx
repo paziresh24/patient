@@ -1333,9 +1333,15 @@ const Receipt = () => {
         </div>
       )}
       <div className={classNames('flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10', { 'md:justify-center': ticketReceipt })}>
-        {/* the redesigned receipt is one phone-width column on desktop too (its ticket carries the doctor) */}
-        <div className={classNames('w-full bg-white md:rounded-lg shadow-card', ticketReceipt ? 'md:w-[440px] md:basis-auto' : 'md:basis-4/6')}>
-          <div id="receipt" className="flex flex-col px-5 pt-5 space-y-4">
+        {/* the redesigned receipt is one column on desktop too (its ticket carries the doctor); there it sits on the page
+            itself, without the white frame around it */}
+        <div
+          className={classNames(
+            'w-full bg-white md:rounded-lg shadow-card',
+            ticketReceipt ? 'md:w-[480px] md:basis-auto md:bg-transparent md:shadow-none' : 'md:basis-4/6',
+          )}
+        >
+          <div id="receipt" className={classNames('flex flex-col px-5 pt-5 space-y-4', { 'md:px-0 md:pt-0': ticketReceipt })}>
             {(!!statusText || !!timelineState) && !ticketReceipt && (
               <>
                 {getReceiptDetails.isSuccess ? (
