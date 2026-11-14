@@ -14,7 +14,7 @@ import classNames from '@/common/utils/classNames';
 import { RowSwitch, RowsSkeleton } from './chatSettingsUi';
 import { ChatSmsRow } from './ChatSmsSection';
 import { SmsPreview } from './ChannelPreviews';
-import { SPARK_PATH } from './Sparkles';
+import { ProNameBadge } from './Sparkles';
 import { SmsDots, SmsSlide, useSmsCarousel } from './SmsCarousel';
 import { getSecretaryNumber, secretaryNumberKey } from '../../apis/secretaryNumber';
 import { SecretaryNumberSheet } from './SecretaryNumberSheet';
@@ -172,7 +172,11 @@ export const AppointmentSmsSection = () => {
       const k = `${rule.events}:${rule.receivers}`;
       if (fixedTokens.length === tokens.length || repaired.current.has(k)) return;
       repaired.current.add(k);
-      wantSms(userId as string | number, rule.events, rule.receivers, { on: true, content: stripContent(rule.content), tokens: fixedTokens });
+      wantSms(userId as string | number, rule.events, rule.receivers, {
+        on: true,
+        content: stripContent(rule.content),
+        tokens: fixedTokens,
+      });
     });
   }, [userId, rules.data]);
 
@@ -184,9 +188,19 @@ export const AppointmentSmsSection = () => {
   // The first SMS switched on asks once that each message is paid from the wallet.
   const consent = useSmsWalletConsent(userId);
 
-  const requestToggle = async (event: string, receiver: string, on: boolean) => {
-    if (on && !(await ensurePlus())) return;
-    if (on && !(await consent.ask())) return;
+  /** The SMS this moment sends to this receiver, as the doctor will see it: their own text if they edited it. */
+  const smsTextFor = (event: string, receiver: string) => {
+    const index = find(event, receiver);
+    const rule = index >= 0 ? list[index] : null;
+    return rule
+      ? smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName, SMS_EXAMPLE)
+      : smsPreview(defaultSmsText(event, receiver), defaultTokens(receiver), doctorName, SMS_EXAMPLE);
+  };
+
+  // `proJustOn`: Pro was turned on a moment ago in the Pro sheet, so the gate is not asked again
+  const requestToggle = async (event: string, receiver: string, on: boolean, proJustOn = false) => {
+    if (on && !proJustOn && !(await ensurePlus())) return;
+    if (on && !(await consent.ask(smsTextFor(event, receiver)))) return;
     if (on && receiver === 'assistant' && secretary.isSuccess && !secretary.data) {
       setSecretarySheet({ open: true, enableEvent: event });
       return;
@@ -195,10 +209,11 @@ export const AppointmentSmsSection = () => {
   };
 
   /** Turning a moment on from the list sends it to everyone it can go to: patient, secretary and the doctor. */
-  const enableAll = async (event: string) => {
-    if (!(await ensurePlus())) return;
-    if (!(await consent.ask())) return;
+  const enableAll = async (event: string, proJustOn = false) => {
+    if (!proJustOn && !(await ensurePlus())) return;
     const names = RECEIVER_ORDER.map(r => r.name).filter(name => event !== 'remind-book' || name === 'patient');
+    // the sheet shows the first message this switches on (the patient's)
+    if (!(await consent.ask(smsTextFor(event, names[0])))) return;
     names.forEach(name => {
       if (find(event, name) >= 0) return;
       // no secretary number yet: the others go on now, the secretary once a number is given
@@ -208,7 +223,8 @@ export const AppointmentSmsSection = () => {
   };
 
   const locked = gateOn && !!pro && !pro.active;
-  const [unlock, setUnlock] = useState<{ event: string; receiver: string } | null>(null);
+  // what the doctor tried to switch on when the Pro sheet came up: one receiver, or the whole moment (`all`)
+  const [unlock, setUnlock] = useState<{ event: string; receiver: string; all?: boolean } | null>(null);
   const carousel = useSmsCarousel(unlock?.event);
   const eventParam = typeof router.query[EVENT_QUERY_KEY] === 'string' ? (router.query[EVENT_QUERY_KEY] as string) : null;
   const openEvent = (event: string) =>
@@ -220,7 +236,10 @@ export const AppointmentSmsSection = () => {
       {!rules.isLoading && (
         // Telegram's notifications list: the text opens the moment's own screen, the switch after a hairline turns it
         // on or off right there. Pro moments carry a small gold mark; without Pro the switch opens the Pro sheet.
-        <SettingsSection dividers={false}>
+        <SettingsSection
+          heading="پیامک"
+          dividers={false}
+        >
           <SmsPreview />
           <ChatSmsRow />
           {EVENT_ORDER.map(event => {
@@ -231,7 +250,7 @@ export const AppointmentSmsSection = () => {
             const on = sending.length > 0;
             const setAll = (next: boolean) => {
               if (next) {
-                if (locked) return setUnlock({ event, receiver: 'patient' });
+                if (locked) return setUnlock({ event, receiver: 'patient', all: true });
                 return enableAll(event);
               }
               sending.forEach(r => requestToggle(event, r.name, false));
@@ -256,13 +275,9 @@ export const AppointmentSmsSection = () => {
                     onClick={() => openEvent(event)}
                     className="min-w-0 flex-1 py-1.5 text-start active:opacity-60"
                   >
-                    <span className="flex items-center gap-1 text-[15px] leading-[23px] text-[#222]">
+                    <span className="flex items-center gap-1.5 text-[15px] leading-[23px] text-[#222]">
                       {card.title}
-                      {gateOn && (
-                        <svg viewBox="0 0 24 24" width={13} height={13} className="shrink-0 fill-[#d9a93c]" aria-label="امکان پرو">
-                          <path d={SPARK_PATH} />
-                        </svg>
-                      )}
+                      {gateOn && <ProNameBadge />}
                     </span>
                     <span className="mt-1 block truncate text-[12.5px] leading-[19px] text-[#767c86]">
                       {on ? sending.map(r => r.short).join('، ') : 'خاموش'}
@@ -280,13 +295,7 @@ export const AppointmentSmsSection = () => {
         <AppointmentSmsEventScreen
           event={eventParam}
           isOn={name => find(eventParam, name) >= 0}
-          preview={name => {
-            const index = find(eventParam, name);
-            const rule = index >= 0 ? list[index] : null;
-            return rule
-              ? smsPreview(rule.content, parseTokens(rule.objectofcontent), doctorName, SMS_EXAMPLE)
-              : smsPreview(defaultSmsText(eventParam, name), defaultTokens(name), doctorName, SMS_EXAMPLE);
-          }}
+          preview={name => smsTextFor(eventParam, name)}
           onToggle={(name, on) => (locked && on ? setUnlock({ event: eventParam, receiver: name }) : requestToggle(eventParam, name, on))}
           onEdit={name => open(String(find(eventParam, name)))}
           locked={locked}
@@ -308,8 +317,17 @@ export const AppointmentSmsSection = () => {
           pager={<SmsDots index={carousel.index} onSelect={carousel.setIndex} />}
           stageProps={carousel.swipe}
           promoUntil={pro.promo_until}
-          // Pro turns on, but nothing is switched on for them: they choose which texts to send themselves.
-          onActivated={() => setUnlock(null)}
+          // Once Pro is on, carry on with exactly what they tapped: switch that message on (the wallet consent sheet
+          // comes up first if they have not agreed yet), after the Pro sheet has gone down.
+          onActivated={() => {
+            const tapped = unlock;
+            setUnlock(null);
+            if (!tapped) return;
+            window.setTimeout(() => {
+              if (tapped.all) enableAll(tapped.event, true);
+              else requestToggle(tapped.event, tapped.receiver, true, true);
+            }, 350);
+          }}
         />
       )}
       <SecretaryNumberSheet
@@ -384,7 +402,25 @@ const AppointmentSmsEventScreen = ({
         )}
       />
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-3 px-3 pb-6 pt-1">
-        {/* Preview, like Telegram's chat-appearance box: the messages on a soft background, faded while off. */}
+        <SettingsSection title="ارسال به" dividers={false}>
+          {receivers.map(({ name, short, title }) => {
+            const on = isOn(name);
+            const { icon, color } = RECEIVER_ICONS[name];
+            return (
+              <SettingsRow
+                key={name}
+                icon={icon}
+                iconColor={color}
+                title={short}
+                onClick={() => onToggle(name, !on)}
+                // the same switch on every row; a locked one opens the Pro sheet instead of turning on
+                end={<RowSwitch checked={on} label={`${eventLabel(event)}، ${title}`} onChange={next => onToggle(name, next)} />}
+              />
+            );
+          })}
+        </SettingsSection>
+
+        {/* Preview below the switches, like Telegram's chat-appearance box: the messages on a soft background, faded while off. */}
         <section className="overflow-hidden rounded-[14px] bg-[linear-gradient(160deg,#dfe9f3_0%,#eef1f6_55%,#f6efe4_100%)] px-4 py-4">
           <div className={classNames('flex flex-col gap-3', !sending.length && 'opacity-50')}>
             {shown.map(({ name, short }) => (
@@ -410,33 +446,6 @@ const AppointmentSmsEventScreen = ({
             ))}
           </div>
         </section>
-
-        <SettingsSection title="ارسال به" dividers={false}>
-          {receivers.map(({ name, short, title }) => {
-            const on = isOn(name);
-            const { icon, color } = RECEIVER_ICONS[name];
-            return (
-              <SettingsRow
-                key={name}
-                icon={icon}
-                iconColor={color}
-                title={
-                  <span className="flex items-center gap-1">
-                    {short}
-                    {locked && !on && (
-                      <svg viewBox="0 0 24 24" width={13} height={13} className="shrink-0 fill-[#d9a93c]" aria-label="امکان پرو">
-                        <path d={SPARK_PATH} />
-                      </svg>
-                    )}
-                  </span>
-                }
-                onClick={() => onToggle(name, !on)}
-                // the same switch on every row; a locked one opens the Pro sheet instead of turning on
-                end={<RowSwitch checked={on} label={`${eventLabel(event)}، ${title}`} onChange={next => onToggle(name, next)} />}
-              />
-            );
-          })}
-        </SettingsSection>
       </div>
     </div>
   );

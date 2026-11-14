@@ -18,7 +18,7 @@ import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
 import { ProLogoIcon } from './profileSettings/ProLogo';
-import { SparkField } from './profileSettings/Sparkles';
+import { ProNameBadge, SparkField } from './profileSettings/Sparkles';
 import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
@@ -68,6 +68,7 @@ import { getSecretaryNumber, secretaryNumberKey } from '../apis/secretaryNumber'
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { clearDoctorHomePersistedCache } from '../utils/doctorHomeQueryPersist';
 import { usePlusSubscription } from './profileSettings/PlusSubscriptionPanel';
+import { getDoctorProfileName } from '@/common/apis/services/doctor/getDoctorProfileName';
 
 /**
  * Doctor «پروفایل» tab of the new app's floating nav (/_/profile), laid out like Telegram's
@@ -461,8 +462,15 @@ export const DoctorProfileSettings = () => {
   const plusSubscription = usePlusSubscription().data;
   const hasPro = !!plusSubscription?.active;
 
-  const fullName = `${user.name ?? ''} ${user.family ?? ''}`.trim();
+  const accountName = `${user.name ?? ''} ${user.family ?? ''}`.trim();
   const slug = user.provider?.slug;
+  // Some doctors' accounts have no name while their profile does: show the profile's name then.
+  const profileName = useQuery(['doctorProfileName', slug], () => getDoctorProfileName(slug as string), {
+    enabled: !accountName && !!slug,
+    staleTime: Infinity,
+    retry: false,
+  }).data;
+  const fullName = accountName || profileName || '';
   const profileUrl = slug ? `https://www.paziresh24.com/dr/${slug}/` : null;
   const editProfile = () => openScreen('profileEdit');
 
@@ -713,14 +721,29 @@ export const DoctorProfileSettings = () => {
                 </span>
               </button>
             </div>
-            <button type="button" onClick={() => openScreen('account')} className="mt-3 flex flex-col items-center active:opacity-70">
-              <span className="text-[20px] font-semibold leading-8 text-[#222]">{fullName}</span>
-              {loginMobile && (
+            {/* Like Telegram Premium's star after the name: the Pro mark sits next to the name and opens the Pro page. */}
+            <div className="mt-3 flex items-center gap-1.5">
+              <button type="button" onClick={() => openScreen('account')} className="active:opacity-70">
+                <span className="text-[20px] font-semibold leading-8 text-[#222]">{fullName}</span>
+              </button>
+              {hasPro && (
+                <button
+                  type="button"
+                  onClick={() => openScreen('plus')}
+                  aria-label="اشتراک پرو"
+                  className="flex h-7 items-center active:opacity-70"
+                >
+                  <ProNameBadge />
+                </button>
+              )}
+            </div>
+            {loginMobile && (
+              <button type="button" onClick={() => openScreen('account')} className="active:opacity-70">
                 <span dir="ltr" className="text-[13px] leading-5 text-[#8a8a8a]">
                   {formatMobile(loginMobile)}
                 </span>
-              )}
-            </button>
+              </button>
+            )}
           </div>
 
           {/* a secretary's profile has none of the doctor's own settings: account, payment, chat tools, patient menu */}

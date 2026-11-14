@@ -33,14 +33,20 @@ export const AppBannerPreview = () => (
     <div className="p24-banner-in relative w-full pb-[7px]">
       {/* iOS stacks a group: one card peeks out under the first */}
       <span className="absolute inset-x-4 bottom-0 h-6 rounded-[12px] bg-white/55" />
-      <div className="relative flex w-full items-center gap-2.5 rounded-[14px] bg-white px-3 py-2.5">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#3d3f86] text-[12px] font-black text-white">
-          24
-        </span>
-        <span className="min-w-0 flex-1 text-start">
-          <span className="block text-[12.5px] font-bold leading-[17px] text-[#1c1c1e]">پذیرش۲۴</span>
-          <span className="block truncate text-[13px] leading-[18px] text-[#3c3c43]">نوبت جدید: علی رضایی، فردا ۱۰:۳۰</span>
-        </span>
+      <div className="relative w-full overflow-hidden rounded-[14px] bg-white">
+        <div className="flex w-full items-center gap-2.5 px-3 py-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] bg-[#3d3f86] text-[12px] font-black text-white">
+            24
+          </span>
+          <span className="min-w-0 flex-1 text-start">
+            <span className="block text-[12.5px] font-bold leading-[17px] text-[#1c1c1e]">پذیرش۲۴</span>
+            <span className="block truncate text-[13px] leading-[18px] text-[#3c3c43]">نوبت جدید: علی رضایی، فردا ۱۰:۳۰</span>
+          </span>
+        </div>
+        {/* the notification's own button, as the phone shows it (the real one has the single «مشاهده» action) */}
+        <div className="flex border-t border-black/[0.06]">
+          <span className="flex-1 py-2 text-center text-[13px] font-semibold leading-5 text-primary">مشاهده</span>
+        </div>
       </div>
     </div>
   </div>
@@ -51,6 +57,19 @@ export const SmsPreview = () => (
     <Motion />
     <span className="p24-bubble-in max-w-[82%] rounded-[18px] rounded-ee-[5px] bg-white px-3.5 py-2 text-start text-[13px] leading-[21px] whitespace-pre-line text-[#1c1c1e]">
       {DOCTOR_SAMPLE}
+    </span>
+  </div>
+);
+
+/**
+ * Top of the wallet-consent sheet: what they are switching on, before what it costs. A real appointment text pops in,
+ * received, so on the left like the SMS card above the list (the same sample and background).
+ */
+export const SmsConsentPreview = ({ text }: { text?: string }) => (
+  <div aria-hidden className={`${FRAME} min-h-[120px] w-full justify-end rounded-[20px] border-b-0`}>
+    <Motion />
+    <span className="p24-bubble-in max-w-[86%] rounded-[18px] rounded-ee-[5px] bg-white px-3.5 py-2 text-start text-[13px] leading-[21px] whitespace-pre-line text-[#1c1c1e] shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+      {text || DOCTOR_SAMPLE}
     </span>
   </div>
 );
