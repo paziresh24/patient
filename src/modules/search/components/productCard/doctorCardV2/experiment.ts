@@ -473,10 +473,14 @@ export const readCardView = (
         docGbPrint = idPrint(e.userId);
         root.setAttribute(CARD_SSR_GB_ATTR, '');
         root.setAttribute(CARD_GB_STICKY_ATTR, '');
-        const ring =
-          gbArm === 'design1' || gbArm === 'design2'
-            ? gbCookieRing(e.ringCookie, e.userId) ?? (e.userId !== undefined && e.userId !== null ? e.gbRing?.(e.userId) ?? null : null)
-            : null;
+        // the ring GrowthBook gives this user now (the browser's own copy of the live rules) wins over `dcard_ring`, which
+        // only stands in when those rules are not loaded: a ring changed in GrowthBook (owner 2026-11-14: all blue) reaches
+        // a search inside the app too, not only the next page load the server draws
+        const design = gbArm === 'design1' || gbArm === 'design2';
+        const live = design && e.userId !== undefined && e.userId !== null ? e.gbRing?.(e.userId) ?? null : null;
+        const kept = design ? gbCookieRing(e.ringCookie, e.userId) : null;
+        const ring = live ?? kept;
+        if (live && live !== kept) writeRingCookie(live, docGbPrint);
         if (ring) {
           docRing = ring;
           root.setAttribute(CARD_RING_ATTR, ring);
@@ -577,6 +581,18 @@ const keepGbArm = (env: () => { userId?: string | number | null; doctorDevice: b
     const ringNow = new RegExp(`(?:^|; )${CARD_RING_COOKIE}=([^;]*)`).exec(document.cookie)?.[1];
     if (docRing && ringNow === `${docRing}.${docGbPrint}`)
       document.cookie = `${CARD_RING_COOKIE}=${docRing}.${docGbPrint}; path=/; max-age=${ttl}; samesite=lax${secure}`;
+  } catch {
+    // never breaks the page
+  }
+};
+
+/** Rewrites `dcard_ring` to the ring the live rules give (same lifetime as `dcard_gb`; nothing after the phase's end). */
+const writeRingCookie = (ring: CardRing, print: string | null) => {
+  try {
+    const ttl = gbKeepSeconds(Date.now());
+    if (!print || ttl <= 0) return;
+    const secure = window.location.protocol === 'https:' ? '; secure' : '';
+    document.cookie = `${CARD_RING_COOKIE}=${ring}.${print}; path=/; max-age=${ttl}; samesite=lax${secure}`;
   } catch {
     // never breaks the page
   }
