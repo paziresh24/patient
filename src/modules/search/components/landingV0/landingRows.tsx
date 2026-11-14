@@ -72,9 +72,9 @@ import {
 } from './landingPick';
 import { BLEED, BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
 import HospitalIcon from '@/common/components/icons/hospital';
-import { NearMeChip } from './landingNearMe';
 import { ROW_SORTS, RowSort, sortCards } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
+import { NearMeChip } from './landingNearMe';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
 
@@ -93,6 +93,8 @@ export interface RowsProps {
   national?: boolean;
   /** Our preview link only: drawn right after the first doctor row (the services box moves there; review 2026-11-11). */
   afterFirst?: ReactNode;
+  /** Our link: a block drawn right after the hospitals. */
+  afterHospitals?: ReactNode;
 }
 
 export { CHIP, LandingBox };
@@ -390,7 +392,7 @@ const DoctorRow = ({
  * patients' choice tabs, hospitals, neighbourhoods. Each row is one no-text search on today's API; a
  * doctor shown in one row is not repeated in a later one.
  */
-export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, national = false, afterFirst }: RowsProps) => {
+export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, national = false, afterFirst, afterHospitals }: RowsProps) => {
   const preview = useLandingMobilePreview();
   const consult: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
   // general = all Iran without turn_type: the online rows (they need no city), nothing that needs one
@@ -605,6 +607,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
         )}
       </div>
       {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} preview={preview} />}
+      {preview && afterHospitals}
       {!preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
       {randomSpecialty && (
         // no gap of its own while it is empty (the next box keeps the usual one)
