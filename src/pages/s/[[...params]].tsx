@@ -127,9 +127,19 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   const [filterGbChecked, setFilterGbChecked] = useState(false);
   useEffect(() => setFilterGbChecked(true), []);
   const filterRolloutStopped = filterGbChecked && growthbook.ready && isFilterRolloutStopped(growthbook.getFeatures?.() as any);
+  // never two rollouts on one visitor, also when the card rollout's arm is decided in the browser (an entry page, an arm kept in
+  // its cookie) after the server drew this page in a filter arm: the browser's card arm wins, the filter arm is dropped for the
+  // visit (today's filters, no filter events). Read after hydration, like the stop above, so the first paint matches the server.
+  const inCardArm = filterGbChecked && (() => {
+    try {
+      return !!currentCardArm();
+    } catch {
+      return false;
+    }
+  })();
   const filterArmInfo: FilterArmInfo | null = useMemo(
-    () => (filterRolloutStopped ? stopFilterArm() : keepFilterArm(filterArm)),
-    [filterRolloutStopped, filterArm?.arm, filterArm?.device],
+    () => (filterRolloutStopped || inCardArm ? stopFilterArm() : keepFilterArm(filterArm)),
+    [filterRolloutStopped, inCardArm, filterArm?.arm, filterArm?.device],
   );
   setCurrentFilterArm(filterArmInfo);
   const filterGbReady = filterGbChecked && !!growthbook.ready;

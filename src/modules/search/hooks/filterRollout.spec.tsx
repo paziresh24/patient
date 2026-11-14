@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { GrowthBook } from '@growthbook/growthbook-react';
 import { inCardRollout, gbFilterArm } from './filterRolloutServer';
-import { FILTER_ROLLOUT_FEATURE, FilterArmContext, __resetKeptFilterArm, isFilterRolloutStopped, keepFilterArm, stopFilterArm, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter } from './filterRollout';
+import { FILTER_ROLLOUT_FEATURE, FilterArmContext, __resetKeptFilterArm, isFilterRolloutStopped, keepFilterArm, stopFilterArm, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter, filterArmTag } from './filterRollout';
 import { useFilterSheetPreview } from './useFilterSheetPreview';
 import { CARD_ROLLOUT_FEATURE, __resetMeBreaker, type MeUser } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 
@@ -264,5 +264,18 @@ describe('inCardRollout: never two rollouts on one visitor', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
     expect(src).toMatch(/inCardRollout\(\{ cardGb, cardSsr, cookies:/);
     expect(src).toMatch(/\.\.\.\(filterArm && \{ filterArm \}\)/);
+  });
+
+  it('in the browser, a card arm (also one decided there, after the server drew a filter arm) drops the filter arm for the visit', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
+    expect(src).toMatch(/const inCardArm = filterGbChecked && /);
+    expect(src).toMatch(/filterRolloutStopped \|\| inCardArm \? stopFilterArm\(\) : keepFilterArm\(filterArm\)/);
+    // and a dropped arm is really gone for the rest of the visit: no events, nothing kept
+    keepFilterArm({ arm: 'new', device: 'mobile' });
+    setCurrentFilterArm({ arm: 'new', device: 'mobile' });
+    stopFilterArm();
+    expect(keepFilterArm(undefined)).toBeNull();
+    expect(filterArmTag()).toBeNull();
   });
 });
