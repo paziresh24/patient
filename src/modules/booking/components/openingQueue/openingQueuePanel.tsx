@@ -14,7 +14,6 @@ import {
   openingProgress,
   tehranClock,
   tehranClockShort,
-  tehranDayAndClock,
   tehranDayAndClockShort,
 } from '../../functions/openingQueue';
 import type { OpeningQueue } from '../../hooks/useOpeningQueue';
@@ -156,7 +155,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           <Text fontSize="sm" className="leading-6 text-slate-500">
             {phase === 'before'
               ? `از الان انتخاب کنید تا ساعت ${opensShort} معطل نشوید.`
-              : 'دکمه را یک بار بزنید. چند بار زدن، جای شما را جلو نمی‌اندازد.'}
+              : 'یک بار زدن دکمه کافی است؛ با چند بار زدن جلوتر نمی‌افتید.'}
           </Text>
         </div>
         <SelectUserWrapper
@@ -232,7 +231,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         </Text>
         <div className="flex flex-col w-full px-4 bg-white rounded-xl">
           <Row label="برای" value={ticket.patient.name} delay={400} />
-          <Row label="زمان نوبت" value={tehranDayAndClock(book.from * 1000)} delay={450} />
+          <Row label="زمان نوبت" value={tehranDayAndClockShort(book.from * 1000)} delay={450} />
           <Row label="کد پیگیری" value={digitsEnToFa(book.ref_id)} delay={500} />
         </div>
         <div className={`w-full ${enterClass}`} style={after(600)}>
@@ -265,7 +264,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
             نوبت‌های این بار تمام شد
           </Text>
           <Text fontSize="sm" className={`leading-7 text-slate-700 ${enterClass}`} style={after(400)}>
-            متأسفانه نوبت‌ها پیش از رسیدن به درخواست شما تمام شد و این بار نوبتی برای‌تان ثبت نشد.
+            متأسفانه این بار نوبتی برای شما ثبت نشد. لازم نیست منتظر بمانید.
           </Text>
           {Number.isFinite(nextAt) && (
             <div className={`flex flex-col w-full gap-1 p-4 bg-white border rounded-xl border-slate-100 ${enterClass}`} style={after(500)}>
