@@ -34,7 +34,7 @@ import toast from 'react-hot-toast';
 import { useRouter } from 'next/router';
 import { getSmsRules, smsRulesQueryKey } from '../../apis/appointmentNotifications';
 import { Pro24Burst } from './Pro24Burst';
-import { Pro24Mark, ProHeroBadge, ProMetalFace, SPARK_PATH, SparkField } from './Sparkles';
+import { Pro24Mark, ProHeroBadge, SPARK_PATH, SparkField } from './Sparkles';
 import { GiftBoxAnimation, preloadGiftBox } from './GiftBoxAnimation';
 import { PartyPopperAnimation, preloadPartyPopper } from './PartyPopperAnimation';
 import { ConfettiRain } from './ConfettiRain';
@@ -437,7 +437,9 @@ export const ProGiftInvoice = ({
       // the same weight as the message icon: both sit in a soft tinted circle
       icon: (
         <span className="flex h-11 w-11 items-center justify-center rounded-full bg-[#fff3d6]">
-          <ProMetalFace width={40} />
+          <span className="block w-[30px]">
+            <Pro24Mark fill />
+          </span>
         </span>
       ),
       title: 'اشتراک پرو',
