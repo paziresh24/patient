@@ -8,7 +8,7 @@ import { History, Search, X } from 'lucide-react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
 import { LONG_LIST_FROM } from './singleFilterTitle';
-import { useSelfInsurance } from '@/modules/visitPricePreview/visitPricePreview';
+import { useClientFlag, useSelfInsurance } from '@/modules/visitPricePreview/visitPricePreview';
 
 const RadioFilter = dynamic(() => import('../advancedSearch/sections/radio'));
 
@@ -251,9 +251,12 @@ const openRowChevron = (
   </svg>
 );
 
-/** «بیمهٔ شما» inside the full sheet: a row that opens the insurance page of the SAME sheet (no sheet on top of a sheet). */
+/** «بیمهٔ شما» inside the full sheet (visit-price preview only): a row that opens the insurance page of the SAME sheet (no sheet on top of a sheet). */
 export const InsuranceSection = ({ onOpen }: { onOpen: () => void }) => {
   const { has, text } = useSelfInsurance();
+  // only inside the visit-price preview, where the insurance changes the prices; otherwise it does nothing, so it is not shown
+  const pricePreview = useClientFlag();
+  if (!pricePreview) return null;
   return (
     <Section id="insurance" icon="insurance" title="بیمهٔ شما">
       <button type="button" data-testid="search-insurance-row" onClick={onOpen} className={openRowClass}>

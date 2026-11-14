@@ -106,7 +106,7 @@ describe('MobileFilterSheet', () => {
     expect(screen.queryByTestId('option-list')).toBeNull();
   });
 
-  it('holds everything the chips row has: sort (one folded row) and the insurance row', () => {
+  it('holds everything the chips row has: sort (one folded row); no insurance row (it does nothing outside the visit-price preview)', async () => {
     render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     // one folded row showing the current order (the default while none is chosen); a tap opens the list, a pick applies and folds it
     const row = screen.getByTestId('sort-row');
@@ -116,6 +116,15 @@ describe('MobileFilterSheet', () => {
     fireEvent.click(screen.getByText('نزدیک‌ترین نوبت'));
     expect(handleChange).toHaveBeenCalledWith('sortBy', 'clinic_first_freeturn');
     expect(screen.queryByTestId('sort-list')).toBeNull();
+    await act(async () => {});
+    expect(screen.queryByTestId('search-insurance-row')).toBeNull();
+    expect(screen.queryByText('بیمهٔ شما')).toBeNull();
+  });
+
+  it('the insurance row comes back only inside the visit-price preview (where it changes the prices)', async () => {
+    window.localStorage.setItem('visit_price_preview', 'on');
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    await act(async () => {});
     expect(screen.getByTestId('search-insurance-row').textContent).toContain('انتخاب کنید');
   });
 
@@ -126,10 +135,12 @@ describe('MobileFilterSheet', () => {
     expect(screen.queryByText('حذف تمام فیلترها')).toBeNull();
   });
 
-  it('neighbourhood comes right after the specialty, before the insurance and the rest', () => {
+  it('neighbourhood comes right after the specialty, before the rest (no insurance section outside the price preview)', async () => {
     const { container } = render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    await act(async () => {});
     const ids = Array.from(container.querySelectorAll('section[id^="fs-"]')).map(el => el.id);
-    expect(ids.slice(0, 4)).toEqual(['fs-sortBy', 'fs-category', 'fs-area', 'fs-insurance']);
+    expect(ids.slice(0, 4)).toEqual(['fs-sortBy', 'fs-category', 'fs-area', 'fs-gender']);
+    expect(ids).not.toContain('fs-insurance');
     expect(container.querySelector('#fs-sortBy')!.querySelectorAll('button')).toHaveLength(1); // folded: it takes one row, not a third of the screen
   });
 
@@ -269,10 +280,16 @@ describe('MobileFilterSingle (what a top chip opens)', () => {
     render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={onView} />);
     fireEvent.click(screen.getAllByText('انتخاب کنید')[0]);
     expect(onView).toHaveBeenCalledWith('category');
-    // the insurance row opens the insurance page of the same sheet, never a second sheet
+    expect(screen.queryByText('قلب و عروق')).toBeNull();
+  });
+
+  it('inside the price preview, the insurance row opens the insurance page of the same sheet, never a second sheet', async () => {
+    window.localStorage.setItem('visit_price_preview', 'on');
+    const onView = jest.fn();
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={onView} />);
+    await act(async () => {});
     fireEvent.click(screen.getByTestId('search-insurance-row'));
     expect(onView).toHaveBeenCalledWith('insurance');
-    expect(screen.queryByText('قلب و عروق')).toBeNull();
   });
 
   it('«هر زمان» keeps the old behaviour: it sets freeturn like every other option', () => {

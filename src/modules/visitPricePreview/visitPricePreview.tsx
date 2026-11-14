@@ -1394,14 +1394,16 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
-  if (!on && !modern) return null;
+  // the insurance only changes something (the in-person prices) inside the visit-price preview; anywhere else — the redesigned
+  // filters included (owner 2026-11-14: «چیزی که کار نمیکنه توی رول اوت نباشه») — the chip is not shown at all
+  if (!on) return null;
   const ins = st.ins[SELF];
   const has = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
   const set = (next: PersonIns) => emit({ ...store, ins: { ...store.ins, [SELF]: next } });
   return (
     <>
       {modern ? (
-        // redesigned filter row (only with ?filter_sheet_navid=1): reads as a choice to make — «انتخاب بیمه» + a small ＋ while empty,
+        // redesigned filter row (visit-price preview on + the new filters): reads as a choice to make — «انتخاب بیمه» + a small ＋ while empty,
         // the chosen insurance with a check shield and a × (take it off at once) after the patient picked one
         <div
           role="button"

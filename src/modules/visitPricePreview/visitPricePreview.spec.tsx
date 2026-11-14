@@ -395,6 +395,20 @@ describe('booking steps (preview on)', () => {
     expect(JSON.parse(window.localStorage.getItem('visit_price_preview_ins') || '{}').self).toBeUndefined();
   });
 
+  it('redesigned filters: no insurance chip unless the visit-price preview is on (it changes nothing else)', async () => {
+    setUrl('');
+    window.localStorage.removeItem('visit_price_preview');
+    document.cookie = 'visit_price_preview=; path=/; max-age=0';
+    const off = render(<SearchInsuranceChip modern />);
+    await act(async () => {});
+    expect(screen.queryByTestId('search-insurance-chip')).toBeNull();
+    off.unmount();
+    window.localStorage.setItem('visit_price_preview', 'on');
+    render(<SearchInsuranceChip modern />);
+    await act(async () => {});
+    expect(screen.getByTestId('search-insurance-chip').getAttribute('role')).toBe('button');
+  });
+
   it('search page: no insurance row under the filters any more', () => {
     const src = fs.readFileSync(path.join(__dirname, '../../pages/s/[[...params]].tsx'), 'utf8');
     expect(src).not.toMatch(/SearchInsuranceBar/);

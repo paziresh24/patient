@@ -395,7 +395,7 @@ export const MobileRowFilter = () => {
                 item.handleClick?.(e);
               }}
             />
-            {/* opt-in visit-price preview only (renders nothing otherwise): the viewer's insurance, right after «فیلترها» */}
+            {/* visit-price preview only, in both looks (renders nothing otherwise): the viewer's insurance, right after «فیلترها» */}
             {index === 0 && <SearchInsuranceChip modern={newFilterSheet} />}
           </Fragment>
         ))}
