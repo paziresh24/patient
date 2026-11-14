@@ -192,14 +192,12 @@ export type MyPlusSubscription = {
   plans?: Array<{ months: number; amount: number }>;
   /** Toman of the SMS gift credit already spent; null/absent while no source reports it. */
   sms_used_toman?: number | null;
+  /** The account Plus answered for (from the session cookie); `/v1/me/plus` only. */
+  user_id?: string;
 };
 
-/**
- * The doctor's own Pro (Plus) subscription for the settings row and page. Also answers for someone with none, so the
- * menu can invite them (the page then shows what Pro includes and an activate button). Null only when the account is
- * logged out or Plus can't be reached — the row is then simply not shown.
- */
-export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | null> {
+/** The old path: the SDK finds the customer, then the product, then the subscription and plans, one after another. */
+async function fetchMyPlusSubscriptionViaSdk(): Promise<MyPlusSubscription | null> {
   try {
     const sdk = (await ensurePlusHostReady()) as PlusSdk & {
       getStatus?: () => Promise<{ active?: boolean; customerId?: string }>;
@@ -207,27 +205,83 @@ export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | nu
       getPlans?: () => Promise<Array<{ months: number; amount: number }>>;
     };
     if (!sdk.getStatus || !sdk.getProduct) return null;
-    const status = await sdk.getStatus();
+    const [status, product] = await Promise.all([sdk.getStatus(), sdk.getProduct()]);
     if (!status.customerId) return null;
-    const product = await sdk.getProduct();
     const base = PLUS_BASE_URL.replace(/\/$/, '');
-    const response = await fetch(
-      `${base}/v1/subscriptions/mine?customer=${encodeURIComponent(status.customerId)}&product=${encodeURIComponent(product.id)}`,
-      { credentials: 'include', headers: { Accept: 'application/json' } },
-    );
+    const [response, allPlans] = await Promise.all([
+      fetch(
+        `${base}/v1/subscriptions/mine?customer=${encodeURIComponent(status.customerId)}&product=${encodeURIComponent(product.id)}`,
+        { credentials: 'include', headers: { Accept: 'application/json' } },
+      ),
+      sdk.getPlans ? sdk.getPlans().catch(() => []) : Promise.resolve([]),
+    ]);
     if (!response.ok) return null;
     const data = (await response.json()) as MyPlusSubscription;
     if (!data || typeof data.active !== 'boolean') return null;
     const until = Number(product.metadata?.free_until);
-    const plans = sdk.getPlans
-      ? ((await sdk.getPlans().catch(() => [])) || [])
-          .filter(plan => plan.amount > 0)
-          .map(plan => ({ months: plan.months, amount: plan.amount }))
-          .sort((a, b) => a.months - b.months)
-      : [];
+    const plans = (allPlans || [])
+      .filter(plan => plan.amount > 0)
+      .map(plan => ({ months: plan.months, amount: plan.amount }))
+      .sort((a, b) => a.months - b.months);
     return { ...data, promo_until: until && until > Date.now() / 1000 ? until : null, plans };
   } catch {
     return null;
+  }
+}
+
+/**
+ * The doctor's own Pro (Plus) subscription for the settings row and page. Also answers for someone with none, so the
+ * menu can invite them (the page then shows what Pro includes and an activate button). Null only when the account is
+ * logged out or Plus can't be reached — the row is then simply not shown.
+ *
+ * One request: Plus knows the doctor from the session cookie (`/v1/me/plus`), no SDK needed. Only a Plus that does
+ * not have that address yet (404) falls back to the SDK chain.
+ */
+export async function fetchMyPlusSubscription(): Promise<MyPlusSubscription | null> {
+  try {
+    const response = await fetch(`${PLUS_BASE_URL.replace(/\/$/, '')}/v1/me/plus`, {
+      credentials: 'include',
+      headers: { Accept: 'application/json' },
+    });
+    if (response.status === 404) return fetchMyPlusSubscriptionViaSdk();
+    if (!response.ok) return null;
+    const data = (await response.json()) as MyPlusSubscription;
+    if (!data || typeof data.active !== 'boolean') return null;
+    return { ...data, promo_until: data.promo_until ?? null, plans: data.plans ?? [] };
+  } catch {
+    return null;
+  }
+}
+
+const cacheKey = (userId: string | number) => `p24-plus:${userId}`;
+
+/**
+ * The last answer Plus gave for this doctor, kept on the device so the Pro badge shows the moment a page opens; the
+ * query refreshes it right after. A subscription whose end has passed reads as not active even before that refresh.
+ */
+export function readCachedPlusSubscription(
+  userId: string | number | undefined,
+): { data: MyPlusSubscription; at: number } | undefined {
+  if (!userId || typeof window === 'undefined') return undefined;
+  try {
+    const raw = window.localStorage.getItem(cacheKey(userId));
+    if (!raw) return undefined;
+    const saved = JSON.parse(raw) as { data?: MyPlusSubscription; at?: number };
+    if (!saved?.data || typeof saved.data.active !== 'boolean' || typeof saved.at !== 'number') return undefined;
+    const ends = saved.data.subscription?.ends;
+    const data = saved.data.active && ends && ends * 1000 < Date.now() ? { ...saved.data, active: false } : saved.data;
+    return { data, at: saved.at };
+  } catch {
+    return undefined;
+  }
+}
+
+export function writeCachedPlusSubscription(userId: string | number | undefined, data: MyPlusSubscription | null) {
+  if (!userId || !data || typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(cacheKey(userId), JSON.stringify({ data, at: Date.now() }));
+  } catch {
+    /* storage full or blocked: the badge just waits for Plus */
   }
 }
 
