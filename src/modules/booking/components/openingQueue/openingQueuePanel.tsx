@@ -167,16 +167,22 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
       >
         {timeline}
         <QueueMarch moving={step !== 'entry'} />
-        <div className="flex flex-col items-center gap-1 text-center">
+        {/* being in the queue is not having a turn: the first thing read here says so, and no line of this
+            screen uses «ثبت شد», the words of the booked screen (a patient who reads this as done leaves and
+            comes to the clinic without a turn) */}
+        <div className="flex flex-col items-center gap-2 text-center">
+          <span className="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-amber-50 text-amber-800">
+            هنوز نوبتی ثبت نشده است
+          </span>
           <Text fontSize="xl" fontWeight="bold">
-            شما در صف هستید
+            درخواست نوبت در صف است
           </Text>
-          <Text fontSize="sm" className="text-slate-700">{`نوبت برای ${ticket.patient.name}`}</Text>
+          <Text fontSize="sm" className="text-slate-700">{`برای ${ticket.patient.name}`}</Text>
         </div>
         <div className="flex flex-col items-center gap-3 p-4 text-center bg-white border rounded-xl border-slate-100">
           <Text key={step} fontSize="sm" fontWeight="semiBold" className={`leading-6 ${enterClass}`} aria-live="polite">
-            {step === 'entry' && 'جای شما در صف ثبت شد'}
-            {step === 'giving' && 'نوبت‌ها به ترتیب ورود ثبت می‌شود'}
+            {step === 'entry' && `درخواست شما رسید؛ نتیجه ساعت ${result} می‌آید`}
+            {step === 'giving' && 'درخواست‌ها به ترتیب ورود بررسی می‌شود'}
             {step === 'result' && 'نتیجه همین حالا می‌رسد…'}
           </Text>
           {untilResult > 0 ? (
@@ -191,10 +197,10 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           )}
         </div>
         <ul className="flex flex-col gap-1">
-          <Note>{`نوبت‌های این نوبت‌دهی محدود است و به ترتیب ورود ثبت می‌شود؛ ممکن است پیش از رسیدن به درخواست شما پر شود. ساعت ${result} نتیجه را همین‌جا می‌بینید.`}</Note>
+          <Note>{`نتیجه ساعت ${result} همین‌جا می‌آید: یا نوبت ثبت می‌شود، یا می‌بینید نوبت‌های این بار پر شده است.`}</Note>
+          <Note>نوبت‌ها محدود است و به ترتیب ورود ثبت می‌شود؛ ممکن است پیش از رسیدن به درخواست شما پر شود.</Note>
           <Note>
-            لازم نیست کاری بکنید یا صفحه را تازه کنید. اگر از صفحه بیرون رفتید یا مرورگر بسته شد، دوباره همین صفحه را باز کنید؛ جای شما در
-            صف می‌ماند.
+            تا آن ساعت همین صفحه را باز نگه دارید؛ لازم نیست تازه‌اش کنید. اگر بسته شد، دوباره بازش کنید؛ درخواست شما در صف می‌ماند.
           </Note>
         </ul>
       </div>
