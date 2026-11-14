@@ -1,6 +1,7 @@
 import {
   createVisitFeeV2Checkout,
   durationSeconds,
+  isSafePaymentUrl,
   isVisitFeeV2Center,
   normalizeCell,
   loadVisitFeeV2State,
@@ -146,6 +147,58 @@ describe('startVisitFeeV2', () => {
   it('۴۰۱ ⇒ پیامِ ورودِ دوباره', async () => {
     mockFetch(() => reply(401, 'x'));
     await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'unauthorized' });
+  });
+});
+
+describe('نگه‌داشتِ ناقص', () => {
+  it('held بی hold_token ⇒ خطا، نه «قطعی»', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(200, { reservation_id: 'r', status: 'held' })));
+    await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'bad_reservation' });
+  });
+  it('held بی شناسهٔ نوبت ⇒ خطا (رسیدِ uuid ساخته نمی‌شود)', async () => {
+    mockFetch(url =>
+      url.includes('/quotes')
+        ? reply(201, quoteOk)
+        : reply(200, { reservation_id: 'r', status: 'held', hold_token: jwt({ receipt_id: 'r' }) }),
+    );
+    await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'bad_reservation' });
+  });
+  it('confirmed بی شناسهٔ نوبت ⇒ خطا', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r', status: 'confirmed' })));
+    await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'no_book_id' });
+  });
+});
+
+describe('جلسهٔ پرداختِ هم‌زمان', () => {
+  const state = { v: 1 as const, book_id: 'bk9', center_id: 'c1', reservation_id: 'r', quote_token: 'Q', hold_token: 'H', slot_from: 's' };
+  const ok = { checkout_id: '77', amount: { total: 100010 }, payment_url: 'https://apigw.paziresh24.com/katibe/v1/topups?x' };
+  it('دو فراخوانِ هم‌زمان در یک تب ⇒ یک درخواست', async () => {
+    mockFetch(() => reply(201, ok));
+    const [a, b] = await Promise.all([createVisitFeeV2Checkout(state, []), createVisitFeeV2Checkout(state, [])]);
+    expect(a.id).toBe('77');
+    expect(b.id).toBe('77');
+    expect(calls).toHaveLength(1);
+  });
+  it('quote_used (تبِ دیگر) ⇒ صبر و تکرار ⇒ همان جلسه', async () => {
+    let n = 0;
+    mockFetch(() => (n++ === 0 ? reply(409, { code: 'quote_used' }) : reply(200, ok)));
+    expect((await createVisitFeeV2Checkout(state, [1])).id).toBe('77');
+    expect(calls).toHaveLength(2);
+  });
+  it('quote_used پشتِ سرِ هم ⇒ بعد از تکرارها خطا', async () => {
+    mockFetch(() => reply(409, { code: 'quote_used' }));
+    await expect(createVisitFeeV2Checkout(state, [1, 1])).rejects.toMatchObject({ code: 'quote_used' });
+    expect(calls).toHaveLength(3);
+  });
+});
+
+describe('isSafePaymentUrl', () => {
+  it('فقط https روی پذیرش۲۴', () => {
+    expect(isSafePaymentUrl('https://apigw.paziresh24.com/katibe/v1/topups?x=1')).toBe(true);
+    expect(isSafePaymentUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafePaymentUrl('http://apigw.paziresh24.com/x')).toBe(false);
+    expect(isSafePaymentUrl('https://paziresh24.com.evil.io/x')).toBe(false);
+    expect(isSafePaymentUrl(undefined)).toBe(false);
   });
 });
 

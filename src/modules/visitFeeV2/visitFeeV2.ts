@@ -221,9 +221,15 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
   const holdToken: string | undefined = res.hold_token ?? res.order_ref_token;
   const claims = decodeJwtClaims(holdToken);
   const reservationId = String(res.reservation_id ?? res.receipt_id ?? '');
-  const bookId = String(claims?.metadata?.book_id ?? res.book_id ?? reservationId);
+  const bookIdRaw = claims?.metadata?.book_id ?? res.book_id ?? res.book_info?.id;
+  const bookId = bookIdRaw ? String(bookIdRaw) : '';
 
-  if (res.status === 'confirmed' || !holdToken) return { kind: 'confirmed', bookId, reservationId };
+  if (res.status === 'confirmed') {
+    if (!bookId) throw new VisitFeeV2Error('no_book_id', 'نوبت ثبت شد ولی شناسهٔ رسید نیامد؛ آن را در «نوبت‌های من» ببینید.');
+    return { kind: 'confirmed', bookId, reservationId };
+  }
+  // نگه‌داشت بی توکن یا بی شناسهٔ نوبت: نه رسیدِ درستی هست نه پرداختی؛ ادامه نمی‌دهیم
+  if (res.status !== 'held' || !holdToken || !bookId) throw new VisitFeeV2Error('bad_reservation', 'ثبتِ نوبت کامل نشد؛ دوباره تلاش کنید.');
 
   saveVisitFeeV2State({
     v: 1,
@@ -242,26 +248,65 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
   return { kind: 'held', bookId, reservationId };
 };
 
+export const removeVisitFeeV2State = (bookId: string) => {
+  try {
+    localStorage.removeItem(KEY(bookId));
+  } catch {
+    /* بی‌اثر */
+  }
+};
+
+/** فقط درگاهِ https روی دامنه‌های پذیرش۲۴ (کتیبه) دنبال می‌شود. */
+export const isSafePaymentUrl = (url?: string | null) => {
+  try {
+    const u = new URL(String(url));
+    return u.protocol === 'https:' && (u.hostname === 'paziresh24.com' || u.hostname.endsWith('.paziresh24.com'));
+  } catch {
+    return false;
+  }
+};
+
 export const visitFeeV2ReturnUrl = (state: Pick<VisitFeeV2State, 'center_id' | 'book_id'>) =>
   `${typeof window !== 'undefined' ? window.location.origin : 'https://www.paziresh24.com'}/visit-fee/${encodeURIComponent(
     state.center_id,
   )}/${encodeURIComponent(state.book_id)}/`;
 
 /** جلسهٔ پرداختِ کتیبه؛ تکرار با همان دو توکن همان جلسه را برمی‌گرداند. */
-export const createVisitFeeV2Checkout = async (state: VisitFeeV2State) => {
-  const r = await request(`${VISIT_FEE_V2_BASES.katibe}/checkouts`, {
-    method: 'POST',
-    body: { quote_token: state.quote_token, hold_token: state.hold_token, return_url: visitFeeV2ReturnUrl(state) },
-  });
-  if (r.status !== 200 && r.status !== 201) fail('checkout', r.status, r.json);
-  const checkout = {
-    id: String(r.json?.checkout_id),
-    payment_url: r.json?.payment_url,
-    amount: r.json?.amount,
-    expires_at: r.json?.expires_at,
-  };
-  saveVisitFeeV2State({ ...state, checkout });
-  return checkout;
+type Checkout = NonNullable<VisitFeeV2State['checkout']>;
+const inFlight = new Map<string, Promise<Checkout>>();
+const nap = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+
+const postCheckout = async (state: VisitFeeV2State, retryDelaysMs: number[]): Promise<Checkout> => {
+  const body = { quote_token: state.quote_token, hold_token: state.hold_token, return_url: visitFeeV2ReturnUrl(state) };
+  for (let attempt = 0; ; attempt++) {
+    const r = await request(`${VISIT_FEE_V2_BASES.katibe}/checkouts`, { method: 'POST', body });
+    if (r.status === 200 || r.status === 201) {
+      const checkout = {
+        id: String(r.json?.checkout_id),
+        payment_url: r.json?.payment_url,
+        amount: r.json?.amount,
+        expires_at: r.json?.expires_at,
+      };
+      saveVisitFeeV2State({ ...state, checkout });
+      return checkout;
+    }
+    // دو درخواستِ هم‌زمان برای همین دو توکن (دو تب، دوبار بالا آمدنِ صفحه): کتیبه دومی را quote_used می‌دهد،
+    // ولی کمی بعد همان درخواست جلسهٔ ساخته‌شده را با ۲۰۰ برمی‌گرداند
+    if (r.status === 409 && codeOf(r.json) === 'quote_used' && attempt < retryDelaysMs.length) {
+      await nap(retryDelaysMs[attempt]);
+      continue;
+    }
+    return fail('checkout', r.status, r.json);
+  }
+};
+
+/** جلسهٔ پرداختِ کتیبه؛ تکرار با همان دو توکن همان جلسه را برمی‌گرداند. در هر تب فقط یک درخواست برای هر نوبت. */
+export const createVisitFeeV2Checkout = (state: VisitFeeV2State, retryDelaysMs: number[] = [1500, 3000]) => {
+  const pending = inFlight.get(state.book_id);
+  if (pending) return pending;
+  const p = postCheckout(state, retryDelaysMs).finally(() => inFlight.delete(state.book_id));
+  inFlight.set(state.book_id, p);
+  return p;
 };
 
 export type VisitFeeV2CheckoutStatus = 'pending' | 'paid_confirmed' | 'expired' | 'refunded' | string;

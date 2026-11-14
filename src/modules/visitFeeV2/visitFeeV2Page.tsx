@@ -7,7 +7,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   createVisitFeeV2Checkout,
   getVisitFeeV2Checkout,
+  isSafePaymentUrl,
   loadVisitFeeV2State,
+  removeVisitFeeV2State,
   saveVisitFeeV2State,
   VisitFeeV2Error,
   VisitFeeV2State,
@@ -51,6 +53,12 @@ type View =
 const POLL_MS = 4000;
 const VERIFY_FOR_MS = 3 * 60 * 1000;
 
+/** زمانِ ISO یا epoch گذشته است؟ (نامعلوم ⇒ نه) */
+const isPast = (t?: string | number | null) => {
+  const ms = typeof t === 'number' ? t * (t < 1e12 ? 1000 : 1) : Date.parse(String(t ?? ''));
+  return Number.isFinite(ms) && ms < Date.now();
+};
+
 export const VisitFeeV2Page = ({ centerId, bookId }: { centerId: string; bookId: string }) => {
   const router = useRouter();
   const [state, setState] = useState<VisitFeeV2State | null>(null);
@@ -58,54 +66,95 @@ export const VisitFeeV2Page = ({ centerId, bookId }: { centerId: string; bookId:
   const [paying, setPaying] = useState(false);
   const pollUntil = useRef(0);
   const timer = useRef<any>();
+  const alive = useRef(true);
 
   const receiptHref = `/receipt/${encodeURIComponent(centerId)}/${encodeURIComponent(bookId)}/`;
 
-  const readStatus = useCallback(async (s: VisitFeeV2State) => {
-    if (!s.checkout?.id) return;
-    try {
-      const c = await getVisitFeeV2Checkout(s.checkout.id);
-      if (c.status === 'paid_confirmed') return setView({ kind: 'paid' });
-      if (c.status === 'expired') return setView({ kind: 'expired' });
-      if (c.status === 'refunded') return setView({ kind: 'refunded' });
+  const finish = useCallback((s: VisitFeeV2State, kind: 'paid' | 'expired' | 'refunded') => {
+    // وضعیتِ نهایی: توکن‌ها دیگر لازم نیستند
+    removeVisitFeeV2State(s.book_id);
+    pollUntil.current = 0;
+    setView({ kind });
+  }, []);
+
+  const readStatus = useCallback(
+    async (s: VisitFeeV2State) => {
+      if (!s.checkout?.id || !alive.current) return;
+      clearTimeout(timer.current);
+      let status: string | undefined;
+      let error: unknown;
+      try {
+        status = (await getVisitFeeV2Checkout(s.checkout.id)).status;
+      } catch (e) {
+        error = e;
+      }
+      if (!alive.current) return;
+      if (status === 'paid_confirmed') return finish(s, 'paid');
+      if (status === 'expired') return finish(s, 'expired');
+      if (status === 'refunded') return finish(s, 'refunded');
+      if (error instanceof VisitFeeV2Error && error.code === 'unauthorized') return setView({ kind: 'error', message: error.message });
+      // در انتظار (یا خطای گذرای شبکه): تا پایانِ مهلتِ بررسی دوباره می‌پرسیم
       if (Date.now() < pollUntil.current) {
         setView({ kind: 'verifying' });
         timer.current = setTimeout(() => readStatus(s), POLL_MS);
         return;
       }
+      if (s.paying_at) saveVisitFeeV2State({ ...s, paying_at: undefined });
+      if (isPast(s.checkout.expires_at) || isPast(s.hold_expires_at)) return finish(s, 'expired');
+      if (error) return setView({ kind: 'error', message: error instanceof VisitFeeV2Error ? error.message : 'وضعیتِ پرداخت خوانده نشد.' });
       setView({ kind: 'factor' });
-    } catch (e) {
-      setView({ kind: 'error', message: e instanceof VisitFeeV2Error ? e.message : 'وضعیتِ پرداخت خوانده نشد.' });
-    }
-  }, []);
+    },
+    [finish],
+  );
 
   useEffect(() => {
+    alive.current = true;
     if (!bookId) return;
     const s = loadVisitFeeV2State(bookId);
     if (!s) return setView({ kind: 'missing' });
     setState(s);
-    // برگشت از درگاه: تا چند دقیقه وضعیت را دوباره می‌پرسیم، چون تأییدِ بانک ممکن است کمی دیرتر برسد
-    const paidAttempt = s.paying_at;
-    if (paidAttempt && Date.now() - paidAttempt < 60 * 60 * 1000) pollUntil.current = Date.now() + VERIFY_FOR_MS;
-    if (s.checkout?.id) {
-      readStatus(s);
-      return () => clearTimeout(timer.current);
-    }
+    // برگشت از درگاه: چند دقیقه وضعیت را دوباره می‌پرسیم (تأییدِ بانک ممکن است کمی دیرتر برسد)؛ دکمهٔ پرداخت هم می‌ماند
+    if (s.paying_at && Date.now() - s.paying_at < 60 * 60 * 1000) pollUntil.current = Date.now() + VERIFY_FOR_MS;
+    if (s.checkout?.id) readStatus(s);
+    else if (isPast(s.hold_expires_at)) finish(s, 'expired');
     // جلسهٔ پرداخت همین‌جا ساخته می‌شود تا مبلغِ نهاییِ کتیبه پیش از رفتن به درگاه دیده شود
-    createVisitFeeV2Checkout(s)
-      .then(checkout => {
-        setState({ ...s, checkout });
-        setView({ kind: 'factor' });
-      })
-      .catch(e => setView({ kind: 'error', message: e instanceof VisitFeeV2Error ? e.message : 'جلسهٔ پرداخت ساخته نشد.' }));
-    return () => clearTimeout(timer.current);
-  }, [bookId, readStatus]);
+    else
+      createVisitFeeV2Checkout(s)
+        .then(checkout => {
+          if (!alive.current) return;
+          setState({ ...s, checkout });
+          setView({ kind: 'factor' });
+        })
+        .catch(
+          e => alive.current && setView({ kind: 'error', message: e instanceof VisitFeeV2Error ? e.message : 'جلسهٔ پرداخت ساخته نشد.' }),
+        );
+
+    // برگشت با دکمهٔ Back از درگاه (صفحه از حافظهٔ مرورگر برمی‌گردد): وضعیت را از نو بپرس
+    const onShow = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      setPaying(false);
+      const latest = loadVisitFeeV2State(bookId);
+      if (latest?.checkout?.id) {
+        pollUntil.current = Date.now() + VERIFY_FOR_MS;
+        readStatus(latest);
+      }
+    };
+    window.addEventListener('pageshow', onShow);
+    return () => {
+      alive.current = false;
+      clearTimeout(timer.current);
+      window.removeEventListener('pageshow', onShow);
+    };
+  }, [bookId, readStatus, finish]);
 
   const pay = () => {
-    if (!state?.checkout?.payment_url) return;
+    const url = state?.checkout?.payment_url;
+    if (!state || !url) return;
+    if (!isSafePaymentUrl(url)) return setView({ kind: 'error', message: 'نشانیِ درگاهِ پرداخت معتبر نیست.' });
+    if (isPast(state.checkout?.expires_at) || isPast(state.hold_expires_at)) return finish(state, 'expired');
     setPaying(true);
     saveVisitFeeV2State({ ...state, paying_at: Date.now() });
-    window.location.assign(state.checkout.payment_url);
+    window.location.assign(url);
   };
 
   const total = state?.checkout?.amount?.total ?? state?.display?.payable?.amount;
@@ -171,16 +220,15 @@ export const VisitFeeV2Page = ({ centerId, bookId }: { centerId: string; bookId:
               </li>
             ))}
           </ul>
-          {view.kind === 'verifying' ? (
+          {view.kind === 'verifying' && (
             <div className="flex items-center gap-2">
               <Loading />
-              <Text fontSize="sm">در حال بررسیِ پرداخت…</Text>
+              <Text fontSize="sm">در حال بررسیِ پرداخت… اگر پرداخت را کامل نکرده‌اید، دوباره پرداخت کنید.</Text>
             </div>
-          ) : (
-            <Button block loading={paying} disabled={!state.checkout?.payment_url} onClick={pay} data-testid="visit-fee-v2-pay">
-              {`پرداخت ${tomanText(total)}`}
-            </Button>
           )}
+          <Button block loading={paying} disabled={!state.checkout?.payment_url} onClick={pay} data-testid="visit-fee-v2-pay">
+            {`پرداخت ${tomanText(total)}`}
+          </Button>
           <Text fontSize="xs" className="text-slate-500">
             تا پایانِ پرداخت، این زمان برای شما نگه داشته می‌شود.
           </Text>
@@ -225,6 +273,14 @@ export const VisitFeeV2Page = ({ centerId, bookId }: { centerId: string; bookId:
           <Button variant="secondary" onClick={() => router.reload()}>
             تلاشِ دوباره
           </Button>
+          {state?.doctor?.slug && (
+            <Button
+              variant="text"
+              onClick={() => router.push(`/booking/${encodeURIComponent(state.doctor!.slug!)}/?centerId=${encodeURIComponent(centerId)}`)}
+            >
+              گرفتنِ نوبتِ دوباره
+            </Button>
+          )}
         </div>
       )}
     </div>

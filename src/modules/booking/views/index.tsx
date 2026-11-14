@@ -268,6 +268,8 @@ const BookingSteps = (props: BookingStepsProps) => {
     </a>
   ) : null;
   const { handleBook, isLoading: bookLoading } = useBooking();
+  const visitFeeV2Busy = useRef(false);
+  const [visitFeeV2Loading, setVisitFeeV2Loading] = useState(false);
   const getNationalCodeConfirmation = useGetNationalCodeConfirmation();
   const inquiryIdentityInformation = useInquiryIdentityInformation();
   const unsuspend = useUnsuspend();
@@ -525,7 +527,16 @@ const BookingSteps = (props: BookingStepsProps) => {
     }
 
     // «آزادسازی حق ویزیت» (فقط مطب‌های VISIT_FEE_V2_USER_CENTERS): پیش‌فاکتورِ لوتولی ⇒ نگه‌داشتِ نوبت‌دهیِ v2 ⇒ پرداختِ کتیبه
-    if (isVisitFeeV2Center(center) && center.id !== CENTERS.CONSULT && profile?.id && service?.id && slotFrom) {
+    if (isVisitFeeV2Center(center) && center.id !== CENTERS.CONSULT) {
+      // این مطب هرگز به /api/bookِ قدیم نمی‌رود: بی زمانِ معلوم (مثلاً بعد از reload) از نو زمان بگیرد
+      if (!profile?.id || !service?.id || !slotFrom) {
+        toast.error('لطفاً زمانِ نوبت را دوباره انتخاب کنید.');
+        handleChangeStep('SELECT_TIME');
+        return;
+      }
+      if (visitFeeV2Busy.current) return;
+      visitFeeV2Busy.current = true;
+      setVisitFeeV2Loading(true);
       const heldCode = reserveId;
       try {
         const result = await startVisitFeeV2({
@@ -547,6 +558,8 @@ const BookingSteps = (props: BookingStepsProps) => {
         const message = error instanceof VisitFeeV2Error ? error.message : 'ثبتِ نوبت انجام نشد؛ دوباره تلاش کنید.';
         toast.error(message, { duration: 10000 });
         if (error instanceof VisitFeeV2Error && /slot|quote_(expired|used)/.test(error.code)) handleChangeStep('SELECT_TIME');
+        visitFeeV2Busy.current = false;
+        setVisitFeeV2Loading(false);
         return;
       }
     }
@@ -1134,6 +1147,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             data={{
               loading:
                 bookLoading ||
+                visitFeeV2Loading ||
                 getFirstFreeTime.loading ||
                 getNationalCodeConfirmation.isLoading ||
                 inquiryIdentityInformation.isLoading ||
@@ -1348,7 +1362,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             />
           )}
           <Button
-            loading={bookLoading || (insuranceEnabled && centerInsurancesQuery.isLoading)}
+            loading={bookLoading || visitFeeV2Loading || (insuranceEnabled && centerInsurancesQuery.isLoading)}
             block
             disabled={insuranceEnabled && centerInsurancesQuery.isLoading}
             onClick={() =>
