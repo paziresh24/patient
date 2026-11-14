@@ -193,13 +193,15 @@ export function statusLine(phase: ReceiptPhase, now: number, visitMs: number, vi
   return `${fa(days)} روز تا ${own ? 'نوبت شما' : 'این نوبت'}`;
 }
 
-function useNow(fixed?: number) {
+function useNow(fixed?: number, enabled = true) {
   const [now, setNow] = useState(() => fixed ?? Date.now());
   useEffect(() => {
     if (fixed != null) return setNow(fixed);
+    // off (a receipt without the redesign): no timer, no re-render
+    if (!enabled) return;
     const id = setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(id);
-  }, [fixed]);
+  }, [fixed, enabled]);
   return now;
 }
 
@@ -571,8 +573,15 @@ function TimeFirstReceipt(d: Data) {
     if (d.receiptLink?.status === 'ready' && d.receiptLink.url) return setShareLink({ status: 'ready', url: d.receiptLink.url });
     setShareLink({ status: 'loading' });
     const built = await Promise.resolve(d.onBuildReceiptLink?.({ silent: true })).catch(() => undefined);
-    setShareLink(typeof built === 'string' && built ? { status: 'ready', url: built } : { status: 'error' });
+    if (typeof built === 'string' && built) return setShareLink({ status: 'ready', url: built });
+    // a build already running (reopened sheet): wait for the page's link instead of showing an error
+    if (d.receiptLink?.status !== 'building') setShareLink({ status: 'error' });
   };
+  useEffect(() => {
+    if (d.receiptLink?.status === 'ready' && d.receiptLink.url && shareLink.status !== 'ready') setShareLink({ status: 'ready', url: d.receiptLink.url });
+    if (d.receiptLink?.status === 'error' && shareLink.status === 'loading') setShareLink({ status: 'error' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [d.receiptLink?.status, d.receiptLink?.url]);
   const onShare = () => {
     setShareOpen(true);
     if (shareLink.status !== 'ready') loadShareLink();
@@ -827,7 +836,7 @@ function TimeFirstReceipt(d: Data) {
         </a>
       )}
 
-      {/* cancelling: the patient only (a shared link's visitor cannot); the money is told in the cancel sheet */}
+      {/* cancelling: the page's own flow (a logged-out link visitor is asked to log in); the money is told in the cancel sheet */}
       {d.actions?.onCancel && ahead && d.ready !== false && (
         <button
           type="button"
@@ -899,7 +908,7 @@ export function receiptShareText(p: { doctor?: string; when?: string; center?: s
 /** What the cancel sheet needs to tell about the money (the same preview pay facts the ticket shows). */
 export function useReceiptCancelInfo(turnData: any, nowMs?: number, live?: boolean) {
   const pay = useReceiptPayment(live ? undefined : turnData?.doctor?.slug);
-  const now = useNow(nowMs);
+  const now = useNow(nowMs, !!turnData);
   if (!turnData) return null;
   // live: who and when only; the money is the backend policy's alone
   if (live || !pay)

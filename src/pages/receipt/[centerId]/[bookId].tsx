@@ -1134,21 +1134,25 @@ const Receipt = () => {
   const receiptLive = receiptRedesign === 'live';
   const ticketReceipt = receiptRedesign === 'mine' || receiptLive;
   const receiptCancelInfo = useReceiptCancelInfo(ticketReceipt ? bookDetailsData : undefined, undefined, receiptLive);
-  // live: whether it was paid online (cancellation policy) and how much (Katibe invoice); nothing guessed
+  // live: whether it was paid online and how much, only from the backend and only for the patient's own session
+  // (like the invoice page: never for a ?pincode= link visitor). The cancellation policy speaks only where this page
+  // already trusts it (server_id ≠ 1); otherwise Katibe's invoice (paid and consistent) is the only «paid» signal.
+  const liveOwner = receiptLive && isLogin && !pincode;
+  const livePolicyTrusted = liveOwner && bookDetailsData?.doctor?.server_id != 1;
   useEffect(() => {
-    if (receiptLive && !getCancellationPolicyStatus.isFetched && !getCancellationPolicyStatus.isFetching) getCancellationPolicyStatus.refetch();
-  }, [receiptLive]);
-  const liveInvoice = useGetBookingInvoice(bookId as string, receiptLive);
+    if (livePolicyTrusted && !getCancellationPolicyStatus.isFetched && !getCancellationPolicyStatus.isFetching) getCancellationPolicyStatus.refetch();
+  }, [livePolicyTrusted]);
+  const liveInvoice = useGetBookingInvoice(bookId as string, liveOwner);
   const receiptLiveMoney = useMemo(() => {
     if (!receiptLive) return undefined;
-    const policy = getCancellationPolicyStatus.data?.data;
-    const inv = liveInvoice.data;
-    const paidRial = inv && inv.state === 'paid' && Number(inv.paid_amount) > 0 ? Number(inv.paid_amount) : null;
+    const policy = livePolicyTrusted ? getCancellationPolicyStatus.data?.data : undefined;
+    const inv = liveOwner ? liveInvoice.data : undefined;
+    const invPaid = !!inv && inv.state === 'paid' && inv.consistent && Number(inv.paid_amount) > 0;
     return {
-      isPaid: policy ? !!policy.is_paid : undefined,
-      paidToman: paidRial != null ? Math.round(paidRial / 10) : null,
+      isPaid: policy ? !!policy.is_paid : invPaid ? true : undefined,
+      paidToman: invPaid ? Math.round(Number(inv!.paid_amount) / 10) : null,
     };
-  }, [receiptLive, getCancellationPolicyStatus.data, liveInvoice.data]);
+  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data]);
   const statusText = useMemo(() => {
     if (turnStatus.deletedTurn && turnStatus.requestedTurn) return 'درخواست شما لغو شده است';
     if (turnStatus.deletedTurn) return 'نوبت شما لغو شده است';
@@ -1680,7 +1684,7 @@ const Receipt = () => {
                 info={receiptCancelInfo}
                 avatar={receiptDoctorAvatar}
                 policy={
-                  !needsCancellationPolicy && !receiptLive
+                  !needsCancellationPolicy
                     ? undefined
                     : policyLoading || !getCancellationPolicyStatus.data?.data
                     ? 'loading'
