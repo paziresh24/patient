@@ -20,7 +20,7 @@
  * personal pages and data ("clear-user-data").
  */
 const KILL_SWITCH = false;
-const VERSION = 'v1';
+const VERSION = 'v1'; // cache layout version (page freshness does not depend on it)
 const SHELL_CACHE = 'p24-app-launch-v1'; // splash + offline pages (name kept: already used by app-launch-sw)
 const STATIC_CACHE = `p24-static-${VERSION}`;
 const PAGES_CACHE = `p24-pages-${VERSION}`;
@@ -253,7 +253,7 @@ const precachePage = async rawUrl => {
   const target = new URL(rawUrl, self.location.origin);
   if (matches(NEVER_CACHE, target.pathname)) return;
   try {
-    const response = await fetch(target.href, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+    const response = await fetch(target.href, { credentials: 'same-origin', cache: 'no-cache', headers: { Accept: 'text/html' } });
     if (!isHtmlOk(response)) return; // redirect (e.g. to login) or error: nothing to keep
     const html = await response.clone().text();
     await putCopy(PAGES_CACHE, pageKey(target.href), response, MAX_PAGES);

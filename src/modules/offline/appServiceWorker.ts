@@ -4,7 +4,9 @@ const SW_PATH = '/app-sw.js';
 const SW_SCOPE = '/';
 const OLD_LAUNCH_SW_SCOPE = '/apphome/';
 const PRECACHE_KEY = 'p24-precache-at';
-const PRECACHE_EVERY_MS = 3 * 60 * 60 * 1000;
+// Pages are re-fetched on every app entry, every return from background and every reconnect; this only stops a burst
+// (e.g. flapping network) from re-fetching more than once a minute.
+const PRECACHE_EVERY_MS = 60 * 1000;
 
 /**
  * Main pages fetched the moment the user is in the app, so they open offline even if never visited: the bottom-bar tabs
@@ -12,6 +14,8 @@ const PRECACHE_EVERY_MS = 3 * 60 * 60 * 1000;
  * /a to /a/ and a redirected response cannot be kept.
  */
 export const PRECACHE_URLS = ['/apphome/', '/s/', '/_/chats/', '/patient/appointments/', '/_/profile/', '/patient/profile/', '/patient/', '/patient/bookmarks/'];
+
+let listening = false;
 
 const supported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator;
 
@@ -44,7 +48,16 @@ export const ensureAppServiceWorker = async ({ isDoctorDevice }: { isDoctorDevic
     await retireOldLaunchWorker();
     const registration = await navigator.serviceWorker.register(SW_PATH, { scope: SW_SCOPE });
     const ready = await navigator.serviceWorker.ready;
-    precacheMainPages(ready.active ?? registration.active);
+    const refresh = () => {
+      void registration.update().catch(() => undefined); // a new worker version is picked up now, not on the browser's schedule
+      precacheMainPages(ready.active ?? registration.active);
+    };
+    refresh();
+    if (!listening) {
+      listening = true;
+      window.addEventListener('online', refresh);
+      document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && refresh());
+    }
   } catch {
     // unsupported or blocked: the site simply works online-only
   }
