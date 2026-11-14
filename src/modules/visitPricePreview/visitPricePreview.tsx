@@ -1071,6 +1071,116 @@ export async function sendSecondPaymentTicket(d: {
 }
 
 /**
+ * The «پرداخت دوباره در مطب» report: the sheet that sends it and the line shown once it was sent. Shared by
+ * today's paid note and the redesigned receipts so the ticket and its wording stay one.
+ */
+export function useSecondPaymentReport(d: { paid: number; bookId?: unknown; refCode?: unknown; doctorName?: string; visitTime?: string }) {
+  const [report, setReport] = useState<'closed' | 'open' | 'sending' | 'sent'>('closed');
+  const [ticket, setTicket] = useState<{ id?: string | number; error?: string }>({});
+  const amount = <TomanPrice>{fa(d.paid)}</TomanPrice>;
+  const send = async () => {
+    setReport('sending');
+    try {
+      const res = await sendSecondPaymentTicket(d);
+      setTicket(res);
+      setReport(res.error ? 'open' : 'sent');
+    } catch {
+      setTicket({ error: 'ارسال نشد. دوباره امتحان کنید.' });
+      setReport('open');
+    }
+  };
+  const sentNote =
+    report === 'sent' ? (
+      <span className="text-xs font-medium text-green-700" data-testid="visit-paid-reported">
+        به پشتیبانی فرستاده شد؛ جواب را پیامک می‌کنند.{' '}
+        {ticket.id != null && (
+          <a className="underline" href={`https://support.paziresh24.com/chats/${ticket.id}`}>
+            دیدن گفتگو
+          </a>
+        )}
+      </span>
+    ) : null;
+  const modal = (
+    <Modal name="vpp-report" title="پرداخت دوباره در مطب" isOpen={report === 'open' || report === 'sending'} onClose={() => setReport('closed')}>
+      <div className="flex flex-col gap-3 pb-4 text-sm leading-6 text-slate-700">
+        <p>
+          مبلغ ویزیت ({amount}) را آنلاین پرداخت کرده‌اید. اگر مطب دوباره پول ویزیت گرفت، گزارش دهید تا پشتیبانی همین حالا پیگیری کند.
+        </p>
+        <p className="text-xs text-slate-500">
+          همراه گزارش: شمارهٔ نوبت{d.bookId ? <bdi dir="ltr"> {String(d.bookId).slice(0, 8)}…</bdi> : null}، مبلغ پرداخت‌شده و نام پزشک.
+        </p>
+        {ticket.error && (
+          <p className="text-xs text-red-600" role="alert">
+            {ticket.error}
+          </p>
+        )}
+        <Button block loading={report === 'sending'} onClick={send}>
+          ارسال فوری به پشتیبانی
+        </Button>
+      </div>
+    </Modal>
+  );
+  return { sent: report === 'sent', open: () => setReport('open'), sentNote, modal };
+}
+
+/** The sample payment of a booked in-person visit (preview on only): the patient's own share, where it is paid, the doctor's refund hours. */
+export function useReceiptPayment(slug: unknown): { paid: number; office: boolean; hours: number } | null {
+  const on = useClientFlag();
+  const st = usePreviewStore();
+  const { p, ins, office } = factorContext(st, slug);
+  if (!on || !p) return null;
+  return { paid: personShare(p, ins).share, office, hours: p.cancel.hours };
+}
+
+/** The full-refund deadline of a visit: its moment (ms) and its day and time in Tehran, or null without a visit time. */
+export function refundDeadlineAt(bookTime: unknown, hours: number): { ms: number; day: string; time: string } | null {
+  const t = Number(bookTime);
+  if (!Number.isFinite(t) || t <= 0) return null;
+  const ms = (t < 1e12 ? t * 1000 : t) - hours * 3600_000;
+  try {
+    const d = new Date(ms);
+    const day = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' }).format(d);
+    const time = new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tehran' }).format(d);
+    return { ms, day, time };
+  } catch {
+    return null;
+  }
+}
+
+/* ---------- which receipt design (preview only) ---------- */
+
+export type ReceiptDesign = 'today' | 'gemini' | 'mine';
+const RECEIPT_DESIGN_KEY = 'receipt_design';
+/** ?receipt_design=gemini|mine picks a redesigned receipt for this browser (kept), ?receipt_design=0 back to today's. Client only. */
+export function readReceiptDesign(): ReceiptDesign {
+  if (typeof window === 'undefined') return 'today';
+  try {
+    const q = new URLSearchParams(window.location.search).get(RECEIPT_DESIGN_KEY);
+    if (q === 'gemini' || q === 'mine') window.localStorage.setItem(RECEIPT_DESIGN_KEY, q);
+    if (q === '0' || q === 'today') window.localStorage.removeItem(RECEIPT_DESIGN_KEY);
+    const v = window.localStorage.getItem(RECEIPT_DESIGN_KEY);
+    return v === 'gemini' || v === 'mine' ? v : 'today';
+  } catch {
+    return 'today';
+  }
+}
+export function setReceiptDesign(v: ReceiptDesign) {
+  try {
+    if (v === 'today') window.localStorage.removeItem(RECEIPT_DESIGN_KEY);
+    else window.localStorage.setItem(RECEIPT_DESIGN_KEY, v);
+  } catch {
+    /* ignore */
+  }
+}
+/** The receipt design for this browser: always 'today' unless the visit-price preview is on. After mount only. */
+export function useReceiptDesign(): ReceiptDesign {
+  const on = useClientFlag();
+  const [d, setD] = useState<ReceiptDesign>('today');
+  useEffect(() => setD(readReceiptDesign()), []);
+  return on ? d : 'today';
+}
+
+/**
  * One quiet line on a booked in-person visit: whether anything is left to pay in the office. `full` (the receipt)
  * adds, for an online-paid visit, until when a cancellation returns the whole amount (as a date), and a way to
  * say the office asked for money again. Priced like the factor: the patient's own share.
@@ -1092,29 +1202,14 @@ export function VisitPaidNote({
   doctorName?: string;
   visitTime?: string;
 }) {
-  const on = useClientFlag();
-  const st = usePreviewStore();
-  const [report, setReport] = useState<'closed' | 'open' | 'sending' | 'sent'>('closed');
-  const [ticket, setTicket] = useState<{ id?: string | number; error?: string }>({});
-  const { p, ins, office } = factorContext(st, slug);
-  if (!on || !p) return null;
-  const paid = personShare(p, ins).share;
-  const amount = <TomanPrice>{fa(paid)}</TomanPrice>;
-  const send = async () => {
-    setReport('sending');
-    try {
-      const res = await sendSecondPaymentTicket({ paid, bookId, refCode, doctorName, visitTime });
-      setTicket(res);
-      setReport(res.error ? 'open' : 'sent');
-    } catch {
-      setTicket({ error: 'ارسال نشد. دوباره امتحان کنید.' });
-      setReport('open');
-    }
-  };
-  const deadline = full && !office ? refundDeadline(bookTime, p.cancel.hours) : null;
+  const pay = useReceiptPayment(slug);
+  const report = useSecondPaymentReport({ paid: pay?.paid ?? 0, bookId, refCode, doctorName, visitTime });
+  if (!pay) return null;
+  const amount = <TomanPrice>{fa(pay.paid)}</TomanPrice>;
+  const deadline = full && !pay.office ? refundDeadline(bookTime, pay.hours) : null;
   return (
     <div className="flex flex-col gap-1 w-full p-3 px-4 text-sm leading-6 rounded-md bg-gray" data-testid="visit-paid-note">
-      {office ? (
+      {pay.office ? (
         <span>
           پرداخت در مطب، روز ویزیت: <b>{amount}</b>
         </span>
@@ -1128,46 +1223,15 @@ export function VisitPaidNote({
               تا {deadline} لغو کنید، کل پولتان برمی‌گردد.
             </span>
           )}
-          {full && report !== 'sent' && (
-            <button type="button" className="self-start text-xs font-medium text-primary" onClick={() => setReport('open')}>
+          {full && !report.sent && (
+            <button type="button" className="self-start text-xs font-medium text-primary" onClick={report.open}>
               در مطب پرداخت جداگانه‌ای برای حق ویزیت داشتید؟
             </button>
           )}
-          {report === 'sent' && (
-            <span className="text-xs font-medium text-green-700" data-testid="visit-paid-reported">
-              به پشتیبانی فرستاده شد؛ جواب را پیامک می‌کنند.{' '}
-              {ticket.id != null && (
-                <a className="underline" href={`https://support.paziresh24.com/chats/${ticket.id}`}>
-                  دیدن گفتگو
-                </a>
-              )}
-            </span>
-          )}
+          {report.sentNote}
         </>
       )}
-      <Modal
-        name="vpp-report"
-        title="پرداخت دوباره در مطب"
-        isOpen={report === 'open' || report === 'sending'}
-        onClose={() => setReport('closed')}
-      >
-        <div className="flex flex-col gap-3 pb-4 text-sm leading-6 text-slate-700">
-          <p>
-            مبلغ ویزیت ({amount}) را آنلاین پرداخت کرده‌اید. اگر مطب دوباره پول ویزیت گرفت، گزارش دهید تا پشتیبانی همین حالا پیگیری کند.
-          </p>
-          <p className="text-xs text-slate-500">
-            همراه گزارش: شمارهٔ نوبت{bookId ? <bdi dir="ltr"> {String(bookId).slice(0, 8)}…</bdi> : null}، مبلغ پرداخت‌شده و نام پزشک.
-          </p>
-          {ticket.error && (
-            <p className="text-xs text-red-600" role="alert">
-              {ticket.error}
-            </p>
-          )}
-          <Button block loading={report === 'sending'} onClick={send}>
-            ارسال فوری به پشتیبانی
-          </Button>
-        </div>
-      </Modal>
+      {report.modal}
     </div>
   );
 }
@@ -1641,6 +1705,21 @@ export function VisitPricePreviewBar() {
         <a href={state.factor} className="px-2 text-xs font-bold text-white underline">
           فاکتور
         </a>
+      )}
+      {on && state.factor && (
+        <select
+          aria-label="طرح قبض"
+          className="px-1 py-1 text-xs font-bold text-white rounded-md bg-slate-700"
+          defaultValue={readReceiptDesign()}
+          onChange={e => {
+            setReceiptDesign(e.target.value as ReceiptDesign);
+            window.location.reload();
+          }}
+        >
+          <option value="today">قبض فعلی</option>
+          <option value="gemini">قبض: فاکتور نوین</option>
+          <option value="mine">قبض: پیشنهادی</option>
+        </select>
       )}
       {!isPreviewBuild() && (
         <button className="px-2 text-xs text-slate-300" aria-label="خروج از پیش‌نمایش" onClick={() => set(null)}>

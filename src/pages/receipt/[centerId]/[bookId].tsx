@@ -52,6 +52,7 @@ import {
 } from '@/modules/myTurn/constants/deleteTurnReasons';
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
+import { ReceiptCancelSheet, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
@@ -71,6 +72,7 @@ import axios from 'axios';
 import WarningIcon from '@/common/components/icons/warning';
 import Loading from '@/common/components/atom/loading/loading';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
+import { useGetBookingInvoice } from '@/modules/receipt/apis/bookingInvoice';
 import { getReceiptShareUrl } from '@/common/apis/services/booking/getReceiptShareUrl';
 import { apiGatewayClient, drProfileClient, hamdastClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
@@ -988,9 +990,12 @@ const Receipt = () => {
   const [receiptLink, setReceiptLink] = useState<{ status: 'idle' | 'building' | 'ready' | 'error'; url?: string }>({
     status: 'idle',
   });
-  const handleBuildReceiptLink = async () => {
-    if (receiptLink.status === 'building' || receiptLink.status === 'ready') return;
+  // `{ silent: true }` (the redesigned receipt's share): resolve to the link, no clipboard write, no toast
+  const handleBuildReceiptLink = async (opts?: { silent?: boolean }): Promise<string | undefined> => {
+    if (receiptLink.status === 'ready') return receiptLink.url;
+    if (receiptLink.status === 'building') return;
     if (!bookDetailsData?.book_id) return;
+    const silent = opts?.silent === true;
     setReceiptLink({ status: 'building' });
     try {
       const { data } = await getReceiptShareUrl({
@@ -1010,7 +1015,7 @@ const Receipt = () => {
           },
         });
         setReceiptLink({ status: 'error' });
-        toast.error('دریافت لینک رسید ناموفق بود؛ لطفاً دوباره تلاش کنید.');
+        if (!silent) toast.error('دریافت لینک رسید ناموفق بود؛ لطفاً دوباره تلاش کنید.');
         return;
       }
       splunkInstance('booking').sendEvent({
@@ -1022,6 +1027,7 @@ const Receipt = () => {
         },
       });
       setReceiptLink({ status: 'ready', url: shareUrl });
+      if (silent) return shareUrl;
       // The built link lands in the clipboard right away (same toast as the
       // copyable rows). If the browser denies a delayed write, the row still
       // shows the link and its copy icon is the manual path.
@@ -1035,6 +1041,7 @@ const Receipt = () => {
       } catch {
         // clipboard write rejected (no fresh gesture/permission) — ignore.
       }
+      return shareUrl;
     } catch {
       splunkInstance('booking').sendEvent({
         group: 'receipt_share',
@@ -1046,7 +1053,7 @@ const Receipt = () => {
         },
       });
       setReceiptLink({ status: 'error' });
-      toast.error('دریافت لینک رسید ناموفق بود؛ لطفاً دوباره تلاش کنید.');
+      if (!silent) toast.error('دریافت لینک رسید ناموفق بود؛ لطفاً دوباره تلاش کنید.');
     }
   };
   const handleMyTrunButtonAction = () => {
@@ -1121,6 +1128,31 @@ const Receipt = () => {
     });
   };
 
+  // the redesigned receipt carries the doctor and the status itself: opt-in preview (?receipt_design=mine), or the
+  // live rollout on one doctor's receipts (by the appointment's doctor user id), with real money facts only
+  const receiptRedesign = useReceiptRedesign(bookDetailsData, centerId?.toString(), getReceiptDetails.isLoading, widgetDoctorUserId);
+  const receiptLive = receiptRedesign === 'live';
+  const ticketReceipt = receiptRedesign === 'mine' || receiptLive;
+  const receiptCancelInfo = useReceiptCancelInfo(ticketReceipt ? bookDetailsData : undefined, undefined, receiptLive);
+  // live: whether it was paid online and how much, only from the backend and only for the patient's own session
+  // (like the invoice page: never for a ?pincode= link visitor). The cancellation policy speaks only where this page
+  // already trusts it (server_id ≠ 1); otherwise Katibe's invoice (paid and consistent) is the only «paid» signal.
+  const liveOwner = receiptLive && isLogin && !pincode;
+  const livePolicyTrusted = liveOwner && bookDetailsData?.doctor?.server_id != 1;
+  useEffect(() => {
+    if (livePolicyTrusted && !getCancellationPolicyStatus.isFetched && !getCancellationPolicyStatus.isFetching) getCancellationPolicyStatus.refetch();
+  }, [livePolicyTrusted]);
+  const liveInvoice = useGetBookingInvoice(bookId as string, liveOwner);
+  const receiptLiveMoney = useMemo(() => {
+    if (!receiptLive) return undefined;
+    const policy = livePolicyTrusted ? getCancellationPolicyStatus.data?.data : undefined;
+    const inv = liveOwner ? liveInvoice.data : undefined;
+    const invPaid = !!inv && inv.state === 'paid' && inv.consistent && Number(inv.paid_amount) > 0;
+    return {
+      isPaid: policy ? !!policy.is_paid : invPaid ? true : undefined,
+      paidToman: invPaid ? Math.round(Number(inv!.paid_amount) / 10) : null,
+    };
+  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data]);
   const statusText = useMemo(() => {
     if (turnStatus.deletedTurn && turnStatus.requestedTurn) return 'درخواست شما لغو شده است';
     if (turnStatus.deletedTurn) return 'نوبت شما لغو شده است';
@@ -1300,10 +1332,11 @@ const Receipt = () => {
           </div>
         </div>
       )}
-      <div className="flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10">
-        <div className="w-full bg-white md:basis-4/6 md:rounded-lg shadow-card">
+      <div className={classNames('flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10', { 'md:justify-center': ticketReceipt })}>
+        {/* the redesigned receipt is one phone-width column on desktop too (its ticket carries the doctor) */}
+        <div className={classNames('w-full bg-white md:rounded-lg shadow-card', ticketReceipt ? 'md:w-[440px] md:basis-auto' : 'md:basis-4/6')}>
           <div id="receipt" className="flex flex-col px-5 pt-5 space-y-4">
-            {(!!statusText || !!timelineState) && (
+            {(!!statusText || !!timelineState) && !ticketReceipt && (
               <>
                 {getReceiptDetails.isSuccess ? (
                   timelineState ? (
@@ -1358,6 +1391,13 @@ const Receipt = () => {
               bookId={bookId as string}
               doctorUserId={doctorUserId ?? widgetDoctorUserId}
               doctorProfilePending={!!bookDetailsData?.doctor?.slug && !doctorProfileResolved}
+              redesignDoctor={{ name: doctorName, expertise: bookDetailsData?.doctor?.display_expertise, avatar: receiptDoctorAvatar }}
+              redesignStatusText={statusText}
+              redesignActions={{ onCancel: handleRemoveBookClick, onDownload: pdfGenerator, downloading: isPdfGenerating, onMyTurns: handleMyTrunButtonAction }}
+              redesignViewer={pincode ? 'link' : 'owner'}
+              redesignReady={growthbook.ready && !userPednding}
+              redesignDoctorUserId={widgetDoctorUserId}
+              redesignLive={receiptLiveMoney}
             />
             <RefundReceiptCard receipt={refundReceipt} />
           </div>
@@ -1413,7 +1453,7 @@ const Receipt = () => {
               )}
             </>
           )}
-          {bookDetailsData.book_id && growthbook.ready && !userPednding && showSecondaryReceiptActions && (
+          {bookDetailsData.book_id && growthbook.ready && !userPednding && showSecondaryReceiptActions && !ticketReceipt && (
             <div className="p-5">
               {showConsultSupportFallback && (
                 <div className="flex flex-col gap-2">
@@ -1451,7 +1491,7 @@ const Receipt = () => {
                   </Button>
                 </div>
               )}
-              {showOptionalButton && (
+              {showOptionalButton && !ticketReceipt && (
                 <>
                   {getReceiptDetails.isSuccess ? (
                     <div className="flex flex-col space-y-3">
@@ -1593,7 +1633,7 @@ const Receipt = () => {
             </div>
           )}
         </div>
-        <div className="w-full p-3 mb-2 bg-white md:rounded-lg shadow-card md:mb-0 md:basis-2/6 ">
+        <div className={classNames('w-full p-3 mb-2 bg-white md:rounded-lg shadow-card md:mb-0 md:basis-2/6 ', { hidden: ticketReceipt })}>
           <DoctorInfo
             className="p-4 rounded-lg bg-slate-100"
             avatar={receiptDoctorAvatar}
@@ -1637,6 +1677,31 @@ const Receipt = () => {
         ) : (
           // ویزیت آنلاین با فلگ refund-destination-choice هم از همین دیالوگ ساده می‌گذرد (isSimpleOnlineVisitCancel)؛
           // بخش انتخاب مقصد استرداد (RefundDestinationChoice) را در هر تغییری در این دیالوگ نگه دارید.
+          ticketReceipt && !turnStatus.requestedTurn ? (
+            // redesigned receipt (preview, or the live rollout): the same cancel flow, told in one minimal sheet
+            <Modal name="receipt-1" noHeader {...removeModalProps}>
+              <ReceiptCancelSheet
+                info={receiptCancelInfo}
+                avatar={receiptDoctorAvatar}
+                policy={
+                  !needsCancellationPolicy
+                    ? undefined
+                    : policyLoading || !getCancellationPolicyStatus.data?.data
+                    ? 'loading'
+                    : {
+                        isPaid: !!getCancellationPolicyStatus.data.data.is_paid,
+                        refundable: !!getCancellationPolicyStatus.data.data.refundable,
+                      }
+                }
+                hideMoney={refundChoice.showChoice}
+                loading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
+                onConfirm={handleRemoveBookTurn}
+                onClose={handleCloseRemoveModal}
+              >
+                <RefundDestinationChoice choice={refundChoice} />
+              </ReceiptCancelSheet>
+            </Modal>
+          ) : (
           <Modal name="receipt-1"
             title={
               turnStatus.requestedTurn
@@ -1672,6 +1737,7 @@ const Receipt = () => {
               </Button>
             </div>
           </Modal>
+          )
         )}
         <WrongDoctorCancelSuccessModal
           modalProps={wrongDoctorSuccessModalProps}
