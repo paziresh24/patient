@@ -141,3 +141,36 @@ describe('real-data card (?doctor_card_live=)', () => {
     expect(container.textContent).not.toContain('نوبت اینترنتی ندارد');
   });
 });
+
+// Mohammad 2026-11-14: «نوار دور … با رنگ cta یه جور نباشه … مشکی خیلی کم رنگ»، «کلا تیکه رو بردار فقط اون دایره باشه»
+describe('verified doctor avatar', () => {
+  it('search card: a very light black ring, no blue tick; the DR-56 strip keeps its ring and tick', () => {
+    for (const variant of ['icon', 'stack'] as const) {
+      const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} avatarVerifiedTick actionButtons={[online]} />);
+      const html = container.innerHTML;
+      expect([variant, html.includes('border-[rgba(15,23,42,0.22)]'), /2b7fff|4b92ff/.test(html), !!container.querySelector('path[d="M2.5 6.3l2.3 2.2 4.7-4.9"]')]).toEqual([variant, true, false, false]);
+      unmount();
+    }
+    const { container } = render(<DoctorCardV2 {...base} variant="stack" cardDesign="stack" avatarVerifiedTick actionButtons={[online]} />);
+    expect(container.querySelector('path[d="M2.5 6.3l2.3 2.2 4.7-4.9"]')).not.toBeNull();
+  });
+});
+
+// Mohammad 2026-11-14: «یکم ضخامت تیتر ویزیت حضوری کمتر بشه»، «امروز 5 عصر … نازک تر بشه هم وزن اولین نوبت» — both designs, not DR-56
+describe('in-person box weights', () => {
+  const weightOf = (container: HTMLElement, text: string) => {
+    const el = Array.from(container.querySelectorAll('*')).find(e => e.children.length <= 1 && e.textContent?.trim() === text);
+    return el?.closest('[class*="font-"]')?.className ?? '';
+  };
+  it('search card: title medium, first-turn time normal (same as «اولین نوبت»); DR-56 strip unchanged', () => {
+    for (const variant of ['icon', 'stack'] as const) {
+      const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('<span>اولین نوبت: <b>امروز 5 عصر</b></span>')]} />);
+      const time = Array.from(container.querySelectorAll('strong')).find(e => e.textContent?.includes('عصر'));
+      expect([variant, weightOf(container, 'ویزیت حضوری').includes('font-medium'), time?.className.includes('font-normal')]).toEqual([variant, true, true]);
+      unmount();
+    }
+    const { container } = render(<DoctorCardV2 {...base} variant="stack" cardDesign="stack" actionButtons={[online, office('<span>اولین نوبت: <b>امروز 5 عصر</b></span>')]} />);
+    const time = Array.from(container.querySelectorAll('strong')).find(e => e.textContent?.includes('عصر'));
+    expect([weightOf(container, 'ویزیت حضوری').includes('font-semibold'), time?.className.includes('font-semibold')]).toEqual([true, true]);
+  });
+});

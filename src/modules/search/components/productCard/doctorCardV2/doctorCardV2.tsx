@@ -549,6 +549,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // صفحه‌ی تخصص و شهر (DR-56، `cardDesign`) مالِ آقای قانع است و دست نمی‌خورد (محمد 2026-11-11: «کاری به اون صفحه تخصص نداشته باش»).
   const noSlot = !!props.live && !props.cardDesign && !!inPerson && !inPersonSlot;
   const inPersonTime = inPersonSlot ?? (noSlot ? { label: '', value: NO_SLOT } : props.live ? null : { label: 'اولین نوبت: ', value: UNKNOWN });
+  // محمد 2026-11-14: «امروز 5 عصر هم کلفته باید نازک تر بشه هم وزن اولین نوبت» (DR-56 دست نمی‌خورد)
+  const inPersonTimeKnown = onLanding ? 'text-[#314158] font-semibold' : 'text-[#314158] font-normal';
   const timeValueClass = (value: string, known: string) =>
     value === UNKNOWN || value === '…' || value === NO_SLOT
       ? 'text-[#90a1b9] font-medium'
@@ -805,7 +807,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const titleLabel = (icon: React.ReactNode, label: string) => (
     <div
       className={`flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] whitespace-nowrap min-w-0 ${
-        label === 'ویزیت آنلاین' ? 'font-bold text-[#1D4ED8]' : 'font-semibold text-[#314158]'
+        label === 'ویزیت آنلاین'
+          ? 'font-bold text-[#1D4ED8]'
+          : // محمد 2026-11-14: «یکم ضخامت تیتر ویزیت حضوری کمتر بشه» (DR-56 دست نمی‌خورد)
+            `${label === 'ویزیت حضوری' && !onLanding ? 'font-medium' : 'font-semibold'} text-[#314158]`
       }`}
     >
       {icon}
@@ -827,12 +832,12 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         </span>
       )}
       {/* محمد 2026-11-10: «کلمه‌ی تا ۵ ساعت دیگر رو آبی کردی چرا؟» — همان رنگِ «آخرین بازدید»، فقط پررنگ‌تر */}
-      <strong className={timeValueClass(inPersonTime.value, 'text-[#314158] font-semibold')}>{inPersonTime.value}</strong>
+      <strong className={timeValueClass(inPersonTime.value, inPersonTimeKnown)}>{inPersonTime.value}</strong>
     </div>
   );
   const inPersonTitle = (label: string, chevron: React.ReactNode) => (
     <div className="flex items-center justify-between gap-1">
-      <div className="flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] font-semibold text-[#314158] whitespace-nowrap min-w-0">
+      <div className={`flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] ${onLanding ? 'font-semibold' : 'font-medium'} text-[#314158] whitespace-nowrap min-w-0`}>
         <Building2 className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />
         <span>{label}</span>
       </div>
@@ -959,7 +964,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           {inPersonTime ? (
             <span className="text-[11px] md:text-[12px] text-[#62748e] truncate shrink-0 max-w-[55%]">
               {inPersonTime.label && <span>{inPersonTime.label}</span>}
-              <strong className={timeValueClass(inPersonTime.value, 'text-[#314158] font-semibold')}>{inPersonTime.value}</strong>
+              <strong className={timeValueClass(inPersonTime.value, inPersonTimeKnown)}>{inPersonTime.value}</strong>
             </span>
           ) : (
             <span />
@@ -1225,7 +1230,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             <div
               className={`w-[72px] h-[72px] md:w-[76px] md:h-[76px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
                 props.avatarVerifiedTick
-                  ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
+                  ? onLanding
+                    ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
+                    : // محمد 2026-11-14: «نوار دور … با رنگ cta یه جور نباشه … مشکی خیلی کم رنگ»، «کلا تیکه رو بردار فقط اون دایره باشه»
+                      'border-2 border-[rgba(15,23,42,0.22)] bg-[#f8fafc]'
                   : 'border border-[#e2e8f0] bg-[#f8fafc]'
               }`}
             >
@@ -1248,7 +1256,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
             {/* تیک آبی فقط برای پزشک تأییدشده. محمد 2026-11-09: «اون تیک زیاد از پروفایل رفته بیرون، باید بیاد داخل‌تر» —
                 مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
-            {props.avatarVerifiedTick && (
+            {props.avatarVerifiedTick && onLanding && (
               <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]'} text-white flex items-center justify-center border-2 border-white`}>
                 {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                 <svg
