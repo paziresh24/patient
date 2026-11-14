@@ -13,7 +13,8 @@ import { getVisitFeeV2Checkout, loadVisitFeeV2State, removeVisitFeeV2State, save
 type View = { kind: 'checking' } | { kind: 'expired' } | { kind: 'refunded' };
 
 const POLL_MS = 4000;
-const VERIFY_FOR_MS = 2 * 60 * 1000;
+// کوتاه: بیمارِ منصرف‌شده در درگاه زود به فاکتور برگردد؛ پرداختِ دیررس را رسید/فاکتور باز هم از کتیبه می‌پرسد
+const VERIFY_FOR_MS = 20 * 1000;
 
 export const VisitFeeV2Page = ({ centerId, bookId }: { centerId: string; bookId: string }) => {
   const router = useRouter();

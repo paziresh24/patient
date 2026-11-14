@@ -205,7 +205,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   // TEMP: price still missing 10s after login → invoice never loaded. The payload carries
   // the price-source diagnostics (which leg failed/slowed) so the alert is attributable.
   useEffect(() => {
-    if (disabled || !isLogin || invoice.price) return;
+    // the prepaid test booking (visitFeeV2) has no legacy invoice by design: not a price-not-loaded case
+    if (disabled || !isLogin || invoice.price || visitFeeV2.active) return;
     const timer = setTimeout(
       () =>
         logFactorIssue('price_not_loaded', {
@@ -215,7 +216,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
       10_000,
     );
     return () => clearTimeout(timer);
-  }, [disabled, isLogin, invoice.price, userCenterId, serviceId, invoice.priceDiagnostics]);
+  }, [disabled, isLogin, invoice.price, userCenterId, serviceId, invoice.priceDiagnostics, visitFeeV2.active]);
 
   // Top of the funnel: every open of this page, logged in or not. view-factor-page below needs a login and a
   // price, so a drop in users who leave at the login step is invisible without this.
