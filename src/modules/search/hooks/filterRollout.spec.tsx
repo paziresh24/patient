@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { GrowthBook } from '@growthbook/growthbook-react';
-import { gbFilterArm } from './filterRolloutServer';
+import { inCardRollout, gbFilterArm } from './filterRolloutServer';
 import { FILTER_ROLLOUT_FEATURE, FilterArmContext, __resetKeptFilterArm, isFilterRolloutStopped, keepFilterArm, stopFilterArm, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter } from './filterRollout';
 import { useFilterSheetPreview } from './useFilterSheetPreview';
 import { CARD_ROLLOUT_FEATURE, __resetMeBreaker, type MeUser } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
@@ -241,5 +241,28 @@ describe('a stop in GrowthBook ends the rollout in the browser at once (also on 
     expect(keepFilterArm(undefined)).toBeNull();
     trackFilter('filter_apply', { name: 'gender' });
     expect(sendEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe('inCardRollout: never two rollouts on one visitor', () => {
+  it('a visitor the card rollout holds (its GrowthBook arm, a page drawn in a card arm, or its cookies) is out of the filter rollout', () => {
+    expect(inCardRollout({ cardGb: { arm: 'design1' } })).toBe(true);
+    expect(inCardRollout({ cardSsr: { arm: 'control' } })).toBe(true);
+    expect(inCardRollout({ cookies: { dcard_arm: 'design2' } })).toBe(true);
+    expect(inCardRollout({ cookies: { dcard_arm: 'qa_design1' } })).toBe(true);
+    expect(inCardRollout({ cookies: { dcard_gb: 'control.abc12' } })).toBe(true);
+  });
+
+  it('anyone else stays eligible (no card arm, no card cookie, or junk in it)', () => {
+    expect(inCardRollout({})).toBe(false);
+    expect(inCardRollout({ cardGb: null, cardSsr: null, cookies: { token: 't' } })).toBe(false);
+    expect(inCardRollout({ cookies: { dcard_arm: 'nope', dcard_gb: 'off.x' } })).toBe(false);
+  });
+
+  it('the search page drops the filter arm for a visitor in the card rollout', () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
+    expect(src).toMatch(/inCardRollout\(\{ cardGb, cardSsr, cookies:/);
+    expect(src).toMatch(/\.\.\.\(filterArm && \{ filterArm \}\)/);
   });
 });
