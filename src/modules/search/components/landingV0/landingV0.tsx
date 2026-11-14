@@ -8,6 +8,8 @@ import LocationIcon from '@/common/components/icons/location';
 import MoneyIcon from '@/common/components/icons/money';
 import OfficeIcon from '@/common/components/icons/office';
 import PhoneIcon from '@/common/components/icons/phone';
+import SearchIcon from '@/common/components/icons/search';
+import DoctorIcon from '@/common/components/icons/doctor';
 import SmileIcon from '@/common/components/icons/smile';
 import SparkleIcon from '@/common/components/icons/sparkle';
 import { splunkInstance } from '@/common/services/splunk';
@@ -35,6 +37,7 @@ import {
   landingBlocks,
   LANDING_CONFIG_VERSION,
   presenceQuickActions,
+  previewPresenceQuickActions,
   presenceSymptoms,
   NEAR_ME_DENIED,
   NEAR_ME_FAILED,
@@ -71,6 +74,14 @@ import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { useSearchStore } from '@/modules/search/store/search';
 import useCustomize from '@/common/hooks/useCustomize';
 
+const StethoscopeIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d="M6 3v6a4 4 0 0 0 8 0V3" />
+    <path d="M10 13v2a5 5 0 0 0 10 0v-2" />
+    <circle cx="20" cy="11" r="2" />
+  </svg>
+);
+
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
 const ICONS: Record<QuickActionIcon, ComponentType<{ className?: string }>> = {
@@ -83,6 +94,7 @@ const ICONS: Record<QuickActionIcon, ComponentType<{ className?: string }>> = {
   money: MoneyIcon,
   office: OfficeIcon,
   location: LocationIcon,
+  doctor: DoctorIcon,
 };
 
 const useLandingContext = () => {
@@ -274,6 +286,8 @@ export const LandingV0Top = () => {
       : generalQuickActions
     : isConsult
     ? consultQuickActions
+    : preview
+    ? previewPresenceQuickActions
     : presenceQuickActions;
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
   const blocks = landingBlocks(isConsult, national);
@@ -480,14 +494,14 @@ export const LandingV0Top = () => {
   // Our link only, desktop (owner 2026-11-12: «تو دستاپ اون تا رو اون بالا انقد زشت نشون میدیم یا ندیم یا اگر میدیم درست
   // بدیم»): the quick actions as equal white cards across the width, icon beside the name, not four 72px icons in a corner.
   const qaItem = preview
-    ? 'flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-row md:justify-center md:gap-3 md:space-y-0 md:p-3 md:bg-white md:rounded-lg md:shadow-card'
+    ? 'flex items-center gap-2.5 min-w-0 p-2 pe-3 bg-white rounded-xl shadow-card text-start md:flex-1 md:justify-center md:p-3 [&>span:first-child]:w-10 [&>span:first-child]:h-10 [&>span:first-child]:shrink-0 [&_p]:text-sm'
     : 'flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]';
 
   // Our link only (owner 2026-11-12, «اره بزن»): the online visit as the page's one strong entrance — a full-width card above
   // the other shortcuts instead of the first of five equal tiles. The same link and click event as its tile.
   const heroIndex = preview ? actions.findIndex(a => a.id === 'online_visit') : -1;
   const hero = heroIndex >= 0 && (
-    <div className="mb-3" data-testid="landing-online-hero">
+    <div className={actions.length > 1 ? 'mb-3' : undefined} data-testid="landing-online-hero">
       <LandingLink
         ctx={ctx}
         href={landingUrl(base + actions[heroIndex].path, actions[heroIndex].params, 'quick_actions', heroIndex + 1)}
@@ -497,16 +511,93 @@ export const LandingV0Top = () => {
         position={heroIndex + 1}
         className="flex items-center gap-3 p-4 text-white rounded-xl bg-primary shadow-card"
       >
-        <span className="flex items-center justify-center w-11 h-11 rounded-full shrink-0 bg-white/15">
-          <PhoneIcon className="w-6 h-6" />
+        {/* a chat bubble with a pulse line: text and call alike, not only a phone */}
+        <span className="flex items-center justify-center w-12 h-12 rounded-full shrink-0 bg-white/15">
+          <svg viewBox="0 0 24 24" className="w-7 h-7" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.1A8 8 0 1 1 20 11.5z" />
+            <path d="M7.5 12h2l1.5-3 2 6 1.5-3h2" />
+          </svg>
         </span>
-        <span className="flex flex-col flex-1 min-w-0">
-          <span className="text-base font-bold">ویزیت آنلاین</span>
-          <span className="text-xs opacity-90">متنی یا تلفنی با پزشک، بدون رفت‌وآمد</span>
+        <span className="flex flex-col flex-1 min-w-0 gap-1">
+          <span className="text-base font-bold leading-none">ویزیت آنلاین</span>
+          <span className="text-xs leading-normal truncate opacity-90">گفتگوی فوری متنی و تلفنی بدون رفت و آمد</span>
         </span>
         <ChevronIcon dir="left" className="shrink-0" />
       </LandingLink>
     </div>
+  );
+
+  // Our link (owner 2026-11-13: the services box in the middle of the doctor rows wants «یه جایگزین خیلی بهتر … یه کار مهمی»):
+  // between the first doctor row and the rest, how an online visit goes, in three steps, and the way in. The services move
+  // under the hospitals, where centres are.
+  const howCta = heroIndex >= 0 && (
+    <div className="space-y-2 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
+      {/* the online visit's own promise on paziresh24 (its consult pages: «ضمانت بازگشت وجه در صورت نارضایتی … پس از بررسی») */}
+      <p className="flex items-center gap-1.5 text-xs text-slate-600">
+        <svg viewBox="0 0 24 24" className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+        ضمانت بازگشت وجه در صورت نارضایتی
+      </p>
+      <LandingLink
+        ctx={ctx}
+        href={landingUrl(base + actions[heroIndex].path, actions[heroIndex].params, 'online_how', 1)}
+        block="online_how"
+        itemType="action"
+        itemId="online_visit"
+        position={1}
+        className="flex items-center justify-center w-full gap-1 py-3 text-sm font-bold text-white rounded-lg bg-primary md:w-auto md:px-6 md:py-2.5"
+      >
+        مشاهده پزشکان آماده ویزیت
+        <ChevronIcon dir="left" className="w-4 h-4" />
+      </LandingLink>
+    </div>
+  );
+  const onlineHow = heroIndex >= 0 && (
+    <Impression ctx={ctx} blockId="online_how" position={pos('services_paraclinic')}>
+      <div
+        className="p-4 border rounded-xl md:p-5 bg-gradient-to-b from-white to-[#F0F7FF] border-[#DBEAFE]"
+        data-testid="landing-online-how"
+      >
+        <div className="md:flex md:items-center md:justify-between md:gap-6">
+          <div className="space-y-1">
+          <Text as="h2" fontSize="base" fontWeight="bold">
+            ویزیت آنلاین چطور انجام میشود؟
+          </Text>
+          <Text as="p" fontSize="xs" className="text-slate-500">
+            ارتباط مستقیم و بدون معطلی با پزشکان متخصص
+          </Text>
+          </div>
+        </div>
+        <ol className="relative flex flex-col gap-3 mt-4 md:flex-row md:gap-0 md:mt-5">
+          {(
+            [
+              [SearchIcon, 'انتخاب پزشک', 'بر اساس تخصص و تجربه مراجعین'],
+              [ChatIcon, 'گفتگوی متنی یا تلفنی', 'بیان علائم و ارسال تصویر آزمایش یا مدارک'],
+              [StethoscopeIcon, 'دریافت تشخیص و نسخه', 'ارائه راهکار درمانی و ثبت نسخه الکترونیک'],
+            ] as const
+          ).map(([Icon, title, sub], i) => (
+            <li key={title} className="relative flex items-start flex-1 gap-3 md:items-center md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-[#DBEAFE]">
+              {i < 2 && (
+                <span
+                  aria-hidden
+                  className="absolute top-11 bottom-[-0.75rem] start-[1.25rem] w-0.5 bg-[#DBEAFE] md:hidden"
+                />
+              )}
+              <span className="relative flex items-center justify-center w-10 h-10 rounded-xl shrink-0 bg-[#EFF6FF] text-[#2563EB]">
+                <Icon className="w-5 h-5" />
+              </span>
+              <span className="flex flex-col min-w-0 gap-0.5">
+                <span className="text-sm font-bold text-slate-800">{`${'۱۲۳'[i]}. ${title}`}</span>
+                <span className="text-xs leading-5 text-slate-500">{sub}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-4 md:mt-5 md:pt-4 md:border-t md:border-[#DBEAFE]">{howCta}</div>
+      </div>
+    </Impression>
   );
 
   return (
@@ -518,7 +609,7 @@ export const LandingV0Top = () => {
       {actions.length > 0 && (
         <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
           {hero}
-          <div className={preview ? 'flex pb-1 space-s-1 md:space-s-0 md:gap-3' : 'flex space-s-1 pb-1 md:space-s-3'}>
+          <div className={preview ? 'grid grid-cols-2 gap-2 md:flex md:gap-3' : 'flex space-s-1 pb-1 md:space-s-3'}>
             {actions.map((action, i) => {
               if (i === heroIndex) return null;
               const Icon = ICONS[action.icon];
@@ -670,7 +761,7 @@ export const LandingV0Top = () => {
       {preview && recent.length > 0 && (
         <Impression ctx={ctx} blockId="recent_searches" position={0}>
           {/* compact, no white box: a strip under the trust line, so it never pushes the specialties below the fold */}
-          <div className="flex flex-col space-y-2" data-testid="landing-recent">
+          <div className="flex flex-col space-y-2 md:hidden" data-testid="landing-recent">
             <div className="flex items-center justify-between px-1">
               <Text fontSize="sm" fontWeight="bold" className="text-slate-700">
                 جستجوهای اخیر شما
@@ -737,7 +828,7 @@ export const LandingV0Top = () => {
           chipClass={
             // our link: a small «‹» says a tap leads on (to the specialists of that symptom)
             preview
-              ? "!bg-white !text-slate-700 [&>div]:after:content-['‹'] [&>div]:after:ms-1.5 [&>div]:after:text-primary [&>div]:after:font-bold"
+              ? "!bg-white !text-slate-700 [&>div]:after:content-[''] [&>div]:after:inline-block [&>div]:after:w-1.5 [&>div]:after:h-1.5 [&>div]:after:ms-2 [&>div]:after:border-b-2 [&>div]:after:border-l-2 [&>div]:after:border-primary [&>div]:after:rotate-[225deg]"
               : '!bg-white !text-slate-700'
           }
           titleIcon={
@@ -784,7 +875,8 @@ export const LandingV0Top = () => {
         isConsult={isConsult}
         categories={categories}
         ctx={ctx}
-        afterFirst={preview ? servicesBoxes : undefined}
+        afterFirst={preview ? onlineHow : undefined}
+        afterHospitals={preview ? servicesBoxes : undefined}
       />
     </div>
   );

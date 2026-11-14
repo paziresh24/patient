@@ -10,7 +10,7 @@
 
 export const LANDING_CONFIG_VERSION = 'dr56-v2.3';
 
-export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location';
+export type QuickActionIcon = 'phone' | 'smile' | 'calender' | 'hospital' | 'sparkle' | 'chat' | 'money' | 'office' | 'location' | 'doctor';
 
 export interface QuickAction {
   id: string;
@@ -51,6 +51,14 @@ export const presenceQuickActions: QuickAction[] = [
   { id: 'hospitals', label: 'بیمارستان و کلینیک‌ها', icon: 'hospital', path: '', params: { result_type: HOSPITALS_RESULT_TYPE } },
   { id: 'near_me', label: 'نزدیک من', icon: 'location', path: '', params: {}, geo: true },
 ];
+
+/**
+ * Our preview link, in-person city landing (owner 2026-11-13, «دکمه‌های بالا را بردارم و فقط کارتِ آبی بماند؟» — «بله»): only
+ * the online visit, as the banner. The others repeated blocks further down (near me in the neighbourhoods, hospitals) or
+ * were an in-person sort under a wrong name («نوبت امروز» = earliest free turn, not today). «پزشکان با بیمه» comes back
+ * once the search has an insurance filter.
+ */
+export const previewPresenceQuickActions: QuickAction[] = [presenceQuickActions[0]];
 
 /**
  * Online landings have no quick-action row (owner, 2026-11-06): «زودترین ویزیت» and «مقرون‌به‌صرفه» are in-person sorts

@@ -970,6 +970,21 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </Link>
   );
 
+  const viewPageBox = (
+  <Link
+    href={profileHref}
+    onClick={() => props.eventTrigger?.('action-button', 'مشاهده صفحه')}
+    className={`block rounded-lg px-3 py-2.5 border border-[#e2e8f0] bg-white hover:border-[#8ec5ff] transition-colors cursor-pointer group ${SHADOW_2XS}`}
+    data-testid="card-view-page"
+  >
+    <div className="flex items-center justify-between gap-2">
+      {titleLabel(<User className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />, 'مشاهده صفحه')}
+      {chevronPlain('group-hover:text-[#155dfc]')}
+    </div>
+    <div className="mt-1.5 px-0.5 text-[11px] md:text-[12px] text-[#62748e] truncate">نظرات بیماران و اطلاعات کامل پزشک</div>
+  </Link>
+  );
+
   let boxes: React.ReactNode = null;
 
   if ((kind === 'both' || kind === 'expert_both') && desk) {
@@ -1023,8 +1038,25 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         )}
       </div>
     );
+  } else if (kind === 'online_only' && onLanding) {
+    // DR-56 rows (owner 2026-11-13): an online-only doctor gets the profile box under the online one, like the others' two boxes
+    boxes = (
+      <div className="mt-2.5 flex flex-col gap-2">
+        {onlineRow}
+        {viewPageBox}
+      </div>
+    );
   } else if (kind === 'online_only') {
     boxes = <div className={single}>{onlineRow}</div>;
+  } else if ((kind === 'clinic' || kind === 'hospital') && onLanding) {
+    // DR-56 rows (owner 2026-11-13: «برای پزشکانی که ویزیت انلاین ندارند … کادر مشاهده صفحه رو میزاریم»): no online visit ⇒ the
+    // profile box takes the online box's place, so the card is not half empty beside its neighbours.
+    boxes = (
+      <div className="mt-2.5 flex flex-col gap-2">
+        {viewPageBox}
+        {inPersonRow}
+      </div>
+    );
   } else if (kind === 'clinic' || kind === 'hospital') {
     boxes = <div className={single}>{inPersonRow}</div>;
   } else if (kind === 'external' && props.external) {
