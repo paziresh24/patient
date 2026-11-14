@@ -284,6 +284,26 @@ describe('browser: the ring of the page load, and of a search reached inside the
     expect(ringInBrowser(USER, { ready: false } as never)).toBeNull();
   });
 
+  it('inside the app: the live GrowthBook rule wins over an older dcard_ring, and the cookie is rewritten to it', () => {
+    document.cookie = `${CARD_RING_COOKIE}=grey.${idPrint(USER)}; path=/`;
+    expect(cardRingOf(readCardView(env({ ringCookie: `grey.${idPrint(USER)}`, gbRing: () => 'blue' }), true))).toBe('blue');
+    expect(root.getAttribute(CARD_RING_ATTR)).toBe('blue');
+    expect(document.cookie).toContain(`${CARD_RING_COOKIE}=blue.${idPrint(USER)}`);
+    document.cookie = `${CARD_RING_COOKIE}=; path=/; max-age=0`;
+  });
+
+  it('inside the app: the browser GrowthBook without ring rules (not loaded, or off) falls back to dcard_ring, cookie untouched', () => {
+    document.cookie = `${CARD_RING_COOKIE}=grey.${idPrint(USER)}; path=/`;
+    expect(cardRingOf(readCardView(env({ ringCookie: `grey.${idPrint(USER)}`, gbRing: () => null }), true))).toBe('grey');
+    expect(document.cookie).toContain(`${CARD_RING_COOKIE}=grey.${idPrint(USER)}`);
+    document.cookie = `${CARD_RING_COOKIE}=; path=/; max-age=0`;
+  });
+
+  it('inside the app: a GrowthBook arm of control gets no ring even when the live rule says blue', () => {
+    expect(cardRingOf(readCardView(env({ gbCookie: `control.${idPrint(USER)}`, gbRing: () => 'blue' }), true))).toBeNull();
+    expect(root.hasAttribute(CARD_RING_ATTR)).toBe(false);
+  });
+
   it('inside the app: a ring of another user, or none, is no ring (today’s card)', () => {
     expect(cardRingOf(readCardView(env({ ringCookie: `blue.${idPrint(OTHER)}`, gbRing: () => null }), true))).toBeNull();
     __resetCardArm();
