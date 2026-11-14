@@ -16,7 +16,8 @@ type MinimalGrowthBook = {
  * `waitMs` (the same login lookup the card rollout uses, so a visitor already known to this pod costs nothing).
  *
  * Out (null) unless ALL hold: the feature has a rule in GrowthBook (no rule ⇒ nothing is looked up for anyone), the main site,
- * no personal preview (`?filter_sheet_navid` or its cookie), not the phone apps' old web view, a valid login that is not a doctor.
+ * no personal preview (`?filter_sheet_navid` or its cookie), not the phone apps' old web view, a PHONE (no desktop, no tablet), a valid
+ * login that is not a doctor.
  * GrowthBook attributes: `user_id` (the hash key), `logged_in`, `is_doctor`, `device` (`mobile` | `desktop`).
  */
 export const gbFilterArm = async ({
@@ -45,13 +46,16 @@ export const gbFilterArm = async ({
     if (query && FILTER_SHEET_PARAM in query) return null;
     if (cookies?.[FILTER_SHEET_PARAM] === 'on') return null;
     if (isAppWebViewUserAgent(userAgent)) return null;
+    // phones only (owner 2026-11-14: «فقط موبایل را رول اوت کنیم … دسکتاپ تکمیل نیست، بیشتر کاربرها با گوشی میان»): a desktop or
+    // tablet visitor is in no arm — no lookup, no events, today's filters — and both arms (new and control) are phones, so they compare
+    if (!isPhoneUserAgent(userAgent)) return null;
     const token = cookies?.token;
     if (!token) return null;
 
     const { user } = await whoIs(token, me, waitMs);
     if (!user || user.doctor) return null;
 
-    const device = isPhoneUserAgent(userAgent) ? 'mobile' : 'desktop';
+    const device = 'mobile' as const;
     // evaluated with this visitor's attributes, then the request's own attributes are put back (the card rollout reads them too)
     const before = growthbook.getAttributes?.() ?? {};
     growthbook.setAttributes?.({

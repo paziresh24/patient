@@ -61,7 +61,15 @@ describe('gbFilterArm: who is in the filter rollout (decided on the server)', ()
     expect(g.seen[0]).toMatchObject({ user_id: 123456, logged_in: true, is_doctor: false, device: 'mobile' });
     expect(g.attrs()).toEqual({ url: 'https://www.paziresh24.com/s/tehran/psychiatry/' });
     __resetMeBreaker();
-    expect(await gbFilterArm(base({ growthbook: fakeGb('control'), userAgent: DESKTOP }))).toEqual({ arm: 'control', device: 'desktop' });
+    expect(await gbFilterArm(base({ growthbook: fakeGb('control') }))).toEqual({ arm: 'control', device: 'mobile' });
+  });
+
+  it('phones only: a desktop or a tablet is never in an arm and costs no login lookup', async () => {
+    const me = jest.fn();
+    expect(await gbFilterArm(base({ growthbook: fakeGb('new'), userAgent: DESKTOP, me }))).toBeNull();
+    const IPAD = 'Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/604.1';
+    expect(await gbFilterArm(base({ growthbook: fakeGb('new'), userAgent: IPAD, me }))).toBeNull();
+    expect(me).not.toHaveBeenCalled();
   });
 
   it('outside the arms (off / anything else): today’s page', async () => {
