@@ -25,10 +25,11 @@ import {
   SMS_GIFT_CREDIT_TOMAN,
   SMS_GIFT_LINE,
   activatePlus,
-  fetchMyPlusSubscription,
+  readCachedPlusSubscription,
   type MyPlusSubscription,
 } from '../../../../lib/plus/plusClient';
 import { DsDrawer } from '../DsDrawer';
+import { fetchAndKeep, usePlusSubscription } from './usePlusSubscription';
 import toast from 'react-hot-toast';
 import { useRouter } from 'next/router';
 import { getSmsRules, smsRulesQueryKey } from '../../apis/appointmentNotifications';
@@ -38,16 +39,7 @@ import { GiftBoxAnimation, preloadGiftBox } from './GiftBoxAnimation';
 import { PartyPopperAnimation, preloadPartyPopper } from './PartyPopperAnimation';
 import { ConfettiRain } from './ConfettiRain';
 
-/** The doctor's own Pro (Plus) subscription, running or not; null while loading, logged out, or when Plus is unreachable. */
-export const usePlusSubscription = () => {
-  const userId = useUserInfoStore(state => state.info?.id);
-  return useQuery(['plus-subscription', userId], fetchMyPlusSubscription, {
-    enabled: !!userId,
-    staleTime: 60_000,
-    retry: false,
-    refetchOnWindowFocus: false,
-  });
-};
+export { usePlusSubscription };
 
 const digits = new Intl.NumberFormat('fa-IR');
 
@@ -774,7 +766,14 @@ export const PlusSubscriptionPanel = ({ onOpen }: { onClose: () => void; onOpen?
     staleTime: 30_000,
     retry: false,
   });
-  const query = useQuery(['plus-subscription-page'], fetchMyPlusSubscription, { retry: false, staleTime: 0 });
+  // Opens with the saved answer (no blank page), then asks Plus again every time the page opens.
+  const query = useQuery(['plus-subscription-page', userId], () => fetchAndKeep(userId as string | number), {
+    enabled: !!userId,
+    retry: false,
+    staleTime: 0,
+    initialData: () => readCachedPlusSubscription(userId)?.data,
+    initialDataUpdatedAt: 0,
+  });
   const [busy, setBusy] = useState(false);
   // The gift invoice: open while choosing, `done` once Pro is really on.
   const [invoice, setInvoice] = useState<{ until: number; done: boolean } | null>(null);

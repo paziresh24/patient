@@ -5,6 +5,13 @@ import { DoctorHomeFeed } from './components/doctorHomeFeed';
 import { SecretaryHomeFeed } from './components/secretaryHomeFeed';
 import { ds } from './designSystem';
 import { useDoctorHomeStats } from './hooks/useDoctorHomeStats';
+import { usePlusSubscription } from './components/profileSettings/usePlusSubscription';
+
+/** Asks Plus while the doctor is on the home page, so the Pro badge is ready by the time the profile opens. */
+const PlusWarmUp = () => {
+  usePlusSubscription();
+  return null;
+};
 
 export interface DoctorHomeOverviewProps {
   className?: string;
@@ -20,6 +27,7 @@ export const DoctorHomeOverview = ({ className }: DoctorHomeOverviewProps) => {
     <div className={classNames(ds.layout.pagePadding, className)}>
       <div className={ds.layout.pageShell}>
         {acting ? <SecretaryHomeFeed /> : <DoctorHomeFeed />}
+        {acting ? null : <PlusWarmUp />}
       </div>
     </div>
   );

@@ -23,7 +23,7 @@ const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["drname","refid"]' },
 ];
 
-jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_WALLET_CONSENT: jest.requireActual('../../../../lib/plus/plusClient').SMS_WALLET_CONSENT, SMS_PRICE_TOMAN: 150, SMS_GIFT_CREDIT_TOMAN: 200000, SMS_GIFT_LINE: '۲۰۰ هزار تومان شارژ رایگان پیامک', activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro), hasSmsWalletConsent: () => mockHasConsent(), recordSmsWalletConsent: () => mockRecordConsent() }));
+jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_WALLET_CONSENT: jest.requireActual('../../../../lib/plus/plusClient').SMS_WALLET_CONSENT, SMS_PRICE_TOMAN: 150, SMS_GIFT_CREDIT_TOMAN: 200000, SMS_GIFT_LINE: '۲۰۰ هزار تومان شارژ رایگان پیامک', activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro), readCachedPlusSubscription: () => undefined, writeCachedPlusSubscription: () => undefined, hasSmsWalletConsent: () => mockHasConsent(), recordSmsWalletConsent: () => mockRecordConsent() }));
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureValue: (_key: string, fallback: unknown) => (mockGateFlag === undefined ? fallback : mockGateFlag),
 }));
