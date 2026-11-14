@@ -422,6 +422,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // DR-56 landing strip (mobile review 2026-11-11): a 20rem card in a sideways row, never the wide desktop layouts;
   // no save/share (they are on the profile, and a strip is swiped, not studied), at most two symptom tags.
   const onLanding = !!props.cardDesign;
+  // the site's font is variable and its CSS pins "wght" with font-variation-settings, so font-weight alone draws nothing
+  // lighter (Mohammad 2026-11-14: «وزن فونت ویزیت حضوری و اون امروز 6 عصر که فرقی نکرده»)
+  const LIGHT_TITLE = "font-medium [font-variation-settings:'wght'_500]";
+  const LIGHT_TIME = "font-normal [font-variation-settings:'wght'_400]";
   const desk = isDesktop && !onLanding ? desktopLayoutFor(variant) : null;
   // measured rollout: the list a design arm hid before the first paint is shown once a new card is really drawn
   // desktop grid first, in the same frame, so a revealed list never paints one column and then two
@@ -550,7 +554,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const noSlot = !!props.live && !props.cardDesign && !!inPerson && !inPersonSlot;
   const inPersonTime = inPersonSlot ?? (noSlot ? { label: '', value: NO_SLOT } : props.live ? null : { label: 'اولین نوبت: ', value: UNKNOWN });
   // محمد 2026-11-14: «امروز 5 عصر هم کلفته باید نازک تر بشه هم وزن اولین نوبت» (DR-56 دست نمی‌خورد)
-  const inPersonTimeKnown = onLanding ? 'text-[#314158] font-semibold' : 'text-[#314158] font-normal';
+  const inPersonTimeKnown = onLanding ? 'text-[#314158] font-semibold' : `text-[#314158] ${LIGHT_TIME}`;
   const timeValueClass = (value: string, known: string) =>
     value === UNKNOWN || value === '…' || value === NO_SLOT
       ? 'text-[#90a1b9] font-medium'
@@ -810,7 +814,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         label === 'ویزیت آنلاین'
           ? 'font-bold text-[#1D4ED8]'
           : // محمد 2026-11-14: «یکم ضخامت تیتر ویزیت حضوری کمتر بشه» (DR-56 دست نمی‌خورد)
-            `${label === 'ویزیت حضوری' && !onLanding ? 'font-medium' : 'font-semibold'} text-[#314158]`
+            `${label === 'ویزیت حضوری' && !onLanding ? LIGHT_TITLE : 'font-semibold'} text-[#314158]`
       }`}
     >
       {icon}
@@ -837,7 +841,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   );
   const inPersonTitle = (label: string, chevron: React.ReactNode) => (
     <div className="flex items-center justify-between gap-1">
-      <div className={`flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] ${onLanding ? 'font-semibold' : 'font-medium'} text-[#314158] whitespace-nowrap min-w-0`}>
+      <div className={`flex items-center gap-1.5 text-[13px] [@media(max-width:359px)]:text-[12px] md:text-[14px] ${onLanding ? 'font-semibold' : LIGHT_TITLE} text-[#314158] whitespace-nowrap min-w-0`}>
         <Building2 className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />
         <span>{label}</span>
       </div>
@@ -954,7 +958,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         {titleLabel(<Building2 className="w-3.5 h-3.5 text-[#2563EB] [@media(max-width:359px)]:hidden" strokeWidth={2} />, 'ویزیت حضوری')}
         <div className="flex items-center gap-2 shrink-0">
           {inlineInPersonPrice}
-          <div className="w-5 h-5 rounded-full bg-[#e2e8f0cc] text-[#45556c] group-hover:bg-[#2563EB] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+          <div
+            className={`w-5 h-5 rounded-full ${
+              onLanding ? 'bg-[#e2e8f0cc] group-hover:bg-[#2563EB] group-hover:text-white' : 'group-hover:text-[#2563EB]' // محمد 2026-11-14: «اون حاله پس زمینه دور فلش حضوری هم بردار»
+            } text-[#45556c] flex items-center justify-center shrink-0 transition-colors`}
+          >
             <ChevronLeft className="w-3 h-3" strokeWidth={2.5} />
           </div>
         </div>
@@ -1232,8 +1240,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 props.avatarVerifiedTick
                   ? onLanding
                     ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
-                    : // محمد 2026-11-14: «نوار دور … با رنگ cta یه جور نباشه … مشکی خیلی کم رنگ»، «کلا تیکه رو بردار فقط اون دایره باشه»
-                      'border-2 border-[rgba(15,23,42,0.22)] bg-[#f8fafc]'
+                    : // محمد 2026-11-14: «نوار دور … با رنگ cta یه جور نباشه»، «بجای ابی از رنگ ملایم تری … مشکی مشکی نه یکم خاکستری»
+                      'border-2 border-[#94a3b8] bg-[#f8fafc]'
                   : 'border border-[#e2e8f0] bg-[#f8fafc]'
               }`}
             >
@@ -1256,8 +1264,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
             {/* تیک آبی فقط برای پزشک تأییدشده. محمد 2026-11-09: «اون تیک زیاد از پروفایل رفته بیرون، باید بیاد داخل‌تر» —
                 مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
-            {props.avatarVerifiedTick && onLanding && (
-              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]'} text-white flex items-center justify-center border-2 border-white`}>
+            {props.avatarVerifiedTick && (
+              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${onLanding ? (isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]') : 'bg-[#94a3b8]'} text-white flex items-center justify-center border-2 border-white`}>
                 {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                 <svg
                   viewBox="0 0 12 12"

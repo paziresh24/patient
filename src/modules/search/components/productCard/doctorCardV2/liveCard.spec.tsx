@@ -144,12 +144,15 @@ describe('real-data card (?doctor_card_live=)', () => {
 
 // Mohammad 2026-11-14: «نوار دور … با رنگ cta یه جور نباشه … مشکی خیلی کم رنگ»، «کلا تیکه رو بردار فقط اون دایره باشه»
 describe('verified doctor avatar', () => {
-  it('search card: a very light black ring, no blue tick; the DR-56 strip keeps its ring and tick', () => {
+  it('search card: a soft grey ring and grey tick (only for a verified doctor), never the CTA blue; DR-56 unchanged', () => {
     for (const variant of ['icon', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} avatarVerifiedTick actionButtons={[online]} />);
       const html = container.innerHTML;
-      expect([variant, html.includes('border-[rgba(15,23,42,0.22)]'), /2b7fff|4b92ff/.test(html), !!container.querySelector('path[d="M2.5 6.3l2.3 2.2 4.7-4.9"]')]).toEqual([variant, true, false, false]);
+      expect([variant, html.includes('border-[#94a3b8]'), html.includes('bg-[#94a3b8]'), /2b7fff|4b92ff/.test(html), !!container.querySelector('path[d="M2.5 6.3l2.3 2.2 4.7-4.9"]')]).toEqual([variant, true, true, false, true]);
       unmount();
+      const plain = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online]} />);
+      expect([variant, !!plain.container.querySelector('path[d="M2.5 6.3l2.3 2.2 4.7-4.9"]'), plain.container.innerHTML.includes('94a3b8')]).toEqual([variant, false, false]);
+      plain.unmount();
     }
     const { container } = render(<DoctorCardV2 {...base} variant="stack" cardDesign="stack" avatarVerifiedTick actionButtons={[online]} />);
     expect(container.querySelector('path[d="M2.5 6.3l2.3 2.2 4.7-4.9"]')).not.toBeNull();
@@ -166,7 +169,7 @@ describe('in-person box weights', () => {
     for (const variant of ['icon', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('<span>اولین نوبت: <b>امروز 5 عصر</b></span>')]} />);
       const time = Array.from(container.querySelectorAll('strong')).find(e => e.textContent?.includes('عصر'));
-      expect([variant, weightOf(container, 'ویزیت حضوری').includes('font-medium'), time?.className.includes('font-normal')]).toEqual([variant, true, true]);
+      expect([variant, weightOf(container, 'ویزیت حضوری').includes("[font-variation-settings:'wght'_500]"), time?.className.includes("[font-variation-settings:'wght'_400]")]).toEqual([variant, true, true]);
       unmount();
     }
     const { container } = render(<DoctorCardV2 {...base} variant="stack" cardDesign="stack" actionButtons={[online, office('<span>اولین نوبت: <b>امروز 5 عصر</b></span>')]} />);
