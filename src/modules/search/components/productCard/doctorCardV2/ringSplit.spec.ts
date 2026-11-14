@@ -33,6 +33,7 @@ import {
 } from './experiment';
 import { CARD_ROLLOUT_FEATURE, __resetMeBreaker, gbCardArm } from './gbArm';
 import { cardSsrFor } from './ssr';
+import { ringInBrowser } from './cardExperimentClient';
 
 const USER = '123456';
 const OTHER = '999999';
@@ -263,8 +264,28 @@ describe('browser: the ring of the page load, and of a search reached inside the
     expect(root.getAttribute(CARD_RING_ATTR)).toBe('blue');
   });
 
+  it('inside the app with dcard_gb but no dcard_ring (kept before the split began): the browser GrowthBook gives the server’s ring', async () => {
+    __resetMeBreaker();
+    let checked = 0;
+    for (let id = 1; id <= 1500; id++) {
+      const server = await draw(realGb(RING_RULES, 0.8999), id);
+      if (!server || server.arm === 'control') continue;
+      expect(ringInBrowser(id, realGb(RING_RULES) as never)).toBe(server.ring);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(500);
+    // the whole path: arm from dcard_gb, ring from the browser's GrowthBook
+    expect(cardRingOf(readCardView(env({ ringCookie: null, gbRing: () => 'grey' }), true))).toBe('grey');
+  });
+
+  it('the browser GrowthBook without the ring feature (off): no ring, today’s card', () => {
+    expect(ringInBrowser(USER, realGb(null) as never)).toBeNull();
+    expect(ringInBrowser(USER, null)).toBeNull();
+    expect(ringInBrowser(USER, { ready: false } as never)).toBeNull();
+  });
+
   it('inside the app: a ring of another user, or none, is no ring (today’s card)', () => {
-    expect(cardRingOf(readCardView(env({ ringCookie: `blue.${idPrint(OTHER)}` }), true))).toBeNull();
+    expect(cardRingOf(readCardView(env({ ringCookie: `blue.${idPrint(OTHER)}`, gbRing: () => null }), true))).toBeNull();
     __resetCardArm();
     root.removeAttribute(CARD_ARM_ATTR);
     root.removeAttribute(CARD_RING_ATTR);

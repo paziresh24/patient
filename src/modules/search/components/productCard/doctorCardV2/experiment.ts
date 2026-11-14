@@ -440,6 +440,11 @@ export const readCardView = (
     gbCookie?: unknown;
     /** `dcard_ring`: the ring GrowthBook gave that user with the arm */
     ringCookie?: unknown;
+    /**
+     * The ring the browser's own GrowthBook gives that user (same rules, same seed, same attributes as the server), for a
+     * visitor whose `dcard_gb` was written before the ring split began (no `dcard_ring` yet); null when it has no rules.
+     */
+    gbRing?: (userId: string | number) => CardRing | null;
     /** a phone browser by its user agent and not an old app web view: the server's own test for a GrowthBook arm */
     phoneUa?: boolean;
     /** the browser's own GrowthBook is loaded and still has rules for the rollout (a stop = production off = no rules) */
@@ -468,7 +473,10 @@ export const readCardView = (
         docGbPrint = idPrint(e.userId);
         root.setAttribute(CARD_SSR_GB_ATTR, '');
         root.setAttribute(CARD_GB_STICKY_ATTR, '');
-        const ring = gbArm === 'design1' || gbArm === 'design2' ? gbCookieRing(e.ringCookie, e.userId) : null;
+        const ring =
+          gbArm === 'design1' || gbArm === 'design2'
+            ? gbCookieRing(e.ringCookie, e.userId) ?? (e.userId !== undefined && e.userId !== null ? e.gbRing?.(e.userId) ?? null : null)
+            : null;
         if (ring) {
           docRing = ring;
           root.setAttribute(CARD_RING_ATTR, ring);

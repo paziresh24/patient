@@ -2,6 +2,7 @@ import { splunkInstance } from '@/common/services/splunk';
 import { isNativeWebView } from '@/common/utils/isNativeWebView';
 import { isPWA } from '@/common/utils/isPwa';
 import { getCookie } from 'cookies-next';
+import { GrowthBook } from '@growthbook/growthbook-react';
 import React, { createContext, useCallback, useContext, useSyncExternalStore } from 'react';
 import {
   CARD_ARM_COOKIE,
@@ -17,7 +18,9 @@ import {
   CARD_GB_STICKY_ATTR,
   CARD_SSR_PRINT_ATTR,
   CARD_RING_COOKIE,
+  CARD_RING_FEATURE,
   CARD_SSR_RING_ATTR,
+  isCardRing,
   cardRingOf,
   type CardRing,
   type CardView,
@@ -118,6 +121,7 @@ export const cardArmEnv = () => {
     userId: cardUserId(),
     gbCookie: getCookie(CARD_GB_COOKIE) ?? null,
     ringCookie: getCookie(CARD_RING_COOKIE) ?? null,
+    gbRing: (userId: string | number) => ringInBrowser(userId),
     phoneUa,
     gbLive: rolloutLiveInBrowser(),
   };
@@ -139,6 +143,33 @@ export const rolloutLiveInBrowser = (given?: BrowserGb | null): boolean => {
     return Array.isArray(rules) && rules.length > 0;
   } catch {
     return false;
+  }
+};
+
+/**
+ * The ring GrowthBook gives this user, evaluated in the browser on a private instance with the browser's own copy of the
+ * ring feature and the very attributes the server sets (`gbCardArm`): the same hash, the same seed, so the same answer
+ * as the server. Used only for a search reached inside the app whose arm came from `dcard_gb` without a `dcard_ring`
+ * (written before the ring split began). Feature not loaded or without rules ⇒ null (today's card). Never throws.
+ */
+export const ringInBrowser = (userId: string | number, given?: BrowserGb | null): CardRing | null => {
+  try {
+    // the app's own GrowthBook singleton, required lazily (as in rolloutLiveInBrowser)
+    const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
+    if (!gb?.ready) return null;
+    const feature = gb.getFeatures?.()?.[CARD_RING_FEATURE];
+    if (!feature || !Array.isArray(feature.rules) || feature.rules.length === 0) return null;
+    const id = String(userId);
+    if (!id) return null;
+    const own = new GrowthBook({
+      features: { [CARD_RING_FEATURE]: feature } as never,
+      attributes: { id, user_id: Number.isFinite(Number(id)) ? Number(id) : id, logged_in: true, is_doctor: false, device: 'mobile' },
+    });
+    const value = own.getFeatureValue<unknown>(CARD_RING_FEATURE, 'off');
+    own.destroy();
+    return isCardRing(value) ? value : null;
+  } catch {
+    return null;
   }
 };
 
