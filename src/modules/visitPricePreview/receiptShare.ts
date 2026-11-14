@@ -1,0 +1,115 @@
+/**
+ * «دانلود قبض» = the ticket drawn as one PDF page (html2canvas → jsPDF). Sharing lives in receiptShareSheet.tsx.
+ */
+
+/** The receipt as a PNG file, or null (no canvas, a tainted image, an old browser). */
+export async function receiptImage(el: HTMLElement | null, fileName: string): Promise<File | null> {
+  if (!el || typeof window === 'undefined') return null;
+  try {
+    const html2canvas = (await import(/* webpackChunkName: "html2canvas" */ 'html2canvas')).default;
+    const canvas = await html2canvas(el, {
+      scale: 2,
+      useCORS: true,
+      imageTimeout: 3000, // a slow photo must not hold the share sheet
+      backgroundColor: '#ffffff',
+      logging: false,
+      ignoreElements: (node: Element) => (node as HTMLElement).dataset?.shareHide === 'true',
+      // the photo server sends no CORS header: draw photos through the site's own image route (same origin)
+      onclone: (doc: Document) => prepareForImage(doc),
+    });
+    const blob: Blob | null = await new Promise(resolve => canvas.toBlob(b => resolve(b), 'image/png'));
+    if (!blob) return null;
+    return new File([blob], fileName, { type: 'image/png' });
+  } catch {
+    return null;
+  }
+}
+
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+
+/**
+ * What the canvas cannot draw as the page does, fixed on html2canvas's copy of the page (the page itself is
+ * untouched): letter-spacing breaks Persian letters apart; one-line truncation clips the name; the Toman sign
+ * is a CSS mask (a black box on canvas); the font's Persian digits are a font feature the canvas drops.
+ */
+export function prepareForImage(doc: Document) {
+  const style = doc.createElement('style');
+  style.textContent =
+    '*{letter-spacing:normal!important;font-feature-settings:normal!important}' +
+    '.truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}';
+  doc.head.appendChild(style);
+  doc.querySelectorAll('img').forEach(img => sameOriginImage(img as HTMLImageElement));
+  doc.querySelectorAll('.toman-sign').forEach(el => {
+    const word = doc.createElement('span');
+    word.textContent = 'تومان';
+    word.style.fontSize = '0.85em';
+    el.replaceWith(word);
+  });
+  const walker = doc.createTreeWalker(doc.body, 4 /* NodeFilter.SHOW_TEXT */);
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+    if (n.nodeValue && /[0-9]/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/[0-9]/g, c => FA_DIGITS[+c]);
+  }
+}
+
+/** A cross-origin photo → `/_next/image?url=…` (pic.paziresh24.com is allowed there), so the canvas can read it. */
+export function sameOriginImage(img: HTMLImageElement) {
+  try {
+    const src = img.getAttribute('src');
+    if (!src || src.startsWith('data:') || src.startsWith('blob:')) return;
+    const u = new URL(src, window.location.href);
+    if (u.origin === window.location.origin || !/(^|\.)paziresh24\./.test(u.hostname)) return;
+    img.setAttribute('src', `/_next/image?url=${encodeURIComponent(u.href)}&w=128&q=75`);
+  } catch {
+    /* leave it */
+  }
+}
+
+export function downloadFile(file: File) {
+  try {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  } catch {
+    /* nothing to save to */
+  }
+}
+
+/**
+ * «دانلود قبض»: the ticket as one PDF page sized to it (the same drawing as the shared image); a PNG if the PDF
+ * library cannot load. Returns false when nothing could be drawn.
+ */
+export async function downloadReceipt(el: HTMLElement | null, baseName: string, image?: Promise<File | null>): Promise<boolean> {
+  const file = (await image) ?? (await receiptImage(el, `${baseName}.png`));
+  if (!file) return false;
+  try {
+    // jspdf (html2pdf.js's own dependency) ships no type declarations in this repo
+    // @ts-ignore
+    const { jsPDF } = (await import(/* webpackChunkName: "jspdf" */ 'jspdf')) as { jsPDF: any };
+    const url: string = await new Promise((resolve, reject) => {
+      const fr = new FileReader();
+      fr.onload = () => resolve(String(fr.result));
+      fr.onerror = reject;
+      fr.readAsDataURL(file);
+    });
+    const size: { w: number; h: number } = await new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+      img.onerror = reject;
+      img.src = url;
+    });
+    // points throughout (jsPDF reads a custom page size in points): 300pt ≈ A6 width, the ticket keeps its proportions
+    const w = 300;
+    const m = 18;
+    const h = (size.h / size.w) * w;
+    const pdf = new jsPDF({ unit: 'pt', format: [w + 2 * m, h + 2 * m], orientation: 'portrait' });
+    pdf.addImage(url, 'PNG', m, m, w, h, undefined, 'FAST'); // compressed: a few hundred KB, not MBs
+    pdf.save(`${baseName}.pdf`);
+  } catch {
+    downloadFile(file);
+  }
+  return true;
+}

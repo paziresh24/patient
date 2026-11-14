@@ -51,6 +51,7 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
 import { previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
+import { markJustBooked } from '@/modules/visitPricePreview/receiptRedesign';
 import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
 
 // Global Store
@@ -609,6 +610,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             userInfo: user,
           });
           haptic('success');
+          markJustBooked(data.book_info.id); // receipt redesign preview only: «نوبت شما ثبت شد» on the receipt that follows
           // opt-in visit-price preview only: every in-person sample shows its factor first (online-paid: payment stays off there)
           if (center.server_id === 1 && center.id !== CENTERS.CONSULT && previewOpensFactor(slug)) {
             return router.replace(`/factor/${center.id}/${data.book_info.id}`);

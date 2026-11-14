@@ -3,6 +3,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import useCustomize from '@/common/hooks/useCustomize';
 import BaseRow from '@/modules/booking/components/baseRow/baseRow';
 import { CenterType } from '@/modules/myTurn/types/centerType';
+import { ReceiptLiveMoney, ReceiptRedesign, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
 import { useReceiptPreviewRules, VisitPaidNote } from '@/modules/visitPricePreview/visitPricePreview';
 import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import { VisitChannels } from '../../constants/onlineVisitChannels';
@@ -24,11 +25,20 @@ interface PaymentDetailsProps {
   doctorProfilePending?: boolean;
   /** On-demand receipt short link state + builder (row renders it in place). */
   receiptLinkData?: { status: 'idle' | 'building' | 'ready' | 'error'; url?: string };
-  onBuildReceiptLink?: () => void;
+  onBuildReceiptLink?: (opts?: { silent?: boolean }) => unknown;
+  /** preview receipt design «mine» only: the doctor and status it shows inside its card */
+  redesignDoctor?: { name?: string; expertise?: string; avatar?: string };
+  redesignStatusText?: string;
+  redesignActions?: { onCancel?: () => void; onDownload?: () => void; downloading?: boolean; onMyTurns?: () => void; onHome?: () => void };
+  redesignViewer?: 'owner' | 'link';
+  redesignReady?: boolean;
+  /** the appointment's doctor user id (live rollout) and the real money facts the page fetched for it */
+  redesignDoctorUserId?: unknown;
+  redesignLive?: ReceiptLiveMoney;
 }
 
 export const BookInfo = (props: PaymentDetailsProps) => {
-  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink } = props;
+  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignDoctorUserId, redesignLive } = props;
   const specialDoctorList = useFeatureValue<any[]>('rocketchat_doctor_list', []);
   const specialServiceInfo = specialDoctorList.find((service: any) => service.service_id === turnData?.services?.[0]?.id);
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
@@ -37,6 +47,8 @@ export const BookInfo = (props: PaymentDetailsProps) => {
   // opt-in visit-price preview only: the factor's refund lines lead the in-person receipt's «قوانین»
   const bookNotices = useReceiptPreviewRules(isConsultReceipt || turnData?.is_online_visit ? undefined : turnData?.doctor?.slug, turnData?.book_notices);
   const { customize } = useCustomize();
+  // a redesigned in-person receipt: opt-in preview (?receipt_design=gemini|mine), or one doctor's live rollout
+  const redesign = useReceiptRedesign(turnData, centerId, loading, redesignDoctorUserId);
   const useChatLifecycleDuration = useFeatureIsOn('online-visit-chat-lifecycle-duration');
   // Prefer page-resolved doctor user_id; else bookId → appointment doctor; else slug (may be non-canonical).
   const { days: chatLifecycleDays, isPending: isChatLifecycleDurationPending } = useChatLifecycleAutoCloseHours({
@@ -48,6 +60,26 @@ export const BookInfo = (props: PaymentDetailsProps) => {
   const shouldShowLifecycleDays = useChatLifecycleDuration && chatLifecycleDays != null;
   // While canonical slug is resolving, feature may still be off (wrong short slug) — don't flash legacy days.
   const hideLegacyDurationWhileResolving = isConsultReceipt && !!doctorProfilePending && !useChatLifecycleDuration;
+
+  if (redesign)
+    return (
+      <ReceiptRedesign
+        design={redesign === 'live' ? 'mine' : redesign}
+        live={redesign === 'live' ? redesignLive ?? {} : undefined}
+        turnData={turnData}
+        centerId={centerId}
+        bookId={bookId ?? turnData?.book_id}
+        rules={customize.showTermsAndConditions ? bookNotices : undefined}
+        baseRules={customize.showTermsAndConditions ? turnData?.book_notices : undefined}
+        receiptLink={receiptLinkData}
+        onBuildReceiptLink={onBuildReceiptLink}
+        doctor={redesignDoctor}
+        statusText={redesignStatusText}
+        actions={redesignActions}
+        viewer={redesignViewer}
+        ready={redesignReady}
+      />
+    );
 
   return (
     <div className="flex flex-col space-y-6">
