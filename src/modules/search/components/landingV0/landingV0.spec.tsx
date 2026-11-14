@@ -144,10 +144,8 @@ describe('DR-56 landing v0 on the page', () => {
       // a protocol-relative address never leaves the site: it becomes a search for the name
       expect(hrefs.some(h => h.startsWith('//'))).toBe(false);
       expect(within(recent).queryByText('مشاهده همه')).toBeNull();
-      expect(
-        screen.getByTestId('landing-specialties').compareDocumentPosition(screen.getByTestId('landing-symptoms')) &
-          Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
+      // our link: no specialties box at the top (owner 2026-11-14: the list further down is «تخصص‌های پرتقاضا»)
+      expect(screen.queryByTestId('landing-specialties')).toBeNull();
       // our link: how an online visit goes, after the first row; the three service groups are tabs, one group's chips at a time
       expect(screen.getByTestId('landing-online-how')).toBeTruthy();
       fireEvent.click(screen.getByTestId('landing-services-tab-diagnostic'));

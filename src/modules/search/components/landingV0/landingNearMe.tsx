@@ -56,10 +56,10 @@ export const NearMeChip = ({ ctx }: { ctx: LandingCtx }) => {
       type="button"
       onClick={go}
       title={state === 'denied' ? NEAR_ME_DENIED : state === 'failed' ? NEAR_ME_FAILED : undefined}
-      className="inline-flex items-center gap-1 py-2.5 text-sm font-semibold border rounded-full shrink-0 px-3.5 bg-primary/10 border-primary/30 text-primary"
+      className="inline-flex items-center gap-1 py-2.5 text-sm font-semibold border rounded-full shrink-0 px-3.5 bg-white border-slate-200 text-slate-700"
       data-testid="landing-near-me"
     >
-      <LocationIcon className="w-4 h-4" />
+      <LocationIcon className="w-4 h-4 text-slate-500" />
       {state === 'wait' ? NEAR_ME_WAIT : state === 'denied' ? 'اجازه‌ی موقعیت داده نشد' : state === 'failed' ? 'موقعیت پیدا نشد' : 'نزدیک‌ترین به من'}
     </button>
   );
