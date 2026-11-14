@@ -52,6 +52,7 @@ import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
 import { previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
 import { markJustBooked } from '@/modules/visitPricePreview/receiptRedesign';
+import { isVisitFeeV2Center, startVisitFeeV2, VisitFeeV2Error } from '@/modules/visitFeeV2/visitFeeV2';
 import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
 
 // Global Store
@@ -267,6 +268,8 @@ const BookingSteps = (props: BookingStepsProps) => {
     </a>
   ) : null;
   const { handleBook, isLoading: bookLoading } = useBooking();
+  const visitFeeV2Busy = useRef(false);
+  const [visitFeeV2Loading, setVisitFeeV2Loading] = useState(false);
   const getNationalCodeConfirmation = useGetNationalCodeConfirmation();
   const inquiryIdentityInformation = useInquiryIdentityInformation();
   const unsuspend = useUnsuspend();
@@ -504,6 +507,7 @@ const BookingSteps = (props: BookingStepsProps) => {
     }
 
     let reserveId: string | undefined = timeId;
+    let slotFrom: number | undefined = selectedTime || undefined;
 
     if (!reserveId) {
       const freeturnData = await getFirstFreeTime.getFirstFreeTime();
@@ -519,6 +523,45 @@ const BookingSteps = (props: BookingStepsProps) => {
         doctorInfo: reformattedDoctorInfoForEvent({ center: { ...center, service_id: center?.server_id }, service, doctor: profile }),
       });
       reserveId = freeturnData.timeId;
+      slotFrom = freeturnData.from;
+    }
+
+    // «آزادسازی حق ویزیت» (فقط مطب‌های VISIT_FEE_V2_USER_CENTERS): پیش‌فاکتورِ لوتولی ⇒ نگه‌داشتِ نوبت‌دهیِ v2 ⇒ پرداختِ کتیبه
+    if (isVisitFeeV2Center(center) && center.id !== CENTERS.CONSULT) {
+      // این مطب هرگز به /api/bookِ قدیم نمی‌رود: بی زمانِ معلوم (مثلاً بعد از reload) از نو زمان بگیرد
+      if (!profile?.id || !service?.id || !slotFrom) {
+        toast.error('لطفاً زمانِ نوبت را دوباره انتخاب کنید.');
+        handleChangeStep('SELECT_TIME');
+        return;
+      }
+      if (visitFeeV2Busy.current) return;
+      visitFeeV2Busy.current = true;
+      setVisitFeeV2Loading(true);
+      const heldCode = reserveId;
+      try {
+        const result = await startVisitFeeV2({
+          ownerId: String(profile.id),
+          serverId: String(profile.server_id ?? center.server_id ?? 1),
+          center: { id: center.id, user_center_id: center.user_center_id, name: center.name, address: center.address },
+          service: { id: service.id, alias_title: service.alias_title, duration: service.duration },
+          from: slotFrom,
+          patient: { name: user?.name, family: user?.family, national_code: user?.national_code, cell: user?.cell },
+          doctor: { name: profile.display_name ?? undefined, slug },
+          beforeReserve: heldCode
+            ? () => unsuspend.mutateAsync({ center_id: center.id, server_id: String(center.server_id ?? 1), request_code: heldCode })
+            : undefined,
+        });
+        haptic('success');
+        if (result.kind === 'confirmed') return void router.replace(`/receipt/${center.id}/${result.bookId}`);
+        return void router.replace(`/visit-fee/${center.id}/${result.bookId}/`);
+      } catch (error) {
+        const message = error instanceof VisitFeeV2Error ? error.message : 'ثبتِ نوبت انجام نشد؛ دوباره تلاش کنید.';
+        toast.error(message, { duration: 10000 });
+        if (error instanceof VisitFeeV2Error && /slot|quote_(expired|used)/.test(error.code)) handleChangeStep('SELECT_TIME');
+        visitFeeV2Busy.current = false;
+        setVisitFeeV2Loading(false);
+        return;
+      }
     }
 
     // «صف ثبت نوبت» (rollout profile only): a slot the queue holds is booked with the code it holds now (it
@@ -1104,6 +1147,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             data={{
               loading:
                 bookLoading ||
+                visitFeeV2Loading ||
                 getFirstFreeTime.loading ||
                 getNationalCodeConfirmation.isLoading ||
                 inquiryIdentityInformation.isLoading ||
@@ -1318,7 +1362,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             />
           )}
           <Button
-            loading={bookLoading || (insuranceEnabled && centerInsurancesQuery.isLoading)}
+            loading={bookLoading || visitFeeV2Loading || (insuranceEnabled && centerInsurancesQuery.isLoading)}
             block
             disabled={insuranceEnabled && centerInsurancesQuery.isLoading}
             onClick={() =>

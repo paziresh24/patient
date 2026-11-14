@@ -1,0 +1,243 @@
+import {
+  createVisitFeeV2Checkout,
+  durationSeconds,
+  isSafePaymentUrl,
+  isVisitFeeV2Center,
+  normalizeCell,
+  loadVisitFeeV2State,
+  startVisitFeeV2,
+  toTehranIso,
+  VISIT_FEE_V2_BASES,
+  VisitFeeV2Error,
+} from './visitFeeV2';
+import { cancellationLines, slotText, tomanText } from './visitFeeV2Page';
+
+const UC = '3c7bfc72-a09a-4882-af1e-594e7961ae10';
+const CENTER = { id: 'ab1c52ce-3812-43d0-b261-96ef05a50ba5', user_center_id: UC, name: 'مطب', address: 'تهران' };
+const SERVICE = { id: 'a33931bc-81d2-47b2-84a6-a4b031ed8231', alias_title: 'تست', duration: '00:15:00' };
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwt = (claims: object) => `${b64({ alg: 'ES256' })}.${b64(claims)}.sig`;
+const FROM = Date.parse('2026-11-17T06:30:00Z') / 1000; // 10:00 تهران
+
+type Call = { url: string; init: any };
+let calls: Call[];
+const reply = (status: number, body: unknown) => Promise.resolve({ status, json: () => Promise.resolve(body) } as Response);
+
+const input = (over: Record<string, unknown> = {}) => ({
+  ownerId: '330782db-15c6-11eb-9a32-005056b09c11',
+  serverId: 1,
+  center: CENTER,
+  service: SERVICE,
+  from: FROM,
+  patient: { name: 'آزمون', family: 'سرتاسری', national_code: '0012345678', cell: '9120000000' },
+  doctor: { name: 'دکتر آیدا اردانی', slug: 'دکتر-آیدا-اردانی-0' },
+  ...over,
+});
+
+const quoteOk = {
+  id: 'qt_1',
+  token: 'QUOTE.TOKEN.x',
+  display: { payable: { amount: 100010 }, cancellation_policy: [{ until_hours_before: 5, refund_percent: 100 }] },
+};
+const hold = jwt({ receipt_id: 'r-uuid', metadata: { book_id: 'c307cf631c0084c' } });
+
+beforeEach(() => {
+  calls = [];
+  localStorage.clear();
+});
+
+const mockFetch = (handler: (url: string, init: any) => Promise<Response>) => {
+  global.fetch = jest.fn((url: any, init: any) => {
+    calls.push({ url: String(url), init });
+    return handler(String(url), init);
+  }) as any;
+};
+
+describe('isVisitFeeV2Center', () => {
+  it('فقط مطبِ آزمایشی روی سرورِ ۱', () => {
+    expect(isVisitFeeV2Center({ user_center_id: UC, server_id: 1 })).toBe(true);
+    expect(isVisitFeeV2Center({ user_center_id: UC, server_id: '1' })).toBe(true);
+    expect(isVisitFeeV2Center({ user_center_id: UC, server_id: 2 })).toBe(false);
+    expect(isVisitFeeV2Center({ user_center_id: 'other', server_id: 1 })).toBe(false);
+    expect(isVisitFeeV2Center(undefined)).toBe(false);
+  });
+});
+
+describe('زمان و مدت', () => {
+  it('epoch ⇒ ISOِ تهران', () => expect(toTehranIso(FROM)).toBe('2026-11-17T10:00:00+03:30'));
+  it('مدتِ خدمت', () => {
+    expect(durationSeconds('00:20:00')).toBe(1200);
+    expect(durationSeconds(null)).toBe(900);
+  });
+});
+
+describe('normalizeCell', () => {
+  it('۱۰ رقمیِ حساب، فارسی و +98 ⇒ 09…', () => {
+    expect(normalizeCell('9131589703')).toBe('09131589703');
+    expect(normalizeCell('۰۹۱۳۱۵۸۹۷۰۳')).toBe('09131589703');
+    expect(normalizeCell('+989131589703')).toBe('09131589703');
+    expect(normalizeCell('123')).toBeUndefined();
+  });
+});
+
+describe('startVisitFeeV2', () => {
+  it('پیش‌فاکتور ⇒ آزادسازیِ وقتِ معلق ⇒ نگه‌داشت؛ شناسهٔ رسید از metadata.book_id و وضعیت ذخیره می‌شود', async () => {
+    const order: string[] = [];
+    mockFetch(url => {
+      if (url.includes('/quotes')) return order.push('quote'), reply(201, quoteOk);
+      if (url.endsWith('/reservations'))
+        return order.push('reserve'), reply(200, { reservation_id: 'r-uuid', status: 'held', hold_token: hold, hold_expires_at: 'x' });
+      throw new Error(url);
+    });
+    const r = await startVisitFeeV2(input({ beforeReserve: async () => order.push('unsuspend') }));
+    expect(order).toEqual(['quote', 'unsuspend', 'reserve']);
+    expect(r).toEqual({ kind: 'held', bookId: 'c307cf631c0084c', reservationId: 'r-uuid' });
+
+    const q = JSON.parse(String(calls[0].init.body));
+    expect(calls[0].url).toBe(`${VISIT_FEE_V2_BASES.luthuli}/providers/p24-owner-server/330782db-15c6-11eb-9a32-005056b09c11_1/quotes`);
+    expect(q).toEqual({
+      user_center_id: UC,
+      service_id: SERVICE.id,
+      center_id: CENTER.id,
+      slot_from: '2026-11-17T10:00:00+03:30',
+      patient: { national_code: '0012345678' },
+    });
+    expect(calls[0].init.credentials).toBe('include');
+
+    const b = JSON.parse(String(calls[1].init.body));
+    expect(b).toEqual({
+      quote_token: 'QUOTE.TOKEN.x',
+      slot_from: '2026-11-17T10:00:00+03:30',
+      slot_to: '2026-11-17T10:15:00+03:30',
+      patient: { name: 'آزمون', family: 'سرتاسری', national_code: '0012345678', cell: '09120000000' },
+    });
+    const saved = loadVisitFeeV2State('c307cf631c0084c');
+    expect(saved).toMatchObject({ book_id: 'c307cf631c0084c', center_id: CENTER.id, quote_token: 'QUOTE.TOKEN.x', hold_token: hold });
+    expect(saved?.display?.payable?.amount).toBe(100010);
+  });
+
+  it('پرداخت در مطب ⇒ نوبتِ قطعی، بی صفحهٔ پرداخت', async () => {
+    mockFetch(url =>
+      url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r2', status: 'confirmed', book_id: 'bk2' }),
+    );
+    expect(await startVisitFeeV2(input())).toEqual({ kind: 'confirmed', bookId: 'bk2', reservationId: 'r2' });
+    expect(loadVisitFeeV2State('bk2')).toBeNull();
+  });
+
+  it('بی کد ملی هیچ درخواستی نمی‌رود', async () => {
+    mockFetch(() => reply(500, {}));
+    await expect(startVisitFeeV2(input({ patient: { name: 'x' } }))).rejects.toMatchObject({ code: 'no_national_code' });
+    expect(calls).toHaveLength(0);
+  });
+
+  it('وقتِ پر ⇒ پیامِ فارسی و کدِ slot_taken', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(409, { error: 'slot_taken' })));
+    const e = await startVisitFeeV2(input()).catch(x => x);
+    expect(e).toBeInstanceOf(VisitFeeV2Error);
+    expect(e.code).toBe('slot_taken');
+    expect(e.message).toMatch(/زمانِ دیگری/);
+  });
+
+  it('پیش‌فاکتورِ بی توکن (قیمت آماده نیست) ⇒ نگه‌داشت زده نمی‌شود', async () => {
+    mockFetch(() => reply(201, { id: 'qt', display: {} }));
+    await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'quote_no_token' });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('۴۰۱ ⇒ پیامِ ورودِ دوباره', async () => {
+    mockFetch(() => reply(401, 'x'));
+    await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'unauthorized' });
+  });
+});
+
+describe('نگه‌داشتِ ناقص', () => {
+  it('held بی hold_token ⇒ خطا، نه «قطعی»', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(200, { reservation_id: 'r', status: 'held' })));
+    await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'bad_reservation' });
+  });
+  it('held بی شناسهٔ نوبت ⇒ خطا (رسیدِ uuid ساخته نمی‌شود)', async () => {
+    mockFetch(url =>
+      url.includes('/quotes')
+        ? reply(201, quoteOk)
+        : reply(200, { reservation_id: 'r', status: 'held', hold_token: jwt({ receipt_id: 'r' }) }),
+    );
+    await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'bad_reservation' });
+  });
+  it('confirmed بی شناسهٔ نوبت ⇒ خطا', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r', status: 'confirmed' })));
+    await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'no_book_id' });
+  });
+});
+
+describe('جلسهٔ پرداختِ هم‌زمان', () => {
+  const state = { v: 1 as const, book_id: 'bk9', center_id: 'c1', reservation_id: 'r', quote_token: 'Q', hold_token: 'H', slot_from: 's' };
+  const ok = { checkout_id: '77', amount: { total: 100010 }, payment_url: 'https://apigw.paziresh24.com/katibe/v1/topups?x' };
+  it('دو فراخوانِ هم‌زمان در یک تب ⇒ یک درخواست', async () => {
+    mockFetch(() => reply(201, ok));
+    const [a, b] = await Promise.all([createVisitFeeV2Checkout(state, []), createVisitFeeV2Checkout(state, [])]);
+    expect(a.id).toBe('77');
+    expect(b.id).toBe('77');
+    expect(calls).toHaveLength(1);
+  });
+  it('quote_used (تبِ دیگر) ⇒ صبر و تکرار ⇒ همان جلسه', async () => {
+    let n = 0;
+    mockFetch(() => (n++ === 0 ? reply(409, { code: 'quote_used' }) : reply(200, ok)));
+    expect((await createVisitFeeV2Checkout(state, [1])).id).toBe('77');
+    expect(calls).toHaveLength(2);
+  });
+  it('quote_used پشتِ سرِ هم ⇒ بعد از تکرارها خطا', async () => {
+    mockFetch(() => reply(409, { code: 'quote_used' }));
+    await expect(createVisitFeeV2Checkout(state, [1, 1])).rejects.toMatchObject({ code: 'quote_used' });
+    expect(calls).toHaveLength(3);
+  });
+});
+
+describe('isSafePaymentUrl', () => {
+  it('فقط https روی پذیرش۲۴', () => {
+    expect(isSafePaymentUrl('https://apigw.paziresh24.com/katibe/v1/topups?x=1')).toBe(true);
+    expect(isSafePaymentUrl('javascript:alert(1)')).toBe(false);
+    expect(isSafePaymentUrl('http://apigw.paziresh24.com/x')).toBe(false);
+    expect(isSafePaymentUrl('https://paziresh24.com.evil.io/x')).toBe(false);
+    expect(isSafePaymentUrl(undefined)).toBe(false);
+  });
+});
+
+describe('createVisitFeeV2Checkout', () => {
+  it('دو توکن و return_urlِ همین صفحه؛ جلسه ذخیره می‌شود', async () => {
+    mockFetch(() =>
+      reply(201, {
+        checkout_id: '15814102',
+        amount: { base: 100010, platform_vat: 0, total: 100010 },
+        payment_url: 'https://apigw.paziresh24.com/katibe/v1/topups?x',
+      }),
+    );
+    const state = { v: 1 as const, book_id: 'bk', center_id: 'c1', reservation_id: 'r', quote_token: 'Q', hold_token: 'H', slot_from: 's' };
+    const c = await createVisitFeeV2Checkout(state);
+    expect(c.id).toBe('15814102');
+    expect(calls[0].url).toBe(`${VISIT_FEE_V2_BASES.katibe}/checkouts`);
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({
+      quote_token: 'Q',
+      hold_token: 'H',
+      return_url: `${window.location.origin}/visit-fee/c1/bk/`,
+    });
+    expect(loadVisitFeeV2State('bk')?.checkout?.id).toBe('15814102');
+  });
+});
+
+describe('متن‌ها', () => {
+  it('زمانِ نوبت به وقتِ تهران و با رقمِ فارسی', () => expect(slotText('2026-11-14T17:45:00+03:30')).toBe('شنبه ۲۳ آبان ساعت ۱۷:۴۵'));
+  it('ریال ⇒ تومان', () => expect(tomanText(100010)).toBe('۱۰٬۰۰۱ تومان'));
+  it('شرطِ لغو از پیش‌فاکتور', () => {
+    expect(
+      cancellationLines([
+        { until_hours_before: 5, refund_percent: 100 },
+        { until_hours_before: 0, refund_percent: 0 },
+      ]),
+    ).toEqual([
+      'بازگشت کل وجه در صورت لغو نوبت توسط پزشک یا عدم حضور وی.',
+      'بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۵ ساعت قبل از زمان نوبت.',
+      'خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد.',
+    ]);
+    expect(cancellationLines([{ until_hours_before: 0, refund_percent: 0 }])[1]).toMatch(/بازگردانده نمی‌شود/);
+  });
+});
