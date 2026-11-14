@@ -7,6 +7,7 @@ import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
 import { ensureBuildManifest } from "@/common/utils/buildManifestRecovery";
 import useApplication from "@/common/hooks/useApplication";
 import useCustomize from "@/common/hooks/useCustomize";
+import { useNetworkStatus } from "@/common/hooks/useNetworkStatus";
 import useServerQuery from "@/common/hooks/useServerQuery";
 import { splunkInstance } from "@/common/services/splunk";
 import Provider from "@/components/layouts/provider";
@@ -70,6 +71,7 @@ type AppProps = Omit<
 };
 function MyApp(props: AppProps) {
   const { Component, pageProps, router } = props;
+  useNetworkStatus();
   useAppUpdate(router);
   const isApplication = useApplication();
   const { asPath } = useRouter();

@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useOnlineStatus } from './useOnlineStatus';
 
 const BANNER_HEIGHT = 44;
@@ -8,7 +9,9 @@ const BANNER_HEIGHT = 44;
  * and pushes the page down by its height (sticky bars are moved below it) so nothing is covered.
  */
 export const OfflineBanner = () => {
-  const online = useOnlineStatus();
+  const isNewApp = useIsNewAppShell();
+  // new Android app only (version_code ≥ 9100); the website and older app builds keep their old behaviour
+  const online = useOnlineStatus() || !isNewApp;
 
   useEffect(() => {
     const root = document.documentElement;

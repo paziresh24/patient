@@ -1,16 +1,16 @@
 import { useEffect } from 'react';
-import { useApplication } from '@/common/hooks/useApplication';
+import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { isDoctorDeviceCached } from '@/common/utils/doctorDeviceCache';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { ensureAppServiceWorker } from '@/modules/offline/appServiceWorker';
 import { syncOfflineAppointments } from './sync';
 
 /**
- * App only: copies the signed-in patient's latest appointments to the device on every launch,
+ * New Android app only (version_code ≥ 9100): copies the signed-in patient's latest appointments to the device on every launch,
  * whenever the app returns to the foreground and whenever the connection comes back.
  */
 export const useOfflineAppointmentsSync = () => {
-  const isApplication = useApplication();
+  const isApplication = useIsNewAppShell(); // new Android app only (version_code ≥ 9100)
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userId = useUserInfoStore(state => state.info?.id);
 

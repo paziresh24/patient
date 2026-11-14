@@ -1,4 +1,5 @@
 import { isLocalDevHost } from '@/common/utils/isLocalDevHost';
+import { isNewApp } from '@/common/utils/newAppShell';
 
 const SW_PATH = '/app-sw.js';
 const SW_SCOPE = '/';
@@ -42,7 +43,7 @@ const precacheMainPages = (worker: ServiceWorker | null | undefined) => {
  * doctor devices are excluded (their own worker, see doctorShellCache.ts). Never on the local dev host unless forced.
  */
 export const ensureAppServiceWorker = async ({ isDoctorDevice }: { isDoctorDevice: boolean }) => {
-  if (!supported() || isDoctorDevice) return;
+  if (!supported() || isDoctorDevice || !isNewApp()) return; // new Android app only (version_code ≥ 9100)
   if (isLocalDevHost() && !new URLSearchParams(window.location.search).has('sw')) return;
   try {
     await retireOldLaunchWorker();
