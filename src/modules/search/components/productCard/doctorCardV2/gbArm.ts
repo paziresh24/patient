@@ -1,6 +1,14 @@
 import axios from 'axios';
 import { hasDoctorIdentity, type DoctorIdentityUser } from '@/common/utils/doctorIdentity';
-import { CARD_EXP_HOSTS, PREVIEW_STORAGE_KEYS, isPhoneUserAgent, type CardArm } from './experiment';
+import {
+  CARD_EXP_HOSTS,
+  CARD_RING_FEATURE,
+  PREVIEW_STORAGE_KEYS,
+  isCardRing,
+  isPhoneUserAgent,
+  type CardArm,
+  type CardRing,
+} from './experiment';
 
 /**
  * The rollout arm decided on the SERVER by GrowthBook, for a logged-in phone visitor only (owner 2026-11-10: «رول اوت رو
@@ -103,6 +111,8 @@ export type GbArm = {
   hash: number | null;
   /** how long the user lookup took on this render (0 when known from this process) */
   meMs: number;
+  /** design arms only: the avatar ring colour GrowthBook gives this user (`search:doctor-card-ring`); absent = today's card */
+  ring?: CardRing;
 };
 
 /** Who this login cookie is: from this process's memory, else one lookup within `waitMs`. undefined = unknown (out). */
@@ -204,7 +214,20 @@ export const gbCardArm = async ({
     if (value !== 'control' && value !== 'design1' && value !== 'design2') return null;
     const exp = result?.experimentResult;
     const expKey = result?.experiment?.key;
+    // the ring colour, a split of its own inside the design arms (same attributes, its own feature key => its own seed)
+    let ring: CardRing | undefined;
+    if (value !== 'control') {
+      try {
+        const r = growthbook.evalFeature
+          ? growthbook.evalFeature(CARD_RING_FEATURE)?.value
+          : growthbook.getFeatureValue?.<unknown>(CARD_RING_FEATURE, 'off');
+        if (isCardRing(r)) ring = r;
+      } catch {
+        // no ring: today's card
+      }
+    }
     return {
+      ...(ring && { ring }),
       arm: value,
       userId: user.id,
       experiment: expKey !== undefined && expKey !== null ? String(expKey) : null,

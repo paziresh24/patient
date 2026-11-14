@@ -16,6 +16,10 @@ import {
   CARD_GB_COOKIE,
   CARD_GB_STICKY_ATTR,
   CARD_SSR_PRINT_ATTR,
+  CARD_RING_COOKIE,
+  CARD_SSR_RING_ATTR,
+  cardRingOf,
+  type CardRing,
   type CardView,
   type CardArm,
   DOCTOR_DEVICE_KEY,
@@ -65,6 +69,8 @@ export interface CardSsr {
   gbPrint?: string;
   /** GrowthBook's record of the assignment, the server's user-lookup time and when the server drew the page (a CDN copy is older) */
   gbInfo?: { experiment: string | null; variation: number | null; hash: number | null; meMs: number; drawnAt: number };
+  /** design arms only: the avatar ring + tick colour (`search:doctor-card-ring`, or `?dcard_qa_ring=` on a QA look); absent = today's card */
+  ring?: CardRing;
 }
 export const CardSsrContext = createContext<CardSsr | null>(null);
 export const useCardSsr = () => useContext(CardSsrContext);
@@ -111,6 +117,7 @@ export const cardArmEnv = () => {
     armCookie,
     userId: cardUserId(),
     gbCookie: getCookie(CARD_GB_COOKIE) ?? null,
+    ringCookie: getCookie(CARD_RING_COOKIE) ?? null,
     phoneUa,
     gbLive: rolloutLiveInBrowser(),
   };
@@ -144,6 +151,17 @@ export const currentCardView = (fromCard = false): CardView => {
   }
 };
 export const currentCardArm = (): CardArm | null => currentCardView().arm;
+
+/** The ring colour of the search on screen (design arms only); null = today's card. Never throws. */
+export const currentCardRing = (): CardRing | null => {
+  try {
+    return cardRingOf(currentCardView());
+  } catch {
+    return null;
+  }
+};
+/** `doctor_card_ring` on the search events: written only beside a design arm's `doctor_card_arm`. */
+export const cardRingTag = (): CardRing | null => (cardArmTag() ? currentCardRing() : null);
 
 /**
  * The arm as written on the search events (`doctor_card_arm`): always the assigned arm (`qa_<arm>` for a QA look, so no
@@ -195,6 +213,21 @@ const subscribe = (onChange: () => void) => {
   };
 };
 const cardSnapshot = () => currentCardView(true);
+const ringSnapshot = () => cardRingOf(currentCardView(true));
+/**
+ * The ring colour the card draws with: on the server and while hydrating the server's (`CardSsr.ring`, design arms
+ * only), right after the pre-paint script's, which took the very same value from the marker: nothing redraws.
+ */
+export const useCardRing = (): CardRing | null => {
+  const ssr = useCardSsr();
+  const serverRing = useCallback(() => (ssr && ssr.arm !== 'control' ? ssr.ring ?? null : null), [ssr]);
+  const ring = useSyncExternalStore(subscribe, ringSnapshot, serverRing);
+  // like useCardView: a kept-alive search page re-rendering while another page is shown keeps the ring it was drawn with
+  const drawn = React.useRef<CardRing | null>(null);
+  const onSearch = typeof window === 'undefined' || isSearchPath(window.location.pathname);
+  if (onSearch) drawn.current = ring;
+  return onSearch ? ring : drawn.current;
+};
 /**
  * On the server and while hydrating: the arm the server drew this page in (`CardSsrContext`), else nobody; this page
  * view's arm right after (the pre-paint script took the server's arm, so the two agree and nothing redraws).
@@ -233,6 +266,7 @@ export const CardExperimentPrePaint = () => {
             [CARD_SSR_ATTR]: ssr.arm,
             ...(ssr.qa && { [CARD_SSR_QA_ATTR]: '' }),
             ...(ssr.gb && { [CARD_SSR_GB_ATTR]: '' }),
+            ...(ssr.ring && ssr.arm !== 'control' && { [CARD_SSR_RING_ATTR]: ssr.ring }),
             // when and for whom the server drew it: a page drawn in the last 15 minutes keeps the arm (dcard_gb) to the end of the phase
             ...(ssr.gb && ssr.gbPrint && ssr.gbInfo?.drawnAt && { [CARD_SSR_AT_ATTR]: String(ssr.gbInfo.drawnAt), [CARD_SSR_PRINT_ATTR]: ssr.gbPrint }),
           }}
@@ -394,6 +428,7 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
       gb_drawn_at: gbInfo?.drawnAt ?? null,
       // the Android app / an installed PWA (shares Chrome's login, so the same arm): tagged, not excluded
       is_app: isAppNow(),
+      ...(currentCardRing() && { ring: currentCardRing() }),
       ...event,
     });
     trackCardArmReady(arm, event.query_id);

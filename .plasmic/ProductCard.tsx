@@ -18,7 +18,7 @@ import dynamic from "next/dynamic";
 import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag, type DoctorCardV2Variant } from "@/modules/search/components/productCard/doctorCardV2/config";
-import { CardErrorBoundary, CardsReadyMark, useCardSsr, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
+import { CardErrorBoundary, CardsReadyMark, useCardRing, useCardSsr, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
 import { CARD_PENDING_ATTR, CARD_READY_ATTR, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
@@ -94,6 +94,8 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const { arm: cardArm, held: cardHeld, entry: cardEntry } = useCardView();
   // an entry page load (the server did not draw it in the arm) keeps today's card throughout: nothing switches on screen
   const armVariant = cardHeld || cardEntry ? null : variantOfArm(cardArm);
+  // the ring colour split inside the design arms (doctorCardV2/experiment.ts `CardRing`); null = today's card
+  const cardRing = useCardRing();
   // the server drew this page in the arm: draw with its answers (risman, GrowthBook), so the browser draws the same
   const cardSsr = useCardSsr();
   // only the search the server drew: a later search of the same visit reads fresh answers in the browser
@@ -235,6 +237,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         topLabel={v2TopLabel}
         phoneCall={ssrDrawn && !liveFlag ? phoneCallOf(cardSsr?.phoneCall, v2Slug) : undefined}
         viewerIns={viewerIns}
+        ringTone={armVariant && v2Variant === armVariant && !liveFlag && !forcedDesign ? cardRing : null}
       />
       </DoctorCardV2OrCurrent>
       </CardErrorBoundary>
