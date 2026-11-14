@@ -33,18 +33,23 @@ const DividersContext = createContext(true);
 
 export const SettingsSection = ({
   title,
+  heading,
   footer,
   dividers = true,
   children,
   className,
 }: {
   title?: ReactNode;
+  /** A heading above the card (outside it), for screens that group cards by kind. */
+  heading?: ReactNode;
   footer?: ReactNode;
   dividers?: boolean;
   children: ReactNode;
   className?: string;
 }) => (
   <section className={className}>
+    {/* same look as a section's own title (e.g. «ابزارهای ویزیت»), only above the card */}
+    {heading && <h2 className="px-[18px] pb-2 pt-1 text-[13px] font-semibold leading-5 text-primary">{heading}</h2>}
     <DividersContext.Provider value={dividers}>
       <div className="overflow-hidden rounded-[14px] bg-white">
         {title && <h3 className="px-[18px] pb-1 pt-4 text-[13px] font-semibold leading-5 text-primary">{title}</h3>}

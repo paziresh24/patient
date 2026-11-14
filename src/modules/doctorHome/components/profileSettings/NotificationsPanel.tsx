@@ -18,7 +18,6 @@ import { AppointmentSmsSection } from './AppointmentSms';
 import { AppBannerPreview } from './ChannelPreviews';
 import { canOpenNativePushSettings, isNativePushCapable, isNativePushEnabled, nativePushSettingsUrl } from '../../utils/nativePush';
 
-
 /** Telegram-style switch in a row's end slot; the row itself toggles too. */
 const RowSwitch = ({ checked, label, onChange }: { checked: boolean; label: string; onChange: (on: boolean) => void }) => (
   <span onClick={event => event.stopPropagation()}>
@@ -92,6 +91,7 @@ export const NotificationsPanel = () => {
       ) : (
         <>
           <SettingsSection
+            heading="اعلان‌های اپ"
             dividers={false}
             // Only the actionable case keeps a note under the section.
             footer={
@@ -107,7 +107,7 @@ export const NotificationsPanel = () => {
               title="دریافت اعلان‌ها"
               subtitle={
                 receiving
-                  ? 'نوبت و پیام تازه روی گوشی خبر می‌دهد'
+                  ? 'از نوبت و پیام تازه باخبر شوید'
                   : needsPermission && !prefs.push_paused
                   ? 'برای روشن شدن، اجازهٔ اعلان لازم است'
                   : 'خاموش است؛ اعلانی روی گوشی نمی‌آید'
@@ -116,7 +116,11 @@ export const NotificationsPanel = () => {
               end={<RowSwitch checked={receiving} label="دریافت اعلان‌ها" onChange={toggleReceiving} />}
             />
             {needsPermission && denied && phone.settings && (
-              <SettingsActionRow icon={SlidersHorizontal} title="باز کردن تنظیمات اندروید" onClick={() => location.assign(nativePushSettingsUrl())} />
+              <SettingsActionRow
+                icon={SlidersHorizontal}
+                title="باز کردن تنظیمات اندروید"
+                onClick={() => location.assign(nativePushSettingsUrl())}
+              />
             )}
             {phone.capable && phone.enabled && phone.settings && (
               <SettingsRow

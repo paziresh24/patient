@@ -3,6 +3,10 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { AppointmentSmsSection } from './AppointmentSms';
 import { resetSmsSync } from '../../utils/smsSync';
 
+// the Lottie player needs a canvas, which jsdom has not
+jest.mock('./GiftBoxAnimation', () => ({ GiftBoxAnimation: () => null, preloadGiftBox: () => Promise.resolve() }));
+jest.mock('./PartyPopperAnimation', () => ({ PartyPopperAnimation: () => null, preloadPartyPopper: () => Promise.resolve() }));
+
 const mockSave = jest.fn();
 const mockDelete = jest.fn();
 const mockPush = jest.fn();
@@ -19,7 +23,7 @@ const rules = [
   { receivers: 'patient', events: 'delete-book', channels: 'sms', content: '<p>نوبت شما لغو شد</p>', objectofcontent: '["drname","refid"]' },
 ];
 
-jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_PRICE_TOMAN: 150, SMS_GIFT_CREDIT_TOMAN: 200000, SMS_GIFT_LINE: '۲۰۰ هزار تومان شارژ رایگان پیامک', activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro), hasSmsWalletConsent: () => mockHasConsent(), recordSmsWalletConsent: () => mockRecordConsent() }));
+jest.mock('../../../../lib/plus/plusClient', () => ({ SMS_WALLET_CONSENT: jest.requireActual('../../../../lib/plus/plusClient').SMS_WALLET_CONSENT, SMS_PRICE_TOMAN: 150, SMS_GIFT_CREDIT_TOMAN: 200000, SMS_GIFT_LINE: '۲۰۰ هزار تومان شارژ رایگان پیامک', activatePlus: () => mockRequirePlus(), requirePlusUpgrade: () => mockRequirePlus(), fetchMyPlusSubscription: () => Promise.resolve(mockPro), hasSmsWalletConsent: () => mockHasConsent(), recordSmsWalletConsent: () => mockRecordConsent() }));
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureValue: (_key: string, fallback: unknown) => (mockGateFlag === undefined ? fallback : mockGateFlag),
 }));
@@ -75,7 +79,7 @@ beforeEach(() => {
   mockGateFlag = undefined;
   mockPro = null;
   mockRequirePlus.mockResolvedValue(true);
-  mockHasConsent.mockResolvedValue(false);
+  mockHasConsent.mockResolvedValue(true);
   mockRecordConsent.mockResolvedValue(true);
   resetSmsSync();
   // the wallet consent is asked once; the tests below that are not about it start with it given
@@ -380,48 +384,81 @@ describe('without Pro', () => {
     expect(mockSave).not.toHaveBeenCalled();
   });
 
-  test('activating from the sheet goes through the gift sheet, turns Pro on, and switches nothing on by itself', async () => {
-    renderSection();
-    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+  const activateFromSheet = async () => {
     fireEvent.click(await screen.findByRole('button', { name: 'فعال‌سازی اشتراک پرو' }));
     // after a short wait the gift sheet comes up in its place
     const activate = await screen.findByRole('button', { name: 'دریافت هدیه' }, { timeout: 3000 });
-    // once activated, Plus reports an active subscription (so an automatic switch-on would go through and be caught)
     mockRequirePlus.mockImplementation(async () => {
       mockPro = { ...(mockPro as object), active: true, subscription: { id: 's', state: 'active' } } as typeof mockPro;
       return true;
     });
     fireEvent.click(activate);
-    expect(await screen.findByRole('button', { name: 'باشه' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'متوجه شدم' }));
+  };
+
+  test('once Pro is on, the very message they tapped is switched on, without asking for Pro again', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    await activateFromSheet();
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'patient' })), {
+      timeout: 4000,
+    });
+    // only the activation itself went through Plus
     expect(mockRequirePlus).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'باشه' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'باشه' })).not.toBeInTheDocument());
-    // give a switch-on time to reach the server, if one were (wrongly) made
-    await new Promise(resolve => setTimeout(resolve, 1500));
+    // nothing else was switched on with it
+    expect(mockSave).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'cancel-book' }));
+  }, 15000);
+
+  test('without the wallet agreement yet, the consent sheet comes up first and nothing is sent before they agree', async () => {
+    window.localStorage.removeItem('p24-sms-wallet-consent:7');
+    mockHasConsent.mockResolvedValue(false);
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    await activateFromSheet();
+    expect(await screen.findByText('پیامک خودکار نوبت روشن شود؟', {}, { timeout: 4000 })).toBeInTheDocument();
     expect(mockSave).not.toHaveBeenCalled();
-    expect(screen.getByLabelText('پیامک ثبت نوبت')).not.toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'روشن شود' }));
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'patient' })));
   }, 15000);
 });
 
 describe('wallet consent', () => {
-  beforeEach(() => window.localStorage.removeItem('p24-sms-wallet-consent:7'));
+  beforeEach(() => {
+    window.localStorage.removeItem('p24-sms-wallet-consent:7');
+    mockHasConsent.mockResolvedValue(false);
+  });
 
   test('the first SMS switched on asks that each message is paid from the wallet; nothing is sent before they agree', async () => {
     renderSection();
     fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
-    expect(await screen.findByText('پیامک‌ها از کیف پول شما پرداخت می‌شوند')).toBeInTheDocument();
+    expect(await screen.findByText('پیامک خودکار نوبت روشن شود؟')).toBeInTheDocument();
     expect(mockSave).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'موافقم، روشن شود' }));
+    fireEvent.click(screen.getByRole('button', { name: 'روشن شود' }));
     await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'patient' })));
     expect(window.localStorage.getItem('p24-sms-wallet-consent:7')).toBe('1');
     expect(mockRecordConsent).toHaveBeenCalledTimes(1);
+  }, 10000);
+
+  test('the sheet shows the very SMS being switched on, not one fixed sample', async () => {
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک یادآوری پیش از نوبت'));
+    const sheet = (await screen.findByText('پیامک خودکار نوبت روشن شود؟')).closest('[role="dialog"]') as HTMLElement;
+    expect(sheet).toHaveTextContent('یادآوری نوبت');
+    expect(sheet).not.toHaveTextContent('یک نوبت جدید ثبت شد');
+    fireEvent.click(screen.getByRole('button', { name: 'فعلاً نه' }));
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    await waitFor(() =>
+      expect((screen.getByText('پیامک خودکار نوبت روشن شود؟').closest('[role="dialog"]') as HTMLElement).textContent).toContain(
+        'نوبت شما با موفقیت ثبت شد',
+      ),
+    );
   }, 10000);
 
   test('if Plus does not record the agreement nothing is switched on and the sheet says so', async () => {
     mockRecordConsent.mockResolvedValue(false);
     renderSection();
     fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
-    fireEvent.click(await screen.findByRole('button', { name: 'موافقم، روشن شود' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'روشن شود' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('ثبت نشد');
     await new Promise(r => setTimeout(r, 1500));
     expect(mockSave).not.toHaveBeenCalled();
@@ -433,7 +470,36 @@ describe('wallet consent', () => {
     renderSection();
     fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
     await waitFor(() => expect(mockSave).toHaveBeenCalled(), { timeout: 6000 });
-    expect(screen.queryByText('پیامک‌ها از کیف پول شما پرداخت می‌شوند')).not.toBeInTheDocument();
+    expect(screen.queryByText('پیامک خودکار نوبت روشن شود؟')).not.toBeInTheDocument();
+  }, 10000);
+
+  test('an agreement taken back in the Plus panel is asked again, even on a device that remembers it', async () => {
+    window.localStorage.setItem('p24-sms-wallet-consent:7', '1');
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    expect(await screen.findByText('پیامک خودکار نوبت روشن شود؟')).toBeInTheDocument();
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem('p24-sms-wallet-consent:7')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'روشن شود' }));
+    await waitFor(() => expect(mockSave).toHaveBeenCalledWith(expect.objectContaining({ event: 'submit-book', receiver: 'patient' })));
+    expect(mockRecordConsent).toHaveBeenCalledTimes(1);
+  }, 10000);
+
+  test('when Plus cannot be reached, an agreement this device remembers is trusted', async () => {
+    window.localStorage.setItem('p24-sms-wallet-consent:7', '1');
+    mockHasConsent.mockResolvedValue(null);
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    await waitFor(() => expect(mockSave).toHaveBeenCalled(), { timeout: 6000 });
+    expect(screen.queryByText('پیامک خودکار نوبت روشن شود؟')).not.toBeInTheDocument();
+  }, 10000);
+
+  test('when Plus cannot be reached and this device has no agreement, the doctor is asked', async () => {
+    mockHasConsent.mockResolvedValue(null);
+    renderSection();
+    fireEvent.click(await screen.findByLabelText('پیامک ثبت نوبت'));
+    expect(await screen.findByText('پیامک خودکار نوبت روشن شود؟')).toBeInTheDocument();
+    expect(mockSave).not.toHaveBeenCalled();
   }, 10000);
 
   test('«فعلاً نه» keeps everything off and asks again next time', async () => {
