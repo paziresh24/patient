@@ -113,7 +113,9 @@ export const CARD_GB_STICKY_MS = 15 * 60 * 1000;
  * outside an arm, and read only while the browser's GrowthBook still has rules for the feature (`gbLive`): a stop reaches
  * such a visitor at their next page load, never mid-page. `null` or past = 15 minutes from the draw, never refreshed.
  */
-export const CARD_GB_KEEP_UNTIL: string | null = '2026-11-13T09:00:00+03:30';
+// Mohammad 2026-11-14 (phase 17%): «چرا داری به کاربر دو کارد نشون میدی … درست کن» — 15 minutes made ~20% of a
+// design visitor's later searches fall back to today's card; kept through the phase, its soft close and the next phase.
+export const CARD_GB_KEEP_UNTIL: string | null = '2026-11-16T09:00:00+03:30';
 const gbKeepUntilMs = () => {
   const t = CARD_GB_KEEP_UNTIL ? Date.parse(CARD_GB_KEEP_UNTIL) : NaN;
   return Number.isFinite(t) ? t : 0;
