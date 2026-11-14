@@ -230,7 +230,10 @@ const DoctorCards = ({
   hereCity,
   extra,
   ctx,
+  endAll,
 }: {
+  /** our link: «مشاهده همه» as the carousel's last card instead of the header link (owner 2026-11-14) */
+  endAll?: { href: string; title: string; total?: number; onAll: () => void };
   block: string;
   cards: LandingCard[];
   hideBadges?: string[];
@@ -257,7 +260,7 @@ const DoctorCards = ({
     }
   };
   return (
-    <Scroller count={cards.length}>
+    <Scroller count={cards.length + (endAll ? 1 : 0)}>
       {cards.map((card, i) => (
         <div
           key={String(card.id ?? i)}
@@ -303,6 +306,47 @@ const DoctorCards = ({
           />
         </div>
       ))}
+      {endAll && (
+        // our link: the row ends on a card that leads on to the whole list (owner 2026-11-14), as tall as the doctor cards
+        <a
+          href={endAll.href}
+          onClick={endAll.onAll}
+          data-testid="landing-row-end-all"
+          className="flex flex-col overflow-hidden bg-white border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-slate-200"
+        >
+          <span className="flex justify-center px-4 pt-7 pb-3 bg-gradient-to-b from-[#EEF3FF] to-white">
+            <span className="flex flex-row-reverse">
+              {cards
+                .filter(card => card.image)
+                .slice(-3)
+                .map((card, i) => (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    key={i}
+                    src={String(card.image)}
+                    alt=""
+                    className="object-cover w-14 h-14 -ms-3.5 border-[3px] border-white rounded-full shadow"
+                  />
+                ))}
+              <span className="flex items-center justify-center w-14 h-14 -ms-3.5 border-[3px] border-white rounded-full shadow bg-primary">
+                <span className="block w-2.5 h-2.5 border-b-2 border-l-2 border-white rotate-45 ms-1" />
+              </span>
+            </span>
+          </span>
+          <span className="flex flex-col flex-1 px-4 pb-4 text-center">
+            {endAll.total && endAll.total > cards.length ? (
+              <span className="text-3xl font-black leading-tight text-slate-900">{endAll.total.toLocaleString('fa-IR')}</span>
+            ) : null}
+            <span className="mt-1 text-sm font-bold leading-6 text-slate-700 line-clamp-2">
+              {endAll.total && endAll.total > cards.length ? `پزشک در «${endAll.title}»` : endAll.title}
+            </span>
+            <span className="mt-2 text-xs leading-5 text-slate-500">با امتیاز و نظرات بیماران، مقایسه کنید و انتخاب کنید</span>
+            <span className="mt-auto pt-4">
+              <span className="block py-3 text-sm font-bold text-white rounded-lg bg-primary">مشاهده همه پزشکان</span>
+            </span>
+          </span>
+        </a>
+      )}
     </Scroller>
   );
 };
@@ -311,6 +355,7 @@ const DoctorRow = ({
   id,
   title,
   cards,
+  total,
   allHref,
   position,
   hideBadges,
@@ -324,6 +369,8 @@ const DoctorRow = ({
   id: string;
   title: string;
   cards: LandingCard[];
+  /** the search's count for the row's query, on the row's last card when larger than the row */
+  total?: number;
   allHref?: string;
   position: number;
   hideBadges?: string[];
@@ -339,14 +386,15 @@ const DoctorRow = ({
   // the online visit first by default (owner 2026-11-12, our link: the page leads to the online visit, not the office)
   const [sort, setSort] = useState<RowSort | null>(sortable ? 'online' : null);
   const shown = sortable && sort ? sortCards(cards, sort) : cards;
+  const rowPreview = useLandingMobilePreview();
   return (
     <Impression ctx={ctx} blockId={id} position={position} extra={extra}>
       <section className="flex flex-col min-w-0" data-testid={`landing-row-${id}`}>
         <LandingBox
           title={title}
-          allHref={allHref}
+          allHref={rowPreview ? undefined : allHref}
           // a row without a page of its own has no «مشاهده همه» (a button that goes nowhere)
-          onAll={allHref ? () => onClick(id, 'all', 'all', 0, allHref, extra) : undefined}
+          onAll={allHref && !rowPreview ? () => onClick(id, 'all', 'all', 0, allHref, extra) : undefined}
           className={DOCTOR_BAND}
         >
           {sortable && (
@@ -380,6 +428,7 @@ const DoctorRow = ({
             hereCity={hereCity}
             extra={extra}
             ctx={ctx}
+            endAll={rowPreview && allHref ? { href: allHref, title, total, onAll: () => onClick(id, 'all', 'all', 0, allHref, extra) } : undefined}
           />
         </LandingBox>
       </section>
@@ -476,6 +525,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       const pool = usesFallback ? all.filter(card => qualifies(card, fallbackFilter(shelf.only))) : strict;
       return {
         shelf,
+        // the search's own count for the row's query: the number on the row's last card (our link)
+        total: Number(rows[i]?.data?.search?.total) || 0,
         // a row that fell back to the plain title keeps the «منتخب» badge of the few that have it
         hideBadges: usesFallback ? [] : shelf.hideBadges,
         title: shelfTitle(usesFallback ? String(shelf.fallbackTitle) : shelf.title, cityName, online),
@@ -518,7 +569,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
   const drawn = useRef(false);
   if (!loginPending && yoursSettled && (rows[0]?.isFetched || rows[0]?.isError)) drawn.current = true;
   const firstReady = drawn.current;
-  const rowFor = ({ shelf, title, cards, hideBadges }: typeof picked.shelfRows[number]) =>
+  const rowFor = ({ shelf, title, cards, hideBadges, total }: typeof picked.shelfRows[number]) =>
     cards.length ? (
       <DoctorRow
         key={shelf.id}
@@ -529,17 +580,22 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
         position={pos(shelf.id)}
         hideBadges={hideBadges}
         hereCity={online ? undefined : cityName}
+        total={total}
         ctx={ctx}
       />
     ) : null;
+  // our link, development only: `?dr56demo=1` shows «پزشکان شما» as if signed in, from the page's own doctors
+  const yourDemo =
+    preview && process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('dr56demo');
+  const yourCards = yourDemo ? picked.shelfRows.flatMap(r => r.cards).slice(0, 4) : picked.your;
   const candidates = [
-    ...(picked.your.length
+    ...(yourCards.length
       ? [
           <DoctorRow
             key="your_doctors"
             id="your_doctors"
             title={YOUR_DOCTORS_TITLE}
-            cards={picked.your}
+            cards={yourCards}
             position={pos('your_doctors')}
             showAddress
             ctx={ctx}
@@ -1073,7 +1129,7 @@ const Categories = ({
   return (
     <Impression ctx={ctx} blockId="categories" position={position}>
       <ItemsBox
-        title={CATEGORIES_TITLE}
+        title={preview ? 'تخصص‌های پرتقاضا' : CATEGORIES_TITLE}
         items={items}
         kind={preview ? 'list' : 'tiles'}
         visible={CATEGORIES_VISIBLE}

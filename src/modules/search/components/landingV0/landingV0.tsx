@@ -815,7 +815,6 @@ export const LandingV0Top = () => {
       )}
 
       {/* our link: the specialties first, most visitors know which specialist they want; symptoms for the rest */}
-      {preview && specialtiesBox}
 
       <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
         <ItemsBox
