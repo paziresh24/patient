@@ -5,3 +5,10 @@ export const singleFilterTitle = (name: string, backendFilters: any[] = []) => {
   if (name === 'freeturn') return 'اولین نوبت خالی';
   return backendFilters.find(f => f.name === name)?.title ?? 'فیلتر';
 };
+
+/** A list long enough to get a search box (neighbourhoods): its sheet opens tall, so the rows stay visible above the keyboard. */
+export const LONG_LIST_FROM = 8;
+export const isLongListFilter = (name: string, backendFilters: any[] = []) => {
+  const f = backendFilters.find(i => i.name === name);
+  return f?.type === 'radio' && (f.items?.length ?? 0) >= LONG_LIST_FROM;
+};

@@ -1,11 +1,14 @@
-import Switch from '@/common/components/atom/switch';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
+import { forgetPrevious, usePreviousFilters } from '@/modules/search/hooks/previousFilters';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
 import { ReactNode, useMemo, useState } from 'react';
+import { History, Search, X } from 'lucide-react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
+import { LONG_LIST_FROM } from './singleFilterTitle';
+import { useSelfInsurance } from '@/modules/visitPricePreview/visitPricePreview';
 
 const RadioFilter = dynamic(() => import('../advancedSearch/sections/radio'));
 
@@ -209,6 +212,58 @@ export const FreeturnSection = ({ onDone, hideTitle }: SectionProps) => {
 /** Plain rows with a hairline between them (no outer frame). */
 const rowClass = (active: boolean) => classNames('w-full min-h-[52px] py-2 flex items-center gap-3 text-right active:bg-slate-50', active && 'text-primary');
 
+/**
+ * «مرتب‌سازی» inside the full sheet (so «همه فیلترها» really holds everything the chips row has) as ONE folded row — title + the
+ * current order; a tap opens the list, a pick folds it again. (Six pills took a third of the first screen away from the filters.)
+ */
+export const SortRowSection = () => {
+  const { orderItems } = useSearch();
+  const { selected } = useSelection();
+  const [open, setOpen] = useState(false);
+  const entries = Object.entries(orderItems ?? {}) as [string, string][];
+  if (!entries.length) return null;
+  const chosen = entries.find(([value]) => value === selected?.sortBy);
+  return (
+    <section id="fs-sortBy" className="border-t border-slate-100 py-1 first:border-t-0 first:pt-0" data-testid="sort-row">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(o => !o)} className="flex min-h-[56px] w-full items-center justify-between gap-3 text-right active:opacity-70">
+        <span className="inline-flex items-center gap-2.5 text-[15px] font-semibold text-[#222]">
+          <FilterIcon name="sortBy" />
+          مرتب‌سازی
+        </span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={classNames('line-clamp-1 text-sm', chosen ? 'font-bold text-primary' : 'text-slate-400')}>{(chosen ?? entries[0])[1]}</span>
+          {chevron(open)}
+        </span>
+      </button>
+      <div className={classNames('grid transition-[grid-template-rows] duration-300 ease-out', open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]')}>
+        <div className="overflow-hidden">
+          <div className="pb-2">{open && <SortSection onDone={() => setOpen(false)} />}</div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+const openRowClass = 'w-full h-12 px-4 rounded-xl bg-slate-50 flex items-center justify-between gap-2 transition-colors active:bg-slate-100';
+const openRowChevron = (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className="shrink-0 text-slate-400">
+    <path d="m15 18-6-6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/** «بیمهٔ شما» inside the full sheet: a row that opens the insurance page of the SAME sheet (no sheet on top of a sheet). */
+export const InsuranceSection = ({ onOpen }: { onOpen: () => void }) => {
+  const { has, text } = useSelfInsurance();
+  return (
+    <Section id="insurance" icon="insurance" title="بیمهٔ شما">
+      <button type="button" data-testid="search-insurance-row" onClick={onOpen} className={openRowClass}>
+        <span className={classNames('text-sm line-clamp-1 text-right', has ? 'font-bold text-primary' : 'font-medium text-slate-500')}>{has ? text : 'انتخاب کنید'}</span>
+        {openRowChevron}
+      </button>
+    </Section>
+  );
+};
+
 /** The sort list of the old «مرتب سازی» pop-up: same items, same behaviour, only the look changed. */
 export const SortSection = ({ onDone }: SectionProps) => {
   const { orderItems } = useSearch();
@@ -233,16 +288,64 @@ export const SortSection = ({ onDone }: SectionProps) => {
 };
 
 /** Radio filter as rows (neighbourhood, …): the same items and the same link/click behaviour as the old RadioFilter. */
-export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: () => void }) => {
+const normalize = (v: string) =>
+  v
+    .replace(/ي/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[\u200c\s]+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+/** A list this long (neighbourhoods: dozens) gets a search box. */
+const SEARCH_FROM = LONG_LIST_FROM;
+
+/** `fill`: the list is the whole sheet (a chip opened it) — the sheet scrolls, the search box stays on top. */
+export const OptionListSection = ({ filter, onDone, fill }: { filter: any; onDone?: () => void; fill?: boolean }) => {
   const { filters: selected, handleChange, goTo } = useFilterChange();
-  const items: any[] = filter.items ?? [];
+  const [q, setQ] = useState('');
+  const all: any[] = filter.items ?? [];
+  const searchable = all.length >= SEARCH_FROM;
+  const items = useMemo(() => (q.trim() ? all.filter(i => normalize(String(i.title ?? '')).includes(normalize(q))) : all), [all, q]);
   const pick = (item: any) => {
     if (item.href) goTo(item.href);
     else handleChange(filter.name, item.value);
     onDone?.();
   };
   return (
-    <ul id={`fs-${filter.name}`} className="max-h-[60vh] overflow-y-auto divide-y divide-slate-100" data-testid="option-list">
+    <div id={`fs-${filter.name}`}>
+      {searchable && (
+        <div className={classNames('relative', fill ? 'sticky top-0 z-10 -mt-1 bg-white pb-2 pt-1' : 'mb-2')}>
+          <Search size={17} strokeWidth={1.7} aria-hidden className={classNames('pointer-events-none absolute start-3 text-slate-400', fill ? 'top-[18px]' : 'top-1/2 -translate-y-1/2')} />
+          <input
+            type="search"
+            inputMode="search"
+            value={q}
+            onChange={e => setQ(e.target.value)}
+            placeholder={`جستجو در ${filter.title}`}
+            aria-label={`جستجو در ${filter.title}`}
+            data-testid="option-search"
+            // inside the long sheet the keyboard hides everything under the field: bring this list to the top of the sheet first
+            onFocus={e => {
+              if (fill) return;
+              const box = e.currentTarget.closest('section');
+              setTimeout(() => box?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250);
+            }}
+            // the site-wide :focus-visible halo (3px, light blue) is cut by the folding box around this list, so the field shows focus
+            // with its own border only
+            style={{ outline: 'none', boxShadow: 'none' }}
+            className="h-11 w-full appearance-none rounded-xl border border-slate-200 bg-white ps-10 pe-9 text-sm text-[#222] placeholder:text-slate-400 transition-colors focus:border-primary"
+          />
+          {q && (
+            <button type="button" aria-label="پاک کردن جستجو" onClick={() => setQ('')} className={classNames('absolute end-2 flex h-6 w-6 items-center justify-center rounded-full text-slate-400 active:bg-slate-200', fill ? 'top-[14px]' : 'top-1/2 -translate-y-1/2')}>
+              <X size={14} strokeWidth={2.2} aria-hidden />
+            </button>
+          )}
+        </div>
+      )}
+      {items.length === 0 && <p className="py-6 text-center text-sm text-slate-400">موردی پیدا نشد</p>}
+      {/* fill: room under the last rows so they can be scrolled above the keyboard */}
+      <ul className={classNames('divide-y divide-slate-100', fill ? 'pb-[45vh]' : 'max-h-[60vh] md:max-h-80 overflow-y-auto')} data-testid="option-list">
       {items.map(item => {
         const active = selected?.[filter.name] === item.value;
         return (
@@ -256,6 +359,7 @@ export const OptionListSection = ({ filter, onDone }: { filter: any; onDone?: ()
         );
       })}
     </ul>
+    </div>
   );
 };
 
@@ -319,6 +423,51 @@ export const SelectedSummary = () => {
   );
 };
 
+/**
+ * «انتخاب‌های قبلی شما» on top of the sheet (like Booking.com's «your previous filters»): what this browser chose on an earlier visit,
+ * offered — one tap adds one, «اعمال همه» adds them all — and never applied by itself. Shows nothing when there is nothing to offer.
+ */
+export const PreviousFilters = () => {
+  const entries = usePreviousFilters();
+  const { handleChange, applyMany } = useFilterChange();
+  if (!entries.length) return null;
+  return (
+    <div className="mb-5 rounded-2xl bg-slate-50 p-3" data-testid="previous-filters">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <p className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600">
+          <History size={15} strokeWidth={1.7} aria-hidden />
+          انتخاب‌های قبلی شما
+        </p>
+        <span className="flex items-center gap-1">
+          {entries.length > 1 && (
+            <button type="button" data-testid="previous-apply-all" onClick={() => applyMany(entries)} className="rounded-lg px-1.5 py-1 text-[11px] font-medium text-slate-500 active:bg-slate-200">
+              اعمال همه
+            </button>
+          )}
+          <button type="button" aria-label="پاک کردن انتخاب‌های قبلی" data-testid="previous-forget" onClick={forgetPrevious} className="flex h-7 w-7 items-center justify-center rounded-full text-slate-400 active:bg-slate-200">
+            <X size={15} strokeWidth={2} aria-hidden />
+          </button>
+        </span>
+      </div>
+      <ul className="flex flex-wrap gap-2">
+        {entries.map(e => (
+          <li key={e.name}>
+            <button
+              type="button"
+              aria-label={`افزودن ${e.label}`}
+              // the specialty and the neighbourhood are pages (a path), so they go through the same door as «اعمال همه»
+              onClick={() => (e.name === 'category' || e.name === 'area' ? applyMany([e]) : handleChange(e.name, e.value))}
+              className="inline-flex h-8 items-center rounded-full border border-slate-200 bg-white px-3 text-[13px] text-slate-600 transition-colors active:bg-slate-100"
+            >
+              {e.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 /** A long list (neighbourhood, …) folded into one row: title + the current choice; a tap opens the list, a pick closes it again. */
 export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: string }) => {
   const [open, setOpen] = useState(false);
@@ -345,16 +494,39 @@ export const CollapsibleListSection = ({ filter, icon }: { filter: any; icon?: s
   );
 };
 
-/** The same switch as the old SwitchFilter (checked state and handleChange are identical), drawn as a plain row. */
-const SwitchRow = ({ title, name }: { title: string; name: string }) => {
+/**
+ * The same switch filter as before (checked state and handleChange are identical), drawn as a checkbox row — a SQUARE box with a tick,
+ * the way Booking.com draws filters you can combine («خوش برخورد» + «محبوب» + …). A round mark would read as «pick one of these».
+ */
+const SwitchRow = ({ title, name, disabled }: { title: string; name: string; disabled?: boolean }) => {
   const { handleChange, filters } = useFilterChange();
+  const on = !!filters[name];
   return (
-    <label className="min-h-[52px] py-2 flex items-center justify-between gap-3 cursor-pointer">
-      <span className="flex items-center gap-2.5 min-w-0">
-        <FilterIcon name={name} />
-        <span className="text-[15px] text-[#222]">{title}</span>
+    <label
+      data-testid={`switch-row-${name}`}
+      aria-disabled={disabled || undefined}
+      className={classNames('group min-h-[52px] py-2 flex items-center justify-between gap-3 select-none', disabled ? 'cursor-default opacity-45' : 'cursor-pointer')}
+    >
+      <input type="checkbox" className="peer sr-only" checked={on} disabled={disabled} onChange={e => handleChange(name, e.target.checked)} />
+      {/* icon + title first (like every other section's heading), the box at the far end where the eye looks for the choice */}
+      <span className="flex min-w-0 items-center gap-2.5">
+        <FilterIcon name={name} className={on ? '!text-primary' : undefined} />
+        <span className={classNames('text-[15px] transition-colors', on ? 'font-bold text-[#222]' : 'text-[#222]')}>{title}</span>
+        {/* the search has no such doctor with the current choices: the row keeps its place instead of vanishing */}
+        {disabled && <span className="text-xs text-slate-500">بدون نتیجه</span>}
       </span>
-      <Switch checked={!!filters[name]} onChange={e => handleChange(name, e.target.checked)} />
+      <span
+        aria-hidden
+        className={classNames(
+          'flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-md border-[1.5px] transition-all duration-150 group-active:scale-90',
+          'peer-focus-visible:ring-2 peer-focus-visible:ring-primary/40',
+          on ? 'border-primary bg-primary' : 'border-slate-400 bg-white',
+        )}
+      >
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={classNames('transition-transform duration-150', on ? 'scale-100' : 'scale-0')}>
+          <path d="m3 7.4 2.6 2.6L11 4.4" />
+        </svg>
+      </span>
     </label>
   );
 };
@@ -362,9 +534,9 @@ const SwitchRow = ({ title, name }: { title: string; name: string }) => {
 /** Any other radio/switch filter of the backend (neighbourhood, «خوش برخورد», …): rows in the small sheet, the old components in the full list. */
 export const OtherFilterSection = ({ filter, onDone }: { filter: any; onDone?: () => void }) => (
   <div id={`fs-${filter.name}`}>
-    {filter.type === 'radio' && (onDone ? <OptionListSection filter={filter} onDone={onDone} /> : <RadioFilter title={filter.title} items={filter.items} name={filter.name} />)}
+    {filter.type === 'radio' && (onDone ? <OptionListSection filter={filter} onDone={onDone} fill /> : <RadioFilter title={filter.title} items={filter.items} name={filter.name} />)}
     {filter.type === 'switch' && (
-      <SwitchRow title={filter.title} name={filter.name} />
+      <SwitchRow title={filter.title} name={filter.name} disabled={filter.disabled} />
     )}
   </div>
 );

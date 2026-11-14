@@ -11,14 +11,17 @@ import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { FilterIcon } from '../mobileFilterSheet/filterIcon';
-import type { LucideIcon } from 'lucide-react';
-import { getSpecialtyGlyph } from '../mobileFilterSheet/specialtyLineIcon';
-import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useMemo, useState } from 'react';
+import { getSpecialtyLineIcon } from '../mobileFilterSheet/specialtyLineIcon';
+import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useEffect, useMemo, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import dynamic from 'next/dynamic';
-import { ChevronDown } from 'lucide-react';
-import { singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { isLongListFilter, singleFilterTitle } from '../mobileFilterSheet/singleFilterTitle';
+import type { FilterSheetView } from '../mobileFilterSheet';
 import { useFilterSheetPreview } from '@/modules/search/hooks/useFilterSheetPreview';
+import { markFilterOpen, trackFilter } from '@/modules/search/hooks/filterRollout';
+import { FilterErrorBoundary, FilterReadyMark } from '../filterErrorBoundary';
+import { useRememberFilters } from '@/modules/search/hooks/previousFilters';
 import RadioFilter from '../advancedSearch/sections/radio';
 import MobileCategories from '../mobileCategories';
 import { freeturnItems } from '../sort';
@@ -32,8 +35,8 @@ export interface FilterProps {
   title?: string;
   type?: string;
   icon?: ReactNode;
-  /** an outline glyph for this chip (the chosen specialty's) instead of the standard one */
-  iconGlyph?: LucideIcon;
+  /** an outline picture for this chip (the chosen specialty's) instead of the standard glyph */
+  iconMask?: string;
   isActive?: boolean;
   removable?: boolean;
   handleClick?: MouseEventHandler;
@@ -43,6 +46,12 @@ export interface FilterProps {
   modern?: boolean;
   /** the chip opens a sheet: shows ▾ so it reads as a button */
   opens?: boolean;
+  /** redesigned look: just the icon, no text (the first «فیلترها» chip, like Booking.com) */
+  iconOnly?: boolean;
+  /** redesigned look: a number on the corner (how many filters are on) */
+  badge?: number;
+  /** redesigned look: no result for this filter right now — greyed, a tap does nothing */
+  disabled?: boolean;
 }
 
 type FilterItems = {
@@ -59,7 +68,8 @@ const changedTitles: { [key: string]: string } = {
 
 /** Redesigned chip (only with ?filter_sheet_navid=1): quiet outline icon (no tile), ▾ when it opens a sheet, press feedback. */
 const ModernChip = (props: FilterProps) => {
-  const { handleClick = () => {}, removable, name, title, isActive, opens, iconGlyph } = props;
+  const { removable, name, title, isActive, opens, iconMask, iconOnly, badge, disabled } = props;
+  const handleClick: MouseEventHandler = disabled ? () => {} : props.handleClick ?? (() => {});
   const { removeFilter } = useFilterChange();
   const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
   return (
@@ -68,14 +78,22 @@ const ModernChip = (props: FilterProps) => {
       tabIndex={0}
       onClick={handleClick}
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
-      className={`shrink-0 h-10 ps-3 pe-3 rounded-[10px] border inline-flex items-center gap-2 text-sm whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      aria-label={iconOnly && typeof title === 'string' ? title : undefined}
+      aria-disabled={disabled || undefined}
+      // a chosen chip is a quiet tint (soft border, light fill, medium weight): it marks the choice without shouting over the results
+      className={`relative shrink-0 h-[30px] ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-[30px] justify-center') : 'ps-2 pe-2'} rounded-[9px] border inline-flex items-center gap-1 text-xs whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
-          ? 'text-primary border-primary bg-[#EEF2FF] font-bold active:bg-[#E1E8FF]'
+          ? 'text-primary border-primary/30 bg-[#F4F6FF] font-medium active:bg-[#EAEEFF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
       }`}
     >
-      <FilterIcon name={name} glyph={iconGlyph} size="sm" className={isActive ? '!text-primary' : undefined} />
-      <span>{title}</span>
+      <FilterIcon name={name} maskSrc={iconMask} size="sm" className={isActive ? '!text-primary' : undefined} />
+      {iconOnly ? (
+        // the count sits inside the chip (a corner badge was cut off by the scrolling row)
+        !!badge && <span className="text-xs font-bold leading-none">{badge.toLocaleString('fa-IR')}</span>
+      ) : (
+        <span>{title}</span>
+      )}
       {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
         <button
@@ -85,14 +103,14 @@ const ModernChip = (props: FilterProps) => {
             ev.stopPropagation();
             removeFilter(name);
           }}
-          className="w-5 h-5 rounded-full bg-primary/15 text-primary flex items-center justify-center"
+          className="relative w-4 h-4 shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-3"
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+          <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
             <path d="m2 2 6 6M8 2 2 8" />
           </svg>
         </button>
       ) : (
-        opens && <ChevronDown size={15} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" />
+        opens && <ChevronDown size={13} strokeWidth={2.2} className="text-slate-400 -ms-0.5 shrink-0" />
       )}
     </div>
   );
@@ -159,15 +177,36 @@ export const MobileRowFilter = () => {
   const { changeRoute } = useSearchRouting();
   // personal preview: only a browser that opened ?filter_sheet_navid=1 gets the redesigned sheet; everyone else keeps the old one
   const newFilterSheet = useFilterSheetPreview();
+  // the visitor's choices are kept in this browser and offered on top of the sheet on a later visit
+  useRememberFilters(newFilterSheet);
+  // the new sheet's code is a separate chunk: fetched once the page is idle, so the first tap does not wait for the download
+  // (measured on local: first open ~1.1 s with the download, the old sheet ~0.3 s)
+  useEffect(() => {
+    if (!newFilterSheet || typeof window === 'undefined') return;
+    const load = () => void import('../mobileFilterSheet').catch(() => {});
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
+    if (w.requestIdleCallback) {
+      const id = w.requestIdleCallback(load, { timeout: 3000 });
+      return () => w.cancelIdleCallback?.(id);
+    }
+    const t = setTimeout(load, 1500);
+    return () => clearTimeout(t);
+  }, [newFilterSheet]);
   // new sheet: a top chip opens ONLY its own filter in a small sheet (like the old pop-ups, new look); the «فیلترها» chip opens the whole list
   const { handleOpen: handleOpenSingle, handleClose: handleCloseSingle, modalProps: singleModalProps } = useModal();
   const [singleName, setSingleName] = useState<string>('');
+  // the full sheet's page: the list, or one of its pickers (specialty / insurance) shown inside the same sheet
+  const [sheetView, setSheetView] = useState<FilterSheetView>('main');
+  const openFullSheet = () => {
+    setSheetView('main');
+    handleOpenFiltersModal();
+  };
   const openSingle = (name: string) => {
     setSingleName(name);
     handleOpenSingle();
   };
 
-  const { filters, handleChange: changeFilter } = useFilterChange();
+  const { filters, handleChange: changeFilter, removeFilter: dropFilter } = useFilterChange();
 
   const orderItemsFormatted = useMemo(() => {
     return Object.entries(orderItems).map(([value, label]: any) => ({ title: label, value }));
@@ -261,7 +300,7 @@ export const MobileRowFilter = () => {
         </svg>
       ),
       isActive: hasFilter,
-      handleClick: handleOpenFiltersModal,
+      handleClick: newFilterSheet ? openFullSheet : handleOpenFiltersModal,
       name: 'filters',
     };
 
@@ -269,7 +308,7 @@ export const MobileRowFilter = () => {
       title: selectedSubCategory?.title ?? selectedCategory?.title ?? 'تخصص',
       isActive: !!selectedCategory,
       handleClick: handleOpenCategoryModal,
-      iconGlyph: getSpecialtyGlyph(selectedCategory?.url),
+      iconMask: getSpecialtyLineIcon(selectedCategory?.url),
       name: 'category',
     };
 
@@ -279,10 +318,15 @@ export const MobileRowFilter = () => {
         categoryChip,
         ...[freeturnItemsFormatted, ...showFilters].map(filterOptions => {
           const { type, name, title, items } = filterOptions;
+          const disabled = !!(filterOptions as any).disabled;
           const isActive = type === 'switch' ? filters[name] === 'true' : items?.some(option => option.value === filters[name]);
 
           const handleClick = () => {
-            if (type === 'switch' && !isActive) changeFilter(name, 'true');
+            if (type === 'switch') {
+              // redesigned look: a second tap on a chosen switch chip takes it off right away (like its ×)
+              if (!isActive) changeFilter(name, 'true');
+              else if (newFilterSheet) dropFilter(name);
+            }
             else if (type === 'radio') {
               if (newFilterSheet) return openSingle(name);
               setSelectedFilter(filterOptions);
@@ -297,6 +341,7 @@ export const MobileRowFilter = () => {
             isActive,
             removable: isActive,
             handleClick,
+            disabled,
           };
         }),
       ],
@@ -304,8 +349,17 @@ export const MobileRowFilter = () => {
     );
     const all: FilterProps[] = [filterChip, ...dynamicFilters];
     if (!newFilterSheet) return all;
-    // redesigned look only; same chips, same order, same behaviour
-    return all.map(item => ({ ...item, modern: true, opens: item.name !== 'filters' && item.type !== 'switch' }));
+    // redesigned look only: same chips and behaviour, but (like Booking.com) the first chip is just the icon with a count, «نوع نتایج»
+    // goes last, and a «همه فیلترها» chip ends the row
+    const activeCount = dynamicFilters.filter(item => item.isActive && !['sortBy', 'category'].includes(item.name)).length;
+    const modern = all.map(item => ({ ...item, modern: true, opens: item.name !== 'filters' && item.type !== 'switch' }));
+    const [first, ...rest] = modern;
+    return [
+      { ...first, iconOnly: true, badge: activeCount },
+      ...rest.filter(item => item.name !== 'result_type'),
+      ...rest.filter(item => item.name === 'result_type'),
+      { name: 'all_filters', title: 'همه فیلترها', modern: true, handleClick: openFullSheet },
+    ];
   }, [filters, newFilterSheet]);
 
   if (isLanding) {
@@ -326,23 +380,56 @@ export const MobileRowFilter = () => {
       <div
         className={
           newFilterSheet
-            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-2.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >
         {navFilters.map((item, index) => (
           <Fragment key={index}>
-            <FilterChip {...item} />
+            <FilterChip
+              {...item}
+              handleClick={e => {
+                // rollout measurement only (nothing is sent for a visitor outside it)
+                trackFilter('filter_chip_click', { chip: item.name, active: !!item.isActive });
+                markFilterOpen(String(item.name ?? ''));
+                item.handleClick?.(e);
+              }}
+            />
             {/* opt-in visit-price preview only (renders nothing otherwise): the viewer's insurance, right after «فیلترها» */}
-            {index === 0 && <SearchInsuranceChip />}
+            {index === 0 && <SearchInsuranceChip modern={newFilterSheet} />}
           </Fragment>
         ))}
       </div>
-      <Modal name="filter-1" fullScreen title="فیلترها" {...filtersModalProps}>
+      <Modal
+        name="filter-1"
+        fullScreen
+        title={
+          newFilterSheet && sheetView !== 'main' ? (
+            <span className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="بازگشت به فیلترها"
+                data-testid="filter-sheet-back"
+                onClick={() => setSheetView('main')}
+                className="-ms-2 flex h-8 w-8 items-center justify-center rounded-full text-slate-700 active:bg-slate-100"
+              >
+                <ChevronRight size={22} strokeWidth={2} aria-hidden />
+              </button>
+              {sheetView === 'category' ? 'انتخاب تخصص' : 'بیمهٔ شما'}
+            </span>
+          ) : (
+            'فیلترها'
+          )
+        }
+        {...filtersModalProps}
+      >
         {newFilterSheet ? (
-          <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} onOpenSpecialty={handleOpenCategoryModal} />
+          <FilterErrorBoundary where="mobile_sheet">
+            <MobileFilterSheet onClose={handleCloseFiltersModal} onRemoveAll={handleRemoveAllFilters} view={sheetView} onView={setSheetView} />
+          </FilterErrorBoundary>
         ) : (
             <div className="space-y-3 pb-36">
+              <FilterReadyMark shown="legacy_sheet" />
               <div className="flex justify-between" onClick={handleOpenCategoryModal}>
                 <Text fontSize="sm" fontWeight="bold">
                   تخصص ها
@@ -365,26 +452,31 @@ export const MobileRowFilter = () => {
         )}
       </Modal>
       {newFilterSheet && (
-        <Modal name="filter-5" title={singleFilterTitle(singleName, filterItems)} {...singleModalProps}>
+        <Modal name="filter-5" title={singleFilterTitle(singleName, filterItems)} fullScreen={isLongListFilter(singleName, filterItems)} {...singleModalProps}>
           <div className="pb-4">
-            <MobileFilterSingle name={singleName} onClose={handleCloseSingle} />
+            <FilterErrorBoundary where="mobile_single">
+              <MobileFilterSingle name={singleName} onClose={handleCloseSingle} />
+            </FilterErrorBoundary>
           </div>
         </Modal>
       )}
       <Modal
         name="filter-2"
-        title={selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'}
+        title={newFilterSheet ? 'انتخاب تخصص' : selectedSubCategory?.title ?? selectedCategory?.title ?? 'انتخاب تخصص'}
         {...categoryModalProps}
         fullScreen
       >
         <div className="pb-36">
+          <FilterReadyMark shown="category" />
           <MobileCategories className="!max-h-full shadow-none !p-0" onClickSubCategory={handleCloseCategoryModal} modern={newFilterSheet} />
         </div>
       </Modal>
       <Modal name="filter-3" title="مرتب سازی" {...sortsModalProps}>
+        <FilterReadyMark shown="legacy_sort" />
         <RadioFilter items={orderItemsFormatted} name="sortBy" onChange={handleCloseSortsModal} />
       </Modal>
       <Modal name="filter-4" title={selectedFilter?.title} {...modalProps}>
+        <FilterReadyMark shown="legacy_single" />
         <RadioFilter items={selectedFilter?.items ?? []} name={selectedFilter?.name} onChange={handleClose} />
       </Modal>
     </>

@@ -5,7 +5,7 @@ import { Category, useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
 import Link from 'next/link';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 const Chevron = ({ dir }: { dir: 'left' | 'right' }) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className={classNames('shrink-0 text-slate-400', dir === 'right' && 'rotate-180')}>
@@ -24,59 +24,69 @@ const SpecialtyImage = ({ url }: { url?: string }) => {
   );
 };
 
-/** Redesigned look of the same two-step list (specialties → its sub-specialties); links and state are unchanged. */
+/**
+ * Redesigned specialty picker: ONE list. A specialty's sub-specialties open right under its row (the chosen specialty is open when
+ * the list appears), so there is no second level and no «back to the specialties» — the only back a sheet shows leaves the picker.
+ * (Two designers read the old two-level back in opposite ways: one expected the specialty list, the other the filters.)
+ * Links, order and data are the same as before.
+ */
 const ModernCategories = ({ className, onClickSubCategory }: { className?: string; onClickSubCategory?: () => void }) => {
   const { categories, selectedCategory, selectedSubCategory } = useSearch();
-  const [showSubCategory, setShowSubCategory] = useState<Category | undefined>(selectedCategory);
-  const row = 'w-full px-1 h-[56px] flex items-center justify-between gap-3 text-right active:bg-slate-50';
+  // opening one never folds another: a row above that folded would pull the tapped row away from under the finger
+  const [open, setOpen] = useState<string[]>(selectedCategory ? [selectedCategory.value] : []);
+  const openRow = useRef<HTMLLIElement>(null);
+
+  // opened on a chosen specialty: bring its row to the top once, so its sub-specialties are what the visitor sees first
+  useEffect(() => {
+    openRow.current?.scrollIntoView?.({ block: 'start' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const subRow = (active: boolean) =>
+    classNames('flex min-h-[48px] items-center rounded-xl px-3 text-sm active:bg-slate-100', active ? 'bg-[#EEF2FF] font-bold text-primary' : 'font-medium text-slate-700');
 
   return (
-    <div className={classNames('bg-white', className)}>
-      {!showSubCategory && (
-        <ul className="divide-y divide-slate-100">
-          {categories?.map(item => (
-            <li key={item.title}>
-              <button type="button" onClick={() => setShowSubCategory(item ?? [])} className={classNames(row, selectedCategory?.value === item.value && 'bg-[#F5F7FF]')}>
-                <span className="flex items-center gap-3 min-w-0">
+    <div className={classNames('bg-white', className)} data-testid="specialty-list">
+      <ul className="divide-y divide-slate-100">
+        {categories?.map(item => {
+          const isOpen = open.includes(item.value);
+          const isChosen = selectedCategory?.value === item.value;
+          return (
+            <li key={item.title} ref={selectedCategory?.value === item.value ? openRow : undefined} className="scroll-mt-2">
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpen(o => (isOpen ? o.filter(v => v !== item.value) : [...o, item.value]))}
+                className="flex h-[56px] w-full items-center justify-between gap-3 px-1 text-right active:bg-slate-50"
+              >
+                <span className="flex min-w-0 items-center gap-3">
                   <SpecialtyImage url={item.url} />
-                  <span className={classNames('text-sm', selectedCategory?.value === item.value ? 'font-bold text-primary' : 'font-medium text-slate-800')}>{item.title}</span>
+                  <span className={classNames('text-sm', isChosen || isOpen ? 'font-bold text-primary' : 'font-medium text-slate-800')}>{item.title}</span>
                 </span>
-                <Chevron dir="left" />
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden className={classNames('shrink-0 text-slate-400 transition-transform duration-200', isOpen && 'rotate-180')}>
+                  <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </button>
+              {isOpen && (
+                <ul className="mb-3 ms-[46px] space-y-0.5 border-s border-slate-200 ps-2">
+                  <li>
+                    <Link href={item.url ?? '#'} prefetch={false} shallow onClick={() => onClickSubCategory && onClickSubCategory()} className={subRow(isChosen && !selectedSubCategory)}>
+                      همه تخصص های {item.title}
+                    </Link>
+                  </li>
+                  {item.sub_categories?.map(sub => (
+                    <li key={sub.title}>
+                      <Link href={sub.url} prefetch={false} shallow onClick={() => onClickSubCategory && onClickSubCategory()} className={subRow(isChosen && selectedSubCategory?.value === sub.value)}>
+                        {sub.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </li>
-          ))}
-        </ul>
-      )}
-
-      {showSubCategory && (
-        <div className="space-y-3">
-          <button type="button" onClick={() => setShowSubCategory(undefined)} className="flex items-center gap-1.5 text-sm font-bold text-primary px-1 h-9">
-            <Chevron dir="right" />
-            بازگشت به تخصص ها
-          </button>
-          <ul className="divide-y divide-slate-100">
-            {showSubCategory.sub_categories?.map(sub => (
-              <li key={sub.title}>
-                <Link href={sub.url} prefetch={false} shallow onClick={() => onClickSubCategory && onClickSubCategory()} className={classNames(row, selectedSubCategory?.value === sub.value && 'bg-[#EEF2FF]')}>
-                  <span className={classNames('text-sm', selectedSubCategory?.value === sub.value ? 'font-bold text-primary' : 'font-medium text-slate-800')}>{sub.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href={showSubCategory.url ?? '#'}
-            prefetch={false}
-            shallow
-            onClick={() => onClickSubCategory && onClickSubCategory()}
-            className="flex items-center justify-center h-12 rounded-xl bg-[#EEF2FF] text-primary text-sm font-bold active:bg-[#E1E8FF]"
-          >
-            <span className="inline-flex items-center gap-2">
-              <SpecialtyImage url={showSubCategory.url} />
-              همه تخصص های {showSubCategory.title}
-            </span>
-          </Link>
-        </div>
-      )}
+          );
+        })}
+      </ul>
     </div>
   );
 };

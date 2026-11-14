@@ -1,26 +1,29 @@
+import fs from 'fs';
+import path from 'path';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
-import { getSpecialtyGlyph } from './specialtyLineIcon';
+import { getSpecialtyLineIcon } from './specialtyLineIcon';
 
-const slugs = [
-  'orthopedics', 'obstetrics-gynecology', 'ophthalmology', 'gastroenterology', 'urology', 'endocrinology', 'cardiovascular', 'internal', 'dental-oral', 'dermatology',
-  'surgery', 'pediatrics', 'psychiatry', 'pulmonology', 'otorhinolaryngology', 'anesthesia-and-intensive-care', 'oncology', 'laboratory-and-imaging', 'general-practitioner', 'nutrition',
-  'psychology', 'genetics', 'emergency-medicine', 'palliative-care', 'infectious', 'neurology', 'traditional-medicine', 'rehabilitation', 'corona-virus', 'pharmacology',
-  'sexual-health', 'beauty', 'allergies', 'diabetes', 'imaging',
-];
+const slugs = fs
+  .readdirSync(path.join(process.cwd(), 'public/specialties'))
+  .filter(f => f.endsWith('.webp'))
+  .map(f => f.replace(/\.webp$/, ''));
 
-describe('getSpecialtyGlyph', () => {
-  it('has an outline glyph for every specialty that has a curated picture', () => {
+describe('getSpecialtyLineIcon', () => {
+  it('every specialty that has a curated picture has an outline icon file too', () => {
+    expect(slugs.length).toBeGreaterThan(30);
     for (const slug of slugs) {
       const url = `/s/tehran/${slug}/`;
       expect(getSpecialtyIcon(url)).toBeTruthy();
-      expect(getSpecialtyGlyph(url)).toBeTruthy();
+      const src = getSpecialtyLineIcon(url);
+      expect(src).toBe(`/images/specialty-line/${slug}.svg`);
+      expect(fs.existsSync(path.join(process.cwd(), 'public', src as string))).toBe(true);
     }
   });
 
   it('gives nothing for a non-specialty route (the standard glyph is used then)', () => {
-    expect(getSpecialtyGlyph(undefined)).toBeUndefined();
-    expect(getSpecialtyGlyph('/s/tehran/')).toBeUndefined();
-    expect(getSpecialtyGlyph('/dr/someone/')).toBeUndefined();
-    expect(getSpecialtyGlyph('/s/tehran/unknown-group/')).toBeUndefined();
+    expect(getSpecialtyLineIcon(undefined)).toBeUndefined();
+    expect(getSpecialtyLineIcon('/s/tehran/')).toBeUndefined();
+    expect(getSpecialtyLineIcon('/dr/someone/')).toBeUndefined();
+    expect(getSpecialtyLineIcon('/s/tehran/unknown-group/')).toBeUndefined();
   });
 });
