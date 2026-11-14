@@ -113,7 +113,7 @@ import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWordi
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import dynamic from 'next/dynamic';
 import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '../functions/bookingOpeningFlag';
-import { letOpeningCentersInEarly } from '../functions/openingQueue';
+import { letOpeningCentersInEarly, tehranWeekday } from '../functions/openingQueue';
 import { useOpeningQueue } from '../hooks/useOpeningQueue';
 import { useBookingOpeningFlow } from '../hooks/useBookingOpeningFlow';
 import { leaveFullDoctor } from '../utils/fromSearchCard';
@@ -178,15 +178,11 @@ const BookingSteps = (props: BookingStepsProps) => {
   // The queue replaces it where both are on.
   const countdownFlagOn = useBookingOpeningFlag(slug);
   const openingOn = countdownFlagOn && !queueFlagOn;
-  const doctorCentersQuery = useQuery(
-    [ServerStateKeysEnum.DoctorCenters, slug],
-    () => getDoctorCenters(slug),
-    {
-      enabled: !!slug,
-      staleTime: 60_000,
-      refetchOnWindowFocus: false,
-    },
-  );
+  const doctorCentersQuery = useQuery([ServerStateKeysEnum.DoctorCenters, slug], () => getDoctorCenters(slug), {
+    enabled: !!slug,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+  });
   const enrichedCenters = useMemo(() => {
     if (!centers) return centers;
     let list = samanAvailability.data ? mapSamanAvailabilityToCenters(centers, samanAvailability.data) : centers;
@@ -222,8 +218,7 @@ const BookingSteps = (props: BookingStepsProps) => {
   });
   // Per-profile override (config.ts): the «full» modal lists same-city private specialists instead.
   const localSpecialistsConfig = getLocalPrivateSpecialistsConfig(slug);
-  const shouldShowOnlineVistRecommendModal =
-    !localSpecialistsConfig && onlineVisitDoctorList?.slugs?.includes?.(profile?.slug);
+  const shouldShowOnlineVistRecommendModal = !localSpecialistsConfig && onlineVisitDoctorList?.slugs?.includes?.(profile?.slug);
 
   const shouldShowMessengers = false;
 
@@ -252,8 +247,7 @@ const BookingSteps = (props: BookingStepsProps) => {
   /** Clinic freeturn-error support — allowlisted doctors only, never consult/online. */
   // موقتاً برای همه پزشکان غیرفعال شد؛ فقط دکتر طاهری (config.inlineOnBookingError) روشن است — owner 2026-10-29.
   // برای فعال‌سازی دوباره برای همه: const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
-  const showMmdpClinicSupport =
-    !!localSpecialistsConfig?.inlineOnBookingError && shouldShowMmdpClinicSupport(slug, center?.id);
+  const showMmdpClinicSupport = !!localSpecialistsConfig?.inlineOnBookingError && shouldShowMmdpClinicSupport(slug, center?.id);
   const mmdpClinicSupportLink = showMmdpClinicSupport ? (
     <a
       href={MMDP24_BALE_URL}
@@ -263,11 +257,7 @@ const BookingSteps = (props: BookingStepsProps) => {
       className="block w-full py-1 text-center text-xs leading-relaxed no-underline text-slate-500"
     >
       پشتیبانی نوبت دهی در بله و تلگرام:{' '}
-      <span
-        dir="ltr"
-        className="inline-block font-semibold text-sky-600"
-        style={{ direction: 'ltr', unicodeBidi: 'bidi-override' }}
-      >
+      <span dir="ltr" className="inline-block font-semibold text-sky-600" style={{ direction: 'ltr', unicodeBidi: 'bidi-override' }}>
         @MMDP24
       </span>
     </a>
@@ -310,6 +300,8 @@ const BookingSteps = (props: BookingStepsProps) => {
   const queueMode = openingQueue.holdsTimeStep;
   // an entry that ended without a turn is shown where else to go, the way the «نوبت پر شده» modal does
   const queueRecommendGroup = profile?.expertises?.[0]?.expertise_groups?.[0]?.name;
+  // the wait is named by its day («تا شنبه»): the next opening's, when the service gave one
+  const queueNextOpening = Date.parse(openingQueue.ticket?.next_opening ?? openingQueue.window?.next_opening ?? '');
   const queueRecommend =
     openingQueue.phase === 'not_booked' && profile && !customize?.partnerKey ? (
       localSpecialistsConfig ? (
@@ -317,9 +309,11 @@ const BookingSteps = (props: BookingStepsProps) => {
       ) : (
         <div className="flex flex-col gap-3" data-testid="opening-queue-recommend">
           <div className="flex flex-col gap-1">
-            <Text fontWeight="bold">نمی‌خواهید تا نوبت‌دهی بعدی صبر کنید؟</Text>
+            <Text fontWeight="bold">
+              {`نمی‌خواهید تا ${Number.isFinite(queueNextOpening) ? tehranWeekday(queueNextOpening) : 'نوبت‌دهی بعدی'} صبر کنید؟`}
+            </Text>
             <Text fontSize="sm" className="leading-6 text-slate-600">
-              {queueRecommendGroup ? `این پزشکان ${queueRecommendGroup} ویزیت آنلاین دارند.` : 'این پزشکان ویزیت آنلاین دارند.'}
+              {queueRecommendGroup ? `این پزشک‌های ${queueRecommendGroup} ویزیت آنلاین دارند.` : 'این پزشک‌ها ویزیت آنلاین دارند.'}
             </Text>
           </div>
           <Recommend
@@ -427,18 +421,10 @@ const BookingSteps = (props: BookingStepsProps) => {
       return center.services ?? [];
     }
     return [];
-  }, [
-    center,
-    doctorCenterServicesQuery.isSuccess,
-    doctorCenterServicesQuery.isError,
-    doctorCenterServicesQuery.data,
-  ]);
+  }, [center, doctorCenterServicesQuery.isSuccess, doctorCenterServicesQuery.isError, doctorCenterServicesQuery.data]);
 
   const centerServicesLoading =
-    !!activeCenterId &&
-    step !== 'SELECT_CENTER' &&
-    doctorCenterServicesQuery.isLoading &&
-    !doctorCenterServicesQuery.isError;
+    !!activeCenterId && step !== 'SELECT_CENTER' && doctorCenterServicesQuery.isLoading && !doctorCenterServicesQuery.isError;
 
   // What the request layer cannot know about a slow or failed booking call (see uxIssue.ts).
   useEffect(() => {
@@ -504,15 +490,7 @@ const BookingSteps = (props: BookingStepsProps) => {
       }
       router.replace(`/booking/${slug}/`);
     }
-  }, [
-    samanAvailability.data,
-    enrichedCenters,
-    defaultStep?.payload?.centerId,
-    router.query.centerId,
-    slug,
-    openingOn,
-    queueFlagOn,
-  ]);
+  }, [samanAvailability.data, enrichedCenters, defaultStep?.payload?.centerId, router.query.centerId, slug, openingOn, queueFlagOn]);
 
   useEffect(() => {
     growthbook.setAttributes({
@@ -557,8 +535,7 @@ const BookingSteps = (props: BookingStepsProps) => {
           full_date: freeturnData?.full_date,
           status: freeturnData?.status,
           message: freeturnData?.message,
-          difference_freeTurn_profile_by_real:
-            center?.freeturn != null ? getFirstFreeTime.timeStamp! - center.freeturn : undefined,
+          difference_freeTurn_profile_by_real: center?.freeturn != null ? getFirstFreeTime.timeStamp! - center.freeturn : undefined,
         },
         doctorInfo: reformattedDoctorInfoForEvent({ center: { ...center, service_id: center?.server_id }, service, doctor: profile }),
       });
@@ -1024,11 +1001,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         />
       )}
       {step === 'SELECT_TIME' && queueMode && (
-        <Wrapper
-          title="صف نوبت‌دهی"
-          Component={OpeningQueuePanel}
-          data={{ queue: openingQueue, slug, recommend: queueRecommend }}
-        />
+        <Wrapper title="صف نوبت‌دهی" Component={OpeningQueuePanel} data={{ queue: openingQueue, slug, recommend: queueRecommend }} />
       )}
       {step === 'SELECT_TIME' && !queueMode && inlineFreeTurnError && localSpecialistsConfig && (
         <BookingErrorInline
@@ -1112,8 +1085,7 @@ const BookingSteps = (props: BookingStepsProps) => {
                     status,
                     message,
                     meta,
-                    difference_freeTurn_profile_by_real:
-                      center?.freeturn != null ? result?.timestamp - center.freeturn : undefined,
+                    difference_freeTurn_profile_by_real: center?.freeturn != null ? result?.timestamp - center.freeturn : undefined,
                   },
                   doctorInfo: reformattedDoctorInfoForEvent({ center: { ...center, server_id, server_name }, service, doctor: profile }),
                 });
@@ -1275,8 +1247,8 @@ const BookingSteps = (props: BookingStepsProps) => {
                 ...user,
                 ...(center?.id === CENTERS.CONSULT &&
                   doctorMessenger?.length === 1 && {
-                  messengerType: messengers[doctorMessenger?.[0]]?.type,
-                }),
+                    messengerType: messengers[doctorMessenger?.[0]]?.type,
+                  }),
               };
 
               const addonResult = await bookingAddon.checkAndExecuteAddon(finalUser);
@@ -1330,7 +1302,7 @@ const BookingSteps = (props: BookingStepsProps) => {
             uploaderTitle: 'مدارک مورد نیاز خود را بارگذاری کنید',
             rulesBoxTitle: 'شرایط دریافت نوبت از پذیرش24',
             uploadRequired: services?.find((item: any) => item.service_id === service?.id)?.upload_required,
-            getData: () => { },
+            getData: () => {},
             loading: bookRequest.isLoading || bookRequestLoading,
             center_id: center?.id,
             service_id: service?.id,
@@ -1342,7 +1314,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         />
       )}
 
-      <Modal name="booking-1" noHeader {...turnTimeOutModalProps} onClose={() => { }}>
+      <Modal name="booking-1" noHeader {...turnTimeOutModalProps} onClose={() => {}}>
         <div className="flex flex-col space-y-3">
           <Text fontWeight="medium">زمان شما برای دریافت نوبت به پایان رسیده است، لطفا دوباره تلاش کنید.</Text>
           <Button
@@ -1451,7 +1423,8 @@ const BookingSteps = (props: BookingStepsProps) => {
         title={bookingAddon.bookingAddonTitle}
         formKey={bookingAddon.bookingAddonFormKey}
       />
-      <Modal name="booking-5"
+      <Modal
+        name="booking-5"
         noHeader
         {...recommendModalProps}
         onClose={() => {
@@ -1472,86 +1445,86 @@ const BookingSteps = (props: BookingStepsProps) => {
             <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
           </div>
         ) : (
-        <div className="flex flex-col space-y-5">
-          {!shouldShowOnlineVistRecommendModal && (
-            <>
-              <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
-                {firstFreeTimeErrorText}
-              </Text>
-              <DemandLine text={getDemandLine(slug)} />
-              {mmdpClinicSupportLink}
-            </>
-          )}
-          {!customize?.partnerKey && (
-            <div className="flex flex-col space-y-3">
-              {!shouldShowOnlineVistRecommendModal && (
-                <Text fontSize="sm" className="leading-6">
-                  <Text fontWeight="bold">سایر سرویس دهندگان آنلاین {profile?.expertises?.[0]?.expertise_groups?.[0]?.name}</Text> منتخب
-                  مراجعین
+          <div className="flex flex-col space-y-5">
+            {!shouldShowOnlineVistRecommendModal && (
+              <>
+                <Text className="p-5 leading-7 bg-white rounded-lg" fontWeight="bold">
+                  {firstFreeTimeErrorText}
                 </Text>
-              )}
-              {profile && (
-                <>
-                  {shouldShowOnlineVistRecommendModal ? (
-                    <div className="flex flex-col gap-2">
-                      <Alert severity="error" className="flex items-center p-3 text-red-500 space-s-2">
-                        <Text className="text-sm font-medium"> {firstFreeTimeErrorText}</Text>
-                      </Alert>
-                      <DemandLine text={getDemandLine(slug)} />
-                      {mmdpClinicSupportLink}
-                      <Alert severity="success" className="p-3 text-sm font-medium text-green-700">
-                        {isPsychologistProfile(profile?.expertises)
-                          ? 'بدون خروج از منزل، جلسه آنلاین داشته باشید.'
-                          : 'بدون خروج از منزل، آنلاین ویزیت شوید.'}
-                      </Alert>
-                      <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url, doctor: substituteDoctor })}>
-                        {(searchData.isLoading || !substituteDoctor?.url) && (
-                          <div className="flex justify-center w-full">
-                            <Loading className="w-8 h-8 my-8 " />
-                          </div>
-                        )}
-                        {searchData.isSuccess && substituteDoctor?.url && (
-                          <SearchCard
-                            avatarSize="lg"
-                            baseInfo={{
-                              displayName: substituteDoctor.title,
-                              expertise: substituteDoctor.display_expertise,
-                              experience: substituteDoctor.experience,
-                              isVerify: true,
-                              avatar: substituteDoctor.image,
-                              rate: raviRate,
-                              isOnline: true,
-                            }}
-                            className="shadow-none !py-2 lg:!py-2 cursor-pointer"
-                            type="doctor"
-                            actions={[
-                              {
-                                text: `گفت‌وگو با ${substituteDoctor.title}`,
-                                outline: false,
-                                description: '',
-                              },
-                            ]}
-                          />
-                        )}
+                <DemandLine text={getDemandLine(slug)} />
+                {mmdpClinicSupportLink}
+              </>
+            )}
+            {!customize?.partnerKey && (
+              <div className="flex flex-col space-y-3">
+                {!shouldShowOnlineVistRecommendModal && (
+                  <Text fontSize="sm" className="leading-6">
+                    <Text fontWeight="bold">سایر سرویس دهندگان آنلاین {profile?.expertises?.[0]?.expertise_groups?.[0]?.name}</Text> منتخب
+                    مراجعین
+                  </Text>
+                )}
+                {profile && (
+                  <>
+                    {shouldShowOnlineVistRecommendModal ? (
+                      <div className="flex flex-col gap-2">
+                        <Alert severity="error" className="flex items-center p-3 text-red-500 space-s-2">
+                          <Text className="text-sm font-medium"> {firstFreeTimeErrorText}</Text>
+                        </Alert>
+                        <DemandLine text={getDemandLine(slug)} />
+                        {mmdpClinicSupportLink}
+                        <Alert severity="success" className="p-3 text-sm font-medium text-green-700">
+                          {isPsychologistProfile(profile?.expertises)
+                            ? 'بدون خروج از منزل، جلسه آنلاین داشته باشید.'
+                            : 'بدون خروج از منزل، آنلاین ویزیت شوید.'}
+                        </Alert>
+                        <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url, doctor: substituteDoctor })}>
+                          {(searchData.isLoading || !substituteDoctor?.url) && (
+                            <div className="flex justify-center w-full">
+                              <Loading className="w-8 h-8 my-8 " />
+                            </div>
+                          )}
+                          {searchData.isSuccess && substituteDoctor?.url && (
+                            <SearchCard
+                              avatarSize="lg"
+                              baseInfo={{
+                                displayName: substituteDoctor.title,
+                                expertise: substituteDoctor.display_expertise,
+                                experience: substituteDoctor.experience,
+                                isVerify: true,
+                                avatar: substituteDoctor.image,
+                                rate: raviRate,
+                                isOnline: true,
+                              }}
+                              className="shadow-none !py-2 lg:!py-2 cursor-pointer"
+                              type="doctor"
+                              actions={[
+                                {
+                                  text: `گفت‌وگو با ${substituteDoctor.title}`,
+                                  outline: false,
+                                  description: '',
+                                },
+                              ]}
+                            />
+                          )}
+                        </div>
+                        <Button block size="sm" className="text-xs opacity-70" variant="text" onClick={handleClickMoreDoctors}>
+                          مشاهده سایر سرویس دهندگان آنلاین {profile?.expertises?.[0]?.expertise_groups?.[0]?.name}
+                        </Button>
                       </div>
-                      <Button block size="sm" className="text-xs opacity-70" variant="text" onClick={handleClickMoreDoctors}>
-                        مشاهده سایر سرویس دهندگان آنلاین {profile?.expertises?.[0]?.expertise_groups?.[0]?.name}
-                      </Button>
-                    </div>
-                  ) : (
-                    <Recommend
-                      doctorId={profile?.id}
-                      city={profile?.city_en_slug}
-                      category={profile?.expertises?.[0]?.expertise?.name}
-                      centerId={center?.id}
-                      limit={3}
-                    />
-                  )}
-                </>
-              )}
-            </div>
-          )}
-        </div>
+                    ) : (
+                      <Recommend
+                        doctorId={profile?.id}
+                        city={profile?.city_en_slug}
+                        category={profile?.expertises?.[0]?.expertise?.name}
+                        centerId={center?.id}
+                        limit={3}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         )}
       </Modal>
     </div>

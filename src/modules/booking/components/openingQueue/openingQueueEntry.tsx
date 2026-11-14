@@ -2,8 +2,7 @@ import type { SamanDoctorAvailabilityStatus } from '@/common/apis/services/booki
 import Button from '@/common/components/atom/button';
 import Text from '@/common/components/atom/text/text';
 import { useLayoutEffect } from 'react';
-import { formatOpeningCountdown } from '../../functions/bookingOpening';
-import { tehranClock } from '../../functions/openingQueue';
+import { formatLeft, tehranClockShort } from '../../functions/openingQueue';
 import useBookingOpening from '../../hooks/useBookingOpening';
 
 export interface OpeningQueueEntryProps {
@@ -42,28 +41,24 @@ export const OpeningQueueEntry = ({ slug, samanData, onFire, onGo, onShownChange
       data-testid="opening-queue-entry"
       aria-live="polite"
     >
-      <div className="flex items-center justify-between gap-3">
+      {/* the time left is said with its units («۸ دقیقه و ۲۷ ثانیه»): «۰۸:۲۷» next to «ساعت ۸» reads as a clock time */}
+      <div className="flex flex-col gap-1">
         <Text fontWeight="bold" className="leading-7">
-          {before ? `نوبت‌دهی ساعت ${tehranClock(opening.opensAt!)} باز می‌شود` : 'صف نوبت‌دهی باز است'}
+          {before ? `نوبت‌دهی ساعت ${tehranClockShort(opening.opensAt!)} شروع می‌شود` : 'صف نوبت‌دهی باز است'}
         </Text>
         {before && (
-          <span className="flex flex-col items-center shrink-0">
-            <span dir="ltr" className="text-xl font-bold text-primary tabular-nums">
-              {formatOpeningCountdown(left)}
-            </span>
-            <Text fontSize="xs" className="text-slate-500">
-              مانده
-            </Text>
-          </span>
+          <Text fontSize="sm" fontWeight="semiBold" className="text-primary tabular-nums">
+            {`${formatLeft(left)} مانده`}
+          </Text>
         )}
       </div>
       <Text fontSize="sm" className="leading-6 text-slate-700">
         {before
-          ? 'نوبت‌های این پزشک با صف و به ترتیب ورود ثبت می‌شود. از همین حالا می‌توانید به صفحهٔ صف بروید و بیمار را انتخاب کنید تا سر ساعت فقط یک دکمه بماند.'
+          ? 'نوبت‌های این پزشک به ترتیب ورود به صف داده می‌شود. از الان وارد صفحهٔ صف شوید و بیمار را انتخاب کنید.'
           : 'نوبت‌ها به ترتیب ورود به صف ثبت می‌شود. همین حالا می‌توانید وارد صف شوید.'}
       </Text>
       <Button block onClick={onGo}>
-        {before ? 'رفتن به صفحهٔ صف' : 'ورود به صف'}
+        {before ? 'مشاهدهٔ صف' : 'ورود به صف'}
       </Button>
     </div>
   );

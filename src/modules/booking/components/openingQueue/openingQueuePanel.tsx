@@ -6,7 +6,17 @@ import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
 import type { CSSProperties } from 'react';
 import { toast } from 'react-hot-toast';
-import { formatLeft, formatUntil, openingProgress, tehranClock, tehranDayAndClock } from '../../functions/openingQueue';
+import {
+  QUEUE_EARLY_CHOICE_MS,
+  formatEntryLength,
+  formatLeft,
+  formatUntil,
+  openingProgress,
+  tehranClock,
+  tehranClockShort,
+  tehranDayAndClock,
+  tehranDayAndClockShort,
+} from '../../functions/openingQueue';
 import type { OpeningQueue } from '../../hooks/useOpeningQueue';
 import SelectUserWrapper from '../../views/selectUser/wrapper';
 import CountdownDigits from './countdownDigits';
@@ -54,9 +64,10 @@ const Note = ({ children }: { children: React.ReactNode }) => (
  * The patient sees the opening's three times and what to do now, never a place or a count: the row of people on
  * the waiting screen is a picture (queueMarch.tsx), it follows no number.
  *
- * Wording: the texts speak about the turns (limited, booked in order of entry, taken), never about the patient
- * being slower than someone else. An entry without a turn is told plainly that it is over, then shown where to
- * go next: the next opening and other doctors.
+ * Wording: the texts speak about the turns (limited, given in order of entry, finished), never about the patient
+ * being slower than someone else. An entry without a turn is told plainly that it got none this time, then shown
+ * where to go next: the next opening and other doctors. A time in a sentence is said the short way («ساعت ۸»);
+ * the two ends of the entry window keep their minutes («بین ۸:۰۰ و ۸:۰۱»).
  */
 export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelProps) => {
   const router = useRouter();
@@ -77,6 +88,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
   const opens = tehranClock(times.opens_at);
   const closes = tehranClock(times.closes_at);
   const result = tehranClock(times.result_at);
+  const opensShort = tehranClockShort(times.opens_at);
   const marks: [QueueTimelineMark, QueueTimelineMark, QueueTimelineMark] = [
     { time: opens, label: 'باز شدن صف' },
     { time: closes, label: 'بسته شدن صف' },
@@ -111,8 +123,10 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
                 label={`${formatLeft(untilOpening)} تا باز شدن صف`}
                 urgent={untilOpening <= LAST_SECONDS_MS}
               />
+              {/* how short entry is comes first: it is the one thing on this page a patient must not miss */}
               <Text fontSize="sm" className="leading-6 text-slate-700">
-                {`صف از ساعت ${opens} تا ${closes} باز است و نوبت‌ها به ترتیب ورود ثبت می‌شود.`}
+                <b>{`فقط ${formatEntryLength(closesAt - opensAt)} وقت دارید:`}</b>
+                {` بین ${opens} و ${closes} دکمهٔ «ورود به صف» را بزنید. نوبت‌ها به ترتیب ورود داده می‌شود.`}
               </Text>
               <Text fontSize="xs" className="leading-6 text-slate-500">
                 {`اگر نوبتی بماند، از ساعت ${result} مثل همیشه می‌توانید نوبت بگیرید.`}
@@ -141,7 +155,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           <Text fontWeight="bold">نوبت برای چه کسی است؟</Text>
           <Text fontSize="sm" className="leading-6 text-slate-500">
             {phase === 'before'
-              ? 'از همین حالا انتخاب کنید تا سر ساعت فقط دکمهٔ ورود بماند.'
+              ? `از الان انتخاب کنید تا ساعت ${opensShort} معطل نشوید.`
               : 'دکمه را یک بار بزنید. چند بار زدن، جای شما را جلو نمی‌اندازد.'}
           </Text>
         </div>
@@ -149,7 +163,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           shouldShowMessengers={false}
           loading={queue.entering}
           submitDisabled={phase === 'before'}
-          submitButtonText={phase === 'before' ? `ورود به صف از ساعت ${opens}` : 'ورود به صف'}
+          submitButtonText={phase === 'before' ? `ورود به صف (از ساعت ${opensShort})` : 'ورود به صف'}
           submitButtonClassName={phase === 'open' && !queue.entering ? 'animate-opening-queue-nudge motion-reduce:animate-none' : undefined}
           onSubmit={handleSubmit}
         />
@@ -168,20 +182,20 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         {timeline}
         <QueueMarch moving={step !== 'entry'} />
         {/* being in the queue is not having a turn: the first thing read here says so, and no line of this
-            screen uses «ثبت شد», the words of the booked screen (a patient who reads this as done leaves and
-            comes to the clinic without a turn) */}
+            screen says a turn or a place «ثبت شد», the words of the booked screen (a patient who reads this as
+            done leaves and comes to the clinic without a turn) */}
         <div className="flex flex-col items-center gap-2 text-center">
           <span className="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-amber-50 text-amber-800">
-            هنوز نوبتی ثبت نشده است
+            نوبت هنوز ثبت نشده
           </span>
           <Text fontSize="xl" fontWeight="bold">
-            درخواست نوبت در صف است
+            در صف هستید
           </Text>
           <Text fontSize="sm" className="text-slate-700">{`برای ${ticket.patient.name}`}</Text>
         </div>
         <div className="flex flex-col items-center gap-3 p-4 text-center bg-white border rounded-xl border-slate-100">
           <Text key={step} fontSize="sm" fontWeight="semiBold" className={`leading-6 ${enterClass}`} aria-live="polite">
-            {step === 'entry' && `درخواست شما رسید؛ نتیجه ساعت ${result} می‌آید`}
+            {step === 'entry' && `درخواست‌تان رسید. نتیجه ساعت ${result} همین‌جا اعلام می‌شود.`}
             {step === 'giving' && 'درخواست‌ها به ترتیب ورود بررسی می‌شود'}
             {step === 'result' && 'نتیجه همین حالا می‌رسد…'}
           </Text>
@@ -197,11 +211,8 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           )}
         </div>
         <ul className="flex flex-col gap-1">
-          <Note>{`نتیجه ساعت ${result} همین‌جا می‌آید: یا نوبت ثبت می‌شود، یا می‌بینید نوبت‌های این بار پر شده است.`}</Note>
-          <Note>نوبت‌ها محدود است و به ترتیب ورود ثبت می‌شود؛ ممکن است پیش از رسیدن به درخواست شما پر شود.</Note>
-          <Note>
-            تا آن ساعت همین صفحه را باز نگه دارید؛ لازم نیست تازه‌اش کنید. اگر بسته شد، دوباره بازش کنید؛ درخواست شما در صف می‌ماند.
-          </Note>
+          <Note>نوبت‌ها محدود است و به ترتیب ورود داده می‌شود.</Note>
+          <Note>این صفحه را باز نگه دارید. اگر بسته شد، دوباره بازش کنید؛ جای‌تان در صف محفوظ است.</Note>
         </ul>
       </div>
     );
@@ -226,7 +237,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         </div>
         <div className={`w-full ${enterClass}`} style={after(600)}>
           <Button block onClick={() => router.push(`/receipt/${book.center_id}/${book.book_id}`)}>
-            دیدن رسید نوبت
+            مشاهدهٔ رسید
           </Button>
         </div>
       </div>
@@ -240,8 +251,9 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
   );
 
   if (phase === 'not_booked') {
-    // final for this entry, said once and plainly; then the two ways on: the next opening and other doctors
+    // said once and plainly: no turn this time; then the two ways on: the next opening and other doctors
     const nextOpening = ticket?.next_opening ?? window.next_opening;
+    const nextAt = nextOpening ? Date.parse(nextOpening) : NaN;
     return (
       <div className="flex flex-col gap-5" data-testid="opening-queue-not_booked">
         <div
@@ -250,20 +262,19 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         >
           <ResultMark tone="ended" />
           <Text fontSize="xl" fontWeight="bold" className={enterClass} style={after(250)}>
-            نوبت‌های این بار پر شد
+            نوبت‌های این بار تمام شد
           </Text>
           <Text fontSize="sm" className={`leading-7 text-slate-700 ${enterClass}`} style={after(400)}>
-            نوبت‌های این نوبت‌دهی محدود بود و پیش از رسیدن به درخواست شما پر شد. این درخواست بسته شد و دیگر نوبتی از آن ثبت نمی‌شود؛ لازم
-            نیست منتظر بمانید یا صفحه را تازه کنید.
+            متأسفانه نوبت‌ها پیش از رسیدن به درخواست شما تمام شد و این بار نوبتی برای‌تان ثبت نشد.
           </Text>
-          {nextOpening && (
+          {Number.isFinite(nextAt) && (
             <div className={`flex flex-col w-full gap-1 p-4 bg-white border rounded-xl border-slate-100 ${enterClass}`} style={after(500)}>
               <Text fontSize="xs" className="text-slate-500">
                 نوبت‌دهی بعدی
               </Text>
-              <Text fontWeight="bold">{tehranDayAndClock(nextOpening)}</Text>
+              <Text fontWeight="bold">{tehranDayAndClockShort(nextAt)}</Text>
               <Text fontSize="xs" className="leading-6 text-slate-600">
-                صفحهٔ صف از یک ساعت قبل باز است؛ می‌توانید زودتر بیایید و بیمار را از قبل انتخاب کنید.
+                {`صفحهٔ صف از ساعت ${tehranClockShort(nextAt - QUEUE_EARLY_CHOICE_MS)} باز است و می‌توانید بیمار را از قبل انتخاب کنید.`}
               </Text>
             </div>
           )}
@@ -280,8 +291,8 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
     );
   }
 
-  // closed: entry is over and this account is not in the queue. The turns are being booked for those who are;
-  // whatever is left opens the usual way at result_at (the hook then hands the step back to the normal path).
+  // closed: entry is over and this account is not in the queue. Whatever is left after the queue opens the usual
+  // way at result_at (the hook then hands the step back to the normal path): the page says only that, and when.
   const untilLeftover = resultAt - now;
   return (
     <div
@@ -291,23 +302,19 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
       {timeline}
       <div className="flex flex-col items-center gap-1 text-center">
         <Text fontSize="xl" fontWeight="bold">
-          نوبت‌ها در حال ثبت است
+          ورود به صف تمام شد
         </Text>
         <Text fontSize="sm" className="leading-6 text-slate-700">
-          {`ورود به صف تا ساعت ${closes} بود. الان نوبت‌ها برای کسانی که در صف‌اند ثبت می‌شود.`}
+          {`صف ساعت ${closes} بسته شد. اگر نوبتی خالی بماند، ساعت ${result} همین‌جا می‌توانید نوبت بگیرید.`}
         </Text>
       </div>
       <div className="flex flex-col items-center gap-3 p-4 text-center bg-white border rounded-xl border-slate-100" aria-live="polite">
         {untilLeftover > 0 ? (
           <>
             <Text fontSize="sm" fontWeight="semiBold" className="leading-6">
-              تا مشخص شدن نوبت‌های مانده
+              {`تا ساعت ${result}`}
             </Text>
-            <CountdownDigits
-              size="md"
-              value={formatUntil(untilLeftover)}
-              label={`${formatLeft(untilLeftover)} تا مشخص شدن نوبت‌های مانده`}
-            />
+            <CountdownDigits size="md" value={formatUntil(untilLeftover)} label={`${formatLeft(untilLeftover)} تا ساعت ${result}`} />
           </>
         ) : (
           <>
@@ -319,8 +326,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         )}
       </div>
       <ul className="flex flex-col gap-1">
-        <Note>{`اگر نوبتی بماند، ساعت ${result} همین صفحه مثل همیشه باز می‌شود و می‌توانید نوبت بگیرید.`}</Note>
-        <Note>لازم نیست صفحه را تازه کنید؛ همین صفحه خودش ادامه می‌دهد.</Note>
+        <Note>لازم نیست صفحه را تازه کنید.</Note>
       </ul>
       {toDoctor}
     </div>

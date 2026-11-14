@@ -86,12 +86,22 @@ export const untilNextSecond = (now: number) => 1000 - (((now % 1000) + 1000) % 
 
 const clockFormat = new Intl.DateTimeFormat('fa-IR', { hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Tehran' });
 const dayFormat = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' });
+const weekdayFormat = new Intl.DateTimeFormat('fa-IR', { weekday: 'long', timeZone: 'Asia/Tehran' });
 
 /** «۸:۰۲» in Tehran time. */
 export const tehranClock = (at: number | string) => clockFormat.format(new Date(at));
 
+/** The way a time is said in a sentence: «۸» for a whole hour («ساعت ۸»), «۸:۳۰» otherwise. */
+export const tehranClockShort = (at: number | string) => tehranClock(at).replace(/:۰۰$/, '');
+
+/** «شنبه» in Tehran time. */
+export const tehranWeekday = (at: number | string) => weekdayFormat.format(new Date(at));
+
 /** «شنبه ۲۳ آبان، ساعت ۱۰:۴۰» in Tehran time. */
 export const tehranDayAndClock = (at: number | string) => `${dayFormat.format(new Date(at))}، ساعت ${tehranClock(at)}`;
+
+/** «شنبه ۳۰ آبان، ساعت ۸» in Tehran time: a day and the time as it is said. */
+export const tehranDayAndClockShort = (at: number | string) => `${dayFormat.format(new Date(at))}، ساعت ${tehranClockShort(at)}`;
 
 /** «۰۱:۲۳» until the opening (whole seconds, never below zero). */
 export const formatUntil = (ms: number) => {
@@ -108,6 +118,9 @@ export const formatLeft = (ms: number) => {
   if (!minutes) return `${digitsEnToFa(seconds)} ثانیه`;
   return seconds ? `${digitsEnToFa(minutes)} دقیقه و ${digitsEnToFa(seconds)} ثانیه` : `${digitsEnToFa(minutes)} دقیقه`;
 };
+
+/** How long entry stays open, as it is said: «یک دقیقه» for 60 s, otherwise «۲ دقیقه» / «۱ دقیقه و ۳۰ ثانیه». */
+export const formatEntryLength = (ms: number) => (ms === 60_000 ? 'یک دقیقه' : formatLeft(ms));
 
 /** How much of the way from `from` to `to` has passed at `now`, 0 to 1. */
 export const progressBetween = (now: number, from: number, to: number) => {

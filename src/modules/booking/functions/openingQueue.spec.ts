@@ -3,6 +3,7 @@ import {
   QUEUE_EARLY_CHOICE_MS,
   RESULT_RECALL_MS,
   RESULT_SPREAD_MS,
+  formatEntryLength,
   formatLeft,
   formatUntil,
   letOpeningCentersInEarly,
@@ -12,6 +13,9 @@ import {
   resultAskAt,
   resultStillRecallable,
   tehranClock,
+  tehranClockShort,
+  tehranDayAndClockShort,
+  tehranWeekday,
   untilNextSecond,
 } from './openingQueue';
 
@@ -92,6 +96,20 @@ describe('formatting', () => {
     expect(formatLeft(120_000)).toBe('۲ دقیقه');
     expect(formatLeft(125_000)).toBe('۲ دقیقه و ۵ ثانیه');
     expect(formatLeft(-5)).toBe('۰ ثانیه');
+  });
+
+  it('a time as it is said in a sentence: a whole hour without its minutes', () => {
+    expect(tehranClockShort(window.opens_at)).toBe('۸');
+    expect(tehranClockShort(window.closes_at)).toBe('۸:۰۱');
+    expect(tehranClockShort('2026-11-14T14:30:00Z')).toBe('۱۸');
+    expect(tehranWeekday('2026-11-21T04:30:00Z')).toBe('شنبه');
+    expect(tehranDayAndClockShort('2026-11-21T04:30:00Z')).toBe('شنبه ۳۰ آبان، ساعت ۸');
+  });
+
+  it('how long entry stays open', () => {
+    expect(formatEntryLength(60_000)).toBe('یک دقیقه');
+    expect(formatEntryLength(120_000)).toBe('۲ دقیقه');
+    expect(formatEntryLength(90_000)).toBe('۱ دقیقه و ۳۰ ثانیه');
   });
 });
 
