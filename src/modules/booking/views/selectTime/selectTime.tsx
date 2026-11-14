@@ -154,7 +154,7 @@ export const SelectTimeUi = (props: SelectTimeProps) => {
         loading={loading || firstFreeTime.loading}
         onSelect={timeModeAction[TimeMode.FIRST_FREE_TURN]}
         selected={timeMode === TimeMode.FIRST_FREE_TURN}
-        title={baseInfo.centerId === CENTERS.CONSULT ? (isPsychologist ? 'پاسخگویی درمانگر' : 'پاسخگویی پزشک') : 'زودترین زمان نوبت خالی'}
+        title={baseInfo.centerId === CENTERS.CONSULT ? (isPsychologist ? 'پاسخگویی درمانگر' : 'پاسخگویی پزشک') : 'اولین نوبت خالی'}
       />
       {!showOnlyFirstFreeTime && (
         <OtherTimes

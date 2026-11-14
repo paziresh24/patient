@@ -18,7 +18,8 @@ export class BookingPage {
   constructor(page: Page) {
     this.page = page;
     this.timeSection = page.getByText(/انتخاب زمان نوبت/).first();
-    this.earliestSlot = page.getByText(/زودترین زمان نوبت خالی/).first();
+    // «اولین نوبت خالی» از این شاخه؛ «زودترین زمان نوبت خالی» متنِ فعلیِ production است
+    this.earliestSlot = page.getByText(/اولین نوبت خالی|زودترین زمان نوبت خالی/).first();
     this.anotherTimeButton = page.getByRole('button', { name: /انتخاب زمان دیگر/ }).first();
     this.continueButton = page.getByRole('button', { name: /^ادامه$/ }).first();
     this.loginPrompt = page.getByRole('button', { name: /ورود|ثبت‌نام/ }).first();
@@ -63,9 +64,8 @@ export class BookingPage {
    *  - با لاگین ⇒ باید به انتخابِ بیمار/تأیید برسیم.
    */
   async expectLoginWall() {
-    await expect(
-      this.page.getByText(/کد|شماره موبایل|ورود/).first(),
-      'بعد از «ادامه» بدونِ لاگین، انتظارِ صفحه‌ی ورود داشتیم',
-    ).toBeVisible({ timeout: 45_000 });
+    await expect(this.page.getByText(/کد|شماره موبایل|ورود/).first(), 'بعد از «ادامه» بدونِ لاگین، انتظارِ صفحه‌ی ورود داشتیم').toBeVisible(
+      { timeout: 45_000 },
+    );
   }
 }
