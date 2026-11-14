@@ -409,8 +409,7 @@ export const PlusIntroView = ({ data, onActivate, busy = false }: { data: MyPlus
 /** The small gold «پرو» mark Telegram puts next to a Premium feature's name. */
 export const ProBadge = () => (
   <span className="inline-flex items-center gap-0.5 rounded-full bg-gradient-to-br from-[#e9c46a] to-[#c9952a] px-2 py-[1px] align-middle text-[11px] font-bold leading-[18px] text-white">
-    <Pro24Mark height={10} tone="light" />
-    پرو
+    <Pro24Mark height={11} tone="light" />
   </span>
 );
 
