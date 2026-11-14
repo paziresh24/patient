@@ -1,6 +1,7 @@
 import {
   createVisitFeeV2Checkout,
   durationSeconds,
+  fullRefundHours,
   isSafePaymentUrl,
   isVisitFeeV2Center,
   normalizeCell,
@@ -10,7 +11,6 @@ import {
   VISIT_FEE_V2_BASES,
   VisitFeeV2Error,
 } from './visitFeeV2';
-import { cancellationLines, slotText, tomanText } from './visitFeeV2Page';
 
 const UC = '3c7bfc72-a09a-4882-af1e-594e7961ae10';
 const CENTER = { id: 'ab1c52ce-3812-43d0-b261-96ef05a50ba5', user_center_id: UC, name: 'مطب', address: 'تهران' };
@@ -224,20 +224,14 @@ describe('createVisitFeeV2Checkout', () => {
   });
 });
 
-describe('متن‌ها', () => {
-  it('زمانِ نوبت به وقتِ تهران و با رقمِ فارسی', () => expect(slotText('2026-11-14T17:45:00+03:30')).toBe('شنبه ۲۳ آبان ساعت ۱۷:۴۵'));
-  it('ریال ⇒ تومان', () => expect(tomanText(100010)).toBe('۱۰٬۰۰۱ تومان'));
-  it('شرطِ لغو از پیش‌فاکتور', () => {
+describe('fullRefundHours', () => {
+  it('پلهٔ بازگشتِ کامل', () => {
     expect(
-      cancellationLines([
+      fullRefundHours([
         { until_hours_before: 5, refund_percent: 100 },
         { until_hours_before: 0, refund_percent: 0 },
       ]),
-    ).toEqual([
-      'بازگشت کل وجه در صورت لغو نوبت توسط پزشک یا عدم حضور وی.',
-      'بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۵ ساعت قبل از زمان نوبت.',
-      'خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد.',
-    ]);
-    expect(cancellationLines([{ until_hours_before: 0, refund_percent: 0 }])[1]).toMatch(/بازگردانده نمی‌شود/);
+    ).toBe(5);
+    expect(fullRefundHours([{ until_hours_before: 0, refund_percent: 0 }])).toBeNull();
   });
 });

@@ -28,6 +28,7 @@ import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
 import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { CENTERS } from '@/common/types/centers';
+import { getVisitFeeV2Price, isVisitFeeV2Slug, subscribeVisitFeeV2Price } from '@/modules/visitFeeV2/visitFeeV2';
 import { markFromSearchCard } from '@/modules/booking/utils/fromSearchCard';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -226,10 +227,34 @@ function placeOverride(): PayPlace | null {
   }
 }
 
+/**
+ * The test doctor on the real prepaid flow («آزادسازی حق ویزیت», visitFeeV2): the same preview screens, priced
+ * with that booking's real numbers (service price, then Luthuli's quote and Katibe's total). No sample for it.
+ */
+function realVisitPrice(slug: string): VisitPrice | null {
+  const real = getVisitFeeV2Price(slug);
+  if (!real) return null;
+  const hours = real.cancel_hours === undefined ? 5 : real.cancel_hours; // 5: p24core's default until the quote says
+  return {
+    price: real.price_toman,
+    places: ['online'],
+    base: [],
+    supp: [],
+    baseCover: 0,
+    cancel: {
+      hours: hours ?? 0,
+      self: hours
+        ? `بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ${fa(hours)} ساعت قبل از زمان نوبت.`
+        : 'در صورت لغو نوبت توسط شما، وجه پرداختی بازگردانده نمی‌شود.',
+    },
+  };
+}
+
 /** Sample price for one doctor; null when there is nothing to seed it with. */
 export function sampleVisitPrice(slugLike: unknown): VisitPrice | null {
   const slug = normaliseSlug(slugLike);
   if (!slug) return null;
+  if (isVisitFeeV2Slug(slug)) return realVisitPrice(slug);
   const h = hash(slug);
   const price = 300_000 + (h % 13) * 50_000;
   // the doctor sets one payment place (owner 2026-11-07: never the patient's choice)
@@ -319,7 +344,15 @@ function usePreviewStore(): Store {
         loaded = true;
       }
       listeners.add(l);
-      return () => listeners.delete(l);
+      // the test doctor's real price changes after the quote: a new snapshot so the screens re-read it
+      const offPrice = subscribeVisitFeeV2Price(() => {
+        store = { ...store };
+        l();
+      });
+      return () => {
+        listeners.delete(l);
+        offPrice();
+      };
     },
     () => store,
     () => store,

@@ -18,6 +18,48 @@ export const VISIT_FEE_V2_USER_CENTERS: readonly string[] = [
   '3c7bfc72-a09a-4882-af1e-594e7961ae10',
 ];
 
+/** همان پزشک با slug (پیش‌نمایشِ قیمت با slug کار می‌کند). */
+export const VISIT_FEE_V2_SLUGS: readonly string[] = ['دکتر-آیدا-اردانی-0'];
+
+export const isVisitFeeV2Slug = (slug?: string | null) => !!slug && VISIT_FEE_V2_SLUGS.includes(slug);
+
+/**
+ * قیمتِ واقعیِ همین نوبت برای صفحه‌های پیش‌نمایش (کارتِ مراجعه‌کننده، فاکتور، رسید) — به‌جای دادهٔ نمونه.
+ * از خدمتِ انتخاب‌شده، و بعد از پیش‌فاکتور/جلسهٔ کتیبه با مبلغِ قطعی به‌روز می‌شود. sessionStorage: همین تب.
+ */
+export type VisitFeeV2Price = { price_toman: number; cancel_hours?: number | null };
+const PRICE_KEY = (slug: string) => `visit_fee_v2_price:${slug}`;
+const priceListeners = new Set<() => void>();
+
+export const setVisitFeeV2Price = (slug: string, price: VisitFeeV2Price) => {
+  try {
+    sessionStorage.setItem(PRICE_KEY(slug), JSON.stringify(price));
+  } catch {
+    /* بی‌اثر */
+  }
+  priceListeners.forEach(l => l());
+};
+
+export const getVisitFeeV2Price = (slug: string): VisitFeeV2Price | null => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(PRICE_KEY(slug)) ?? 'null');
+    return v && typeof v.price_toman === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+};
+
+export const subscribeVisitFeeV2Price = (l: () => void) => {
+  priceListeners.add(l);
+  return () => priceListeners.delete(l);
+};
+
+/** پله‌های شرطِ لغو ⇒ ساعتِ «بازگشتِ کامل تا N ساعت قبل» (نبود ⇒ null). */
+export const fullRefundHours = (policy?: Array<{ until_hours_before?: number; refund_percent?: number }> | null) => {
+  const full = (policy ?? []).find(s => s?.refund_percent === 100 && (s?.until_hours_before ?? 0) > 0);
+  return full ? Number(full.until_hours_before) : null;
+};
+
 export const VISIT_FEE_V2_BASES = {
   luthuli: 'https://apigw.paziresh24.com/v1/luthuli',
   booking: 'https://clinic.paziresh24.com/booking/v2',

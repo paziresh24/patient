@@ -22,7 +22,8 @@ import moment from 'jalali-moment';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useQuery } from '@tanstack/react-query';
-import { ReactElement, useEffect, useMemo, useRef } from 'react';
+import { ReactElement, useEffect, useMemo, useRef, useState } from 'react';
+import { loadVisitFeeV2State, VisitFeeV2State } from '@/modules/visitFeeV2/visitFeeV2';
 import { growthbook } from 'src/pages/_app';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
@@ -62,7 +63,13 @@ const Factor = () => {
   const bookDetailsData = useMemo(() => bookDetailsQuery.isSuccess && bookDetailsQuery.data?.data?.result?.[0], [bookDetailsQuery.status]);
   const isBookDeleted = !!bookDetailsData && Number((bookDetailsData as { book_delete?: number | string })?.book_delete) === 1;
   // getBooks settled with an empty result — the factor does not exist (bad/expired link).
-  const isFactorNotFound = !!bookDetailsQuery.isSuccess && !bookDetailsData;
+  // نوبتِ پیش‌پرداختِ پزشکِ آزمایشی (visitFeeV2): نوبت‌دهی آن را تا پرداخت فقط «نگه داشته»، پس سرویسِ جزئیاتِ نوبت
+  // چیزی برنمی‌گرداند — پزشک، مرکز و زمان از همان نگه‌داشت خوانده می‌شود
+  const [visitFeeV2, setVisitFeeV2] = useState<VisitFeeV2State | null>(null);
+  useEffect(() => setVisitFeeV2(bookId ? loadVisitFeeV2State(String(bookId)) : null), [bookId]);
+  const v2Info = !bookDetailsData && visitFeeV2 ? visitFeeV2 : null;
+  const v2Time = v2Info ? moment(v2Info.slot_from).utcOffset(210).locale('fa') : null;
+  const isFactorNotFound = !!bookDetailsQuery.isSuccess && !bookDetailsData && !visitFeeV2;
   // The not-found state unmounts the factor UI, so the terminal-state collector must live
   // here (the wrapper's own collector only covers states that keep it mounted).
   const sentNotFoundRef = useRef<string>();
@@ -91,7 +98,7 @@ const Factor = () => {
       // Diagnostics must not break the not-found page.
     }
   }, [isFactorNotFound, bookId, isLogin, centerId, bookDetailsQuery.status]);
-  const doctorName = `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
+  const doctorName = !bookDetailsData && visitFeeV2?.doctor?.name ? visitFeeV2.doctor.name : `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
     if (!bookDetailsData || typeof bookDetailsData !== 'object') return undefined;
@@ -182,13 +189,13 @@ const Factor = () => {
             className="p-4 rounded-lg bg-slate-100"
             avatar={factorDoctorAvatar}
             fullName={doctorName}
-            expertise={getDisplayDoctorExpertise({
+            expertise={v2Info ? undefined : getDisplayDoctorExpertise({
               aliasTitle: bookDetailsData?.expertises?.[0]?.alias_title,
               degree: bookDetailsData?.expertises?.[0]?.degree?.name,
               expertise: bookDetailsData?.expertises?.[0]?.expertise?.name,
             })}
             isLoading={
-              !bookDetailsData ||
+              (!bookDetailsData && !v2Info) ||
               (!doctorUserIdFromBook &&
                 !!doctorSlugFromBook &&
                 isDoctorSlugForImageFetching &&
@@ -226,8 +233,13 @@ const Factor = () => {
                 <Text fontSize="xs" className="opacity-70">
                   مرکز
                 </Text>
-                {!bookDetailsData && (
+                {!bookDetailsData && !v2Info && (
                   <Skeleton w="9rem" h="0.8rem" className="!mt-2" rounded="full" />
+                )}
+                {v2Info && (
+                  <Text fontSize="sm" fontWeight="medium">
+                    {v2Info.center?.name}
+                  </Text>
                 )}
                 {bookDetailsData && (
                   <Text fontSize="sm" fontWeight="medium">
@@ -239,8 +251,13 @@ const Factor = () => {
                 <Text fontSize="xs" className="opacity-70">
                   {centerId === CENTERS.CONSULT ? 'زمان گفت‌وگو با شما' : 'زمان نوبت'}
                 </Text>
-                {!bookDetailsData && (
+                {!bookDetailsData && !v2Info && (
                   <Skeleton w="9rem" h="0.8rem" className="!my-2" rounded="full" />
+                )}
+                {v2Time && (
+                  <Text fontSize="sm" fontWeight="medium">
+                    {`${v2Time.format('DD MMMM')} ساعت ${v2Time.format('HH:mm')}`}
+                  </Text>
                 )}
                 {bookDetailsData && (
                   <Text fontSize="sm" fontWeight="medium">
