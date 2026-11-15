@@ -168,7 +168,8 @@ export const trackResultTap = (target: EventTarget | null) => {
  */
 export const trackCardTap = (url: string, elementName?: string, elementContent?: string) => {
   if (!current || typeof window === 'undefined') return;
-  if (Date.now() - lastTapAt < 1500) return;
+  const sinceTap = Date.now() - lastTapAt;
+  if (sinceTap >= 0 && sinceTap < 1500) return; // a clock set back never hides a tap
   lastTapAt = Date.now();
   const slug = (String(url ?? '').match(/\/(?:dr|center)\/([^/?#]+)/) ?? [])[1] ?? '';
   const text = String(elementContent ?? '').replace('risman_', '').trim().slice(0, 30);

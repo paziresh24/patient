@@ -71,7 +71,8 @@ const ModernChip = (props: FilterProps) => {
   const { removable, name, title, isActive, opens, iconMask, iconOnly, badge, disabled } = props;
   const handleClick: MouseEventHandler = disabled ? () => {} : props.handleClick ?? (() => {});
   const { removeFilter } = useFilterChange();
-  const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
+  // the green dot means «a doctor is online now»: not for «نسخه نویسی آنلاین», which only shares the word
+  const showOnlineDot = typeof title === 'string' && title.includes('آنلاین') && !title.includes('نسخه');
   return (
     <div
       role="button"
@@ -94,7 +95,7 @@ const ModernChip = (props: FilterProps) => {
       ) : (
         <span>{title}</span>
       )}
-      {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
+      {showOnlineDot && <span aria-hidden data-testid="online-dot-modern" className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
         <button
           type="button"
@@ -369,8 +370,11 @@ export const MobileRowFilter = () => {
     <>
       <div
         className={
+          // both looks are exactly 48px tall (h-12 here, py-2 + 32px chips + border-y in today's row): when a page swaps one row
+          // for the other after hydration (card-rollout guard, rollout stop), the results below must not move (rollout runs 1–6
+          // measured CLS ~0.03 in the new arm only: the old row is 48px, the new one was 39px, a 9px jump of the results)
           newFilterSheet
-            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 h-12 items-center bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >
