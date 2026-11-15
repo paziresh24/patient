@@ -1,5 +1,5 @@
 import { __setCardExpStart, idPrint } from './experiment';
-import { __resetSsrBreaker, cardSsrFor, onlineCardSlugs, readPhoneCalls, readPresence, readRisman, rismanCardIds, runPooled } from './ssr';
+import { __resetSsrBreaker, cardSsrFor, onlineCardSlugs, readPhoneCalls, readRisman, rismanCardIds, runPooled } from './ssr';
 import { phoneCallOf } from './ssrShared';
 
 __setCardExpStart('2026-11-10T10:00:00+03:30');
@@ -58,15 +58,8 @@ describe('the server’s «تلفنی» answers', () => {
   });
 });
 
-describe('presence and limits', () => {
+describe('limits', () => {
   beforeEach(() => __resetSsrBreaker());
-  it('presence: one request for every doctor, keyed by plain slug; no answer ⇒ null («نامشخص»), as in the browser', async () => {
-    const get = jest.fn(async (slugs: string[]) => [{ slug: '/dr/%D8%A7%D9%84%D9%81/', online: false, last_seen: '۳ ساعت پیش آنلاین بوده' }]);
-    const r = await readPresence(['الف', 'ب'], get);
-    expect(get).toHaveBeenCalledTimes(1);
-    expect(r).toEqual({ الف: { slug: 'الف', online: false, last_seen: '۳ ساعت پیش آنلاین بوده' }, ب: null });
-    expect(await readPresence(['x'], async () => new Promise(res => setTimeout(() => res([]), 200)), 30)).toEqual({ x: null });
-  });
   it('never more than 6 requests at once; nothing started after the deadline', async () => {
     let now = 0;
     let peak = 0;
@@ -95,7 +88,7 @@ const gbOf = (arm: 'control' | 'design1' | 'design2') => ({
 
 describe('cardSsrFor', () => {
   const get = jest.fn(async () => null);
-  const noNet = { channels: async () => [], presence: async () => [] };
+  const noNet = { channels: async () => [] };
   beforeEach(() => __resetSsrBreaker());
   it('everyone else: null, nothing asked', async () => {
     expect(await cardSsrFor({ host: 'www.paziresh24.com', query: {}, cookies: {}, searchData, factorModalSlugs: [], now: IN, get })).toBeNull();
@@ -120,7 +113,7 @@ describe('cardSsrFor', () => {
   it('control does the very same reads (same wait as the design arms) and sends none of them', async () => {
     get.mockClear();
     const r = await cardSsrFor({ host: 'www.paziresh24.com', query: { dcard_qa: 'c' }, searchData, factorModalSlugs: [], now: IN, get, ...noNet });
-    expect(r).toEqual({ arm: 'control', qa: true, risman: {}, factorModalSlugs: [], phoneCall: {}, presence: {} });
+    expect(r).toEqual({ arm: 'control', qa: true, risman: {}, factorModalSlugs: [], phoneCall: {} });
     expect(get).toHaveBeenCalledTimes(2); // a and p, as for design 1 and 2
   });
 
@@ -134,7 +127,6 @@ describe('cardSsrFor', () => {
       risman: {},
       factorModalSlugs: [],
       phoneCall: {},
-      presence: {},
       gb: true,
       uid: '42',
       // the browser keeps the arm for the visit bound to this user (gbSticky.spec.ts)

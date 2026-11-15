@@ -59,8 +59,8 @@ describe('real-data card (?doctor_card_live=)', () => {
         const { container, unmount } = render(
           <DoctorCardV2 {...base} variant={variant} kind={kind} actionButtons={actions as never} centers={kind === 'hospital' ? [{ id: 'h', center_type: 2 }] : undefined} />,
         );
-        expect(container.textContent).not.toContain('اولین نوبت');
-        // the only «نامشخص» left is the online box's «پاسخ» when search sends none (kept on purpose)
+        // no in-person «اولین نوبت» row; the online box's own «اولین نوبت: نامشخص» (search sends no time) is kept on purpose
+        expect((container.textContent?.match(/اولین\s*نوبت/g) ?? []).length).toBe(kind === 'both' ? 1 : 0);
         const unknowns = (container.textContent?.match(/نامشخص/g) ?? []).length;
         expect(unknowns).toBe(kind === 'both' ? 1 : 0);
         unmount();

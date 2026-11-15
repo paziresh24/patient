@@ -100,19 +100,24 @@ async function flush() {
   });
 }
 
-function requestPresence(slug: string): Promise<DoctorPresence | null> {
-  if (cache.has(slug)) return Promise.resolve(cache.get(slug) ?? null);
+/** Queues `slug` for the next batch; the returned function takes it out again if the batch has not gone yet. */
+function requestPresence(slug: string, resolve: (value: DoctorPresence | null) => void): () => void {
+  const list = waiting.get(slug);
+  if (list) {
+    list.push(resolve);
+  } else {
+    waiting.set(slug, [resolve]);
+  }
 
-  return new Promise(resolve => {
-    const list = waiting.get(slug);
-    if (list) {
-      list.push(resolve);
-    } else {
-      waiting.set(slug, [resolve]);
-    }
+  if (!flushTimer) flushTimer = setTimeout(flush, BATCH_WINDOW_MS);
 
-    if (!flushTimer) flushTimer = setTimeout(flush, BATCH_WINDOW_MS);
-  });
+  return () => {
+    const callbacks = waiting.get(slug);
+    if (!callbacks) return;
+    const rest = callbacks.filter(cb => cb !== resolve);
+    if (rest.length) waiting.set(slug, rest);
+    else waiting.delete(slug);
+  };
 }
 
 export interface DoctorPresenceState {
@@ -133,15 +138,21 @@ export function useDoctorPresence(slug?: string | null): DoctorPresenceState {
       return;
     }
 
-    let active = true;
-    setState(cache.has(key) ? { presence: cache.get(key) ?? null, resolved: true } : { presence: null, resolved: false });
+    if (cache.has(key)) {
+      setState({ presence: cache.get(key) ?? null, resolved: true });
+      return;
+    }
+    setState({ presence: null, resolved: false });
 
-    requestPresence(key).then(value => {
+    // A card that stops asking before the batch goes (e.g. it turns out to be the new card, which shows the search
+    // «پاسخ» instead, Mohammad 2026-11-13) leaves the batch: no request for a doctor nobody shows.
+    let active = true;
+    const leave = requestPresence(key, value => {
       if (active) setState({ presence: value, resolved: true });
     });
-
     return () => {
       active = false;
+      leave();
     };
   }, [key]);
 

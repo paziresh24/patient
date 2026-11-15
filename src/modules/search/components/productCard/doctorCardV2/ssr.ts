@@ -3,13 +3,13 @@ import { CARD_QA_RING_PARAM, idPrint, isCardRing, ssrCardArm } from './experimen
 import type { GbArm } from './gbArm';
 import { mayBeExternal, type DoctorCardV2Action, type RismanDoctor } from './gate';
 import type { CardSsr } from './cardExperimentClient';
-import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
 import { plainSlug } from './ssrShared';
 
 /**
  * The server's reads for a page it draws in an arm: what the card would otherwise wait for in the browser, so the
  * browser draws the same cards and nothing on the page changes after it appears. All reads end by this deadline;
- * an answer not in by then is «not external» / no «تلفنی» / no presence (each the card's own rule for a slow answer).
+ * an answer not in by then is «not external» / no «تلفنی» (each the card's own rule for a slow answer). No presence:
+ * the card shows the search «پاسخ: …» (Mohammad 2026-11-13).
  */
 export const SSR_READS_WAIT_MS = 1200;
 /** At most this many cards asked (a page has ~20; the promoted card included). */
@@ -93,16 +93,6 @@ export const onlineCardSlugs = (searchData: unknown): string[] => {
   });
   return Array.from(slugs).slice(0, SSR_MAX_CARDS);
 };
-/** Every doctor on the page (plain slug): presence is read for all of them in one request, as the browser does. */
-export const cardSlugs = (searchData: unknown): string[] => {
-  const slugs = new Set<string>();
-  searchCards(searchData).forEach(item => {
-    const slug = slugOf(item);
-    if (slug) slugs.add(slug);
-  });
-  return Array.from(slugs).slice(0, SSR_MAX_CARDS);
-};
-
 type RismanGet = (id: string, timeoutMs: number) => Promise<RismanDoctor | null>;
 const rismanGet: RismanGet = async (id, timeoutMs) => {
   const { data } = await axios.get(`https://apigw.paziresh24.com/v1/risman/doctors/`, { params: { doctor_id: id }, timeout: timeoutMs });
@@ -169,37 +159,6 @@ export const readPhoneCalls = async (slugs: string[], get: ChannelsGet = channel
   return out;
 };
 
-type PresenceGet = (slugs: string[], timeoutMs: number) => Promise<DoctorPresence[]>;
-/** The very request the browser sends (`useDoctorPresence`: one POST with every slug of the page). */
-const presenceGet: PresenceGet = async (slugs, timeoutMs) => {
-  const { presenceEndpoint } = await import('@/modules/search/hooks/useDoctorPresence');
-  const { data } = await axios.post(presenceEndpoint(), { slugs }, { timeout: timeoutMs, headers: { 'Content-Type': 'application/json' } });
-  return Array.isArray(data) ? data : [];
-};
-/**
- * Presence per doctor (plain slug), as the browser hook resolves it: the service's answer, or null (no record, or no
- * answer in time — the card then shows «نامشخص», as the browser does after a failed request).
- */
-export const readPresence = async (slugs: string[], get: PresenceGet = presenceGet, waitMs = SSR_READS_WAIT_MS) => {
-  const out: Record<string, DoctorPresence | null> = {};
-  slugs.forEach(s => (out[s] = null));
-  if (!slugs.length || breakerOpen()) return out;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error('timeout')), waitMs)));
-  try {
-    const list = await Promise.race([get(slugs, waitMs), late]);
-    list.forEach(item => {
-      const key = item?.slug ? plainSlug(String(item.slug).replace(/^\/dr\//, '').replace(/\/$/, '')) : '';
-      if (key && key in out) out[key] = { ...item, slug: key };
-    });
-  } catch {
-    // the card shows «نامشخص», as in the browser when the request fails
-  } finally {
-    clearTimeout(timer);
-  }
-  return out;
-};
-
 /**
  * What /s/* getServerSideProps adds for a page drawn in a rollout arm (see `ssrCardArm`), or null — the page exactly as
  * for everyone (also when GrowthBook did not load on the server: never drawn on a guess, the page is then an entry).
@@ -216,7 +175,6 @@ export const cardSsrFor = async ({
   now = Date.now(),
   get,
   channels,
-  presence,
 }: {
   host?: string | null;
   query: Record<string, unknown>;
@@ -229,17 +187,15 @@ export const cardSsrFor = async ({
   now?: number;
   get?: RismanGet;
   channels?: ChannelsGet;
-  presence?: PresenceGet;
 }): Promise<CardSsr | null> => {
   try {
     const decided = ssrCardArm({ host, qaParam: query?.dcard_qa, cookie: cookies?.dcard_arm, now, query, gbArm: gb?.arm ?? null });
     if (!decided) return null;
     if (!Array.isArray(factorModalSlugs)) return null;
     const slugs = factorModalSlugs.filter((s): s is string => typeof s === 'string');
-    const [risman, phoneCall, presenceBySlug] = await Promise.all([
+    const [risman, phoneCall] = await Promise.all([
       readRisman(rismanCardIds(searchData), get),
       readPhoneCalls(onlineCardSlugs(searchData), channels),
-      readPresence(cardSlugs(searchData), presence),
     ]);
     // control draws today's card: the answers are read (the same wait as the design arms) and not sent
     // a GrowthBook arm carries its user id (the page is this user's own: the CDN keys it on the login cookie)
@@ -258,14 +214,14 @@ export const cardSsrFor = async ({
     const ring =
       decided.arm === 'control' ? undefined : decided.gb ? gb?.ring : decided.qa && isCardRing(qaRing) ? qaRing : undefined;
     if (decided.arm === 'control')
-      return { arm: decided.arm, qa: decided.qa, risman: {}, factorModalSlugs: slugs, phoneCall: {}, presence: {}, ...viaGb };
+      return { arm: decided.arm, qa: decided.qa, risman: {}, factorModalSlugs: slugs, phoneCall: {}, ...viaGb };
     return {
       arm: decided.arm,
       qa: decided.qa,
       risman,
       factorModalSlugs: slugs,
       phoneCall,
-      presence: presenceBySlug,
+      drawnAt: now,
       ...viaGb,
       ...(ring && { ring }),
     };

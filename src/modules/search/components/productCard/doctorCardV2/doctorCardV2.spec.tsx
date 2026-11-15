@@ -14,6 +14,7 @@ import {
   displayAddress,
   shortAddress,
   lastSeenValue,
+  onlineFirstTurn,
   priceAmount,
   ratingText,
   splitTopTitle,
@@ -34,6 +35,9 @@ const BOTH = [
   },
   { title: 'نوبت‌دهی', outline: true, top_title: '<span>اولین نوبت: <b>کمتر از سه ساعت دیگر</b></span>', url: '/dr/dr-a/' },
 ];
+
+/** 2026-11-15 10:00 Tehran (06:30 UTC) */
+const NOW = Date.UTC(2026, 10, 15, 6, 30);
 
 const baseProps = {
   variant: 'text' as const,
@@ -269,31 +273,62 @@ describe('DoctorCardV2', () => {
     expect(screen.queryByText('✓')).toBeNull();
   });
 
-  it('«پاسخ: …» and «اولین نوبت: …» are always there: «نامشخص» without data, never «…» (no presence wait)', () => {
+  it('both boxes always say «اولین نوبت: …»: «نامشخص» without data, never «…» (no presence wait)', () => {
     const noTimes = [{ ...BOTH[0], top_title: '' }, { ...BOTH[1], top_title: '' }];
-    const { rerender } = render(<DoctorCardV2 {...baseProps} actionButtons={noTimes} presence={{ resolved: false, presence: null }} />);
-    expect(screen.getByText('پاسخ:')).toBeInTheDocument();
+    // a time without search's «پاسخ» (too old, or the site's flag hides it) is not shown either
+    const { rerender } = render(<DoctorCardV2 {...baseProps} actionButtons={noTimes} consultFreeturn={NOW / 1000 + 600} drawnAt={NOW} presence={{ resolved: false, presence: null }} />);
+    const firstTurns = (document.body.textContent?.match(/اولین\s*نوبت:/g) ?? []).length;
+    expect(firstTurns).toBe(2);
     expect(screen.getAllByText('نامشخص')).toHaveLength(2);
     expect(screen.queryByText('…')).toBeNull();
-    expect(screen.queryByText(/آخرین بازدید/)).toBeNull();
+    expect(screen.queryByText(/آخرین بازدید|پاسخ/)).toBeNull();
     rerender(<DoctorCardV2 {...baseProps} actionButtons={noTimes} presence={{ resolved: true, presence: null }} />);
-    expect(screen.getByText('پاسخ:')).toBeInTheDocument();
+    expect(screen.getAllByText('نامشخص')).toHaveLength(2);
   });
 
-  it('Mohammad 2026-11-13: the online box shows the search «پاسخ: …», whatever presence says', () => {
-    const later = [{ ...BOTH[0], top_title: '<span>پاسخ: <b>امروز حدود 5 عصر</b></span>' }, BOTH[1]];
-    render(<DoctorCardV2 {...baseProps} actionButtons={later} presence={{ resolved: true, presence: { slug: 'x', online: true, last_seen: 'آنلاین در پیام رسان' } }} />);
-    expect(screen.getByText('پاسخ:')).toBeInTheDocument();
-    expect(screen.getByText('امروز 5 عصر')).toBeInTheDocument(); // «حدود» dropped like every top title (compactTopTitle)
-    expect(screen.queryByText('آنلاین و آماده مشاوره')).toBeNull();
-    expect(screen.queryByText(/آخرین بازدید|آنلاین در پیام رسان/)).toBeNull();
+  it('Mohammad 2026-11-15: online «اولین نوبت: تا نیم ساعت / ۱ ساعت / ۲ ساعت دیگر», then the hour', () => {
+    const at = (minutes: number) => NOW / 1000 + minutes * 60;
+    expect(onlineFirstTurn(at(-30), NOW)).toBe('now'); // bookable now (search's real slots)
+    expect(onlineFirstTurn(at(4), NOW)).toBe('now');
+    expect(onlineFirstTurn(at(20), NOW)).toBe('تا نیم ساعت دیگر');
+    expect(onlineFirstTurn(at(30), NOW)).toBe('تا نیم ساعت دیگر');
+    expect(onlineFirstTurn(at(45), NOW)).toBe('تا ۱ ساعت دیگر');
+    expect(onlineFirstTurn(at(110), NOW)).toBe('تا ۲ ساعت دیگر');
+    // NOW = 2026-11-15 10:00 Tehran
+    expect(onlineFirstTurn(at(5 * 60), NOW)).toBe('امروز ساعت ۱۵');
+    expect(onlineFirstTurn(at(5 * 60 + 30), NOW)).toBe('امروز ساعت ۱۵:۳۰');
+    expect(onlineFirstTurn(at(29 * 60), NOW)).toBe('فردا ساعت ۱۵');
+    expect(onlineFirstTurn(at(14 * 60 + 30), NOW)).toBe('فردا ساعت ۰:۳۰');
+    expect(onlineFirstTurn(at(53 * 60), NOW)).toBe('۲۶ آبان ساعت ۱۵');
+    expect(onlineFirstTurn(null, NOW)).toBeNull();
+    expect(onlineFirstTurn('', NOW)).toBeNull();
+  });
+
+  it('a server-drawn card draws its first text with the server clock (hydration matches), then with the phone clock', () => {
+    // react-dom/server needs TextEncoder, which jsdom does not give
+    Object.assign(global, { TextEncoder: require('util').TextEncoder, TextDecoder: require('util').TextDecoder });
+    const { renderToString } = require('react-dom/server');
+    const html = renderToString(<DoctorCardV2 {...baseProps} consultFreeturn={NOW / 1000 + 20 * 60} drawnAt={NOW} />);
+    expect(html).toContain('تا نیم ساعت دیگر');
+  });
+
+  it('the online box shows «اولین نوبت: …» from the time, whatever presence says; no time ⇒ search\'s own text', () => {
+    const later = [{ ...BOTH[0], top_title: '<span>پاسخ: <b>کمتر از سه ساعت دیگر</b></span>' }, BOTH[1]];
+    const presence = { resolved: true, presence: { slug: 'x', online: true, last_seen: 'آنلاین در پیام رسان' } };
+    // the clock of this phone after the first draw (a server-drawn page first uses `drawnAt`)
+    const { rerender } = render(<DoctorCardV2 {...baseProps} actionButtons={later} consultFreeturn={Date.now() / 1000 + 100 * 60} presence={presence} />);
+    expect(screen.getByText('تا ۲ ساعت دیگر')).toBeInTheDocument();
+    expect((document.body.textContent?.match(/اولین\s*نوبت:/g) ?? []).length).toBe(2);
+    expect(screen.queryByText(/آخرین بازدید|آنلاین در پیام رسان|آنلاین و آماده|پاسخ/)).toBeNull();
+    rerender(<DoctorCardV2 {...baseProps} actionButtons={later} presence={presence} />);
+    expect(screen.getAllByText('تا ۳ ساعت دیگر')).toHaveLength(2); // search's text (in-person box says the same here)
   });
 
   it('DR-56 landing cards (cardDesign) keep «آخرین بازدید: …» from presence, untouched', () => {
     const { rerender } = render(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" />);
     expect(screen.getByText('آخرین بازدید:')).toBeInTheDocument();
     expect(screen.getByText('۴ ساعت پیش')).toBeInTheDocument();
-    expect(screen.queryByText('پاسخ:')).toBeNull();
+    expect((document.body.textContent?.match(/اولین\s*نوبت:/g) ?? []).length).toBe(1); // the in-person box only
     rerender(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" presence={{ resolved: false, presence: null }} />);
     expect(screen.getByText('…')).toBeInTheDocument();
   });

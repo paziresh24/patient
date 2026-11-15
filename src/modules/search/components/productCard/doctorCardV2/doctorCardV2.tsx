@@ -243,6 +243,42 @@ export const lastSeenValue = (lastSeen?: string | null) => {
   };
 };
 
+/** Tehran wall clock of `ms`: { day: «2026-11-15», hour, minute } (the site's own zone, whatever the phone's). */
+const tehranClock = (ms: number) => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Tehran',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(ms));
+  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '';
+  return { day: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')), minute: get('minute') };
+};
+
+/**
+ * The online box's «اولین نوبت: …» from the earliest free online visit (Mohammad 2026-11-15: «اولین نوبت : تا نیم ساعت دیگر
+ * … تا 1 ساعت دیگر … تا 2 ساعت دیگر … بعدشم که ساعت میزنیم … فردا ساعت 15»). `'now'` = bookable now (the green sentence);
+ * null = no time. The time is the one search already builds «پاسخ: …» from (`consult_freeturn`, real slots in production).
+ */
+export const onlineFirstTurn = (freeturn: unknown, nowMs: number): string | null => {
+  const at = Number(freeturn) * 1000;
+  if (!(at > 0)) return null;
+  const minutes = (at - nowMs) / 60000;
+  if (minutes <= 5) return 'now';
+  if (minutes <= 30) return 'تا نیم ساعت دیگر';
+  if (minutes <= 60) return 'تا ۱ ساعت دیگر';
+  if (minutes <= 120) return 'تا ۲ ساعت دیگر';
+  const turn = tehranClock(at);
+  const clock = toFaDigits(turn.minute === '00' ? String(turn.hour) : `${turn.hour}:${turn.minute}`);
+  if (turn.day === tehranClock(nowMs).day) return `امروز ساعت ${clock}`;
+  if (turn.day === tehranClock(nowMs + 24 * 3600 * 1000).day) return `فردا ساعت ${clock}`;
+  const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' }).format(at);
+  return `${date} ساعت ${clock}`;
+};
+
 /** متنِ داخلِ یک ReactNode (برچسبِ قیمتِ «ویزیت آنلاین: <TomanPrice>۶۱۸٬۰۰۰</TomanPrice>»). */
 export const nodeText = (node: React.ReactNode): string => {
   if (node == null || typeof node === 'boolean') return '';
@@ -399,6 +435,10 @@ export interface DoctorCardV2Props {
   price?: React.ReactNode;
   actionButtons: DoctorCardV2Action[];
   presence?: DoctorPresenceState;
+  /** the earliest free online visit (search `consult_freeturn`, unix seconds), for «اولین نوبت: …» in the online box */
+  consultFreeturn?: number | string | null;
+  /** when the server drew this page (ms): the clock of the first draw, so the browser draws the same text */
+  drawnAt?: number;
   inPersonView?: boolean;
   /** «پیش‌نمایشِ قیمت» روشن است: ردیفِ قیمتِ حضوری با عددهای نمونه و بیمه‌ی خودِ بیننده */
   pricePreview?: boolean;
@@ -441,6 +481,12 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     if (!props.boxesLoading) markCardsReady();
   });
   const [openTip, setOpenTip] = useState<string | null>(null);
+  // «اولین نوبت: تا نیم ساعت دیگر» depends on the clock: a page the server drew is first drawn with the server's time (the
+  // same text, so hydration matches), then with this phone's (a CDN copy may be older than the visit).
+  const [nowMs, setNowMs] = useState(() => props.drawnAt ?? Date.now());
+  useEffect(() => {
+    if (props.drawnAt) setNowMs(Date.now());
+  }, [props.drawnAt]);
   const [traitTip, setTraitTip] = useState({ x: 0, w: 0 });
 
   // طرح: کلیک هر جای صفحه تولتیپِ باز را می‌بندد.
@@ -542,16 +588,18 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-11 (طرحِ عمودی): «آنلاین و آماده مشاوره» ← «آنلاین و آماده ویزیت».
   const isStack = variant === 'stack';
   const LIVE = isStack ? 'آنلاین و آماده ویزیت' : 'آنلاین و آماده مشاوره';
-  // محمد 2026-11-13: «پاسخ رو بنویسه» — کارت‌های خودِ محمد (افقی و عمودی) همان «پاسخ: …»ِ جستجو را نشان می‌دهند، نه
+  // محمد 2026-11-13: «پاسخ رو بنویسه»، 2026-11-15: با برچسبِ «اولین نوبت: …» و زمانِ دقیق (`onlineFirstTurn`) — کارت‌های خودِ محمد (افقی و عمودی)، نه
   // «آخرین بازدید» از حضورِ حامی. داده از قبل در `top_title`ِ دکمه‌ی آنلاین است: بی درخواستِ تازه و بی «…» تا رسیدنِ جواب.
   // «پاسخ: آنلاین و آماده مشاوره» همان جمله‌ی سبزِ بی برچسب می‌ماند (11-09). صفحه‌ی DR-56 (`onLanding`) دست نخورده.
   const onlineReply = splitTopTitle(online?.top_title);
+  // only when search shows a time at all (no «پاسخ» ⇒ no time: too old, or switched off by the site's own flag)
+  const onlineFirstTime = onlineReply ? onlineFirstTurn(props.consultFreeturn, nowMs) : null;
   const onlineTime = props.inPersonView
     ? null
     : !onLanding
-    ? onlineReply && /آنلاین و آماده مشاوره/.test(onlineReply.value)
+    ? onlineFirstTime === 'now' || (!onlineFirstTime && onlineReply && /آنلاین و آماده مشاوره/.test(onlineReply.value))
       ? { label: '', value: LIVE }
-      : onlineReply ?? { label: 'پاسخ: ', value: UNKNOWN }
+      : { label: 'اولین نوبت: ', value: onlineFirstTime ?? onlineReply?.value ?? UNKNOWN }
     : props.presence?.presence?.online
     ? { label: '', value: LIVE }
     : lastSeenValue(props.presence?.presence?.last_seen) ?? { label: 'آخرین بازدید: ', value: props.presence?.resolved ? UNKNOWN : '…' };
