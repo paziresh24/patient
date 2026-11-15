@@ -1185,7 +1185,22 @@ export function useSecondPaymentReport(d: { paid: number; bookId?: unknown; refC
             {ticket.error}
           </p>
         )}
-        <Button block loading={report === 'sending'} onClick={send}>
+        {d.refCode ? (
+          <Button
+            block
+            data-testid="visit-fee-report-link"
+            onClick={() =>
+              Router.push(
+                `/visit-fee-report/?tracking_code=${encodeURIComponent(String(d.refCode))}&source=receipt${
+                  d.bookId ? `&source_ref=${encodeURIComponent(String(d.bookId).slice(0, 64))}` : ''
+                }`,
+              )
+            }
+          >
+            ثبت گزارش مبلغ پرداختی در مطب
+          </Button>
+        ) : null}
+        <Button block variant={d.refCode ? 'secondary' : 'primary'} loading={report === 'sending'} onClick={send}>
           ارسال فوری به پشتیبانی
         </Button>
       </div>
