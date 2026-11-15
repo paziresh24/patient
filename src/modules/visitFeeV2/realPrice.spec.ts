@@ -7,6 +7,7 @@ import {
   insToCoverage,
   parseServices,
   setRealService,
+  verifiedIns,
 } from './realPrice';
 
 const SLUG = 'دکتر-آیدا-اردانی-0';
@@ -14,6 +15,8 @@ const UC = '3c7bfc72-a09a-4882-af1e-594e7961ae10';
 const SUPP: [string, string][] = [
   ['asia', 'بیمه آسیا'],
   ['day', 'بیمه دی'],
+  ['iran', 'بیمه ایران'],
+  ['iran-moein', 'بیمه ایران معین'],
 ];
 const priceList = {
   centers: [
@@ -81,7 +84,10 @@ describe('getRealService', () => {
     await flush();
     expect(getRealService(SLUG)?.id).toBe('visit-c');
     setRealService(SLUG, 'treat-b');
+    expect(getRealService(SLUG)?.id).toBe('visit-c'); // پروفایل و جستجو: خدمتِ نوبتِ قبلی نمی‌چسبد
+    window.history.pushState({}, '', '/factor/c/b/');
     expect(getRealService(SLUG)?.place).toBe('office');
+    window.history.pushState({}, '', '/');
     expect(calls.filter(u => u.includes('/price-list'))).toHaveLength(1);
   });
   it('پزشکِ دیگر ⇒ هیچ درخواستی', () => {
@@ -120,6 +126,7 @@ describe('استعلامِ بیمه', () => {
     expect(inquiryToIns({ Insurance: 'خدمات درمانی', insurername: 'آسیا' }, SUPP)).toEqual({ base: 'salamat', supp: 'asia' });
     expect(inquiryToIns({ Insurance: 'نیروهای مسلح' }, SUPP).base).toBe('mosalah');
     expect(inquiryToIns({}, SUPP)).toEqual({ base: 'none', supp: 'none' });
+    expect(inquiryToIns({ Insurance: 'سلامت', insurername: 'بیمه ایران معین' }, SUPP).supp).toBe('iran-moein');
   });
   it('یک بار برای هر کد ملی؛ کد نادرست ⇒ failed بی درخواست', async () => {
     mockFetch(u => (u.endsWith('/v1/luthuli/insurance-inquiries') ? { Insurance: 'تامین اجتماعی' } : undefined));
@@ -129,6 +136,8 @@ describe('استعلامِ بیمه', () => {
     await flush();
     expect(getRealInquiry('0012345678', SUPP)).toEqual({ base: 'tamin', supp: 'none' });
     expect(calls).toEqual(['https://apigw.paziresh24.com/v1/luthuli/insurance-inquiries']);
+    expect(verifiedIns('0012345678')).toEqual({ base: 'tamin', supp: 'none' });
+    expect(verifiedIns('0099999999')).toBeNull();
   });
   it('بیمه ⇒ attributesِ پیش‌فاکتور', () => {
     expect(insToCoverage({ base: 'mosalah', supp: 'day' })).toEqual({

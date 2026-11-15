@@ -50,8 +50,8 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
-import { isVisitPricePreviewOn, previewOpensFactor, previewPersonIns } from '@/modules/visitPricePreview/visitPricePreview';
-import { insToCoverage, setRealService } from '@/modules/visitFeeV2/realPrice';
+import { isVisitPricePreviewOn, previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
+import { getRealService, insToCoverage, setRealService, verifiedIns } from '@/modules/visitFeeV2/realPrice';
 import { markJustBooked } from '@/modules/visitPricePreview/receiptRedesign';
 import {
   fullRefundHours,
@@ -568,7 +568,8 @@ const BookingSteps = (props: BookingStepsProps) => {
           from: slotFrom,
           patient: { name: user?.name, family: user?.family, national_code: user?.national_code, cell: user?.cell },
           // همان بیمه‌ای که کارتِ مراجعه‌کننده نشان داد (استعلامِ واقعی یا انتخابِ خودِ بیمار) ⇒ قاعده‌های بیمهٔ لوتولی
-          coverage: insToCoverage(previewPersonIns(user?.id)),
+          // فقط بیمهٔ استعلام‌شده (لوتولی) روی مبلغ اثر دارد؛ انتخابِ دستیِ بیمار تا «self_declared» مبلغ را کم نمی‌کند
+          coverage: insToCoverage(verifiedIns(user?.national_code)),
           doctor: { name: profile.display_name ?? undefined, slug },
           beforeReserve: heldCode
             ? () => unsuspend.mutateAsync({ center_id: center.id, server_id: String(center.server_id ?? 1), request_code: heldCode })
@@ -577,7 +578,9 @@ const BookingSteps = (props: BookingStepsProps) => {
         haptic('success');
         // پرداخت در مطب: نوبت همین حالا قطعی است؛ همان فاکتورِ «پرداخت در مطب» با دکمهٔ «ثبت نوبت»، بعد رسید
         if (result.kind === 'confirmed')
-          return void router.replace(previewOpensFactor(slug) ? `/factor/${center.id}/${result.bookId}` : `/receipt/${center.id}/${result.bookId}`);
+          return void router.replace(
+            getRealService(slug)?.place === 'office' && previewOpensFactor(slug) ? `/factor/${center.id}/${result.bookId}` : `/receipt/${center.id}/${result.bookId}`,
+          );
         // همان فاکتورِ پیش‌نمایش، با مبلغ و شرطِ لغوِ واقعیِ پیش‌فاکتور
         const held = loadVisitFeeV2State(result.bookId);
         const payable = held?.display?.payable?.amount;

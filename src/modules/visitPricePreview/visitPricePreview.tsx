@@ -235,6 +235,8 @@ function placeOverride(): PayPlace | null {
  * with that booking's real numbers (service price, then Luthuli's quote and Katibe's total). No sample for it.
  */
 function realVisitPrice(slug: string): VisitPrice | null {
+  // only the viewer who opted into the preview: nobody else's page asks Luthuli for anything
+  if (!isVisitPricePreviewOn()) return null;
   // Luthuli's price list: the service of this booking (or the doctor's cheapest in-person visit), its payment place
   // and the insurers its price rules name — the doctor's «طرف قرارداد»
   const svc = getRealService(slug);
@@ -1641,7 +1643,7 @@ export function PatientInsuranceLine({
   // the real doctor: once Luthuli's inquiry answers, it becomes this person's insurance (the factor and the quote read it)
   const realDoctorEarly = isVisitFeeV2Slug(normaliseSlug(slug));
   const inquiredEarly =
-    on && realDoctorEarly && userId != null && !st.ins[String(userId)]
+    on && realDoctorEarly && selected && userId != null && !st.ins[String(userId)]
       ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]))
       : undefined;
   useEffect(() => {
@@ -1654,7 +1656,7 @@ export function PatientInsuranceLine({
   // nobody is empty here: the automatic inquiry already ran (sample); the holder starts from the search choice
   // the real doctor (visitFeeV2): Luthuli's real inquiry with the person's national code, kept as their insurance
   const realDoctor = isVisitFeeV2Slug(normaliseSlug(slug));
-  const inquired = realDoctor && !st.ins[id] ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string])) : undefined;
+  const inquired = realDoctor && selected && !st.ins[id] ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string])) : undefined;
   const ins = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined) ?? (realDoctor ? (inquired && inquired !== 'failed' ? inquired : { base: 'none', supp: 'none' }) : inquiredIns(id));
   const set = (next: PersonIns) =>
     // the account holder's own insurance also prices search and the profile

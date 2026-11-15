@@ -762,6 +762,7 @@ describe('prepaid test doctor (visitFeeV2): the same screens with the real price
   const flush = () => new Promise(r => setTimeout(r, 0));
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.setItem('visit_price_preview', 'on'); // only the opted-in viewer gets real prices
     __resetRealPrice();
     global.fetch = jest.fn((url: any) =>
       Promise.resolve({
@@ -791,6 +792,11 @@ describe('prepaid test doctor (visitFeeV2): the same screens with the real price
       }),
     ) as any;
   });
+  it('preview off: no request at all for this doctor', () => {
+    localStorage.removeItem('visit_price_preview');
+    expect(realOrSample(slug)).toBeNull();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
   it('no sample price for it: nothing until Luthuli’s price list answers', () => {
     expect(realOrSample(slug)).toBeNull();
   });
@@ -802,6 +808,7 @@ describe('prepaid test doctor (visitFeeV2): the same screens with the real price
     expect(realOrSample(slug).cancel.self).toBe('بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۳ ساعت قبل از زمان نوبت.');
   });
   it('the chosen service: paid in the office, its insurers, and the share Luthuli estimates for this patient', async () => {
+    window.history.pushState({}, '', '/booking/x/');
     setRealService(slug, 'office');
     realOrSample(slug);
     await flush();

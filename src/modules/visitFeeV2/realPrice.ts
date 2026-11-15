@@ -81,7 +81,10 @@ const payersOf = (rules: any[], attribute: string): string[] | 'any' => {
     if (rule?.status && rule.status !== 'active') continue;
     for (const c of rule?.conditions ?? []) {
       if (c?.attribute !== attribute) continue;
-      if (c.operator === 'exists') return 'any';
+      if (c.operator === 'exists') {
+        if (c.value === false) continue; // قاعده برای «بیمه ندارد»: کسی را طرفِ قرارداد نمی‌کند
+        return 'any';
+      }
       const vals = Array.isArray(c.value) ? c.value : [c.value];
       vals.forEach((v: any) => v?.payer && out.add(String(v.payer)));
     }
@@ -121,7 +124,9 @@ export const getRealService = (slug: string): RealService | null => {
   const all = services.get(slug);
   if (all === undefined) loadServices(slug);
   if (!Array.isArray(all) || !all.length) return null;
-  const chosen = selectedServiceId(slug);
+  // خدمتِ انتخاب‌شده فقط در همان نوبت (رزرو، فاکتور، رسید)؛ پروفایل و جستجو قیمتِ ارزان‌ترین ویزیت را نشان می‌دهند
+  const inBooking = typeof window !== 'undefined' && /^\/(booking|factor|receipt|visit-fee)\//.test(window.location.pathname);
+  const chosen = inBooking ? selectedServiceId(slug) : undefined;
   const byId = chosen ? all.find(s => s.id === chosen) : undefined;
   if (byId) return byId;
   const visits = all.filter(s => s.category === 'in_person_visit');
@@ -173,7 +178,9 @@ export const inquiryToIns = (res: any, suppCatalog: [string, string][]): RealIns
   const norm = (s: string) => s.replace(/\s+/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک');
   const supp = /یافت نشد/.test(insurer)
     ? undefined
-    : suppCatalog.find(([, label]) => norm(insurer).includes(norm(label).replace(/^بیمه/, '')));
+    : suppCatalog
+        .filter(([, label]) => norm(insurer).includes(norm(label).replace(/^بیمه/, '')))
+        .sort((a, b) => b[1].length - a[1].length)[0]; // طولانی‌ترین تطابق: «ایران معین» نه «ایران»
   return { base, supp: supp ? supp[0] : 'none' };
 };
 
@@ -195,6 +202,12 @@ export const getRealInquiry = (nationalCode: string | undefined, suppCatalog: [s
       .finally(notify);
   }
   return undefined;
+};
+
+/** نتیجهٔ استعلامِ واقعیِ یک کدِ ملی که قبلاً آمده (بی درخواستِ تازه)؛ نبود ⇒ null */
+export const verifiedIns = (nationalCode?: string | null): RealIns | null => {
+  const v = inquiries.get(String(nationalCode ?? '').trim());
+  return v && v !== 'loading' && v !== 'failed' ? v : null;
 };
 
 /** فقط برای تست */
