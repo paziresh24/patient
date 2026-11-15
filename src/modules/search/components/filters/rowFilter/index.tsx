@@ -387,18 +387,32 @@ export const MobileRowFilter = () => {
     const name = freshlyChosenChip(before, titles);
     const row = rowRef.current;
     if (!name || !row) return;
-    const frame = requestAnimationFrame(() => {
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const glide = (onlyIfCut: boolean) => {
       const chip = row.querySelector<HTMLElement>(`[data-filter-chip="${name}"]`);
       if (!chip) return;
       const rowBox = row.getBoundingClientRect();
       const chipBox = chip.getBoundingClientRect();
+      // a later look only moves the row when the chip is cut off again (never fights a row that already shows it)
+      if (onlyIfCut && chipBox.left >= rowBox.left + 8 && chipBox.right <= rowBox.right - 8) return;
       // put the chip in the middle of the row (works in RTL and LTR: it is a distance on screen, not a scroll offset)
       const delta = chipBox.left + chipBox.width / 2 - (rowBox.left + rowBox.width / 2);
       if (Math.abs(delta) < 4) return;
-      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
       row.scrollBy({ left: delta, behavior: calm ? 'auto' : 'smooth' });
-    });
-    return () => cancelAnimationFrame(frame);
+    };
+    const frame = requestAnimationFrame(() => glide(false));
+    // the new results arrive a moment later and can widen or reorder the chips before this one (measured on the live site: the
+    // last chip «نوع نتایج» ended up half outside the row again). Look again once the page has settled — unless the visitor has
+    // started scrolling the row themselves.
+    let touched = false;
+    const onTouch = () => (touched = true);
+    row.addEventListener('pointerdown', onTouch, { passive: true });
+    const timers = [700, 1600, 3000].map(ms => window.setTimeout(() => !touched && glide(true), ms));
+    return () => {
+      cancelAnimationFrame(frame);
+      timers.forEach(t => window.clearTimeout(t));
+      row.removeEventListener('pointerdown', onTouch);
+    };
   }, [titles, activeNames, newFilterSheet]);
 
   if (isLanding) {
