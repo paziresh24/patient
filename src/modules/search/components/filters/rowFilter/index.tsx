@@ -380,17 +380,24 @@ export const MobileRowFilter = () => {
   const activeNames = navFilters.filter(item => item.isActive).map(item => item.name).join(',');
   const titles = navFilters.map(item => (item.isActive ? `${item.name}:${String(item.title)}` : '')).join('|');
   const seenActive = useRef<string | null>(null);
+  // the pending «look again» of the last choice: stopped only by a newer choice or when the row goes away — NOT by the row's own
+  // re-renders (measured on the live site: the results' arrival re-rendered the row 0.6s after the choice, the effect's cleanup
+  // dropped the re-checks, and the chosen last chip stayed half outside the row)
+  const stopGlide = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopGlide.current?.(), []);
   useEffect(() => {
     const before = seenActive.current;
     seenActive.current = titles;
     if (!newFilterSheet || before === null || before === titles) return;
     const name = freshlyChosenChip(before, titles);
-    const row = rowRef.current;
-    if (!name || !row) return;
+    if (!name || !rowRef.current) return;
+    stopGlide.current?.();
     const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const glide = (onlyIfCut: boolean) => {
-      const chip = row.querySelector<HTMLElement>(`[data-filter-chip="${name}"]`);
-      if (!chip) return;
+      // read the row each time: it is the one on screen now
+      const row = rowRef.current;
+      const chip = row?.querySelector<HTMLElement>(`[data-filter-chip="${name}"]`);
+      if (!row || !chip) return;
       const rowBox = row.getBoundingClientRect();
       const chipBox = chip.getBoundingClientRect();
       // a later look only moves the row when the chip is cut off again (never fights a row that already shows it)
@@ -401,17 +408,18 @@ export const MobileRowFilter = () => {
       row.scrollBy({ left: delta, behavior: calm ? 'auto' : 'smooth' });
     };
     const frame = requestAnimationFrame(() => glide(false));
-    // the new results arrive a moment later and can widen or reorder the chips before this one (measured on the live site: the
-    // last chip «نوع نتایج» ended up half outside the row again). Look again once the page has settled — unless the visitor has
-    // started scrolling the row themselves.
+    // the new results arrive a moment later and can widen, hide or reorder the chips before this one. Look again once the page
+    // has settled — unless the visitor has started scrolling the row themselves.
     let touched = false;
     const onTouch = () => (touched = true);
-    row.addEventListener('pointerdown', onTouch, { passive: true });
-    const timers = [700, 1600, 3000].map(ms => window.setTimeout(() => !touched && glide(true), ms));
-    return () => {
+    const listened = rowRef.current;
+    listened.addEventListener('pointerdown', onTouch, { passive: true });
+    const timers = [700, 1600, 3000, 4500].map(ms => window.setTimeout(() => !touched && glide(true), ms));
+    stopGlide.current = () => {
       cancelAnimationFrame(frame);
       timers.forEach(t => window.clearTimeout(t));
-      row.removeEventListener('pointerdown', onTouch);
+      listened.removeEventListener('pointerdown', onTouch);
+      stopGlide.current = null;
     };
   }, [titles, activeNames, newFilterSheet]);
 
