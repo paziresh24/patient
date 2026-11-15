@@ -3,11 +3,15 @@ import Chips from '@/common/components/atom/chips';
 import Modal from '@/common/components/atom/modal';
 import Text from '@/common/components/atom/text';
 import { ChevronIcon } from '@/common/components/icons/chevron';
+import SearchIcon from '@/common/components/icons/search';
+import TextField from '@/common/components/atom/textField';
 import useModal from '@/common/hooks/useModal';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { useDoctorCardLiveFlag } from '../productCard/doctorCardV2/config';
+import dynamic from 'next/dynamic';
+const LandingSiteSearch = dynamic(() => import('./landingSiteSearch'));
 import { SEE_ALL } from './landingContent';
 
 /** Chip size of every landing box: about 40px tall for a thumb (UX review 2026-10-29: 30px was too small). */
@@ -237,6 +241,51 @@ const one = (kind: Kind, chipClass: string, item: BoxItem, onClick: (event: { pr
  * The whole list in a sheet, opened each time `openSignal` grows (a box's «مشاهدهٔ همه», or a button elsewhere: the
  * nationwide «نوبت حضوری» opens the city list). A tap closes it and goes like a tap in the strip, marked `fromAll`.
  */
+/** Persian-tolerant match for the sheets' search: ي/ی, ك/ک, ة/ه, zero-width and extra spaces do not matter. */
+export const faKey = (text: string) =>
+  String(text ?? '')
+    .replace(/[يى]/g, 'ی')
+    .replace(/ك/g, 'ک')
+    .replace(/ة/g, 'ه')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/[\u200c\u200f\u200e]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+
+/** Our link: the search at the top of a «مشاهده همه» sheet, the same field as the site's city picker. */
+export const SheetSearch = ({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) => (
+  <div className="sticky top-0 z-10 pb-3 bg-white">
+    <div className="relative">
+      <SearchIcon className="absolute z-10 w-5 h-5 -translate-y-1/2 pointer-events-none top-1/2 right-3" />
+      <TextField size="small" placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} className="!pr-10 !pl-3 text-ellipsis placeholder:text-ellipsis" data-testid="landing-sheet-search" />
+    </div>
+  </div>
+);
+
+/** Our link: one row of a searched sheet (a long list reads better as rows than as a wall of chips). */
+export const SheetRow = ({ label, icon, onClick, href }: { label: string; icon?: ReactNode; onClick: (event: { preventDefault: () => void }) => void; href?: string }) => {
+  const inner = (
+    <>
+      <span className="flex items-center min-w-0 gap-3">
+        {icon && <span className="flex items-center justify-center w-8 h-8 rounded-full shrink-0 bg-slate-50 text-slate-500">{icon}</span>}
+        <span className="text-sm font-medium truncate text-slate-800">{label}</span>
+      </span>
+      <ChevronIcon dir="left" className="w-4 h-4 shrink-0 text-slate-400" />
+    </>
+  );
+  const cls = 'flex items-center justify-between w-full gap-3 py-3 text-right border-b border-slate-100 min-h-[48px]';
+  return href ? (
+    <Link href={href} shallow scroll className={cls} onClick={onClick}>
+      {inner}
+    </Link>
+  ) : (
+    <button type="button" className={cls} onClick={onClick}>
+      {inner}
+    </button>
+  );
+};
+
 export const ItemsSheet = ({
   title,
   items,
@@ -245,6 +294,7 @@ export const ItemsSheet = ({
   openSignal,
   chipClass = DEFAULT_CHIP,
   onItem,
+  siteSearch,
 }: {
   title: string;
   items: BoxItem[];
@@ -253,6 +303,8 @@ export const ItemsSheet = ({
   openSignal: number;
   chipClass?: string;
   onItem: ItemClick;
+  /** our link: typing searches the whole site (the header's suggestion service), with this placeholder */
+  siteSearch?: { cityId?: string; citySlug?: string; placeholder: string };
 }) => {
   const { handleOpen, handleClose, modalProps } = useModal();
   const router = useRouter();
@@ -268,6 +320,8 @@ export const ItemsSheet = ({
     setOpened(true);
     handleOpen();
   }, [openSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+  const preview = !!useDoctorCardLiveFlag();
+  const [query, setQuery] = useState('');
   if (!opened) return null;
   const tap = (item: BoxItem, position: number) => (event: { preventDefault: () => void }) => {
     onItem(item, position, true);
@@ -277,6 +331,30 @@ export const ItemsSheet = ({
     handleClose();
     window.setTimeout(() => router?.push(item.href, undefined, { shallow: true, scroll: true }), SHEET_CLOSE_MS);
   };
+  if (preview && kind === 'chips') {
+    // our link: a long list (symptoms, …) searched like the site's city picker, one row each
+    const key = faKey(query);
+    const shown = items.map((item, i) => ({ item, i })).filter(({ item }) => !key || faKey(item.label).includes(key));
+    return (
+      <Modal title={title} {...modalProps} fullScreen bodyClassName="pt-2 md:pt-5" name={`dr56-${testId}`}>
+        <SheetSearch
+          value={query}
+          onChange={setQuery}
+          placeholder={siteSearch?.placeholder ?? `جستجو در ${items.length.toLocaleString('fa-IR')} مورد`}
+        />
+        {siteSearch && key ? (
+          <LandingSiteSearch query={query} citySlug={siteSearch.citySlug} cityId={siteSearch.cityId} onLeave={handleClose} />
+        ) : (
+        <div className="flex flex-col" data-testid={`${testId}-all`}>
+          {shown.map(({ item, i }) => (
+            <SheetRow key={item.id} label={item.label} href={item.href} onClick={tap(item, i + 1)} />
+          ))}
+          {!shown.length && <Text className="py-6 text-sm text-center text-slate-500">چیزی با «{query}» پیدا نشد</Text>}
+        </div>
+        )}
+      </Modal>
+    );
+  }
   return (
     <Modal title={title} {...modalProps} name={`dr56-${testId}`}>
       <div
@@ -317,7 +395,9 @@ export const ItemsBox = ({
   onTap,
   onItem,
   onOpenAll,
+  siteSearch,
 }: {
+  siteSearch?: { cityId?: string; citySlug?: string; placeholder: string };
   title: string;
   items: BoxItem[];
   kind: Kind;
@@ -438,6 +518,7 @@ export const ItemsBox = ({
         chipClass={chipClass}
         openSignal={opens + openSignal}
         onItem={onItem}
+        siteSearch={siteSearch}
       />
     </LandingBox>
   );

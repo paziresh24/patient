@@ -1,3 +1,4 @@
+import AwardIcon from '@/common/components/icons/award';
 import Card from '@/common/components/atom/card';
 import Chips from '@/common/components/atom/chips';
 import Text from '@/common/components/atom/text';
@@ -132,6 +133,8 @@ const useLandingContext = () => {
           commonSuffix(categories.map(c => String(c.title ?? ''))),
       ).trim();
   return {
+    // the search's own city id (our link: the symptoms sheet searches the site within this city)
+    cityId: national ? undefined : searchCity?.id ? String(searchCity.id) : undefined,
     eligiblePage,
     isLoading,
     isConsult,
@@ -233,7 +236,7 @@ const LandingLink = ({
 );
 
 export const LandingV0Top = () => {
-  const { eligiblePage, isLoading, isConsult, national, citySlug, template, cityName, categories } = useLandingContext();
+  const { eligiblePage, isLoading, isConsult, national, citySlug, template, cityName, categories, cityId } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
   // our own link only (landingRows useLandingMobilePreview); everyone else keeps the page as it is
   const preview = !!useDoctorCardLiveFlag();
@@ -377,6 +380,7 @@ export const LandingV0Top = () => {
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
       <ItemsBox
         title={SPECIALTIES_TITLE}
+        titleIcon={preview ? <AwardIcon className="w-4 h-4 text-primary" /> : undefined}
         items={specialtyAll}
         kind="tiles"
         visible={SPECIALTIES_VISIBLE}
@@ -825,6 +829,7 @@ export const LandingV0Top = () => {
           testId="landing-symptoms"
           // our link: «مشاهده همه» is the strip's last chip, not a header link (owner 2026-11-15)
           allChip={preview}
+          siteSearch={preview ? { cityId, citySlug, placeholder: 'هرآنچه از بیماری خود می‌دانید بنویسید' } : undefined}
           className={preview ? `!bg-primary/5 !shadow-none ${BLEED}` : '!bg-primary/5 !shadow-none'}
           chipClass={
             // our link: a small «‹» says a tap leads on (to the specialists of that symptom)
