@@ -27,6 +27,13 @@ describe('FilterChip', () => {
     expect(screen.queryByTestId('online-dot')).toBeNull();
   });
 
+  it('redesigned chip: no green dot on «نسخه نویسی آنلاین», still one on the online-doctors filter', () => {
+    const { rerender } = render(<FilterChip modern name="prescription" title="نسخه نویسی آنلاین" />);
+    expect(screen.queryByTestId('online-dot-modern')).toBeNull();
+    rerender(<FilterChip modern name="online" title="فقط پزشکان آنلاین" />);
+    expect(screen.getByTestId('online-dot-modern')).toBeTruthy();
+  });
+
   it('removing an active filter still works from the ✕ button', () => {
     render(<FilterChip name="online" title="فقط پزشکان آنلاین" isActive removable />);
     fireEvent.click(screen.getByRole('button', { name: 'حذف فقط پزشکان آنلاین' }));

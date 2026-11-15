@@ -71,7 +71,8 @@ const ModernChip = (props: FilterProps) => {
   const { removable, name, title, isActive, opens, iconMask, iconOnly, badge, disabled } = props;
   const handleClick: MouseEventHandler = disabled ? () => {} : props.handleClick ?? (() => {});
   const { removeFilter } = useFilterChange();
-  const showOnlineDot = typeof title === 'string' && title.includes('آنلاین');
+  // the green dot means «a doctor is online now»: not for «نسخه نویسی آنلاین», which only shares the word
+  const showOnlineDot = typeof title === 'string' && title.includes('آنلاین') && !title.includes('نسخه');
   return (
     <div
       role="button"
@@ -94,7 +95,7 @@ const ModernChip = (props: FilterProps) => {
       ) : (
         <span>{title}</span>
       )}
-      {showOnlineDot && <span aria-hidden className="inline-block w-2 h-2 rounded-full bg-green-500" />}
+      {showOnlineDot && <span aria-hidden data-testid="online-dot-modern" className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
         <button
           type="button"
