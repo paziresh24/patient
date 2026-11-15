@@ -3,8 +3,8 @@ import type { UserInfo } from '@/modules/login/store/userInfo';
 
 const KEY = 'p24-offline-last-user';
 
-/** Only what the app needs to look signed in; never national code, mobile, email or birth date. */
-const KEPT_FIELDS = ['id', 'name', 'family', 'username', 'gender', 'image', 'is_doctor', 'vip', 'city_id', 'province_id'] as const;
+/** Only what the app needs to look signed in; never national code, mobile (username is the mobile), email or birth date. */
+const KEPT_FIELDS = ['id', 'name', 'family', 'gender', 'image', 'is_doctor', 'vip', 'city_id', 'province_id'] as const;
 
 /** Called after every successful auth/me: the last known user, so the new app can open signed in without internet. */
 export const saveLastUser = (info: UserInfo | undefined) => {

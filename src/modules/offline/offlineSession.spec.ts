@@ -10,11 +10,12 @@ describe('offline session (new app)', () => {
   afterEach(() => document.documentElement.removeAttribute(NEW_APP_ATTR));
 
   it('keeps only non-sensitive fields of the last user', () => {
-    saveLastUser({ id: '7', name: 'علی', national_code: '123', cell: '0912', email: 'a@b', provider: { job_title: 'doctor', slug: 'dr-x', centers: [1] } } as any);
+    saveLastUser({ id: '7', name: 'علی', national_code: '123', cell: '0912', username: '0912', email: 'a@b', provider: { job_title: 'doctor', slug: 'dr-x', centers: [1] } } as any);
     const user = readLastUser() as any;
     expect(user).toMatchObject({ id: '7', name: 'علی', provider: { job_title: 'doctor', slug: 'dr-x' } });
     expect(user.national_code).toBeUndefined();
     expect(user.cell).toBeUndefined();
+    expect(user.username).toBeUndefined();
     expect(user.email).toBeUndefined();
     expect(user.provider.centers).toBeUndefined();
   });
