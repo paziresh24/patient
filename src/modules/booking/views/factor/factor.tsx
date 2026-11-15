@@ -133,7 +133,7 @@ export const Factor = (props: FactorProps) => {
   // «ویزیت آنلاین سازمانی»: the organization credit as the first payment method, for online visits of the
   // one rolled-out account only (corporate/rollout.ts). Paying with it is refused in the wrapper for now.
   const corporateMember = useCorporateMember();
-  const corporateMethod = corporateMember && centerId === CENTERS.CONSULT && paymentMethodsData ? corporatePaymentMethodFor(corporateMember.plan) : null;
+  const corporateMethod = !onlyBankMethods && corporateMember && centerId === CENTERS.CONSULT && paymentMethodsData ? corporatePaymentMethodFor(corporateMember.plan) : null;
   const allPaymentMethods = corporateMethod ? [corporateMethod, ...basePaymentMethods] : basePaymentMethods;
   const paymentMethods = onlyBankMethods ? allPaymentMethods.filter(m => isBankGatewayMethod(m.payment_method)) : allPaymentMethods;
   const isCorporateSelected = !!corporateMethod && selectedPaymentMethod === CORPORATE_PAYMENT_METHOD;

@@ -246,5 +246,10 @@ describe('درگاهِ بانکی روی نشانیِ کتیبه', () => {
     expect(withPaymentMethod(url, 'mellat')).toBe(`${url}&payment_method=mellat`);
     expect(withPaymentMethod(url, 'link')).toBe(url);
     expect(withPaymentMethod(url, undefined)).toBe(url);
+    // returnlinkِ رمزشده و + دست نمی‌خورند؛ payment_methodِ قبلی جایگزین می‌شود
+    const raw = 'https://apigw.paziresh24.com/katibe/v1/topups?returnlink=https%3A%2F%2Fa%2Fb%3Fx%3D1&sig=ab+c/d=&payment_method=saman';
+    expect(withPaymentMethod(raw, 'mellat')).toBe(
+      'https://apigw.paziresh24.com/katibe/v1/topups?returnlink=https%3A%2F%2Fa%2Fb%3Fx%3D1&sig=ab+c/d=&payment_method=mellat',
+    );
   });
 });

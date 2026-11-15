@@ -297,9 +297,11 @@ export const isBankGatewayMethod = (method?: string | null) =>
 /** درگاهِ انتخاب‌شده روی نشانیِ پرداختِ کتیبه (topups همان payment_method مسیرِ قدیم را می‌پذیرد). */
 export const withPaymentMethod = (url: string, method?: string | null) => {
   if (!isBankGatewayMethod(method)) return url;
-  const u = new URL(url);
-  u.searchParams.set('payment_method', String(method));
-  return u.toString();
+  // بقیهٔ نشانی دست نمی‌خورد (returnlink و امضا همان بایت‌ها بمانند)؛ مثلِ appendPaymentMethodToUrlِ مسیرِ قدیم
+  const [base, hash] = url.split('#');
+  const clean = base.replace(/([?&])payment_method=[^&]*(&?)/, (_m, p1, p2) => (p2 ? p1 : '')).replace(/[?&]$/, '');
+  const joined = `${clean}${clean.includes('?') ? '&' : '?'}payment_method=${String(method)}`;
+  return hash !== undefined ? `${joined}#${hash}` : joined;
 };
 
 export const removeVisitFeeV2State = (bookId: string) => {
