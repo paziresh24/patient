@@ -12,7 +12,7 @@ import { useSearchStore } from '@/modules/search/store/search';
 import { addCommas } from '@persian-tools/persian-tools';
 import { FilterIcon } from '../mobileFilterSheet/filterIcon';
 import { getSpecialtyLineIcon } from '../mobileFilterSheet/specialtyLineIcon';
-import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useEffect, useMemo, useState } from 'react';
+import { Fragment, MouseEvent, MouseEventHandler, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import AdvancedSearch from '../advancedSearch';
 import dynamic from 'next/dynamic';
 import { ChevronDown, ChevronRight } from 'lucide-react';
@@ -81,6 +81,7 @@ const ModernChip = (props: FilterProps) => {
       onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && handleClick(e as any)}
       aria-label={iconOnly && typeof title === 'string' ? title : undefined}
       aria-disabled={disabled || undefined}
+      data-filter-chip={name}
       // a chosen chip is a quiet tint (soft border, light fill, medium weight): it marks the choice without shouting over the results
       className={`relative shrink-0 h-[30px] ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-[30px] justify-center') : 'ps-2 pe-2'} rounded-[9px] border inline-flex items-center gap-1 text-xs whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
@@ -167,6 +168,16 @@ const LegacyChip = (props: FilterProps) => {
 };
 
 export const FilterChip = (props: FilterProps) => (props.modern ? <ModernChip {...props} /> : <LegacyChip {...props} />);
+
+/**
+ * Which chip did the visitor just choose? Both arguments list the chosen chips as «name:title» joined by «|» (empty for the others).
+ * A chip counts when it was not chosen before, or its value changed (sort «محبوب‌ترین» → «نزدیک‌ترین نوبت»); removing one gives none.
+ */
+export const freshlyChosenChip = (before: string, now: string): string | undefined => {
+  const was = new Set(before.split('|').filter(Boolean));
+  const fresh = now.split('|').filter(entry => entry && !was.has(entry));
+  return fresh[fresh.length - 1]?.split(':')[0];
+};
 
 export const MobileRowFilter = () => {
   const { total, isLoading, isLanding, orderItems, searchCity, selectedCategory, selectedSubCategory, filters: filterItems } = useSearch();
@@ -353,6 +364,34 @@ export const MobileRowFilter = () => {
     ];
   }, [filters, newFilterSheet]);
 
+  // redesigned look only: a chosen chip moves to the start of the row, which may be out of sight where the visitor tapped (owner
+  // 2026-11-15: «انتخاب می‌کنم، می‌رود اول لیست و جلوی چشم نیست؛ فکر می‌کنم انتخاب نشده»). The row glides sideways to the chip
+  // that was just chosen. Only the row scrolls (never the page), and nothing happens on the first paint.
+  const rowRef = useRef<HTMLDivElement>(null);
+  const activeNames = navFilters.filter(item => item.isActive).map(item => item.name).join(',');
+  const titles = navFilters.map(item => (item.isActive ? `${item.name}:${String(item.title)}` : '')).join('|');
+  const seenActive = useRef<string | null>(null);
+  useEffect(() => {
+    const before = seenActive.current;
+    seenActive.current = titles;
+    if (!newFilterSheet || before === null || before === titles) return;
+    const name = freshlyChosenChip(before, titles);
+    const row = rowRef.current;
+    if (!name || !row) return;
+    const frame = requestAnimationFrame(() => {
+      const chip = row.querySelector<HTMLElement>(`[data-filter-chip="${name}"]`);
+      if (!chip) return;
+      const rowBox = row.getBoundingClientRect();
+      const chipBox = chip.getBoundingClientRect();
+      // put the chip in the middle of the row (works in RTL and LTR: it is a distance on screen, not a scroll offset)
+      const delta = chipBox.left + chipBox.width / 2 - (rowBox.left + rowBox.width / 2);
+      if (Math.abs(delta) < 4) return;
+      const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      row.scrollBy({ left: delta, behavior: calm ? 'auto' : 'smooth' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [titles, activeNames, newFilterSheet]);
+
   if (isLanding) {
     return (
       // data-dr56-hide: the DR-56 landing replaces these two buttons with its own blocks (landingSlot hides them pre-paint).
@@ -369,6 +408,7 @@ export const MobileRowFilter = () => {
   return (
     <>
       <div
+        ref={rowRef}
         className={
           // both looks are exactly 48px tall (h-12 here, py-2 + 32px chips + border-y in today's row): when a page swaps one row
           // for the other after hydration (card-rollout guard, rollout stop), the results below must not move (rollout runs 1–6

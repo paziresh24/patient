@@ -10,7 +10,7 @@ jest.mock('../advancedSearch/sections/radio', () => () => null);
 jest.mock('../mobileCategories', () => () => null);
 jest.mock('../sort', () => ({ freeturnItems: {} }));
 
-import { FilterChip } from './index';
+import { FilterChip, freshlyChosenChip } from './index';
 
 describe('FilterChip', () => {
   it('has the same 8px radius as the search box and the cards, not a pill', () => {
@@ -61,5 +61,22 @@ describe('FilterChip', () => {
     expect(container.querySelectorAll('svg').length).toBe(2); // colour-tile glyph + ▾
     rerender(<FilterChip modern name="good_behave_doctor" title="خوش برخورد" />);
     expect(container.querySelectorAll('svg').length).toBe(1); // glyph only, no ▾ for a plain toggle
+  });
+});
+
+describe('freshlyChosenChip (the row glides to the chip that was just chosen)', () => {
+  it('a newly chosen chip is the one to show', () => {
+    expect(freshlyChosenChip('|category:قلب|||', '|category:قلب||good_behave_doctor:خوش برخورد|')).toBe('good_behave_doctor');
+  });
+  it('a changed value of an already chosen chip counts too (another sort)', () => {
+    expect(freshlyChosenChip('sortBy:محبوب‌ترین|category:قلب', 'sortBy:نزدیک‌ترین نوبت|category:قلب')).toBe('sortBy');
+  });
+  it('removing a chip, or no change, moves nothing', () => {
+    expect(freshlyChosenChip('gender:خانم|category:قلب', '|category:قلب')).toBeUndefined();
+    expect(freshlyChosenChip('|category:قلب', '|category:قلب')).toBeUndefined();
+  });
+  it('the modern chip carries its filter name for the row to find it', () => {
+    const { container } = render(<FilterChip modern name="gender" title="جنسیت" />);
+    expect(container.querySelector('[data-filter-chip="gender"]')).toBeTruthy();
   });
 });
