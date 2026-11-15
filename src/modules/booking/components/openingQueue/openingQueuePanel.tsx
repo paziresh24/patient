@@ -107,7 +107,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
       try {
         await queue.enter(String(user.id));
       } catch (error: any) {
-        toast.error(error?.response?.data?.message ?? 'ورود به صف انجام نشد. دوباره دکمه را بزنید.');
+        toast.error(error?.response?.data?.message ?? 'وارد صف نشدید. دوباره دکمه را بزنید.');
       }
     };
     return (
@@ -140,12 +140,12 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
                 </span>
                 صف باز است
               </span>
+              {/* the deadline is the news of this minute, so it is the title; the chip and the button already say «enter» */}
               <Text fontSize="xl" fontWeight="bold" aria-live="polite">
-                همین حالا وارد صف شوید
-              </Text>
-              <Text fontSize="sm" className="text-slate-700 tabular-nums">
                 {`تا ساعت ${closes} فرصت دارید`}
-                <span aria-hidden>{` · ${formatLeft(closesAt - now)} مانده`}</span>
+              </Text>
+              <Text fontSize="sm" className="text-slate-700 tabular-nums" aria-hidden>
+                {`${formatLeft(closesAt - now)} مانده`}
               </Text>
             </div>
           )}
@@ -154,7 +154,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           <Text fontWeight="bold">نوبت برای چه کسی است؟</Text>
           <Text fontSize="sm" className="leading-6 text-slate-500">
             {phase === 'before'
-              ? `از الان انتخاب کنید تا ساعت ${opensShort} معطل نشوید.`
+              ? `از همین حالا انتخاب کنید تا ساعت ${opensShort} معطل نشوید.`
               : 'یک بار زدن دکمه کافی است؛ با چند بار زدن جلوتر نمی‌افتید.'}
           </Text>
         </div>
@@ -162,7 +162,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           shouldShowMessengers={false}
           loading={queue.entering}
           submitDisabled={phase === 'before'}
-          submitButtonText={phase === 'before' ? `ورود به صف (از ساعت ${opensShort})` : 'ورود به صف'}
+          submitButtonText={phase === 'before' ? `ورود به صف، ساعت ${opensShort}` : 'ورود به صف'}
           submitButtonClassName={phase === 'open' && !queue.entering ? 'animate-opening-queue-nudge motion-reduce:animate-none' : undefined}
           onSubmit={handleSubmit}
         />
@@ -195,7 +195,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         <div className="flex flex-col items-center gap-3 p-4 text-center bg-white border rounded-xl border-slate-100">
           <Text key={step} fontSize="sm" fontWeight="semiBold" className={`leading-6 ${enterClass}`} aria-live="polite">
             {step === 'entry' && `درخواست‌تان رسید. نتیجه ساعت ${result} همین‌جا اعلام می‌شود.`}
-            {step === 'giving' && 'درخواست‌ها به ترتیب ورود بررسی می‌شود'}
+            {step === 'giving' && `صف بسته شد. نتیجه ساعت ${result} همین‌جا اعلام می‌شود.`}
             {step === 'result' && 'نتیجه همین حالا می‌رسد…'}
           </Text>
           {untilResult > 0 ? (
@@ -227,7 +227,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
       >
         <ResultMark tone="booked" />
         <Text fontSize="xl" fontWeight="bold" className={enterClass} style={after(250)}>
-          نوبت شما ثبت شد
+          نوبت ثبت شد
         </Text>
         <div className="flex flex-col w-full px-4 bg-white rounded-xl">
           <Row label="برای" value={ticket.patient.name} delay={400} />
@@ -264,7 +264,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
             نوبت‌های این بار تمام شد
           </Text>
           <Text fontSize="sm" className={`leading-7 text-slate-700 ${enterClass}`} style={after(400)}>
-            متأسفانه این بار نوبتی برای شما ثبت نشد. لازم نیست منتظر بمانید.
+            {`متأسفانه نوبتی برای ${ticket?.patient.name ?? 'شما'} ثبت نشد. لازم نیست منتظر بمانید.`}
           </Text>
           {Number.isFinite(nextAt) && (
             <div className={`flex flex-col w-full gap-1 p-4 bg-white border rounded-xl border-slate-100 ${enterClass}`} style={after(500)}>
@@ -273,7 +273,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
               </Text>
               <Text fontWeight="bold">{tehranDayAndClockShort(nextAt)}</Text>
               <Text fontSize="xs" className="leading-6 text-slate-600">
-                {`صفحهٔ صف از ساعت ${tehranClockShort(nextAt - QUEUE_EARLY_CHOICE_MS)} باز است و می‌توانید بیمار را از قبل انتخاب کنید.`}
+                {`صفحهٔ صف از ساعت ${tehranClockShort(nextAt - QUEUE_EARLY_CHOICE_MS)} باز می‌شود و می‌توانید بیمار را از قبل انتخاب کنید.`}
               </Text>
             </div>
           )}
@@ -301,10 +301,10 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
       {timeline}
       <div className="flex flex-col items-center gap-1 text-center">
         <Text fontSize="xl" fontWeight="bold">
-          ورود به صف تمام شد
+          صف بسته شده است
         </Text>
         <Text fontSize="sm" className="leading-6 text-slate-700">
-          {`صف ساعت ${closes} بسته شد. اگر نوبتی خالی بماند، ساعت ${result} همین‌جا می‌توانید نوبت بگیرید.`}
+          {`اگر نوبتی خالی بماند، ساعت ${result} همین‌جا می‌توانید نوبت بگیرید.`}
         </Text>
       </div>
       <div className="flex flex-col items-center gap-3 p-4 text-center bg-white border rounded-xl border-slate-100" aria-live="polite">
@@ -318,7 +318,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         ) : (
           <>
             <Text fontSize="sm" fontWeight="semiBold" className="leading-6">
-              در حال بررسی نوبت‌های مانده…
+              نتیجه همین حالا می‌رسد…
             </Text>
             <Loading className="w-8 h-5 fill-primary" />
           </>

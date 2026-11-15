@@ -15,6 +15,7 @@ import {
   tehranClock,
   tehranClockShort,
   tehranDayAndClockShort,
+  tehranWaitDay,
   tehranWeekday,
   untilNextSecond,
 } from './openingQueue';
@@ -104,6 +105,19 @@ describe('formatting', () => {
     expect(tehranClockShort('2026-11-14T14:30:00Z')).toBe('۱۸');
     expect(tehranWeekday('2026-11-21T04:30:00Z')).toBe('شنبه');
     expect(tehranDayAndClockShort('2026-11-21T04:30:00Z')).toBe('شنبه ۳۰ آبان، ساعت ۸');
+  });
+
+  it('the day a wait ends, as it is said on the day the wait starts', () => {
+    const now = at('2026-11-14T04:32:00Z'); // شنبه ۲۳ آبان، ۸:۰۲
+    expect(tehranWaitDay(at('2026-11-14T12:30:00Z'), now)).toBeNull(); // later the same day
+    expect(tehranWaitDay(at('2026-11-13T04:30:00Z'), now)).toBeNull();
+    expect(tehranWaitDay(at('2026-11-15T04:30:00Z'), now)).toBe('فردا');
+    expect(tehranWaitDay(at('2026-11-17T04:30:00Z'), now)).toBe('سه‌شنبه');
+    expect(tehranWaitDay(at('2026-11-21T04:30:00Z'), now)).toBe('شنبهٔ هفتهٔ بعد');
+    expect(tehranWaitDay(at('2026-11-28T04:30:00Z'), now)).toBe('شنبه ۷ آذر');
+    expect(tehranWaitDay(NaN, now)).toBeNull();
+    // the day turns at Tehran's midnight, not UTC's: 23:50 Tehran, the opening at 00:10 is «فردا»
+    expect(tehranWaitDay(at('2026-11-14T20:40:00Z'), at('2026-11-14T20:20:00Z'))).toBe('فردا');
   });
 
   it('how long entry stays open', () => {

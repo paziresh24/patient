@@ -1,6 +1,7 @@
 import { digitsEnToFa } from '@persian-tools/persian-tools';
 import type { OpeningQueueTicket, OpeningQueueWindow } from '@/common/apis/services/booking/openingQueue';
 import { CENTERS } from '@/common/types/centers';
+import { tehranGregorianDateKey } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 
 /**
  * Opening queue (flag `booking-opening-queue`): what the time step shows for an in-person center while the
@@ -102,6 +103,25 @@ export const tehranDayAndClock = (at: number | string) => `${dayFormat.format(ne
 
 /** «شنبه ۳۰ آبان، ساعت ۸» in Tehran time: a day and the time as it is said. */
 export const tehranDayAndClockShort = (at: number | string) => `${dayFormat.format(new Date(at))}، ساعت ${tehranClockShort(at)}`;
+
+const DAY_MS = 24 * 60 * 60_000;
+/** Days since the epoch of the Tehran calendar date: two of them subtract to whole days, whatever the hour. */
+const tehranDayNumber = (at: number) => Date.parse(`${tehranGregorianDateKey(at)}T00:00:00Z`) / DAY_MS;
+
+/**
+ * The day a wait ends, as it is said on the day the wait starts («تا … صبر کنید»): «فردا», the weekday within the
+ * week, «شنبهٔ هفتهٔ بعد» for the same weekday a week on (a bare «شنبه» said on a Saturday is read both ways), the
+ * day with its date further out. null when that day is today or past: the sentence then names no day.
+ */
+export const tehranWaitDay = (at: number, now: number): string | null => {
+  if (!Number.isFinite(at) || !Number.isFinite(now)) return null;
+  const days = tehranDayNumber(at) - tehranDayNumber(now);
+  if (days < 1) return null;
+  if (days === 1) return 'فردا';
+  if (days < 7) return tehranWeekday(at);
+  if (days === 7) return `${tehranWeekday(at)}ٔ هفتهٔ بعد`;
+  return dayFormat.format(new Date(at));
+};
 
 /** «۰۱:۲۳» until the opening (whole seconds, never below zero). */
 export const formatUntil = (ms: number) => {

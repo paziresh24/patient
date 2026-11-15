@@ -54,13 +54,15 @@ export const OpeningQueueEntry = ({ slug, samanData, onFire, onGo, onShownChange
       </div>
       <Text fontSize="sm" className="leading-6 text-slate-700">
         {before
-          ? `نوبت‌های این پزشک به ترتیب ورود داده می‌شود. از همین حالا به صفحهٔ صف بروید و بیمار را انتخاب کنید؛ ساعت ${tehranClockShort(
+          ? `نوبت‌های این پزشک با صف داده می‌شود. از همین حالا به صفحهٔ صف بروید و بیمار را انتخاب کنید؛ ساعت ${tehranClockShort(
               opening.opensAt!,
             )} کافی است یک دکمه را بزنید.`
-          : 'نوبت‌ها به ترتیب ورود داده می‌شود. همین حالا می‌توانید وارد صف شوید.'}
+          : 'فرصت کوتاه است. به صفحهٔ صف بروید و دکمهٔ «ورود به صف» را بزنید.'}
       </Text>
+      {/* «رفتن به صف» in both states: this button only leads to the queue's page, «ورود به صف» is the name of the
+          button there (a patient who reads this one as the entry itself waits here while the minute runs out) */}
       <Button block onClick={onGo}>
-        {before ? 'رفتن به صف' : 'ورود به صف'}
+        رفتن به صف
       </Button>
     </div>
   );

@@ -113,7 +113,7 @@ import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWordi
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import dynamic from 'next/dynamic';
 import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '../functions/bookingOpeningFlag';
-import { letOpeningCentersInEarly, tehranWeekday } from '../functions/openingQueue';
+import { letOpeningCentersInEarly, tehranWaitDay } from '../functions/openingQueue';
 import { useOpeningQueue } from '../hooks/useOpeningQueue';
 import { useBookingOpeningFlow } from '../hooks/useBookingOpeningFlow';
 import { leaveFullDoctor } from '../utils/fromSearchCard';
@@ -300,8 +300,9 @@ const BookingSteps = (props: BookingStepsProps) => {
   const queueMode = openingQueue.holdsTimeStep;
   // an entry that ended without a turn is shown where else to go, the way the «نوبت پر شده» modal does
   const queueRecommendGroup = profile?.expertises?.[0]?.expertise_groups?.[0]?.name;
-  // the wait is named by its day («تا شنبه»): the next opening's, when the service gave one
+  // the wait is named by its day («تا فردا», «تا شنبهٔ هفتهٔ بعد»): the next opening's, when the service gave one
   const queueNextOpening = Date.parse(openingQueue.ticket?.next_opening ?? openingQueue.window?.next_opening ?? '');
+  const queueWaitDay = Number.isFinite(queueNextOpening) ? tehranWaitDay(queueNextOpening, serverNow()) : null;
   const queueRecommend =
     openingQueue.phase === 'not_booked' && profile && !customize?.partnerKey ? (
       localSpecialistsConfig ? (
@@ -309,9 +310,7 @@ const BookingSteps = (props: BookingStepsProps) => {
       ) : (
         <div className="flex flex-col gap-3" data-testid="opening-queue-recommend">
           <div className="flex flex-col gap-1">
-            <Text fontWeight="bold">
-              {`نمی‌خواهید تا ${Number.isFinite(queueNextOpening) ? tehranWeekday(queueNextOpening) : 'نوبت‌دهی بعدی'} صبر کنید؟`}
-            </Text>
+            <Text fontWeight="bold">{`نمی‌خواهید تا ${queueWaitDay ?? 'نوبت‌دهی بعدی'} صبر کنید؟`}</Text>
             <Text fontSize="sm" className="leading-6 text-slate-600">
               {queueRecommendGroup ? `این پزشک‌های ${queueRecommendGroup} ویزیت آنلاین دارند.` : 'این پزشک‌ها ویزیت آنلاین دارند.'}
             </Text>
