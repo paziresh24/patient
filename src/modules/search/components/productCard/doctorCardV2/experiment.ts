@@ -115,7 +115,8 @@ export const CARD_GB_STICKY_MS = 15 * 60 * 1000;
  */
 // Mohammad 2026-11-14 (phase 17%): «چرا داری به کاربر دو کارد نشون میدی … درست کن» — 15 minutes made ~20% of a
 // design visitor's later searches fall back to today's card; kept through the phase, its soft close and the next phase.
-export const CARD_GB_KEEP_UNTIL: string | null = '2026-11-16T09:00:00+03:30';
+// Mohammad 2026-11-15: «ادامه تا فردا ۱۸» — the 25% phase runs to 2026-11-16 18:00; kept to 11-17 09:00.
+export const CARD_GB_KEEP_UNTIL: string | null = '2026-11-17T09:00:00+03:30';
 const gbKeepUntilMs = () => {
   const t = CARD_GB_KEEP_UNTIL ? Date.parse(CARD_GB_KEEP_UNTIL) : NaN;
   return Number.isFinite(t) ? t : 0;
