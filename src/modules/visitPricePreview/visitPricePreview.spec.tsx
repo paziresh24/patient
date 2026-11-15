@@ -755,21 +755,61 @@ describe('booking steps (preview on)', () => {
 
 describe('prepaid test doctor (visitFeeV2): the same screens with the real price', () => {
   const { setVisitFeeV2Price } = require('@/modules/visitFeeV2/visitFeeV2');
-  const { sampleVisitPrice: realOrSample } = require('./visitPricePreview');
+  const { __resetRealPrice, setRealService } = require('@/modules/visitFeeV2/realPrice');
+  const { sampleVisitPrice: realOrSample, personShare: share } = require('./visitPricePreview');
   const slug = 'دکتر-آیدا-اردانی-0';
-  beforeEach(() => sessionStorage.clear());
-  it('no sample price for it: nothing until its real price is known', () => {
+  const UC = '3c7bfc72-a09a-4882-af1e-594e7961ae10';
+  const flush = () => new Promise(r => setTimeout(r, 0));
+  beforeEach(() => {
+    sessionStorage.clear();
+    __resetRealPrice();
+    global.fetch = jest.fn((url: any) =>
+      Promise.resolve({
+        ok: true,
+        json: () =>
+          Promise.resolve(
+            String(url).includes('/price-list')
+              ? {
+                  centers: [
+                    {
+                      user_center_id: UC,
+                      services: [
+                        { service_id: 'visit', list_price: { amount: 100010 }, category: 'in_person_visit', payment_method: 'online', pricing_rules: [] },
+                        {
+                          service_id: 'office',
+                          list_price: { amount: 5000000 },
+                          category: 'treatment',
+                          payment_method: 'at_clinic',
+                          pricing_rules: [{ status: 'active', conditions: [{ attribute: 'primary_coverage', operator: 'eq', value: { payer: 'tamin' } }] }],
+                        },
+                      ],
+                    },
+                  ],
+                }
+              : { centers: [{ user_center_id: UC, services: [{ service_id: 'office', patient_responsibility: { amount: 3500000 } }] }] },
+          ),
+      }),
+    ) as any;
+  });
+  it('no sample price for it: nothing until Luthuli’s price list answers', () => {
     expect(realOrSample(slug)).toBeNull();
   });
-  it('the real price, online-paid, no insurance share, the quote’s refund hours', () => {
-    setVisitFeeV2Price(slug, { price_toman: 10001, cancel_hours: 5 });
-    expect(realOrSample(`/dr/${encodeURIComponent(slug)}/`)).toMatchObject({
-      price: 10001,
-      places: ['online'],
-      base: [],
-      supp: [],
-      cancel: { hours: 5, self: 'بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۵ ساعت قبل از زمان نوبت.' },
-    });
+  it('the price list: the doctor’s cheapest in-person visit, online-paid, refund hours from the quote', async () => {
+    realOrSample(slug);
+    await flush();
+    expect(realOrSample(`/dr/${encodeURIComponent(slug)}/`)).toMatchObject({ price: 10001, places: ['online'], cancel: { hours: 5 } });
+    setVisitFeeV2Price(slug, { price_toman: 10001, cancel_hours: 3 });
+    expect(realOrSample(slug).cancel.self).toBe('بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۳ ساعت قبل از زمان نوبت.');
+  });
+  it('the chosen service: paid in the office, its insurers, and the share Luthuli estimates for this patient', async () => {
+    setRealService(slug, 'office');
+    realOrSample(slug);
+    await flush();
+    const p = realOrSample(slug);
+    expect(p).toMatchObject({ price: 500000, places: ['office'], base: ['tamin'] });
+    expect(share(p, { base: 'tamin', supp: 'none' }).share).toBe(500000); // estimate still on its way: the list price
+    await flush();
+    expect(share(p, { base: 'tamin', supp: 'none' })).toEqual({ share: 350000, used: ['تامین اجتماعی'] });
   });
   it('other doctors keep their sample', () => {
     expect(realOrSample('دکتر-نمونه')).not.toBeNull();

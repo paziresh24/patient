@@ -29,6 +29,7 @@ import Router from 'next/router';
 import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { CENTERS } from '@/common/types/centers';
 import { getVisitFeeV2Price, isVisitFeeV2Slug, subscribeVisitFeeV2Price } from '@/modules/visitFeeV2/visitFeeV2';
+import { getRealInquiry, getRealService, getRealShare, subscribeRealPrice } from '@/modules/visitFeeV2/realPrice';
 import { markFromSearchCard } from '@/modules/booking/utils/fromSearchCard';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -175,6 +176,8 @@ export interface VisitPrice {
   supp: SuppIns[]; // accepted supplementary insurances
   baseCover: number; // toman the accepted basic insurance pays
   cancel: { hours: number; self: string };
+  /** the prepaid test doctor (visitFeeV2): priced by Luthuli, not by the sample rule above */
+  real?: { slug: string; serviceId: string; paidToman?: number };
 }
 
 /** «/dr/<slug>/», an encoded URL or a bare slug → the bare decoded slug. */
@@ -232,14 +235,17 @@ function placeOverride(): PayPlace | null {
  * with that booking's real numbers (service price, then Luthuli's quote and Katibe's total). No sample for it.
  */
 function realVisitPrice(slug: string): VisitPrice | null {
-  const real = getVisitFeeV2Price(slug);
-  if (!real) return null;
-  const hours = real.cancel_hours === undefined ? 5 : real.cancel_hours; // 5: p24core's default until the quote says
+  // Luthuli's price list: the service of this booking (or the doctor's cheapest in-person visit), its payment place
+  // and the insurers its price rules name — the doctor's «طرف قرارداد»
+  const svc = getRealService(slug);
+  if (!svc) return null;
+  const quoted = getVisitFeeV2Price(slug); // after the quote: its refund hours (and the amount, used on factor/receipt)
+  const hours = quoted && quoted.cancel_hours !== undefined ? quoted.cancel_hours : 5; // 5: p24core's default
   return {
-    price: real.price_toman,
-    places: ['online'],
-    base: [],
-    supp: [],
+    price: Math.round(svc.list_rial / 10),
+    places: [svc.place],
+    base: svc.base === 'any' ? (['tamin', 'salamat', 'mosalah'] as BaseIns[]) : (svc.base as BaseIns[]),
+    supp: svc.supp === 'any' ? SUPP_CATALOG.map(([k]) => k) : svc.supp,
     baseCover: 0,
     cancel: {
       hours: hours ?? 0,
@@ -247,6 +253,7 @@ function realVisitPrice(slug: string): VisitPrice | null {
         ? `بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ${fa(hours)} ساعت قبل از زمان نوبت.`
         : 'در صورت لغو نوبت توسط شما، وجه پرداختی بازگردانده نمی‌شود.',
     },
+    real: { slug, serviceId: svc.id },
   };
 }
 
@@ -345,13 +352,16 @@ function usePreviewStore(): Store {
       }
       listeners.add(l);
       // the test doctor's real price changes after the quote: a new snapshot so the screens re-read it
-      const offPrice = subscribeVisitFeeV2Price(() => {
+      const bump = () => {
         store = { ...store };
         l();
-      });
+      };
+      const offPrice = subscribeVisitFeeV2Price(bump);
+      const offReal = subscribeRealPrice(bump);
       return () => {
         listeners.delete(l);
         offPrice();
+        offReal();
       };
     },
     () => store,
@@ -370,6 +380,18 @@ export const setSelectedPatient = (id: unknown, slug?: unknown, isHolder?: boole
 
 /** What this person pays with their own insurance at this doctor (estimate). */
 export function personShare(p: VisitPrice, ins?: PersonIns) {
+  if (p.real) {
+    // real doctor: the amount Luthuli quoted for this booking, else its estimate for this person's insurance
+    const estimate = p.real.paidToman ?? (() => {
+      const rial = getRealShare(p.real.slug, p.real.serviceId, ins);
+      return rial === undefined ? undefined : Math.round(rial / 10);
+    })();
+    const share = estimate ?? p.price;
+    const usedReal: string[] = [];
+    if (share < p.price && ins && ins.base !== 'none' && p.base.includes(ins.base)) usedReal.push(BASE_LABEL[ins.base]);
+    if (share < p.price && ins && ins.supp !== 'none' && p.supp.includes(ins.supp)) usedReal.push(SUPP_LABEL[ins.supp]);
+    return { share: Math.max(share, 0), used: usedReal };
+  }
   let share = p.price;
   const used: string[] = [];
   if (ins && ins.base !== 'none' && p.base.includes(ins.base)) {
@@ -905,9 +927,23 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
  */
 function factorContext(st: Store, slugLike: unknown) {
   const slug = normaliseSlug(slugLike);
-  const p = slug ? sampleVisitPrice(slug) : null;
-  const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] ?? inquiredIns(st.selected) : undefined;
+  const sample = slug ? sampleVisitPrice(slug) : null;
+  // the real doctor's factor and receipt: the amount of its own quote / Katibe checkout, once there is one
+  const paid = sample?.real ? getVisitFeeV2Price(slug)?.price_toman : undefined;
+  const p = sample?.real && paid !== undefined ? { ...sample, real: { ...sample.real, paidToman: paid } } : sample;
+  const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] ?? personInsFallback(slug, st.selected) : undefined;
   return { p, ins, office: !!p && p.places[0] === 'office' };
+}
+
+/** No entry yet: the sample inquiry for sample doctors; the real doctor waits for the real inquiry (none until then). */
+function personInsFallback(slug: string, personId: unknown): PersonIns {
+  return isVisitFeeV2Slug(slug) ? { base: 'none', supp: 'none' } : inquiredIns(personId);
+}
+
+/** The insurance the patient step holds for one person (the real inquiry or their own choice), for the real quote. */
+export function previewPersonIns(personId: unknown): PersonIns | null {
+  if (personId == null) return null;
+  return store.ins[String(personId)] ?? null;
 }
 
 /** The sample amount paid online now on the factor page (toman), or null when the preview does not apply. */
@@ -1602,11 +1638,24 @@ export function PatientInsuranceLine({
   const on = useClientFlag();
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
+  // the real doctor: once Luthuli's inquiry answers, it becomes this person's insurance (the factor and the quote read it)
+  const realDoctorEarly = isVisitFeeV2Slug(normaliseSlug(slug));
+  const inquiredEarly =
+    on && realDoctorEarly && userId != null && !st.ins[String(userId)]
+      ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]))
+      : undefined;
+  useEffect(() => {
+    if (!inquiredEarly || inquiredEarly === 'failed' || userId == null || store.ins[String(userId)]) return;
+    emit({ ...store, ins: { ...store.ins, [String(userId)]: inquiredEarly as PersonIns } });
+  }, [inquiredEarly, userId]);
   if (!on || userId == null) return null;
   const id = String(userId);
   // no entry yet: «بیمه آزاد»; the holder starts from what they chose on the search page
   // nobody is empty here: the automatic inquiry already ran (sample); the holder starts from the search choice
-  const ins = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined) ?? inquiredIns(id);
+  // the real doctor (visitFeeV2): Luthuli's real inquiry with the person's national code, kept as their insurance
+  const realDoctor = isVisitFeeV2Slug(normaliseSlug(slug));
+  const inquired = realDoctor && !st.ins[id] ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string])) : undefined;
+  const ins = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined) ?? (realDoctor ? (inquired && inquired !== 'failed' ? inquired : { base: 'none', supp: 'none' }) : inquiredIns(id));
   const set = (next: PersonIns) =>
     // the account holder's own insurance also prices search and the profile
     emit({ ...store, ins: { ...store.ins, [id]: next, ...(isHolder ? { [SELF]: next } : {}) } });
@@ -1684,7 +1733,7 @@ export function SelectStepPayable({ slug }: { slug?: unknown }) {
   const st = usePreviewStore();
   const p = sampleVisitPrice(slug);
   if (!on || !p || !st.selected || st.slug !== normaliseSlug(slug)) return null;
-  const ins = st.ins[st.selected] ?? inquiredIns(st.selected);
+  const ins = st.ins[st.selected] ?? personInsFallback(normaliseSlug(slug), st.selected);
   return (
     <span className="flex flex-col items-start gap-1 shrink-0 text-start" data-testid="select-step-payable">
       <span className="text-xs text-slate-500">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
