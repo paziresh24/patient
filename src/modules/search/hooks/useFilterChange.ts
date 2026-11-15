@@ -6,7 +6,7 @@ import { useSearch } from './useSearch';
 import { useSearchRouting } from './useSearchRouting';
 import { areaResetHref } from '../functions/areaPages';
 import { useFilterSheetPreview } from './useFilterSheetPreview';
-import { eventValue, trackFilter } from './filterRollout';
+import { eventValue, filterSurface, trackFilter } from './filterRollout';
 import { applyOptimistic, getOptimistic, setOptimistic, settleOptimistic, useOptimisticFilters } from './optimisticFilters';
 
 /** Is the single-filter sheet's history entry (`?sheets=filter-5`) still the current URL? (see `later` below) */
@@ -35,7 +35,7 @@ export const useFilterChange = () => {
   // DR-43: the neighbourhood is a PATH filter: choosing one is a link (its item's href), leaving it is the group's reset_href
   // (the parent listing with the same query) — not a query key to delete.
   const goTo = (href: string) => {
-    trackFilter('filter_goto', { kind: href.includes('?') ? 'link_with_query' : 'link' });
+    trackFilter('filter_goto', { kind: href.includes('?') ? 'link_with_query' : 'link', to: eventValue(href.split('?')[0].split('/').filter(Boolean).slice(2).join('/')), from: filterSurface() });
     haptic('selection');
     router.push(href, undefined, { shallow: true, scroll: true });
   };
@@ -70,7 +70,7 @@ export const useFilterChange = () => {
 
   const removeFilter = (name: string) => {
     // rollout measurement only (nothing is sent for a visitor outside it)
-    trackFilter('filter_remove', { name });
+    trackFilter('filter_remove', { name, from: filterSurface() });
     if (name === 'area') {
       const reset = areaResetHref(backendFilters);
       if (reset) return goTo(reset);
@@ -99,7 +99,7 @@ export const useFilterChange = () => {
 
   const handleChange = (name: string, value: string | boolean | string[]) => {
     const remove = typeof value === 'boolean' && !value;
-    trackFilter(remove ? 'filter_remove' : 'filter_apply', { name, ...(!remove && { value: eventValue(value) }) });
+    trackFilter(remove ? 'filter_remove' : 'filter_apply', { name, from: filterSurface(), ...(!remove && { value: eventValue(value) }) });
     if (preview && name !== 'area' && name !== 'category' && !Array.isArray(value)) {
       const next = remove ? null : String(value);
       // already showing this choice: a repeated tap changes nothing and sends nothing
@@ -130,7 +130,7 @@ export const useFilterChange = () => {
   /** Several choices in ONE route change (the «اعمال همه» of the previous choices): one request, one history entry. */
   const applyMany = (entries: { name: string; value: string }[]) => {
     if (!entries.length) return;
-    trackFilter('filter_apply_many', { names: entries.map(e => e.name).join(','), count: entries.length });
+    trackFilter('filter_apply_many', { names: entries.map(e => e.name).join(','), count: entries.length, from: filterSurface() });
     haptic('selection');
     delete queries.page;
     const newQueries: Record<string, any> = { ...queries };

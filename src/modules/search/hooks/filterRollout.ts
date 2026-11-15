@@ -85,6 +85,78 @@ export const trackFilter = (type: string, fields: Record<string, unknown> = {}) 
     // never let measurement break the page
   }
   if (USER_FILTER_TYPES.has(type)) noteUserFilter(String(fields.name ?? fields.names ?? fields.kind ?? type));
+  if (HAND_TYPES.has(type)) lastHandAt = Date.now();
+};
+
+/** A tap on a filter control (a chip, a choice, a ×, «حذف همه»): `filter_applied` says how long after one it happened. */
+const HAND_TYPES = new Set(['filter_chip_click', 'filter_apply', 'filter_apply_many', 'filter_goto', 'filter_remove', 'filter_clear_all']);
+let lastHandAt = 0;
+
+/**
+ * Where a choice was made (owner 2026-11-15: «روی تک‌تک کلیدهای فیلتر event … ببینم کدام‌ها اولویت دارند»), read from the
+ * `?sheets=` stack of the open sheets: `chip_sheet` = a top chip's own small sheet (new look «filter-5», today's «filter-3/4»),
+ * `full_sheet` = the whole filter list («filter-1»), `category` = the specialty list («filter-2»), `row` = straight on the row.
+ */
+export const filterSurface = (): 'chip_sheet' | 'full_sheet' | 'category' | 'row' => {
+  try {
+    const stack = (new URLSearchParams(window.location.search).get('sheets') ?? '').split(',').filter(Boolean);
+    const has = (n: string) => stack.some(t => t === `filter-${n}` || t.startsWith(`filter-${n}-`));
+    if (has('5') || has('3') || has('4')) return 'chip_sheet';
+    if (has('2')) return 'category';
+    if (has('1')) return 'full_sheet';
+  } catch {
+    // no URL: the row
+  }
+  return 'row';
+};
+
+/**
+ * The filters a search page really has, from its address: the specialty and the neighbourhood are path parts
+ * (`/s/<city>/<specialty>/<area>/`), everything else a query key. This is what «اعمال شد» means — not the tap.
+ */
+export const activeFilterMap = (asPath: string): Record<string, string> => {
+  const [path, query = ''] = String(asPath ?? '').split('#')[0].split('?');
+  const parts = path.split('/').filter(Boolean); // s, city, specialty, area
+  const map: Record<string, string> = {};
+  if (parts[0] === 's') {
+    if (parts[2]) map.category = safeDecode(parts[2]);
+    if (parts[3]) map.area = safeDecode(parts[3]);
+  }
+  new URLSearchParams(query).forEach((value, key) => {
+    if (NOT_FILTERS.has(key) || key.startsWith('utm_') || key === 'sheets' || key === 'city' || key === 'nc' || !value) return;
+    map[key] = value;
+  });
+  return map;
+};
+const safeDecode = (v: string) => {
+  try {
+    return decodeURIComponent(v);
+  } catch {
+    return v;
+  }
+};
+
+/** What changed between two addresses of the search page: filters that came on (or changed value) and filters that went off. */
+export const appliedFilterChanges = (before: Record<string, string>, now: Record<string, string>) => ({
+  applied: Object.keys(now)
+    .filter(name => before[name] !== now[name])
+    .map(name => ({ name, value: now[name] })),
+  removed: Object.keys(before).filter(name => !(name in now)),
+});
+
+/**
+ * Sends `filter_applied` / `filter_unapplied` for one change of the search page's address: the filter is really on the page now
+ * (rollout run 7: `filter_apply` is sent on the tap, and a tap whose choice was lost still counted). `ms_since_tap` = how long
+ * after the visitor's last tap on a filter control (-1 = none in this page view, e.g. browser Back or a link).
+ */
+export const trackAppliedFilters = (beforePath: string, nowPath: string) => {
+  if (!current || typeof window === 'undefined') return;
+  const now = activeFilterMap(nowPath);
+  const { applied, removed } = appliedFilterChanges(activeFilterMap(beforePath), now);
+  if (!applied.length && !removed.length) return;
+  const common = { ms_since_tap: lastHandAt ? Date.now() - lastHandAt : -1, active_filters: Object.keys(now).join(',').slice(0, 80), active_count: Object.keys(now).length };
+  applied.forEach(({ name, value }) => trackFilter('filter_applied', { name, value: eventValue(value), ...common }));
+  removed.forEach(name => trackFilter('filter_unapplied', { name, ...common }));
 };
 
 /**

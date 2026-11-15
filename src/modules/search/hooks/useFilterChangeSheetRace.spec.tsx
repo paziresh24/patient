@@ -7,7 +7,7 @@ import { useFilterChange } from './useFilterChange';
 const push = jest.fn();
 jest.mock('@/common/utils/haptics', () => ({ __esModule: true, default: jest.fn() }));
 jest.mock('./useFilterSheetPreview', () => ({ useFilterSheetPreview: () => true }));
-jest.mock('./filterRollout', () => ({ trackFilter: jest.fn(), eventValue: (v: any) => v }));
+jest.mock('./filterRollout', () => ({ trackFilter: jest.fn(), eventValue: (v: any) => v, filterSurface: () => 'row' }));
 jest.mock('./useSearchRouter', () => ({ useSearchRouter: () => ({ query: { params: ['tehran', 'cardiovascular'] }, asPath: '/s/tehran/cardiovascular/', push, replace: push }) }));
 jest.mock('./useSearch', () => ({ useSearch: () => ({ selectedFilters: {}, filters: [], categories: [] }) }));
 
