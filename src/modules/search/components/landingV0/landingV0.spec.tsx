@@ -52,9 +52,10 @@ jest.mock('@/common/components/atom/modal', () => ({
 jest.mock('./landingRows', () => ({
   TrustLine: ({ isConsult }: any) => <div data-testid="landing-trust" data-kind={isConsult ? 'online' : 'active'} />,
   // The real one draws the specialties under its first row and the services after the rows.
-  LandingRows: ({ specialties, services, afterFirst, afterHospitals }: any) => (
+  LandingRows: ({ specialties, services, beforeFirst, afterFirst, afterHospitals }: any) => (
     <div data-testid="landing-rows">
       {specialties}
+      {beforeFirst}
       {services}
       {afterFirst}
       {afterHospitals}
@@ -144,8 +145,10 @@ describe('DR-56 landing v0 on the page', () => {
       // a protocol-relative address never leaves the site: it becomes a search for the name
       expect(hrefs.some(h => h.startsWith('//'))).toBe(false);
       expect(within(recent).queryByText('مشاهده همه')).toBeNull();
-      // our link: no specialties box at the top (owner 2026-11-14: the list further down is «تخصص‌های پرتقاضا»)
-      expect(screen.queryByTestId('landing-specialties')).toBeNull();
+      // our link (owner 2026-11-15): «تخصص‌های پرتقاضا» above the first doctor row, a quiet strip with «مشاهده همه» last
+      const specialties = screen.getByTestId('landing-specialties');
+      expect(within(specialties).getByText('تخصص‌های پرتقاضا')).toBeTruthy();
+      expect((await within(specialties).findAllByRole('link')).length).toBeGreaterThan(0);
       // our link: how an online visit goes, after the first row; the three service groups are tabs, one group's chips at a time
       expect(screen.getByTestId('landing-online-how')).toBeTruthy();
       fireEvent.click(screen.getByTestId('landing-services-tab-diagnostic'));

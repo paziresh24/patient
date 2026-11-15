@@ -8,11 +8,12 @@ import TextField from '@/common/components/atom/textField';
 import useModal from '@/common/hooks/useModal';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { MouseEvent as ReactMouseEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { useDoctorCardLiveFlag } from '../productCard/doctorCardV2/config';
 import dynamic from 'next/dynamic';
 const LandingSiteSearch = dynamic(() => import('./landingSiteSearch'));
 import { SEE_ALL } from './landingContent';
+import { buildSearchBoxUrl, SEARCH_BOX_REF } from '../../functions/searchBoxUrl';
 
 /** Chip size of every landing box: about 40px tall for a thumb (UX review 2026-10-29: 30px was too small). */
 export const CHIP = '!py-2.5 !px-3.5 !text-sm';
@@ -132,12 +133,55 @@ export const Scroller = ({ count, inner, children }: { count: number; inner?: st
   };
   const arrow =
     'absolute top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center w-9 h-9 bg-white rounded-full shadow-card text-slate-700 md:flex';
+  // Our link, desktop (owner 2026-11-15): drag the row sideways with the mouse, a grab hand anywhere on it; a drag never
+  // turns into a click on the card it ended on. Touch keeps the browser's own swipe.
+  const preview = !!useDoctorCardLiveFlag();
+  const drag = useRef({ down: false, x: 0, left: 0, moved: false });
+  const [dragging, setDragging] = useState(false);
+  const onMouseDown = (event: ReactMouseEvent) => {
+    const el = ref.current;
+    if (!preview || !el || event.button !== 0 || (event.target as HTMLElement).closest('input,textarea,select')) return;
+    drag.current = { down: true, x: event.clientX, left: el.scrollLeft, moved: false };
+    const move = (e: MouseEvent) => {
+      if (!drag.current.down) return;
+      const dx = e.clientX - drag.current.x;
+      if (!drag.current.moved && Math.abs(dx) < 5) return;
+      if (!drag.current.moved) {
+        drag.current.moved = true;
+        setDragging(true);
+      }
+      el.scrollLeft = drag.current.left - dx;
+    };
+    const up = () => {
+      drag.current.down = false;
+      setDragging(false);
+      window.removeEventListener('mousemove', move);
+      window.removeEventListener('mouseup', up);
+      update();
+    };
+    window.addEventListener('mousemove', move);
+    window.addEventListener('mouseup', up);
+  };
   return (
     <div className="relative">
       <div
         ref={ref}
         onScroll={update}
-        className={inner ?? 'flex items-stretch pb-1 overflow-x-auto no-scroll space-s-3 snap-x'}
+        onMouseDown={onMouseDown}
+        onDragStart={preview ? event => event.preventDefault() : undefined}
+        onClickCapture={
+          preview
+            ? event => {
+                if (!drag.current.moved) return;
+                drag.current.moved = false;
+                event.preventDefault();
+                event.stopPropagation();
+              }
+            : undefined
+        }
+        className={`${inner ?? 'flex items-stretch pb-1 overflow-x-auto no-scroll space-s-3 snap-x'}${
+          preview ? (dragging ? ' md:cursor-grabbing select-none !snap-none [&_*]:!cursor-grabbing' : ' md:cursor-grab') : ''
+        }`}
         data-testid="landing-scroller"
       >
         {children}
@@ -254,12 +298,39 @@ export const faKey = (text: string) =>
     .toLowerCase();
 
 /** Our link: the search at the top of a «مشاهده همه» sheet, the same field as the site's city picker. */
-export const SheetSearch = ({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) => (
-  <div className="sticky top-0 z-10 pb-3 bg-white">
-    <div className="relative">
+export const SheetSearch = ({
+  value,
+  onChange,
+  placeholder,
+  onEnter,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  placeholder: string;
+  /** Enter: the sheet's own action (the symptoms sheet runs the site search for the text) */
+  onEnter?: (v: string) => void;
+}) => (
+  <div className="sticky top-0 z-20 pt-3 pb-3 bg-white">
+    <form
+      className="relative"
+      role="search"
+      onSubmit={event => {
+        event.preventDefault();
+        if (onEnter && value.trim()) onEnter(value.trim());
+      }}
+    >
       <SearchIcon className="absolute z-10 w-5 h-5 -translate-y-1/2 pointer-events-none top-1/2 right-3" />
-      <TextField size="small" placeholder={placeholder} value={value} onChange={e => onChange(e.target.value)} className="!pr-10 !pl-3 text-ellipsis placeholder:text-ellipsis" data-testid="landing-sheet-search" />
-    </div>
+      <TextField
+        size="small"
+        type="search"
+        enterKeyHint="search"
+        placeholder={placeholder}
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        className="!pr-10 !pl-3 text-ellipsis placeholder:text-ellipsis"
+        data-testid="landing-sheet-search"
+      />
+    </form>
   </div>
 );
 
@@ -336,11 +407,28 @@ export const ItemsSheet = ({
     const key = faKey(query);
     const shown = items.map((item, i) => ({ item, i })).filter(({ item }) => !key || faKey(item.label).includes(key));
     return (
-      <Modal title={title} {...modalProps} fullScreen bodyClassName="pt-2 md:pt-5" name={`dr56-${testId}`}>
+      <Modal title={title} {...modalProps} fullScreen bodyClassName="!pt-0" name={`dr56-${testId}`}>
         <SheetSearch
           value={query}
           onChange={setQuery}
           placeholder={siteSearch?.placeholder ?? `جستجو در ${items.length.toLocaleString('fa-IR')} مورد`}
+          onEnter={
+            siteSearch
+              ? text => {
+                  // Enter: the same results page the header search box opens for this text
+                  handleClose();
+                  window.setTimeout(
+                    () =>
+                      router?.push(
+                        buildSearchBoxUrl({ text, ref: SEARCH_BOX_REF, citySlug: siteSearch.citySlug && siteSearch.citySlug !== 'ir' ? siteSearch.citySlug : undefined }),
+                        undefined,
+                        { shallow: true, scroll: true },
+                      ),
+                    SHEET_CLOSE_MS,
+                  );
+                }
+              : undefined
+          }
         />
         {siteSearch && key ? (
           <LandingSiteSearch query={query} citySlug={siteSearch.citySlug} cityId={siteSearch.cityId} onLeave={handleClose} />
