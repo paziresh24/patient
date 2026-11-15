@@ -12,6 +12,8 @@ import { getApiUrl } from '@/modules/hami/app/api/client';
 import { callRoomOptions } from '@/modules/hami/app/voiceCall/callRoom';
 import { clock, deviceId, endCall, grantFrom, isOver, joinInfo, readCallId } from '@/modules/hami/app/voiceCall/lockCall';
 import { VOICE_AUDIO_CONSTRAINTS } from '@/modules/hami/app/voiceCall/media';
+import CallScreenShell, { vcBtn } from '@/modules/hami/app/voiceCall/CallScreenShell';
+import { RoundButton } from '@/modules/hami/app/voiceCall/CallControls';
 
 type Bridge = { postMessage: (m: string) => void; onmessage: ((e: { data: string }) => void) | null };
 type Status = 'connecting' | 'active' | 'ended' | 'failed';
@@ -26,36 +28,6 @@ const TEXT: Record<Status, string> = {
   ended: 'تماس پایان یافت',
   failed: 'این تماس دیگر در دسترس نیست',
 };
-
-function RoundButton({ label, on, danger, onClick, children }: { label: string; on?: boolean; danger?: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, width: 96 }}>
-      <button
-        type="button"
-        aria-label={label}
-        aria-pressed={on}
-        onClick={onClick}
-        style={{
-          width: 72,
-          height: 72,
-          borderRadius: '50%',
-          border: 0,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: danger ? '#e5383b' : on ? '#fff' : 'rgba(255,255,255,.16)',
-          color: danger ? '#fff' : on ? '#13204a' : '#fff',
-          cursor: 'pointer',
-        }}
-      >
-        {children}
-      </button>
-      <span style={{ fontSize: 14, opacity: 0.9 }}>{label}</span>
-    </div>
-  );
-}
-
-const icon = { width: 28, height: 28, fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
 export default function LockCallPage() {
   const [status, setStatus] = useState<Status>('connecting');
@@ -197,61 +169,28 @@ export default function LockCallPage() {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="robots" content="noindex" />
       </Head>
-      <div
-        dir="rtl"
-        style={{
-          position: 'fixed',
-          inset: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '72px 24px 56px',
-          color: '#fff',
-          fontFamily: 'inherit',
-          background: 'linear-gradient(180deg, #2f5bff 0%, #13204a 55%, #0f1b3d 100%)',
-        }}
-      >
-        <div style={{ textAlign: 'center' }}>
-          <div style={{ fontSize: 15, opacity: 0.85 }}>تماس صوتی پذیرش۲۴</div>
-          <div style={{ marginTop: 14, fontSize: 30, fontWeight: 700 }}>{name || 'تماس پذیرش۲۴'}</div>
-          <div style={{ marginTop: 12, fontSize: 17, opacity: 0.9 }} className="tabular-nums" aria-live="polite">
-            {line}
-          </div>
-        </div>
-
-        {status === 'connecting' || status === 'active' ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 40 }}>
-            <div style={{ display: 'flex', gap: 28 }}>
-              <RoundButton label={muted ? 'وصل صدا' : 'قطع صدا'} on={muted} onClick={toggleMute}>
-                <svg viewBox="0 0 24 24" {...icon} aria-hidden="true">
-                  <rect x="9" y="3" width="6" height="11" rx="3" />
-                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                  {muted && <path d="M4 4l16 16" />}
-                </svg>
-              </RoundButton>
-              <RoundButton label="بلندگو" on={speaker} onClick={toggleSpeaker}>
-                <svg viewBox="0 0 24 24" {...icon} aria-hidden="true">
-                  <path d="M4 10v4h4l5 4V6L8 10H4z" />
-                  <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />
-                </svg>
-              </RoundButton>
+      <div dir="rtl">
+        <CallScreenShell
+          label="تماس صوتی"
+          kind="تماس صوتی پذیرش۲۴"
+          showKind={status !== 'active'}
+          name={name || 'تماس پذیرش۲۴'}
+          status={line}
+          photo=""
+          pulse={status === 'connecting'}
+        >
+          {status === 'connecting' || status === 'active' ? (
+            <div dir="ltr" className="flex w-full max-w-[380px] items-start justify-center gap-2">
+              <RoundButton bare icon="speaker" label="بلندگو" pressed={speaker} onClick={toggleSpeaker} />
+              <RoundButton bare icon={muted ? 'mic-off' : 'mic'} label={muted ? 'وصل صدا' : 'بی‌صدا'} pressed={muted} onClick={toggleMute} />
+              <RoundButton bare icon="hangup" label="پایان" variant="danger" onClick={() => finish('ended', true)} />
             </div>
-            <RoundButton label="پایان" danger onClick={() => finish('ended', true)}>
-              <svg viewBox="0 0 24 24" {...icon} aria-hidden="true" style={{ transform: 'rotate(135deg)' }}>
-                <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
-              </svg>
-            </RoundButton>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => send({ action: 'close' })}
-            style={{ color: '#fff', background: 'rgba(255,255,255,.14)', border: 0, borderRadius: 14, padding: '14px 36px', fontSize: 16 }}
-          >
-            بستن
-          </button>
-        )}
+          ) : (
+            <button type="button" className={vcBtn({ onScreen: true, className: 'mb-6 rounded-full px-9 text-base' })} onClick={() => send({ action: 'close' })}>
+              بستن
+            </button>
+          )}
+        </CallScreenShell>
       </div>
     </>
   );
