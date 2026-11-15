@@ -102,7 +102,7 @@ describe('startVisitFeeV2', () => {
       service_id: SERVICE.id,
       center_id: CENTER.id,
       slot_from: '2026-11-17T10:00:00+03:30',
-      patient: { national_code: '0012345678' },
+      patient: { national_code: '0012345678', name: 'آزمون', family: 'سرتاسری' },
     });
     expect(calls[0].init.credentials).toBe('include');
 
@@ -124,6 +124,20 @@ describe('startVisitFeeV2', () => {
     );
     expect(await startVisitFeeV2(input())).toEqual({ kind: 'confirmed', bookId: 'bk2', reservationId: 'r2' });
     expect(loadVisitFeeV2State('bk2')).toBeNull();
+  });
+
+  it('نام مراجع در بدنهٔ quote: trim و سقف ۵۰؛ تهی فرستاده نمی‌شود (quote نمی‌شکند)', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r', status: 'confirmed', book_id: 'bk' })));
+    await startVisitFeeV2(input({ patient: { name: '  سارا  ', family: 'ا'.repeat(80), national_code: '0012345678' } }));
+    const q = JSON.parse(String(calls[0].init.body));
+    expect(q.patient.name).toBe('سارا');
+    expect(q.patient.family).toBe('ا'.repeat(50));
+    calls.length = 0;
+    await startVisitFeeV2(input({ patient: { name: '   ', national_code: '0012345678' } }));
+    const q2 = JSON.parse(String(calls[0].init.body));
+    expect('name' in q2.patient).toBe(false);
+    expect('family' in q2.patient).toBe(false);
+    expect(q2.patient.cell).toBeUndefined();
   });
 
   it('بی کد ملی هیچ درخواستی نمی‌رود', async () => {

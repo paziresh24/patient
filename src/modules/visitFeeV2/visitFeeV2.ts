@@ -229,6 +229,13 @@ export type StartVisitFeeV2Input = {
 
 export type StartVisitFeeV2Result = { kind: 'held' | 'confirmed'; bookId: string; reservationId: string };
 
+const PARTY_NAME_MAX = 50;
+/** نام نمایشی: فقط رشتهٔ trim‌شده، تا ۵۰ نویسه؛ تهی ⇒ undefined */
+const partyName = (v?: string) => {
+  const t = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, PARTY_NAME_MAX) : '';
+  return t || undefined;
+};
+
 /** پیش‌فاکتور ⇒ نگه‌داشت. برای پیش‌پرداخت، وضعیت را برای صفحهٔ پرداخت نگه می‌دارد. */
 export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<StartVisitFeeV2Result> => {
   const { ownerId, serverId, center, service, from, patient } = input;
@@ -249,6 +256,10 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
       slot_from: slotFrom,
       patient: {
         national_code: nationalCode,
+        // نام فرد مورد رزرو (خودش یا زیرمجموعه) برای عنوان فاکتور کتیبه؛ ادعای کاربر و فقط نمایشی است. لوتولی فارسی/۵۰ نویسه را می‌سنجد
+        // و نامعتبر یا نبودن آن فقط claim را حذف می‌کند (quote رد نمی‌شود)؛ پس خالی نمی‌فرستیم.
+        ...(partyName(patient.name) ? { name: partyName(patient.name) } : {}),
+        ...(partyName(patient.family) ? { family: partyName(patient.family) } : {}),
         ...(input.coverage && Object.keys(input.coverage).length ? { attributes: input.coverage } : {}),
       },
     },
