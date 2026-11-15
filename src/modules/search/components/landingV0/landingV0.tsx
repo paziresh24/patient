@@ -823,11 +823,13 @@ export const LandingV0Top = () => {
           kind="chips"
           visible={SYMPTOM_STRIP}
           testId="landing-symptoms"
+          // our link: «مشاهده همه» is the strip's last chip, not a header link (owner 2026-11-15)
+          allChip={preview}
           className={preview ? `!bg-primary/5 !shadow-none ${BLEED}` : '!bg-primary/5 !shadow-none'}
           chipClass={
             // our link: a small «‹» says a tap leads on (to the specialists of that symptom)
             preview
-              ? "!bg-white !text-slate-700 [&>div]:after:content-[''] [&>div]:after:inline-block [&>div]:after:w-1.5 [&>div]:after:h-1.5 [&>div]:after:ms-2 [&>div]:after:border-b-2 [&>div]:after:border-l-2 [&>div]:after:border-primary [&>div]:after:rotate-[225deg]"
+              ? "!bg-white !text-slate-700 [&>div]:after:content-[''] [&>div]:after:inline-block [&>div]:after:w-1.5 [&>div]:after:h-1.5 [&>div]:after:ms-2 [&>div]:after:border-b-2 [&>div]:after:border-l-2 [&>div]:after:border-primary [&>div]:after:rotate-45"
               : '!bg-white !text-slate-700'
           }
           titleIcon={
