@@ -224,7 +224,9 @@ export function parseInsurance(data: unknown): { primary: string | null; supplem
     data?: { Insurance?: unknown; name?: unknown; insurername?: unknown };
   };
   const primary = String(ins.Insurance ?? ins.name ?? ins.type ?? ins.data?.Insurance ?? ins.data?.name ?? '').trim();
-  const supplementary = String(ins.insurername ?? ins.data?.insurername ?? '').trim();
+  const supplementaryRaw = String(ins.insurername ?? ins.data?.insurername ?? '').trim();
+  // وب‌سرویس وقتی بیمهٔ تکمیلی ندارد «بیمه تکمیلی یافت نشد» می‌دهد — این نام بیمه نیست
+  const supplementary = /یافت\s*نشد/.test(supplementaryRaw) ? '' : supplementaryRaw;
   return { primary: primary || null, supplementary: supplementary || null };
 }
 
