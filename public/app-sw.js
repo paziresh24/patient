@@ -13,12 +13,19 @@
  *    src/modules/offlineAppointments).
  *
  * What it never touches: API calls (other origins), non-GET requests, login, payment/bank return, booking
- * checkout, invoices. Doctor devices keep their own worker (doctor-shell-sw.js) — this one steps aside.
+ * checkout, invoices.
+ *
+ * Doctor devices (new app): the same worker, plus the old doctor-shell-sw.js behaviour — '/', '/apphome' and '/_'
+ * open instantly from the device copy and refresh behind it. The page marks the device with the "doctor-device"
+ * message (cache p24-doctor-shell-v1 is the mark). Older app builds keep doctor-shell-sw.js unchanged.
+ * Messenger pushes and notification clicks: hami-push-sw.js.
  *
  * Safety: KILL_SWITCH turns it into a worker that deletes its caches and unregisters itself; ship that
  * if it ever misbehaves. Caches are versioned and size-capped. On logout the page asks it to forget
  * personal pages and data ("clear-user-data").
  */
+importScripts('/hami-push-sw.js');
+
 const KILL_SWITCH = false;
 const VERSION = 'v1'; // cache layout version (page freshness does not depend on it)
 const SHELL_CACHE = 'p24-app-launch-v1'; // splash + offline pages (name kept: already used by app-launch-sw)
@@ -56,6 +63,34 @@ const VOLATILE_PARAMS = ['push', 'stop', 'version_code', 'version_name', 'downlo
 const STATIC_PREFIXES = ['/_next/static/', '/fonts/', '/images/', '/img/', '/logos/', '/specialties/'];
 
 let bypassUntil = 0;
+
+const isDoctorDevice = () => caches.has(DOCTOR_SHELL_CACHE);
+const isDoctorShellDocument = pathname => {
+  const path = pathname.replace(/\/$/, '') || '/';
+  return path === '/' || path === '/apphome' || path === '/_';
+};
+
+/** Doctor home: the device copy at once (as doctor-shell-sw.js did), refreshed behind it; offline states when there is none. */
+const handleDoctorShell = (event, request) =>
+  caches.open(DOCTOR_SHELL_CACHE).then(async cache => {
+    const cached = await cache.match(request, { ignoreSearch: true });
+    const network = fetch(request).then(response => {
+      if (isHtmlOk(response)) {
+        event.waitUntil(cache.put(request, response.clone()).catch(() => undefined));
+        event.waitUntil(putCopy(PAGES_CACHE, pageKey(request.url), response.clone(), MAX_PAGES));
+      }
+      return response;
+    });
+    if (cached) {
+      event.waitUntil(network.catch(() => undefined));
+      return cached;
+    }
+    try {
+      return await network;
+    } catch (error) {
+      return (await caches.match(pageKey(request.url), { cacheName: PAGES_CACHE })) || offlineFallback(request);
+    }
+  });
 
 const pageKey = rawUrl => {
   const url = new URL(rawUrl);
@@ -199,10 +234,10 @@ self.addEventListener('fetch', event => {
   if (request.mode === 'navigate') {
     event.respondWith(
       (async () => {
-        // Doctor devices have their own worker (doctor-shell-sw.js): step aside and go away.
-        if (await caches.has(DOCTOR_SHELL_CACHE)) {
-          void self.registration.unregister();
-          return fetch(request);
+        if (await isDoctorDevice()) {
+          // doctors get no launch splash from here (apphome renders its own); their home opens from the device copy
+          if (isDoctorShellDocument(url.pathname)) return handleDoctorShell(event, request);
+          return handleNavigation(event, request);
         }
         if (isLaunchNavigation(request)) {
           if (Date.now() < bypassUntil) {
@@ -273,7 +308,10 @@ self.addEventListener('message', event => {
       })(),
     );
   }
+  if (data.type === 'doctor-device') {
+    event.waitUntil(data.on ? caches.open(DOCTOR_SHELL_CACHE) : caches.delete(DOCTOR_SHELL_CACHE));
+  }
   if (data.type === 'clear-user-data') {
-    event.waitUntil(Promise.all([caches.delete(PAGES_CACHE), caches.delete(DATA_CACHE)]));
+    event.waitUntil(Promise.all([caches.delete(PAGES_CACHE), caches.delete(DATA_CACHE), caches.delete(DOCTOR_SHELL_CACHE)]));
   }
 });

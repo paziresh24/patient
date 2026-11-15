@@ -16,6 +16,9 @@ const PRECACHE_EVERY_MS = 60 * 1000;
  */
 export const PRECACHE_URLS = ['/apphome/', '/s/', '/_/chats/', '/patient/appointments/', '/_/profile/', '/patient/profile/', '/patient/', '/patient/bookmarks/'];
 
+/** Doctor devices: their bottom-bar tabs (home, my patients, search, chats, profile) and their own appointments. */
+export const DOCTOR_PRECACHE_URLS = ['/_/', '/apphome/', '/dashboard/apps/drapp/appointments/', '/s/', '/_/chats/', '/_/profile/', '/dashboard/appointments/', '/patient/appointments/'];
+
 let listening = false;
 
 const supported = () => typeof window !== 'undefined' && 'serviceWorker' in navigator;
@@ -26,7 +29,7 @@ const retireOldLaunchWorker = async () => {
   if (old?.active?.scriptURL.includes('/app-launch-sw.js')) await old.unregister();
 };
 
-const precacheMainPages = (worker: ServiceWorker | null | undefined) => {
+const precacheMainPages = (worker: ServiceWorker | null | undefined, urls: string[]) => {
   if (!worker || !navigator.onLine) return;
   try {
     const last = Number(localStorage.getItem(PRECACHE_KEY) ?? 0);
@@ -35,23 +38,26 @@ const precacheMainPages = (worker: ServiceWorker | null | undefined) => {
   } catch {
     // storage blocked: precache anyway
   }
-  worker.postMessage({ type: 'precache', urls: PRECACHE_URLS });
+  worker.postMessage({ type: 'precache', urls });
 };
 
 /**
- * Installs the whole-site worker (pages, assets, offline states). Call once the app is open and a patient is signed in;
- * doctor devices are excluded (their own worker, see doctorShellCache.ts). Never on the local dev host unless forced.
+ * Installs the whole-site worker (pages, assets, offline states). Call once the new app is open and a user is signed in —
+ * patients and doctors alike (doctors: it also does what doctor-shell-sw.js did, see public/app-sw.js). Older app
+ * builds are untouched. Never on the local dev host unless forced.
  */
 export const ensureAppServiceWorker = async ({ isDoctorDevice }: { isDoctorDevice: boolean }) => {
-  if (!supported() || isDoctorDevice || !isNewApp()) return; // new Android app only (version_code ≥ 9100)
+  if (!supported() || !isNewApp()) return; // new Android app only (version_code ≥ 9100)
   if (isLocalDevHost() && !new URLSearchParams(window.location.search).has('sw')) return;
   try {
     await retireOldLaunchWorker();
     const registration = await navigator.serviceWorker.register(SW_PATH, { scope: SW_SCOPE });
     const ready = await navigator.serviceWorker.ready;
+    const worker = ready.active ?? registration.active;
+    worker?.postMessage({ type: 'doctor-device', on: isDoctorDevice });
     const refresh = () => {
       void registration.update().catch(() => undefined); // a new worker version is picked up now, not on the browser's schedule
-      precacheMainPages(ready.active ?? registration.active);
+      precacheMainPages(ready.active ?? registration.active, isDoctorDevice ? DOCTOR_PRECACHE_URLS : PRECACHE_URLS);
     };
     refresh();
     if (!listening) {
