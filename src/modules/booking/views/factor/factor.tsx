@@ -16,6 +16,7 @@ import { FACTOR_EXTRA_WALLET_TOPUP_FEATURE, isSnappPaymentMethod } from '@/modul
 import { tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
 import { CORPORATE_PAYMENT_METHOD, corporatePaymentMethodFor } from '@/modules/corporate/components/factor';
 import { useCorporateMember } from '@/modules/corporate/rollout';
+import { isBankGatewayMethod } from '@/modules/visitFeeV2/visitFeeV2';
 import { FactorPricePreview, useFactorPreviewMode, useFactorPreviewOn } from '@/modules/visitPricePreview/visitPricePreview';
 import { invoiceLabels } from './invoiceLabels';
 
@@ -48,8 +49,8 @@ interface FactorProps {
   onPayableAmountChange?: (amount?: number) => void;
   /** Doctor slug — only the opt-in visit-price preview reads it. */
   previewSlug?: string;
-  /** Prepaid test doctor (visitFeeV2): Katibe's own payment page takes the method, so none is offered here. */
-  hidePaymentMethods?: boolean;
+  /** Prepaid test doctor (visitFeeV2): only the bank gateways — Katibe's checkout page takes one of them. */
+  onlyBankMethods?: boolean;
   /** Psychologist: «مبلغ جلسه» / «درمانگر پرداخت کرده» instead of «مبلغ ویزیت» / «پزشک پرداخت کرده». */
   isPsychologist?: boolean;
 }
@@ -75,7 +76,7 @@ export const Factor = (props: FactorProps) => {
     onExtraWalletTopupTomanChange,
     onPayableAmountChange,
     previewSlug,
-    hidePaymentMethods = false,
+    onlyBankMethods = false,
     isPsychologist = false,
   } = props;
 
@@ -132,8 +133,9 @@ export const Factor = (props: FactorProps) => {
   // «ویزیت آنلاین سازمانی»: the organization credit as the first payment method, for online visits of the
   // one rolled-out account only (corporate/rollout.ts). Paying with it is refused in the wrapper for now.
   const corporateMember = useCorporateMember();
-  const corporateMethod = corporateMember && centerId === CENTERS.CONSULT && paymentMethodsData ? corporatePaymentMethodFor(corporateMember.plan) : null;
-  const paymentMethods = corporateMethod ? [corporateMethod, ...basePaymentMethods] : basePaymentMethods;
+  const corporateMethod = !onlyBankMethods && corporateMember && centerId === CENTERS.CONSULT && paymentMethodsData ? corporatePaymentMethodFor(corporateMember.plan) : null;
+  const allPaymentMethods = corporateMethod ? [corporateMethod, ...basePaymentMethods] : basePaymentMethods;
+  const paymentMethods = onlyBankMethods ? allPaymentMethods.filter(m => isBankGatewayMethod(m.payment_method)) : allPaymentMethods;
   const isCorporateSelected = !!corporateMethod && selectedPaymentMethod === CORPORATE_PAYMENT_METHOD;
   const additionalContent = paymentMethodsData?.data?.data?.additional_html || '';
   const payment_description_html = paymentMethodsData?.data?.data?.payment_description_html || '';
@@ -203,7 +205,7 @@ export const Factor = (props: FactorProps) => {
     <div className="flex flex-col space-y-2 md:space-y-5">
       {/* opt-in visit-price preview: what is paid comes first, then how */}
       {visitPricePreview && <FactorPricePreview slug={previewSlug} rules={rules} />}
-      {!previewOffice && !hidePaymentMethods && (
+      {!previewOffice && (
         <PaymentMethods
           paymentMethods={paymentMethods}
           additionalContent={additionalContent}

@@ -2,7 +2,9 @@ import {
   createVisitFeeV2Checkout,
   durationSeconds,
   fullRefundHours,
+  isBankGatewayMethod,
   isSafePaymentUrl,
+  withPaymentMethod,
   isVisitFeeV2Center,
   normalizeCell,
   loadVisitFeeV2State,
@@ -233,5 +235,21 @@ describe('fullRefundHours', () => {
       ]),
     ).toBe(5);
     expect(fullRefundHours([{ until_hours_before: 0, refund_percent: 0 }])).toBeNull();
+  });
+});
+
+describe('درگاهِ بانکی روی نشانیِ کتیبه', () => {
+  const url = 'https://apigw.paziresh24.com/katibe/v1/topups?amount=100010&receipt_id=r';
+  it('فقط درگاهِ بانکی', () => {
+    expect(isBankGatewayMethod('mellat')).toBe(true);
+    expect(isBankGatewayMethod('blu')).toBe(false);
+    expect(withPaymentMethod(url, 'mellat')).toBe(`${url}&payment_method=mellat`);
+    expect(withPaymentMethod(url, 'link')).toBe(url);
+    expect(withPaymentMethod(url, undefined)).toBe(url);
+    // returnlinkِ رمزشده و + دست نمی‌خورند؛ payment_methodِ قبلی جایگزین می‌شود
+    const raw = 'https://apigw.paziresh24.com/katibe/v1/topups?returnlink=https%3A%2F%2Fa%2Fb%3Fx%3D1&sig=ab+c/d=&payment_method=saman';
+    expect(withPaymentMethod(raw, 'mellat')).toBe(
+      'https://apigw.paziresh24.com/katibe/v1/topups?returnlink=https%3A%2F%2Fa%2Fb%3Fx%3D1&sig=ab+c/d=&payment_method=mellat',
+    );
   });
 });

@@ -481,7 +481,7 @@ describe('booking steps (preview on)', () => {
     expect(screen.getByTestId('visit-price-notes').textContent).toMatch(/اینجا پرداختی ندارید/);
     expect(screen.queryByTestId('visit-price-cancel')).toBeNull();
     const factor = fs.readFileSync(path.join(__dirname, '../booking/views/factor/factor.tsx'), 'utf8');
-    expect(factor).toMatch(/\{!previewOffice && !hidePaymentMethods && \(\s*<PaymentMethods/);
+    expect(factor).toMatch(/\{!previewOffice && \(\s*<PaymentMethods/);
     const wrapper = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
     expect(wrapper).toMatch(/previewOffice\s*\?\s*'ثبت نوبت'/);
     expect(wrapper).toMatch(/if \(previewOffice\) return void \(window\.location\.href = `\/receipt\//);
@@ -548,7 +548,7 @@ describe('booking steps (preview on)', () => {
     const src = fs.readFileSync(path.join(__dirname, '../booking/views/factor/wrapper.tsx'), 'utf8');
     // sample invoice: never payable; only the prepaid test doctor's real booking (visitFeeV2) pays, through Katibe
     expect(src).toMatch(/visitFeeV2\.active\s*\?\s*!visitFeeV2\.ready\s*:\s*disabled \|\| \(previewAmount !== null && !previewOffice\)/);
-    expect(src).toMatch(/if \(visitFeeV2\.active\) return visitFeeV2\.pay\(\);/);
+    expect(src).toMatch(/if \(visitFeeV2\.active\) return visitFeeV2\.pay\(selectedPaymentMethod\);/);
   });
 
   it('receipt and «نوبت‌های من»: one quiet line; the receipt adds the full-refund deadline as a date and a way to report a second payment', async () => {

@@ -8,6 +8,7 @@ import {
   isSafePaymentUrl,
   loadVisitFeeV2State,
   saveVisitFeeV2State,
+  withPaymentMethod,
   setVisitFeeV2Price,
   VisitFeeV2Error,
   VisitFeeV2State,
@@ -59,27 +60,31 @@ export const useVisitFeeV2Factor = (bookId?: string | null) => {
     return () => window.removeEventListener('pageshow', onShow);
   }, []);
 
-  const pay = useCallback(async () => {
-    const url = state?.checkout?.payment_url;
-    if (!state || !url) return void toast.error('جلسهٔ پرداخت هنوز آماده نیست؛ چند لحظه بعد دوباره بزنید.');
-    if (!isSafePaymentUrl(url)) return void toast.error('نشانیِ درگاهِ پرداخت معتبر نیست.');
-    setPaying(true);
-    // پیش از درگاه: اگر همین جلسه قبلاً پرداخت یا منقضی شده (برگشت از درگاه دیده نشده بود)، دوباره پول نگیریم
-    const status = await getVisitFeeV2Checkout(String(state.checkout?.id))
-      .then(c => c.status)
-      .catch(() => undefined);
-    if (status === 'paid_confirmed') {
-      removeVisitFeeV2State(state.book_id);
-      return void window.location.assign(`/receipt/${encodeURIComponent(state.center_id)}/${encodeURIComponent(state.book_id)}/`);
-    }
-    const expired = status === 'expired' || [state.checkout?.expires_at, state.hold_expires_at].some(t => t && Date.parse(t) < Date.now());
-    if (expired || status === 'refunded') {
-      setPaying(false);
-      return void toast.error('مهلتِ پرداختِ این نوبت تمام شده؛ لطفاً دوباره نوبت بگیرید.');
-    }
-    saveVisitFeeV2State({ ...state, paying_at: Date.now() });
-    window.location.assign(url);
-  }, [state]);
+  const pay = useCallback(
+    async (paymentMethod?: string | null) => {
+      const url = state?.checkout?.payment_url;
+      if (!state || !url) return void toast.error('جلسهٔ پرداخت هنوز آماده نیست؛ چند لحظه بعد دوباره بزنید.');
+      if (!isSafePaymentUrl(url)) return void toast.error('نشانیِ درگاهِ پرداخت معتبر نیست.');
+      setPaying(true);
+      // پیش از درگاه: اگر همین جلسه قبلاً پرداخت یا منقضی شده (برگشت از درگاه دیده نشده بود)، دوباره پول نگیریم
+      const status = await getVisitFeeV2Checkout(String(state.checkout?.id))
+        .then(c => c.status)
+        .catch(() => undefined);
+      if (status === 'paid_confirmed') {
+        removeVisitFeeV2State(state.book_id);
+        return void window.location.assign(`/receipt/${encodeURIComponent(state.center_id)}/${encodeURIComponent(state.book_id)}/`);
+      }
+      const expired =
+        status === 'expired' || [state.checkout?.expires_at, state.hold_expires_at].some(t => t && Date.parse(t) < Date.now());
+      if (expired || status === 'refunded') {
+        setPaying(false);
+        return void toast.error('مهلتِ پرداختِ این نوبت تمام شده؛ لطفاً دوباره نوبت بگیرید.');
+      }
+      saveVisitFeeV2State({ ...state, paying_at: Date.now() });
+      window.location.assign(withPaymentMethod(url, paymentMethod));
+    },
+    [state],
+  );
 
   return { active: !!state, ready: !!state?.checkout?.payment_url, loading: loading || paying, pay, slug: state?.doctor?.slug };
 };
