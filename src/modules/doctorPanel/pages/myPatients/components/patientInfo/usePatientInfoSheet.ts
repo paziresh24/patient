@@ -129,7 +129,7 @@ export function usePatientInfoSheet(book: AppointmentBook) {
         if (isCancelled()) return;
         const insurance = parseInsurance(ins);
         setInsurancePrimary(prev => insurance.primary ?? prev);
-        // nelson never fills the supplementary insurer (its state is declared but never set) — the row stays hidden
+        setInsuranceSupplementary(insurance.supplementary);
         setPatientInsuranceType(parsePatientInsuranceType(insurance.primary));
       })
       .catch(() => {
