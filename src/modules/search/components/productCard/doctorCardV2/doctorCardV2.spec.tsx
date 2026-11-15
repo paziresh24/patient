@@ -290,6 +290,7 @@ describe('DoctorCardV2', () => {
     const at = (minutes: number) => NOW / 1000 + minutes * 60;
     expect(onlineFirstTurn(at(-30), NOW)).toBe('now'); // bookable now (search's real slots)
     expect(onlineFirstTurn(at(4), NOW)).toBe('now');
+    expect(onlineFirstTurn(at(-5 * 60), NOW)).toBeNull(); // too old for «now»: search's own text decides
     expect(onlineFirstTurn(at(20), NOW)).toBe('تا نیم ساعت دیگر');
     expect(onlineFirstTurn(at(30), NOW)).toBe('تا نیم ساعت دیگر');
     expect(onlineFirstTurn(at(45), NOW)).toBe('تا ۱ ساعت دیگر');

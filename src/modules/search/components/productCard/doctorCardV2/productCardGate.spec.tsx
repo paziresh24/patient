@@ -112,6 +112,16 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     await waitFor(() => expect(presenceCalls()).toHaveLength(1));
   });
 
+  it('flag on, a card the design has no state for stays today\'s card and keeps its presence request', async () => {
+    const presenceCalls = () =>
+      ((global as unknown as { fetch: jest.Mock }).fetch.mock.calls as unknown[][]).map(a => String(a[0])).filter(u => u.includes('doctor-search-cards'));
+    on('icon');
+    const odd = [BOTH[0], { title: 'نوبت دهی تلفنی', outline: true, url: '/x' }, BOTH[1]];
+    const c = await rendered(<ProductCard slug="dr-odd" title="دیگری" actionButtons={odd} />);
+    await waitFor(() => expect(presenceCalls()).toHaveLength(1));
+    expect(v2(c)).toBeNull();
+  });
+
   it('flag off: no risman request and the current card exactly as before', async () => {
     const outlined = [{ title: 'نوبت‌دهی', outline: true, url: '/dr/x/' }];
     const c = await rendered(<ProductCard slug="dr-other" title="دیگری" actionButtons={outlined} searchCardId="123" />);

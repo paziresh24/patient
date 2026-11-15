@@ -267,6 +267,8 @@ export const onlineFirstTurn = (freeturn: unknown, nowMs: number): string | null
   const at = Number(freeturn) * 1000;
   if (!(at > 0)) return null;
   const minutes = (at - nowMs) / 60000;
+  // older than search's own «ready now» window (90 minutes): no time of ours, search's own text decides
+  if (minutes < -90) return null;
   if (minutes <= 5) return 'now';
   if (minutes <= 30) return 'تا نیم ساعت دیگر';
   if (minutes <= 60) return 'تا ۱ ساعت دیگر';

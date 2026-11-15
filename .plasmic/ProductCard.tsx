@@ -122,12 +122,15 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // DR-56 city landing rows ask for a design themselves (`cardDesign`, Mohammad 2026-11-11: «دیزاین جدید کارت ها در طرح دوم رو روی این کارد ها پیاده کنی»).
   const forcedDesign = (props as { cardDesign?: DoctorCardV2Variant }).cardDesign;
   const v2Variant = forcedDesign ?? liveFlag ?? doctorCardV2Variant(slug) ?? v2Flag ?? armVariant;
-  // Presence (Hami «آنلاین: …») is asked only for today's card and the DR-56 rows: the new card shows the search
-  // «پاسخ: …» instead (Mohammad 2026-11-13), so a card drawn as the new card sends no presence request.
-  const presence = useDoctorPresence(inPersonView || (v2Variant && !forcedDesign) ? undefined : v2Slug);
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
+  // Presence (Hami «آنلاین: …») is asked only for today's card and the DR-56 rows: the new card shows its own «اولین نوبت: …»
+  // instead (Mohammad 2026-11-13/15), so a card that will be drawn as the new card sends no presence request. A card of an arm
+  // the design has no state for (chatbot, no design kind) stays today's card and keeps it, as in control.
+  const drawnAsNewCard =
+    !!v2Variant && !forcedDesign && !!v2Slug && !!v2Kind && (props as { recordType?: string }).recordType !== "application.chatbot";
+  const presence = useDoctorPresence(inPersonView || drawnAsNewCard ? undefined : v2Slug);
   const v2MayBeExternal = !!v2Variant && mayBeExternal(v2Actions);
   const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal, ssrDrawn ? cardSsr?.risman : undefined);
 
