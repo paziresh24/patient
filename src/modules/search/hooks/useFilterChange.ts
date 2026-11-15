@@ -9,6 +9,11 @@ import { useFilterSheetPreview } from './useFilterSheetPreview';
 import { eventValue, trackFilter } from './filterRollout';
 import { applyOptimistic, getOptimistic, setOptimistic, settleOptimistic, useOptimisticFilters } from './optimisticFilters';
 
+/** Is the single-filter sheet's history entry (`?sheets=filter-5`) still the current URL? (see `later` below) */
+export const singleSheetInUrl = () =>
+  typeof window !== 'undefined' &&
+  (new URLSearchParams(window.location.search).get('sheets') ?? '').split(',').some(token => token === 'filter-5' || token.startsWith('filter-5-'));
+
 export const useFilterChange = () => {
   const {
     query: { params, ...queries },
@@ -53,7 +58,15 @@ export const useFilterChange = () => {
   };
 
   // preview only: let the tap's own result (chip, check, ×) paint first; the heavy part — new URL, new list — starts a moment later
-  const later = (fn: () => void) => (preview ? void setTimeout(fn, 40) : fn());
+  // A top chip's own small sheet (Modal «filter-5») closes on the same tap, and closing pops its `?sheets=` history entry with an
+  // async history.go(-1). If the new URL is pushed before that pop lands, the pop removes the choice just made (owner 2026-11-15:
+  // «مرتب‌سازی را زدم، انتخاب نشد» — sometimes, on the first try). So the route change waits until that entry is gone.
+  const later = (fn: () => void) => {
+    if (!preview) return fn();
+    let tries = 0;
+    const run = () => void (singleSheetInUrl() && tries++ < 60 ? setTimeout(run, 25) : fn());
+    setTimeout(run, 40);
+  };
 
   const removeFilter = (name: string) => {
     // rollout measurement only (nothing is sent for a visitor outside it)
