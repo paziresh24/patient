@@ -369,8 +369,11 @@ export const MobileRowFilter = () => {
     <>
       <div
         className={
+          // both looks are exactly 48px tall (h-12 here, py-2 + 32px chips + border-y in today's row): when a page swaps one row
+          // for the other after hydration (card-rollout guard, rollout stop), the results below must not move (rollout runs 1–6
+          // measured CLS ~0.03 in the new arm only: the old row is 48px, the new one was 39px, a 9px jump of the results)
           newFilterSheet
-            ? 'px-3 pb-2 bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 h-12 items-center bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >

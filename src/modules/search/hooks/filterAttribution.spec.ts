@@ -33,7 +33,7 @@ describe('filter attribution (CTR / CTA after a filter)', () => {
   });
 
   it('a tap on the card body (no /dr/ link) is counted from the card handler, and a tap already counted is not sent twice', () => {
-    jest.useFakeTimers().setSystemTime(new Date('2026-11-15T06:00:00Z'));
+    jest.useFakeTimers().setSystemTime(Date.now() + 60_000);
     setCurrentFilterArm({ arm: 'new', device: 'mobile' });
     trackFilter('filter_apply', { name: 'gender', value: '1' });
     jest.advanceTimersByTime(5000);
