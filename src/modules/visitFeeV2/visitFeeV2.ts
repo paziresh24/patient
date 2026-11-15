@@ -40,6 +40,16 @@ export const setVisitFeeV2Price = (slug: string, price: VisitFeeV2Price) => {
   priceListeners.forEach(l => l());
 };
 
+/** نوبتِ تازه: مبلغِ پیش‌فاکتورِ نوبتِ قبلی روی فاکتورِ این یکی نماند. */
+export const clearVisitFeeV2Price = (slug: string) => {
+  try {
+    sessionStorage.removeItem(PRICE_KEY(slug));
+  } catch {
+    /* بی‌اثر */
+  }
+  priceListeners.forEach(l => l());
+};
+
 export const getVisitFeeV2Price = (slug: string): VisitFeeV2Price | null => {
   try {
     const v = JSON.parse(sessionStorage.getItem(PRICE_KEY(slug)) ?? 'null');
@@ -213,6 +223,8 @@ export type StartVisitFeeV2Input = {
   doctor?: { name?: string; slug?: string };
   /** پیش از نگه‌داشت: آزاد کردنِ وقتی که مسیرِ قدیم برای همین بیمار معلق کرده (وگرنه نوبت‌دهی «وقت پر است» می‌گوید) */
   beforeReserve?: () => Promise<unknown>;
+  /** بیمهٔ مراجعه‌کننده برای قاعده‌های قیمتِ لوتولی: {primary_coverage:{payer}, secondary_coverage:{payer}} */
+  coverage?: Record<string, { payer: string }>;
 };
 
 export type StartVisitFeeV2Result = { kind: 'held' | 'confirmed'; bookId: string; reservationId: string };
@@ -235,7 +247,10 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
       service_id: service.id,
       center_id: center.id,
       slot_from: slotFrom,
-      patient: { national_code: nationalCode },
+      patient: {
+        national_code: nationalCode,
+        ...(input.coverage && Object.keys(input.coverage).length ? { attributes: input.coverage } : {}),
+      },
     },
   });
   if (q.status !== 201 && q.status !== 200) fail('quote', q.status, q.json);
