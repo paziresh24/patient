@@ -235,7 +235,7 @@ describe('DoctorCardV2', () => {
     expect(screen.getByText('آنژیوگرافی')).toBeInTheDocument();
     expect(screen.getByText('ویزیت آنلاین').closest('a')).toHaveAttribute('href', BOTH[0].url);
     expect(screen.getByText('ویزیت حضوری').closest('a')?.getAttribute('href')).toMatch(/^\/dr\/dr-a\/?$/);
-    expect(screen.getByText('آنلاین و آماده مشاوره')).toBeInTheDocument();
+    expect(screen.getByText('آماده شروع ویزیت')).toBeInTheDocument();
     expect(screen.queryByText('۴ ساعت پیش')).toBeNull(); // presence is not shown any more (Mohammad 2026-11-13)
     expect(screen.getByText('تا ۳ ساعت دیگر')).toBeInTheDocument();
     expect(screen.getByText('۶۱۸٬۰۰۰')).toBeInTheDocument();
@@ -290,6 +290,8 @@ describe('DoctorCardV2', () => {
     const at = (minutes: number) => NOW / 1000 + minutes * 60;
     expect(onlineFirstTurn(at(-30), NOW)).toBe('now'); // bookable now (search's real slots)
     expect(onlineFirstTurn(at(4), NOW)).toBe('now');
+    expect(onlineFirstTurn(at(15), NOW)).toBe('now'); // «اگر تا یه ربع بعد بود»
+    expect(onlineFirstTurn(at(16), NOW)).toBe('تا نیم ساعت دیگر');
     expect(onlineFirstTurn(at(-5 * 60), NOW)).toBeNull(); // too old for «now»: search's own text decides
     expect(onlineFirstTurn(at(20), NOW)).toBe('تا نیم ساعت دیگر');
     expect(onlineFirstTurn(at(30), NOW)).toBe('تا نیم ساعت دیگر');
@@ -334,9 +336,9 @@ describe('DoctorCardV2', () => {
     expect(screen.getByText('…')).toBeInTheDocument();
   });
 
-  it('«پاسخ: آنلاین و آماده مشاوره»: only «آنلاین و آماده مشاوره», no label, even when presence says offline', () => {
+  it('«پاسخ: آنلاین و آماده مشاوره» without a time: only «آماده شروع ویزیت», no label, even when presence says offline', () => {
     render(<DoctorCardV2 {...baseProps} presence={{ resolved: true, presence: { slug: 'x', online: false, last_seen: 'حدود ۴ ساعت پیش آنلاین بوده' } }} />);
-    expect(screen.getByText('آنلاین و آماده مشاوره')).toBeInTheDocument();
+    expect(screen.getByText('آماده شروع ویزیت')).toBeInTheDocument();
     expect(screen.queryByText(/آخرین بازدید/)).toBeNull();
     expect(screen.queryByText('۴ ساعت پیش')).toBeNull();
   });
@@ -356,7 +358,7 @@ describe('DoctorCardV2', () => {
 
   it('in-person view hides «پاسخ: …» like the current card', () => {
     render(<DoctorCardV2 {...baseProps} inPersonView />);
-    expect(screen.queryByText('آنلاین و آماده مشاوره')).toBeNull();
+    expect(screen.queryByText('آماده شروع ویزیت')).toBeNull();
     expect(screen.queryByText('۴ ساعت پیش')).toBeNull();
   });
 
@@ -478,7 +480,7 @@ describe('DoctorCardV2 states', () => {
     expect(boxes[0]).toContain('ویزیت آنلاین');
     // RTL: the first child of the second row sits on the right, under the title
     const row2 = container.querySelector('a.block.rounded-lg')!.children[1];
-    expect(row2.firstElementChild!.textContent).toContain('آنلاین و آماده ویزیت');
+    expect(row2.firstElementChild!.textContent).toContain('آماده شروع ویزیت');
     expect(row2.lastElementChild!.textContent).toContain('متنی');
     expect(boxes[1]).toContain('ویزیت حضوری');
     expect(container.querySelector('.grid-cols-2')).toBeNull();

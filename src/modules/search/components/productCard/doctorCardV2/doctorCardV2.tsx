@@ -260,7 +260,7 @@ const tehranClock = (ms: number) => {
 
 /**
  * The online box's «اولین نوبت: …» from the earliest free online visit (Mohammad 2026-11-15: «اولین نوبت : تا نیم ساعت دیگر
- * … تا 1 ساعت دیگر … تا 2 ساعت دیگر … بعدشم که ساعت میزنیم … فردا ساعت 15»). `'now'` = bookable now (the green sentence);
+ * … تا 1 ساعت دیگر … تا 2 ساعت دیگر … بعدشم که ساعت میزنیم … فردا ساعت 15»). `'now'` = bookable within 15 minutes (the green «آماده شروع ویزیت»);
  * null = no time. The time is the one search already builds «پاسخ: …» from (`consult_freeturn`, real slots in production).
  */
 export const onlineFirstTurn = (freeturn: unknown, nowMs: number): string | null => {
@@ -269,7 +269,7 @@ export const onlineFirstTurn = (freeturn: unknown, nowMs: number): string | null
   const minutes = (at - nowMs) / 60000;
   // older than search's own «ready now» window (90 minutes): no time of ours, search's own text decides
   if (minutes < -90) return null;
-  if (minutes <= 5) return 'now';
+  if (minutes <= 15) return 'now';
   if (minutes <= 30) return 'تا نیم ساعت دیگر';
   if (minutes <= 60) return 'تا ۱ ساعت دیگر';
   if (minutes <= 120) return 'تا ۲ ساعت دیگر';
@@ -590,6 +590,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-11 (طرحِ عمودی): «آنلاین و آماده مشاوره» ← «آنلاین و آماده ویزیت».
   const isStack = variant === 'stack';
   const LIVE = isStack ? 'آنلاین و آماده ویزیت' : 'آنلاین و آماده مشاوره';
+  // محمد 2026-11-15: «انلاین و اماده مشاوره نمیخوام بزارش روی آماده شروع ویزیت، اگر تا یه ربع بعد بود اولین نوبتش» (کارت‌های خودش؛ DR-56 همان LIVE)
+  const READY = 'آماده شروع ویزیت';
   // محمد 2026-11-13: «پاسخ رو بنویسه»، 2026-11-15: با برچسبِ «اولین نوبت: …» و زمانِ دقیق (`onlineFirstTurn`) — کارت‌های خودِ محمد (افقی و عمودی)، نه
   // «آخرین بازدید» از حضورِ حامی. داده از قبل در `top_title`ِ دکمه‌ی آنلاین است: بی درخواستِ تازه و بی «…» تا رسیدنِ جواب.
   // «پاسخ: آنلاین و آماده مشاوره» همان جمله‌ی سبزِ بی برچسب می‌ماند (11-09). صفحه‌ی DR-56 (`onLanding`) دست نخورده.
@@ -600,7 +602,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     ? null
     : !onLanding
     ? onlineFirstTime === 'now' || (!onlineFirstTime && onlineReply && /آنلاین و آماده مشاوره/.test(onlineReply.value))
-      ? { label: '', value: LIVE }
+      ? { label: '', value: READY }
       : { label: 'اولین نوبت: ', value: onlineFirstTime ?? onlineReply?.value ?? UNKNOWN }
     : props.presence?.presence?.online
     ? { label: '', value: LIVE }
@@ -622,11 +624,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const timeValueClass = (value: string, known: string) =>
     value === UNKNOWN || value === '…' || value === NO_SLOT
       ? 'text-[#90a1b9] font-medium'
-      : value === LIVE
+      : value === LIVE || value === READY
       ? 'text-[#059669] font-semibold'
       : known;
   // نقطه‌ی سبز فقط وقتی پزشک همین حالا آنلاین است
-  const liveDot = onlineTime?.value === LIVE && (
+  const liveDot = (onlineTime?.value === LIVE || onlineTime?.value === READY) && (
     <i aria-hidden className="inline-block w-1.5 h-1.5 rounded-full bg-[#10b981] ml-1 align-middle ring-2 ring-[#d1fae5]" />
   );
   const amount = priceAmount(props.price);
