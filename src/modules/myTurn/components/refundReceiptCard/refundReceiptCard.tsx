@@ -18,11 +18,6 @@ export const RefundReceiptCard = ({ receipt }: { receipt: RefundReceipt | null }
       <Text fontSize="sm" className="leading-6">
         {receipt.label}
       </Text>
-      {receipt.hint && (
-        <Text fontSize="xs" className="leading-5 text-slate-500" data-testid="refund-receipt-hint">
-          {receipt.hint}
-        </Text>
-      )}
       <RefundIds receipt={receipt} />
     </div>
   );
@@ -34,11 +29,6 @@ export const RefundReceiptStrip = ({ receipt }: { receipt: RefundReceipt | null 
   return (
     <div className="flex flex-col gap-1 w-full bg-gray p-3 px-4 rounded-md" data-testid="refund-receipt-strip">
       <Text fontSize="sm">{receipt.short}</Text>
-      {receipt.hint && (
-        <Text fontSize="xs" className="leading-5 text-slate-500" data-testid="refund-receipt-hint">
-          {receipt.hint}
-        </Text>
-      )}
       <RefundIds receipt={receipt} small />
     </div>
   );
