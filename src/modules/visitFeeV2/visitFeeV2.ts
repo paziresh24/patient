@@ -290,6 +290,18 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
   return { kind: 'held', bookId, reservationId };
 };
 
+/** درگاهِ بانکی (همان گروهِ «پرداخت آنلاین با کارت بانکی» در فاکتور). */
+export const isBankGatewayMethod = (method?: string | null) =>
+  /^(saman|mellat|parsian|pasargad|saderat|sep|sadad|zarinpal)$/i.test(String(method ?? ''));
+
+/** درگاهِ انتخاب‌شده روی نشانیِ پرداختِ کتیبه (topups همان payment_method مسیرِ قدیم را می‌پذیرد). */
+export const withPaymentMethod = (url: string, method?: string | null) => {
+  if (!isBankGatewayMethod(method)) return url;
+  const u = new URL(url);
+  u.searchParams.set('payment_method', String(method));
+  return u.toString();
+};
+
 export const removeVisitFeeV2State = (bookId: string) => {
   try {
     localStorage.removeItem(KEY(bookId));

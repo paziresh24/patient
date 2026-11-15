@@ -761,7 +761,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         }
         rules={getRules()?.filter(Boolean) as string[]}
         previewSlug={previewSlug}
-        hidePaymentMethods={visitFeeV2.active}
+        onlyBankMethods={visitFeeV2.active}
       />
       </fieldset>
       {topupReturning && topupResume === 'idle' && (
@@ -848,7 +848,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
               : disabled || (previewAmount !== null && !previewOffice) || (isLogin && (isLoading || discount.discountLoading || payableAmount === undefined))
           }
           onClick={() => {
-            if (visitFeeV2.active) return visitFeeV2.pay();
+            if (visitFeeV2.active) return visitFeeV2.pay(selectedPaymentMethod);
             if (previewOffice) return void (window.location.href = `/receipt/${centerId}/${bookId}/`);
             // «ویزیت آنلاین سازمانی» is shown to one account but not wired to a backend yet: nothing is booked.
             if (selectedPaymentMethod === CORPORATE_PAYMENT_METHOD) {

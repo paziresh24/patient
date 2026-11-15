@@ -2,7 +2,9 @@ import {
   createVisitFeeV2Checkout,
   durationSeconds,
   fullRefundHours,
+  isBankGatewayMethod,
   isSafePaymentUrl,
+  withPaymentMethod,
   isVisitFeeV2Center,
   normalizeCell,
   loadVisitFeeV2State,
@@ -233,5 +235,16 @@ describe('fullRefundHours', () => {
       ]),
     ).toBe(5);
     expect(fullRefundHours([{ until_hours_before: 0, refund_percent: 0 }])).toBeNull();
+  });
+});
+
+describe('درگاهِ بانکی روی نشانیِ کتیبه', () => {
+  const url = 'https://apigw.paziresh24.com/katibe/v1/topups?amount=100010&receipt_id=r';
+  it('فقط درگاهِ بانکی', () => {
+    expect(isBankGatewayMethod('mellat')).toBe(true);
+    expect(isBankGatewayMethod('blu')).toBe(false);
+    expect(withPaymentMethod(url, 'mellat')).toBe(`${url}&payment_method=mellat`);
+    expect(withPaymentMethod(url, 'link')).toBe(url);
+    expect(withPaymentMethod(url, undefined)).toBe(url);
   });
 });
