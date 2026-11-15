@@ -9,6 +9,7 @@ import { clearDoctorHomePersistedCache } from '@/modules/doctorHome/utils/doctor
 import { clearPersistedLauncherFlag } from '@/modules/doctorHome/utils/doctorHomeLauncherFlag';
 import { clearDoctorHomeShell } from '@/modules/doctorHome/utils/doctorHomeShell';
 import { clearSecretaryContext } from '@/modules/doctorPanel/secretary/session';
+import { clearAllOfflineData, reconcileOfflineDataOwner } from '@/modules/offline/cacheOwner';
 
 interface UseUserInfoStore {
   isLogin: boolean;
@@ -87,6 +88,9 @@ export const useUserInfoStore = create<UseUserInfoStore>((set, get) => ({
         info?.provider?.job_title === 'doctor' ||
         prevProvider?.job_title === 'doctor';
 
+      // saved appointments, chats and pages belong to one person: drop them if another one signs in
+      reconcileOfflineDataOwner(info?.id);
+
       const infoCopy = {
         ...get().info,
         ...info,
@@ -156,6 +160,7 @@ export const useUserInfoStore = create<UseUserInfoStore>((set, get) => ({
   },
   logout: () => {
     clearSecretaryContext(get().info?.id);
+    clearAllOfflineData();
     clearDoctorDeviceCache();
     clearDoctorHomePersistedCache();
     clearDoctorHomeShell();

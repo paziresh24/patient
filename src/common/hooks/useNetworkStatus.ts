@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { toast } from 'react-hot-toast';
 import { useNetworkState } from 'react-use';
+import { isNewApp } from '../utils/newAppShell';
 
 const TOAST_ID = 'network-status';
 const PROBE_INTERVAL = 5000;
@@ -25,6 +26,8 @@ export const useNetworkStatus = () => {
   const { online } = useNetworkState();
 
   useEffect(() => {
+    // the new app shows the site-wide offline banner instead (src/modules/offline)
+    if (isNewApp()) return;
     if (online) {
       toast.dismiss(TOAST_ID);
       return;

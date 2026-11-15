@@ -370,6 +370,33 @@ async function evictOldestByPrefix(prefix, maxCount) {
   }
 }
 
+/**
+ * Forget every chat, chat list and story copy on this device (memory, IndexedDB and the legacy localStorage keys).
+ * Called on logout and on an account switch: the copies are personal and the sidebar key is not per user,
+ * so without this the next person on the phone would be shown the previous person's chats.
+ */
+export async function clearAppDataCache() {
+  memory.clear();
+  hydratePromise = null;
+  try {
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i);
+      if (k && (k === LEGACY_KEYS.sidebar || k.startsWith(LEGACY_KEYS.ticketPrefix))) localStorage.removeItem(k);
+    }
+  } catch {
+    // storage blocked
+  }
+  try {
+    await runTransaction("readwrite", (store, resolve, reject) => {
+      const request = store.clear();
+      request.onsuccess = () => resolve(undefined);
+      request.onerror = () => reject(request.error);
+    });
+  } catch {
+    // IndexedDB unavailable: memory is already empty
+  }
+}
+
 export async function deleteCache(id) {
   memory.delete(id);
   await idbDelete(id);
