@@ -45,14 +45,24 @@ async function liveDoctorHrefs(page: Page, count = 6): Promise<string[]> {
 
 test.describe('فلوهای واقعی کاربران (Clarity)', () => {
   test('۱. گوگل ← پروفایلِ پزشک (ورودِ مستقیم) ← «دریافت نوبت»', async ({ page, baseURL }) => {
-    const [href] = await liveDoctorHrefs(page, 1);
-    // مثلِ ورود از گوگل: صفحهٔ تازه، بدونِ تاریخچهٔ داخلی
-    await page.goto('about:blank');
-    await page.goto(href, { waitUntil: 'domcontentloaded' });
+    // «دریافت نوبت» داده-وابسته است: پزشکی که فقط ویزیت آنلاین دارد این دکمه را ندارد (2026-11-15: نفرِ اولِ پوستِ تهران
+    // فقط‌آنلاین شد و این تست روی MRِ بی‌ربط قرمز ماند). invariant: «حداقل یکی از چند پزشکِ اول» دکمه را دارد.
+    const hrefs = await liveDoctorHrefs(page, 4);
     const profile = new DoctorProfilePage(page);
-    await expect(profile.name).toBeVisible({ timeout: 30_000 });
-    await expect(profile.name).not.toHaveText('');
-    await expect(profile.bookingButton).toBeVisible();
+    let hasBooking = false;
+    for (const href of hrefs) {
+      // مثلِ ورود از گوگل: صفحهٔ تازه، بدونِ تاریخچهٔ داخلی
+      await page.goto('about:blank');
+      await page.goto(href, { waitUntil: 'domcontentloaded' });
+      await expect(profile.name).toBeVisible({ timeout: 30_000 });
+      await expect(profile.name).not.toHaveText('');
+      hasBooking = await profile.bookingButton
+        .waitFor({ state: 'visible', timeout: 15_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (hasBooking) break;
+    }
+    expect(hasBooking, 'هیچ‌کدام از ۴ پزشکِ اول دکمهٔ «دریافت نوبت» نداشت').toBe(true);
 
     test.skip(!shouldRunFullFlows(baseURL), FULL_FLOW_SKIP);
     await profile.bookingButton.click();
