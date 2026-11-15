@@ -395,6 +395,25 @@ export const LandingV0Top = () => {
       />
     </Impression>
   );
+  // our link (owner 2026-11-15): «تخصص‌های پرتقاضا» apart from «گروه‌های تخصصی» (at the foot), right above the first
+  // doctor row; quiet: plain chips, «مشاهده همه» as the last chip (a sheet of every specialty, searched locally)
+  const specialtiesStrip = (
+    <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
+    <ItemsBox
+      title={SPECIALTIES_TITLE}
+      items={specialtyAll}
+      kind="chips"
+      bare
+      allChip
+      visible={SPECIALTIES_VISIBLE}
+      className={BLEED}
+      chipClass="!bg-white !text-slate-600 border border-slate-200 !font-normal"
+      testId="landing-specialties"
+      onItem={clickOf('specialties', 'specialty')}
+      onOpenAll={expandOf('specialties')}
+    />
+    </Impression>
+  );
   // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
   // 60 chips came before the first doctor).
   const servicesBoxes =
@@ -882,6 +901,7 @@ export const LandingV0Top = () => {
         categories={categories}
         ctx={ctx}
         afterFirst={preview ? onlineHow : undefined}
+        beforeFirst={preview ? specialtiesStrip : undefined}
         afterHospitals={preview ? servicesBoxes : undefined}
       />
     </div>

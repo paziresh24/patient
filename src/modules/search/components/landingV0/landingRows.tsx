@@ -96,6 +96,8 @@ export interface RowsProps {
   national?: boolean;
   /** Our preview link only: drawn right after the first doctor row (the services box moves there; review 2026-11-11). */
   afterFirst?: ReactNode;
+  /** Our link: right above the first doctor row («تخصص‌های پرتقاضا», owner 2026-11-15). */
+  beforeFirst?: ReactNode;
   /** Our link: a block drawn right after the hospitals. */
   afterHospitals?: ReactNode;
 }
@@ -231,10 +233,10 @@ const END_ALL_SUBTITLES: Record<string, string> = {
   recommended_gp: 'پزشک عمومی مناسب خود را برای ویزیت آنلاین یا حضوری پیدا کنید',
   online_gp: 'پزشک عمومی مناسب خود را برای ویزیت آنلاین پیدا کنید',
   online_top: 'پزشک مناسب خود را برای ویزیت آنلاین پیدا کنید',
-  patients_pick: 'پزشکان محبوب بیماران را با امتیاز و نظراتشان مقایسه کنید',
-  random_specialty: 'متخصص مناسب خود را با امتیاز و نظر بیماران پیدا کنید',
+  patients_pick: 'همه پزشکانی را که بیماران انتخاب کرده‌اند یکجا ببینید',
+  random_specialty: 'همه متخصصان این رشته را در شهر خود ببینید و انتخاب کنید',
 };
-const endAllSubtitle = (id: string) => END_ALL_SUBTITLES[id] ?? 'پزشک مناسب خود را با امتیاز و نظر بیماران پیدا کنید';
+const endAllSubtitle = (id: string) => END_ALL_SUBTITLES[id] ?? 'همه پزشکان این فهرست را ببینید و مناسب‌ترین را انتخاب کنید';
 
 /** our link: the neighbourhoods box title (owner 2026-11-15: «پزشک در محله شما» → «محله شما») */
 const AREAS_TITLE_PREVIEW = 'محله شما';
@@ -451,7 +453,7 @@ const DoctorRow = ({
  * patients' choice tabs, hospitals, neighbourhoods. Each row is one no-text search on today's API; a
  * doctor shown in one row is not repeated in a later one.
  */
-export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, national = false, afterFirst, afterHospitals }: RowsProps) => {
+export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, national = false, afterFirst, beforeFirst, afterHospitals }: RowsProps) => {
   const preview = useLandingMobilePreview();
   const consult: Record<string, string> = isConsult ? { turn_type: 'consult' } : {};
   // general = all Iran without turn_type: the online rows (they need no city), nothing that needs one
@@ -635,6 +637,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       {/* Our link: neighbourhoods first, above the doctors (review 2026-11-11, second pass: between two doctor rows it read
           as an island; a visitor looks for «where» before «who»). */}
       {preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />}
+      {preview && beforeFirst}
       {/* The room is kept until the first row is chosen, and dropped if no row has a doctor (no blank under the
           symptoms). */}
       <div
@@ -873,8 +876,10 @@ const Hospitals = ({
       <LandingBox
         title={HOSPITALS_TITLE}
         // our link (owner 2026-11-15): «مشاهده همه» at the foot, and on a phone only once «نمایش … مرکز دیگر» was opened
-        allHref={preview ? undefined : allHref}
-        onAll={preview ? undefined : () => onClick('hospitals', 'all', 'all', 0, allHref)}
+        // desktop: the header link as everywhere; phones: none in the header (it is at the foot, after the expand)
+        allHref={allHref}
+        onAll={() => onClick('hospitals', 'all', 'all', 0, allHref)}
+        className={preview ? 'max-md:[&>div:first-child>a]:hidden' : undefined}
         testId="landing-row-hospitals"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
@@ -934,8 +939,8 @@ const Hospitals = ({
             scroll
             onClick={() => onClick('hospitals', 'all', 'all', 0, allHref)}
             className={`${
-              !more && centers.length > HOSPITALS_MOBILE ? 'hidden md:flex' : 'flex'
-            } items-center justify-center w-full gap-1 pt-2 text-xs font-medium text-primary`}
+              !more && centers.length > HOSPITALS_MOBILE ? 'hidden' : 'flex'
+            } md:hidden items-center justify-center w-full gap-1 pt-2 text-xs font-medium text-primary`}
             data-testid="landing-hospitals-all"
           >
             مشاهده همه
@@ -1111,7 +1116,7 @@ const Areas = ({
         {allOpened && (
           preview ? (
             // our link: every neighbourhood, searched like the site's city picker (owner 2026-11-15)
-            <Modal title={AREAS_TITLE_PREVIEW} {...all.modalProps} fullScreen bodyClassName="pt-2 md:pt-5" name="dr56-areas-all">
+            <Modal title={AREAS_TITLE_PREVIEW} {...all.modalProps} fullScreen bodyClassName="!pt-0" name="dr56-areas-all">
               <SheetSearch value={areaQuery} onChange={setAreaQuery} placeholder={`جستجو در ${chips.length.toLocaleString('fa-IR')} محله`} />
               <div className="flex flex-col" data-testid="landing-row-areas-all">
                 {chips
@@ -1233,8 +1238,8 @@ const Categories = ({
   return (
     <Impression ctx={ctx} blockId="categories" position={position}>
       <ItemsBox
-        // our link (owner 2026-11-15): one box, «گروه‌های تخصصی پرتقاضا»; every name on one line on a phone
-        title={preview ? 'گروه‌های تخصصی پرتقاضا' : CATEGORIES_TITLE}
+        // our link (owner 2026-11-15): «گروه‌های تخصصی» again, «تخصص‌های پرتقاضا» is its own strip on top; one line a name
+        title={CATEGORIES_TITLE}
         titleIcon={preview ? <ElementIcon className="w-4 h-4 text-primary" /> : undefined}
         className={
           preview
