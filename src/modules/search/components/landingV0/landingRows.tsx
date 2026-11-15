@@ -334,12 +334,7 @@ const DoctorCards = ({
             </span>
           </span>
           <span className="flex flex-col flex-1 px-4 pb-4 text-center">
-            {endAll.total && endAll.total > cards.length ? (
-              <span className="text-3xl font-black leading-tight text-slate-900">{endAll.total.toLocaleString('fa-IR')}</span>
-            ) : null}
-            <span className="mt-1 text-sm font-bold leading-6 text-slate-700 line-clamp-2">
-              {endAll.total && endAll.total > cards.length ? `پزشک در «${endAll.title}»` : endAll.title}
-            </span>
+            <span className="text-base font-bold leading-7 text-slate-800 line-clamp-2">{endAll.title}</span>
             <span className="mt-2 text-xs leading-5 text-slate-500">با امتیاز و نظرات بیماران، مقایسه کنید و انتخاب کنید</span>
             <span className="mt-auto pt-4">
               <span className="block py-3 text-sm font-bold text-white rounded-lg bg-primary">مشاهده همه پزشکان</span>
@@ -992,6 +987,11 @@ const Areas = ({
         .map((sp, i) => ({ sp, item: areasOf(lists[i]?.data).find(a => a.value === area.value) }))
         .filter((x): x is { sp: typeof specialties[number]; item: AreaItem } => !!x.item)
     : [];
+  const openAll = () => {
+    track('landing_expand', { ...ctx, block_id: 'areas' });
+    setAllOpened(true);
+    all.handleOpen();
+  };
   return (
     <Impression ctx={ctx} blockId="areas" position={position}>
       <LandingBox
@@ -1000,11 +1000,8 @@ const Areas = ({
         subtitle={preview ? undefined : AREAS_SUBTITLE}
         className={preview ? BLEED : undefined}
         testId="landing-row-areas"
-        onAll={() => {
-          track('landing_expand', { ...ctx, block_id: 'areas' });
-          setAllOpened(true);
-          all.handleOpen();
-        }}
+        // our link: «مشاهده همه» is the strip's last chip, not a header link (owner 2026-11-15)
+        onAll={preview ? undefined : openAll}
       >
         {/* one sideways row, like the specialty box (owner, 2026-10-30) */}
         <Scroller count={strip.length} inner="flex pb-1 overflow-x-auto no-scroll space-s-2">
@@ -1021,6 +1018,16 @@ const Areas = ({
               <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{a.title}</Chips>
             </button>
           ))}
+          {preview && (
+            <button type="button" aria-haspopup="dialog" onClick={openAll} className="shrink-0" data-testid="landing-areas-see-all">
+              <Chips className={`!bg-primary/10 !text-primary border border-primary/30 ${CHIP}`}>
+                <span className="flex items-center gap-1">
+                  همه محله‌ها
+                  <ChevronIcon dir="left" className="w-3 h-3" />
+                </span>
+              </Chips>
+            </button>
+          )}
         </Scroller>
         {allOpened && (
           <Modal title={AREAS_TITLE} {...all.modalProps} name="dr56-areas-all">
