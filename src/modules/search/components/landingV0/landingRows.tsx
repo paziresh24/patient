@@ -70,8 +70,11 @@ import {
   samePath,
   shownBadges,
 } from './landingPick';
-import { BLEED, BoxItem, CHIP, ItemsBox, LandingBox, Scroller } from './landingTiles';
+import { BLEED, BoxItem, CHIP, ItemsBox, LandingBox, Scroller, SheetRow, SheetSearch, faKey } from './landingTiles';
 import HospitalIcon from '@/common/components/icons/hospital';
+import LocationIcon from '@/common/components/icons/location';
+import ElementIcon from '@/common/components/icons/element';
+import { BookmarkIcon } from '@/common/components/icons/bookmark';
 import { ROW_SORTS, RowSort, sortCards } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { NearMeChip } from './landingNearMe';
@@ -221,6 +224,21 @@ export const v2Actions = (card: LandingCard) =>
  * price line, without the badges the row's title already says (`noBadges`: none at all). Every card of a row is as
  * tall as the tallest.
  */
+/** our link: the line under the title of a row's last card (owner 2026-11-15: psychologists' line is his) */
+const END_ALL_SUBTITLES: Record<string, string> = {
+  recommended_psychologist: 'متخصصان سلامت روان را متناسب با نیازتان پیدا کنید',
+  online_psychologist: 'متخصصان سلامت روان را متناسب با نیازتان پیدا کنید',
+  recommended_gp: 'پزشک عمومی مناسب خود را برای ویزیت آنلاین یا حضوری پیدا کنید',
+  online_gp: 'پزشک عمومی مناسب خود را برای ویزیت آنلاین پیدا کنید',
+  online_top: 'پزشک مناسب خود را برای ویزیت آنلاین پیدا کنید',
+  patients_pick: 'پزشکان محبوب بیماران را با امتیاز و نظراتشان مقایسه کنید',
+  random_specialty: 'متخصص مناسب خود را با امتیاز و نظر بیماران پیدا کنید',
+};
+const endAllSubtitle = (id: string) => END_ALL_SUBTITLES[id] ?? 'پزشک مناسب خود را با امتیاز و نظر بیماران پیدا کنید';
+
+/** our link: the neighbourhoods box title (owner 2026-11-15: «پزشک در محله شما» → «محله شما») */
+const AREAS_TITLE_PREVIEW = 'محله شما';
+
 const DoctorCards = ({
   block,
   cards,
@@ -233,7 +251,7 @@ const DoctorCards = ({
   endAll,
 }: {
   /** our link: «مشاهده همه» as the carousel's last card instead of the header link (owner 2026-11-14) */
-  endAll?: { href: string; title: string; total?: number; onAll: () => void };
+  endAll?: { id: string; href: string; title: string; total?: number; onAll: () => void };
   block: string;
   cards: LandingCard[];
   hideBadges?: string[];
@@ -312,33 +330,30 @@ const DoctorCards = ({
           href={endAll.href}
           onClick={endAll.onAll}
           data-testid="landing-row-end-all"
-          className="flex flex-col overflow-hidden bg-white border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-slate-200"
+          className="relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-6"
         >
-          <span className="flex justify-center px-4 pt-7 pb-3 bg-gradient-to-b from-[#EEF3FF] to-white">
-            <span className="flex flex-row-reverse">
-              {cards
-                .filter(card => card.image)
-                .slice(-3)
-                .map((card, i) => (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    key={i}
-                    src={String(card.image)}
-                    alt=""
-                    className="object-cover w-14 h-14 -ms-3.5 border-[3px] border-white rounded-full shadow"
-                  />
-                ))}
-              <span className="flex items-center justify-center w-14 h-14 -ms-3.5 border-[3px] border-white rounded-full shadow bg-primary">
-                <span className="block w-2.5 h-2.5 border-b-2 border-l-2 border-white rotate-45 ms-1" />
-              </span>
-            </span>
+          {/* two soft blue circles behind the photos: the card reads as the row's end, not one more doctor */}
+          <span aria-hidden className="absolute rounded-full -top-16 -end-12 w-44 h-44 bg-primary/[0.07]" />
+          <span aria-hidden className="absolute rounded-full -top-8 -start-16 w-36 h-36 bg-primary/[0.05]" />
+          <span className="relative flex flex-row-reverse">
+            {cards
+              .filter(card => card.image)
+              .slice(-3)
+              .map((card, i) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={i}
+                  src={String(card.image)}
+                  alt=""
+                  className={`object-cover border-[3px] border-white rounded-full shadow-md -ms-4 ${i === 1 ? 'w-16 h-16 z-10' : 'w-14 h-14 mt-1'}`}
+                />
+              ))}
           </span>
-          <span className="flex flex-col flex-1 px-4 pb-4 text-center">
-            <span className="text-base font-bold leading-7 text-slate-800 line-clamp-2">{endAll.title}</span>
-            <span className="mt-2 text-xs leading-5 text-slate-500">با امتیاز و نظرات بیماران، مقایسه کنید و انتخاب کنید</span>
-            <span className="mt-auto pt-4">
-              <span className="block py-3 text-sm font-bold text-white rounded-lg bg-primary">مشاهده همه پزشکان</span>
-            </span>
+          <span className="relative mt-4 text-base font-bold leading-7 text-slate-900 line-clamp-2">{endAll.title}</span>
+          <span className="relative mt-1.5 text-xs leading-5 text-slate-500">{endAllSubtitle(endAll.id)}</span>
+          <span className="relative flex items-center justify-center w-full gap-2 py-3 mt-6 text-sm font-bold text-white rounded-full shadow-md bg-primary shadow-primary/30">
+            مشاهده همه
+            <span className="block w-2 h-2 border-b-2 border-l-2 border-white rotate-45" />
           </span>
         </a>
       )}
@@ -423,7 +438,7 @@ const DoctorRow = ({
             hereCity={hereCity}
             extra={extra}
             ctx={ctx}
-            endAll={rowPreview && allHref ? { href: allHref, title, total, onAll: () => onClick(id, 'all', 'all', 0, allHref, extra) } : undefined}
+            endAll={rowPreview && allHref ? { id, href: allHref, title, total, onAll: () => onClick(id, 'all', 'all', 0, allHref, extra) } : undefined}
           />
         </LandingBox>
       </section>
@@ -579,10 +594,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
         ctx={ctx}
       />
     ) : null;
-  // our link, development only: `?dr56demo=1` shows «پزشکان شما» as if signed in, from the page's own doctors
-  const yourDemo =
-    preview && process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('dr56demo');
-  const yourCards = yourDemo ? picked.shelfRows.flatMap(r => r.cards).slice(0, 4) : picked.your;
+  // our link (owner 2026-11-15): no «پزشکان شما» — there is no data yet to make it personal
+  const yourCards = preview ? [] : picked.your;
   const candidates = [
     ...(yourCards.length
       ? [
@@ -739,14 +752,32 @@ const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | 
 };
 
 const BOOKMARKS_SHOWN = 6;
+/** our link: bookmarks shown before «نمایش … پزشک دیگر» */
+const BOOKMARKS_PREVIEW = 3;
 const BOOKMARKS_ALL = '/patient/bookmarks/';
 
 /**
  * The doctors the visitor bookmarked (owner, 2026-10-29), low on the page and only when there are some: the same
  * list and rows as «پزشکان ذخیره‌شده» of the patient panel. Asked only when signed in, cached per user.
  */
+const BOOKMARKS_DEMO: { id?: string; doctor_url?: string; [key: string]: unknown }[] = [
+  ['۱', 'روناک', 'جلالی', 'پزشک عمومی', '15872522'],
+  ['۲', 'مهدیه', 'دولت آبادی فراهانی', 'کارشناس ارشد روانشناسی عمومی', '144790'],
+  ['۳', 'سید مصطفی', 'سیدی شمیرانی', 'پزشک عمومی', '4611573'],
+  ['۴', 'محمدمهدی', 'ظهوری', 'پزشک عمومی', '4454923'],
+].map(([id, name, family, expertise, pic]) => ({
+  id,
+  name,
+  family,
+  doctor_url: '/',
+  image: `https://pic.paziresh24.com/api/image/${pic}`,
+  expertises: [{ alias_title: expertise, expertise: { name: expertise } }],
+}));
+
 const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => {
   const onClick = clicker(ctx);
+  const preview = useLandingMobilePreview();
+  const [bmMore, setBmMore] = useState(false);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userId = useUserInfoStore(state => String(state.info?.id ?? ''));
   const { data } = useQuery([LANDING_QUERY_KEY, 'bookmarks', userId], () => getBookmarksList(), {
@@ -755,31 +786,61 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
-  const items = ((data?.data?.result ?? []) as { id?: string; doctor_url?: string; [key: string]: unknown }[])
+  // development only: `?dr56demo=1` shows the box as if signed in, to see its design
+  const demo =
+    preview && process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('dr56demo');
+  const items = (
+    demo
+      ? BOOKMARKS_DEMO
+      : ((data?.data?.result ?? []) as { id?: string; doctor_url?: string; [key: string]: unknown }[])
+  )
     .filter(item => item?.doctor_url)
-    .slice(0, BOOKMARKS_SHOWN);
-  if (!isLogin || !items.length) return null;
+    .slice(0, preview ? 30 : BOOKMARKS_SHOWN);
+  if ((!isLogin && !demo) || !items.length) return null;
+  // our link (owner 2026-11-15): no «مشاهده همه»; the first three, and the rest open under them like the hospitals
+  const shown = preview && !bmMore ? items.slice(0, BOOKMARKS_PREVIEW) : items;
   return (
     <Impression ctx={ctx} blockId="bookmarks" position={position}>
       <LandingBox
         title={BOOKMARKS_TITLE}
-        allHref={BOOKMARKS_ALL}
-        onAll={() => onClick('bookmarks', 'all', 'all', 0, BOOKMARKS_ALL)}
+        titleIcon={preview ? <BookmarkIcon fill className="w-4 h-4 text-primary" /> : undefined}
+        allHref={preview ? undefined : BOOKMARKS_ALL}
+        onAll={preview ? undefined : () => onClick('bookmarks', 'all', 'all', 0, BOOKMARKS_ALL)}
         testId="landing-row-bookmarks"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
-          {items.map((item, i) => (
+          {shown.map((item, i) => (
             <Link
               key={String(item.id ?? i)}
               href={String(item.doctor_url)}
-              className="flex items-center justify-between py-1 border-b border-slate-100"
+              className={
+                preview
+                  ? // our link (owner 2026-11-15): smaller photos, one line of specialty, a bookmark mark instead of a chevron
+                    'flex items-center justify-between gap-3 py-2.5 border-b border-slate-100 last:border-b-0 [&_img]:!w-11 [&_img]:!h-11 [&_img]:!min-w-[2.75rem] [&_[data-testid=doctor-info__expertise]]:!line-clamp-1 [&_[data-testid=doctor-info__expertise]]:!mt-0.5 [&_[data-testid=doctor-info__expertise]]:text-slate-500'
+                  : 'flex items-center justify-between py-1 border-b border-slate-100'
+              }
               onClick={() => onClick('bookmarks', 'doctor', String(item.id ?? ''), i + 1, String(item.doctor_url))}
             >
               <BookmarkDoctorInfo item={item as never} />
-              <ChevronIcon dir="left" className="shrink-0 text-slate-400" />
+              {!preview && <ChevronIcon dir="left" className="shrink-0 text-slate-400" />}
             </Link>
           ))}
         </div>
+        {preview && !bmMore && items.length > BOOKMARKS_PREVIEW && (
+          <button
+            type="button"
+            className="flex items-center justify-center w-full gap-1 pt-2 text-xs font-medium text-primary"
+            aria-expanded={false}
+            onClick={() => {
+              setBmMore(true);
+              track('landing_expand', { ...ctx, block_id: 'bookmarks' });
+            }}
+            data-testid="landing-bookmarks-more"
+          >
+            {`نمایش ${toFa(items.length - BOOKMARKS_PREVIEW)} پزشک دیگر`}
+            <ChevronIcon dir="bottom" />
+          </button>
+        )}
       </LandingBox>
     </Impression>
   );
@@ -811,8 +872,9 @@ const Hospitals = ({
     <Impression ctx={ctx} blockId="hospitals" position={position}>
       <LandingBox
         title={HOSPITALS_TITLE}
-        allHref={allHref}
-        onAll={() => onClick('hospitals', 'all', 'all', 0, allHref)}
+        // our link (owner 2026-11-15): «مشاهده همه» at the foot, and on a phone only once «نمایش … مرکز دیگر» was opened
+        allHref={preview ? undefined : allHref}
+        onAll={preview ? undefined : () => onClick('hospitals', 'all', 'all', 0, allHref)}
         testId="landing-row-hospitals"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
@@ -864,6 +926,21 @@ const Hospitals = ({
             {`نمایش ${toFa(centers.length - HOSPITALS_MOBILE)} مرکز دیگر`}
             <ChevronIcon dir="bottom" />
           </button>
+        )}
+        {preview && (
+          <Link
+            href={allHref}
+            shallow
+            scroll
+            onClick={() => onClick('hospitals', 'all', 'all', 0, allHref)}
+            className={`${
+              !more && centers.length > HOSPITALS_MOBILE ? 'hidden md:flex' : 'flex'
+            } items-center justify-center w-full gap-1 pt-2 text-xs font-medium text-primary`}
+            data-testid="landing-hospitals-all"
+          >
+            مشاهده همه
+            <ChevronIcon dir="left" />
+          </Link>
         )}
       </LandingBox>
     </Impression>
@@ -918,6 +995,7 @@ const Areas = ({
     };
   }, []);
   const [area, setArea] = useState<{ value: string; title: string } | null>(null);
+  const [areaQuery, setAreaQuery] = useState('');
   const specialties = topSpecialties(categories, cityName).slice(0, AREA_SPECIALTIES);
   // Its three requests only when the box is about to be seen (most visits never scroll this far).
   const [near, nearRef] = useNearViewport();
@@ -974,11 +1052,11 @@ const Areas = ({
     if (!near)
       return (
         <div ref={nearRef} data-testid="landing-areas-pending">
-          <ListSkeleton title={AREAS_TITLE} chips />
+          <ListSkeleton title={preview ? AREAS_TITLE_PREVIEW : AREAS_TITLE} chips />
         </div>
       );
     const sourcesLoading = lists.slice(0, AREA_SOURCES).some(q => q.isLoading && q.fetchStatus !== 'idle');
-    return sourcesLoading ? <ListSkeleton title={AREAS_TITLE} chips /> : null;
+    return sourcesLoading ? <ListSkeleton title={preview ? AREAS_TITLE_PREVIEW : AREAS_TITLE} chips /> : null;
   }
   const loading = !!area && lists.some(q => q.isLoading && q.fetchStatus !== 'idle');
   const failed = !!area && lists.every(q => q.isError);
@@ -995,7 +1073,8 @@ const Areas = ({
   return (
     <Impression ctx={ctx} blockId="areas" position={position}>
       <LandingBox
-        title={AREAS_TITLE}
+        title={preview ? AREAS_TITLE_PREVIEW : AREAS_TITLE}
+        titleIcon={preview ? <LocationIcon className="w-4 h-4 text-primary" /> : undefined}
         // our link: the chips say what to do; the two-line hint only pushed the doctors down (mobile review 2026-11-11)
         subtitle={preview ? undefined : AREAS_SUBTITLE}
         className={preview ? BLEED : undefined}
@@ -1022,7 +1101,7 @@ const Areas = ({
             <button type="button" aria-haspopup="dialog" onClick={openAll} className="shrink-0" data-testid="landing-areas-see-all">
               <Chips className={`!bg-primary/10 !text-primary border border-primary/30 ${CHIP}`}>
                 <span className="flex items-center gap-1">
-                  همه محله‌ها
+                  مشاهده همه
                   <ChevronIcon dir="left" className="w-3 h-3" />
                 </span>
               </Chips>
@@ -1030,15 +1109,33 @@ const Areas = ({
           )}
         </Scroller>
         {allOpened && (
-          <Modal title={AREAS_TITLE} {...all.modalProps} name="dr56-areas-all">
-            <div className="flex flex-wrap gap-2" data-testid="landing-row-areas-all">
-              {chips.map((a, i) => (
-                <button type="button" key={a.value} className="text-right" onClick={() => choose(a, i + 1, true)}>
-                  <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{a.title}</Chips>
-                </button>
-              ))}
-            </div>
-          </Modal>
+          preview ? (
+            // our link: every neighbourhood, searched like the site's city picker (owner 2026-11-15)
+            <Modal title={AREAS_TITLE_PREVIEW} {...all.modalProps} fullScreen bodyClassName="pt-2 md:pt-5" name="dr56-areas-all">
+              <SheetSearch value={areaQuery} onChange={setAreaQuery} placeholder={`جستجو در ${chips.length.toLocaleString('fa-IR')} محله`} />
+              <div className="flex flex-col" data-testid="landing-row-areas-all">
+                {chips
+                  .map((a, i) => ({ a, i }))
+                  .filter(({ a }) => !faKey(areaQuery) || faKey(a.title ?? "").includes(faKey(areaQuery)))
+                  .map(({ a, i }) => (
+                    <SheetRow key={a.value} label={a.title ?? ""} icon={<LocationIcon className="w-4 h-4" />} onClick={() => choose(a, i + 1, true)} />
+                  ))}
+                {chips.every(a => faKey(areaQuery) && !faKey(a.title ?? "").includes(faKey(areaQuery))) && (
+                  <Text className="py-6 text-sm text-center text-slate-500">محله‌ای با «{areaQuery}» پیدا نشد</Text>
+                )}
+              </div>
+            </Modal>
+          ) : (
+            <Modal title={AREAS_TITLE} {...all.modalProps} name="dr56-areas-all">
+              <div className="flex flex-wrap gap-2" data-testid="landing-row-areas-all">
+                {chips.map((a, i) => (
+                  <button type="button" key={a.value} className="text-right" onClick={() => choose(a, i + 1, true)}>
+                    <Chips className={`!bg-white !text-slate-700 border border-slate-200 ${CHIP}`}>{a.title}</Chips>
+                  </button>
+                ))}
+              </div>
+            </Modal>
+          )
         )}
         <Modal title={area ? `پزشکان ${area.title}` : ''} {...modalProps} name="dr56-areas">
           <div className="flex flex-col divide-y divide-slate-100" data-testid="landing-areas-list">
@@ -1136,7 +1233,14 @@ const Categories = ({
   return (
     <Impression ctx={ctx} blockId="categories" position={position}>
       <ItemsBox
-        title={preview ? 'تخصص‌های پرتقاضا' : CATEGORIES_TITLE}
+        // our link (owner 2026-11-15): one box, «گروه‌های تخصصی پرتقاضا»; every name on one line on a phone
+        title={preview ? 'گروه‌های تخصصی پرتقاضا' : CATEGORIES_TITLE}
+        titleIcon={preview ? <ElementIcon className="w-4 h-4 text-primary" /> : undefined}
+        className={
+          preview
+            ? '[&_[data-testid=landing-list-item]]:min-h-[2.75rem] [&_[data-testid=landing-list-item]]:px-2 [&_[data-testid=landing-list-item]]:gap-1.5 [&_[data-testid=landing-list-item]>span:first-child]:w-8 [&_[data-testid=landing-list-item]>span:first-child]:h-8 [&_[data-testid=landing-list-item]_img]:w-6 [&_[data-testid=landing-list-item]_img]:h-6 [&_[data-testid=landing-list-item]>*:last-child]:!line-clamp-none [&_[data-testid=landing-list-item]>*:last-child]:truncate [&_[data-testid=landing-list-item]>*:last-child]:text-[11.5px] min-[400px]:[&_[data-testid=landing-list-item]>*:last-child]:text-xs'
+            : undefined
+        }
         items={items}
         kind={preview ? 'list' : 'tiles'}
         visible={CATEGORIES_VISIBLE}

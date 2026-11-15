@@ -1,4 +1,4 @@
-import LocationIcon from '@/common/components/icons/location';
+import DirectionIcon from '@/common/components/icons/direction';
 import { useSearchStore } from '@/modules/search/store/search';
 import { useRouter } from 'next/router';
 import { useRef, useState } from 'react';
@@ -59,8 +59,8 @@ export const NearMeChip = ({ ctx }: { ctx: LandingCtx }) => {
       className="inline-flex items-center gap-1 py-2.5 text-sm font-semibold border rounded-full shrink-0 px-3.5 bg-white border-slate-200 text-slate-700"
       data-testid="landing-near-me"
     >
-      <LocationIcon className="w-4 h-4 text-slate-500" />
-      {state === 'wait' ? NEAR_ME_WAIT : state === 'denied' ? 'اجازه‌ی موقعیت داده نشد' : state === 'failed' ? 'موقعیت پیدا نشد' : 'نزدیک‌ترین به من'}
+      <DirectionIcon className="w-4 h-4 text-primary" />
+      {state === 'wait' ? NEAR_ME_WAIT : state === 'denied' ? 'اجازه‌ی موقعیت داده نشد' : state === 'failed' ? 'موقعیت پیدا نشد' : 'اطراف من'}
     </button>
   );
 };
