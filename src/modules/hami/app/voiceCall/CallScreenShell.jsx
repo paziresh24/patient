@@ -121,7 +121,7 @@ export default function CallScreenShell({
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] h-56 bg-gradient-to-t from-black/45 to-transparent" />
         </>
       )}
-      <header dir="ltr" className="relative z-[2] grid w-full grid-cols-[48px_1fr_48px] items-start gap-2 px-4 pt-[max(14px,env(safe-area-inset-top))]">
+      <header dir="ltr" className="relative z-[4] grid w-full grid-cols-[48px_1fr_48px] items-start gap-2 px-4 pt-[max(14px,env(safe-area-inset-top))]">
         <div className="flex justify-start">{startAction}</div>
         <div dir="rtl" className={cn("flex min-w-0 flex-col items-center gap-0 pt-0.5", video && "[text-shadow:0_1px_3px_rgba(0,0,0,0.55)]")}>
           {kind && showKind ? <p className="m-0 text-xs text-[color:var(--cg-sub)]">{kind}</p> : null}
