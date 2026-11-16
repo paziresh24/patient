@@ -517,7 +517,9 @@ describe('DoctorCardV2 states', () => {
     expect(screen.getByText('تلفن و ساعت کاری')).toBeInTheDocument();
   });
 
-  it('state 7 (expert): both boxes, name marked «کارشناس»', () => {
+  // محمد 2026-11-16: «این کار زشت … که کارشناس گذاشتیم جمع کنیم» — the card shows the name exactly as search sends it;
+  // the expert state only colours the boxes, it never adds text to the name.
+  it('state 7 (expert): both boxes, the name exactly as given (no «(کارشناس)» suffix)', () => {
     render(
       <DoctorCardV2
         {...baseProps}
@@ -526,7 +528,8 @@ describe('DoctorCardV2 states', () => {
         actionButtons={[BOTH[0], { ...BOTH[1], outline: false }]}
       />,
     );
-    expect(screen.getByText('ایوب صالحی (کارشناس)')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('ایوب صالحی');
+    expect(screen.queryByText(/\(کارشناس\)/)).toBeNull();
     expect(screen.getByText('ویزیت حضوری')).toBeInTheDocument();
   });
 

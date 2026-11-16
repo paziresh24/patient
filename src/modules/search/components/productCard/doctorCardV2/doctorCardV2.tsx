@@ -27,7 +27,6 @@ import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
 import { markCardsReady } from './experiment';
 import {
   inPersonCenters,
-  isExpertName,
   isOnline,
   type DoctorCardV2Action,
   type DoctorCardV2Center,
@@ -639,8 +638,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // there the placeholder is drawn instead.
   const [avatarBroken, setAvatarBroken] = useState(false);
   const avatar = onLanding && avatarBroken ? undefined : realAvatar(props.avatarSrc);
-  const isExpert = isExpertName(props.avatarAltText, props.url?.title, slug);
-  const name = isExpert && props.title ? `${props.title} (کارشناس)` : props.title;
+  // محمد 2026-11-16: no text is added to the name (a «(کارشناس)» suffix was never asked for); the expert state (kind) only colours the boxes.
+  const name = props.title;
   // محمد 2026-11-11 (طرحِ عمودی): «یکم وزن فونت اسم رو کمتر کن … فقط یکم» — فونتِ متغیر: ۸۰۰ ← ۷۵۰.
   // like the site's own weight classes (globals.css), the variable font's axis is set too, so no inherited weight wins.
   const nameWeight = isStack ? "font-[750] [font-variation-settings:'wght'_750]" : 'font-extrabold';
