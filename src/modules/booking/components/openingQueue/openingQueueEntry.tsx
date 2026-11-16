@@ -1,7 +1,7 @@
 import type { SamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import Button from '@/common/components/atom/button';
 import Text from '@/common/components/atom/text/text';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { formatLeft, tehranClockShort } from '../../functions/openingQueue';
 import useBookingOpening from '../../hooks/useBookingOpening';
 
@@ -25,6 +25,8 @@ export interface OpeningQueueEntryProps {
 export const OpeningQueueEntry = ({ slug, samanData, onFire, onGo, onShownChange }: OpeningQueueEntryProps) => {
   const opening = useBookingOpening({ slug, samanData, enabled: true, scope: 'dr', onFire: () => onFire() });
   const shown = opening.inWindow && !opening.isOpen && opening.msLeft !== null && opening.opensAt !== null;
+  // on a slow line the queue's page took seconds to come: the button spins meanwhile, so the press is seen to have worked
+  const [going, setGoing] = useState(false);
 
   useLayoutEffect(() => {
     onShownChange(shown);
@@ -63,7 +65,14 @@ export const OpeningQueueEntry = ({ slug, samanData, onFire, onGo, onShownChange
       </Text>
       {/* «رفتن به صف» in both states: this button only leads to the queue's page, «ورود به صف» is the name of the
           button there (a patient who reads this one as the entry itself waits here while the minute runs out) */}
-      <Button block onClick={onGo}>
+      <Button
+        block
+        loading={going}
+        onClick={() => {
+          setGoing(true);
+          onGo();
+        }}
+      >
         رفتن به صف
       </Button>
     </div>

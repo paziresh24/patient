@@ -100,6 +100,7 @@ import useFirstFreeTime from '../hooks/selectTime/useFirstFreeTime';
 import { Center } from '../types/selectCenter';
 import { Service } from '../types/selectService';
 import { growthbook } from 'src/pages/_app';
+import getConfig from 'next/config';
 import { template, templateSettings } from 'lodash';
 import { useGetServices } from '@/common/apis/services/profile/services';
 import { toastActionble } from '@/common/utils/toastActionble';
@@ -122,6 +123,8 @@ import { leaveFullDoctor } from '../utils/fromSearchCard';
 const BookingOpeningPanel = dynamic(() => import('../components/bookingOpening/bookingOpeningPanel'), { ssr: false });
 const OpeningNotice = dynamic(() => import('../components/bookingOpening/openingNotice'), { ssr: false });
 const OpeningQueuePanel = dynamic(() => import('../components/openingQueue/openingQueuePanel'), { ssr: false });
+/** how long the in-person time step waits for GrowthBook's features on a direct link, at most (see flagsPending) */
+const FLAGS_WAIT_MS = 2500;
 interface BookingStepsProps {
   slug: string;
   defaultStep?: SELECT_CENTER | SELECT_SERVICES | SELECT_TIME | SELECT_USER | BOOK_REQUEST;
@@ -174,6 +177,17 @@ const BookingSteps = (props: BookingStepsProps) => {
   });
   // «صف باز شدن نوبت‌ها» (functions/openingQueue): off = this page behaves exactly as before
   const queueFlagOn = useBookingOpeningQueueFlag(slug);
+  // A direct link (one shared in a Telegram group at 8:00) opens this page before GrowthBook has its features: the queue
+  // flag reads off for that moment, the normal time step asked getFreeTurn (a five-minute hold on a turn the queue gives)
+  // and its «نوبت خالی موجود نیست» sheet stayed over the queue (usability test 2026-11-16). Until the features are in,
+  // at most FLAGS_WAIT_MS, the in-person time step waits and a center Saman calls closed is not dropped.
+  const [flagsWaitOver, setFlagsWaitOver] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setFlagsWaitOver(true), FLAGS_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  const growthbookConfigured = !!getConfig()?.publicRuntimeConfig?.GROWTHBOOK_CLIENT_KEY;
+  const flagsPending = growthbookConfigured && !growthbook?.ready && !flagsWaitOver;
   // «شمارش معکوس باز شدن نوبت‌ها» (functions/bookingOpeningFlag): off = this page behaves exactly as before.
   // The queue replaces it where both are on.
   const countdownFlagOn = useBookingOpeningFlag(slug);
@@ -228,7 +242,7 @@ const BookingSteps = (props: BookingStepsProps) => {
     modalProps: turnTimeOutModalProps,
   } = useModal();
   const { handleOpen: handleOpenInsuranceModal, modalProps: insuranceModalProps } = useModal();
-  const { handleOpen: handleOpenRecommendModal, modalProps: recommendModalProps } = useModal();
+  const { handleOpen: handleOpenRecommendModal, handleClose: handleCloseRecommendModal, modalProps: recommendModalProps } = useModal();
   const { handleOpen: handleOpenErrorModal, handleClose: handleCloseErrorModal, modalProps: errorModalProps } = useModal();
   const [errorModalMetaData, setErrorModalMetaData] = useState<any>({});
   const { handleOpen: handleOpenBirthDateModal, handleClose: handleCloseBirthDateModal, modalProps: birthDateModalProps } = useModal();
@@ -464,7 +478,7 @@ const BookingSteps = (props: BookingStepsProps) => {
   }, [enrichedCenters, defaultStep?.payload?.centerId, defaultStep?.step, (defaultStep?.payload as any)?.timeId]);
 
   useEffect(() => {
-    if (!samanAvailability.data || !enrichedCenters) return;
+    if (!samanAvailability.data || !enrichedCenters || flagsPending) return;
 
     const centerId = defaultStep?.payload?.centerId ?? router.query.centerId?.toString();
     if (!centerId) return;
@@ -489,7 +503,16 @@ const BookingSteps = (props: BookingStepsProps) => {
       }
       router.replace(`/booking/${slug}/`);
     }
-  }, [samanAvailability.data, enrichedCenters, defaultStep?.payload?.centerId, router.query.centerId, slug, openingOn, queueFlagOn]);
+  }, [
+    samanAvailability.data,
+    enrichedCenters,
+    defaultStep?.payload?.centerId,
+    router.query.centerId,
+    slug,
+    openingOn,
+    queueFlagOn,
+    flagsPending,
+  ]);
 
   useEffect(() => {
     growthbook.setAttributes({
@@ -808,6 +831,14 @@ const BookingSteps = (props: BookingStepsProps) => {
     (defaultStep?.payload as any)?.serviceId,
   ]);
 
+  // the queue took the time step over after the normal one had begun (flags that came late): what that one opened goes
+  useEffect(() => {
+    if (!queueMode) return;
+    handleCloseRecommendModal();
+    handleCloseTurnTimeOutModal();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queueMode]);
+
   useEffect(() => {
     // the queue holds no turn, so «زمان شما … به پایان رسیده است» has nothing to time
     if (step === 'SELECT_TIME' && !queueMode) {
@@ -1048,7 +1079,14 @@ const BookingSteps = (props: BookingStepsProps) => {
             </>
           }
           data={{
-            loading: isLoading || centerServicesLoading || !center || !service || !profile || openingHold,
+            loading:
+              isLoading ||
+              centerServicesLoading ||
+              !center ||
+              !service ||
+              !profile ||
+              openingHold ||
+              (flagsPending && center.id !== CENTERS.CONSULT),
             centerId: center?.id ?? '',
             serviceId: service?.id ?? '',
             serverId: center?.server_id ?? '',

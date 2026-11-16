@@ -219,6 +219,31 @@ export const queueBookingForm = (user: Record<string, any>, { isWebView }: { isW
   return form;
 };
 
+/**
+ * The queue service turns this person away (422 national_code) the moment the button is pressed: not foreign and no
+ * ten-digit national code in the form above. The page says it while the patient is picked, before entry opens (a tester
+ * learnt it only from a toast at 8:00, in the one minute entry stays open). The same rule as the service's cleanForm.
+ */
+export const queueNeedsNationalCode = (user: Record<string, any> | undefined | null) => {
+  if (!user?.id) return false;
+  const form = queueBookingForm(user, { isWebView: false });
+  const foreign = ['1', 'true'].includes(String(form.is_foreigner ?? '').toLowerCase());
+  return !foreign && !/^\d{10}$/.test(String(form.national_code ?? ''));
+};
+
+/**
+ * How far a day is, next to its date («سه‌شنبه ۲۶ آبان» alone sent a tester counting days): «امروز», «فردا», «۳ روز
+ * دیگر». null for a past day.
+ */
+export const tehranDaysAway = (at: number, now: number): string | null => {
+  if (!Number.isFinite(at) || !Number.isFinite(now)) return null;
+  const days = tehranDayNumber(at) - tehranDayNumber(now);
+  if (days < 0) return null;
+  if (days === 0) return 'امروز';
+  if (days === 1) return 'فردا';
+  return `${digitsEnToFa(days)} روز دیگر`;
+};
+
 /** How early before its opening an in-person center can be chosen, so the patient is picked before entry opens. */
 export const QUEUE_EARLY_CHOICE_MS = 60 * 60_000;
 

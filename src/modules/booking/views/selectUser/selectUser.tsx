@@ -126,6 +126,16 @@ export const SelectUser = (props: SelectUserProps) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presetPatientId, isSuccess]);
 
+  // A family member edited on its card (a national code added) comes back in a refetched list: the chosen person is
+  // handed up again with the new details, or the button would still send the old ones (the account's own card already
+  // comes back through userInfo above).
+  useEffect(() => {
+    if (!isSuccess || !userSelected || userSelected === userInfo.id) return;
+    const fresh = data?.data?.result?.find((item: any) => item.id === userSelected);
+    if (fresh) onSelect(fresh);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
   const getUserWithId = (id: string) => {
     return data?.data?.result?.find((item: any) => item.id === id) ?? userInfo;
   };

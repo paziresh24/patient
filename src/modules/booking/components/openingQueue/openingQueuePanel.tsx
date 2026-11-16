@@ -6,7 +6,7 @@ import useWebView from '@/common/hooks/useWebView';
 import { UserInfo } from '@/modules/login/store/userInfo';
 import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { toast } from 'react-hot-toast';
 import {
   QUEUE_EARLY_CHOICE_MS,
@@ -14,9 +14,11 @@ import {
   formatLeft,
   formatUntil,
   openingProgress,
+  queueNeedsNationalCode,
   tehranClock,
   tehranClockShort,
   tehranDayAndClockShort,
+  tehranDaysAway,
 } from '../../functions/openingQueue';
 import type { OpeningQueue } from '../../hooks/useOpeningQueue';
 import SelectUserWrapper from '../../views/selectUser/wrapper';
@@ -75,6 +77,14 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
   const isWebView = useWebView();
   const isApplication = useApplication();
   const { phase, window, ticket, now } = queue;
+  // «تغییر بیمار» with the list already on screen scrolled nowhere and a tester read the button as dead: the list's
+  // title lights up for a moment as well
+  const [pointAtPatients, setPointAtPatients] = useState(false);
+  useEffect(() => {
+    if (!pointAtPatients) return;
+    const timer = setTimeout(() => setPointAtPatients(false), 1600);
+    return () => clearTimeout(timer);
+  }, [pointAtPatients]);
 
   if (phase === 'loading' || !window) {
     return (
@@ -117,12 +127,15 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
     return (
       // the fixed bar at the bottom is taller here (who the turn is for, the terms sentence): room under the list so
       // its last button («دریافت نوبت برای فرد دیگر») scrolls out from under the bar (a tester could not reach it)
-      <div className="flex flex-col pb-20 space-y-5 md:pb-0" data-testid={`opening-queue-${phase}`}>
+      <div className="flex flex-col pb-40 space-y-5 md:pb-0" data-testid={`opening-queue-${phase}`}>
         <div className="flex flex-col gap-5 p-4 border rounded-2xl border-slate-200 bg-slate-50">
           {timeline}
           {phase === 'before' ? (
             <div key="before" className={`flex flex-col items-center gap-3 text-center ${enterClass}`}>
-              <Text fontWeight="bold">تا باز شدن صف</Text>
+              {/* the day as well as the hour: an older tester could not tell this queue was today's and not another day's */}
+              <Text fontWeight="bold">
+                {['تا باز شدن صف،', tehranDaysAway(opensAt, now), `ساعت ${opensShort}`].filter(Boolean).join(' ')}
+              </Text>
               <CountdownDigits
                 value={formatUntil(untilOpening)}
                 label={`${formatLeft(untilOpening)} تا باز شدن صف`}
@@ -157,7 +170,12 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
             </div>
           )}
         </div>
-        <div className="flex flex-col gap-1 scroll-mt-20" id="opening-queue-patients">
+        <div
+          className={`flex flex-col gap-1 scroll-mt-20 -mx-2 px-2 py-1 rounded-lg transition-colors duration-500 ${
+            pointAtPatients ? 'bg-primary/10' : 'bg-transparent'
+          }`}
+          id="opening-queue-patients"
+        >
           <Text fontWeight="bold">نوبت برای چه کسی است؟</Text>
           <Text fontSize="sm" className="leading-6 text-slate-500">
             {phase === 'before' ? `از همین حالا انتخاب کنید تا ساعت ${opensShort} معطل نشوید.` : 'یک بار زدن دکمه کافی است.'}
@@ -176,6 +194,14 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           showTermsAndConditions={false}
           footerNote={selected => (
             <div className="flex flex-col gap-1 text-sm">
+              {/* the service turns this person away at the button (422 national_code): said here, while there is time */}
+              {queueNeedsNationalCode(selected) && (
+                <span className="px-3 py-2 text-xs font-medium leading-5 rounded-lg text-amber-800 bg-amber-50" role="alert">
+                  {`کد ملی ${[selected.name, selected.family].filter(Boolean).join(' ') || 'این بیمار'} ثبت نشده است. ${
+                    phase === 'before' ? `پیش از ساعت ${opensShort} ` : ''
+                  }با «ویرایش» در کارت بیمار اضافه کنید؛ بدون آن نمی‌توانید وارد صف شوید.`}
+                </span>
+              )}
               {selected?.id && (
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate">
@@ -185,14 +211,26 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
                   <button
                     type="button"
                     className="text-primary font-medium shrink-0"
-                    onClick={() => document.getElementById('opening-queue-patients')?.scrollIntoView({ behavior: 'smooth' })}
+                    onClick={() => {
+                      document.getElementById('opening-queue-patients')?.scrollIntoView({ behavior: 'smooth' });
+                      setPointAtPatients(true);
+                    }}
                   >
                     تغییر بیمار
                   </button>
                 </div>
               )}
+              {/* a slow line kept the button spinning 12 s with no word: the patient did not know the press had gone */}
+              {queue.entering && (
+                <span className="text-xs font-medium leading-5 text-primary" aria-live="polite">
+                  در حال فرستادن… صفحه را نبندید و دوباره نزنید.
+                </span>
+              )}
+              {/* a grey button read as broken to an older tester; this line was small and faint next to the terms */}
+              {phase === 'before' && !queue.entering && (
+                <span className="text-sm leading-6 text-slate-700">{`دکمه ساعت ${opensShort} خودش فعال می‌شود.`}</span>
+              )}
               <span className="text-xs leading-5 text-slate-500">
-                {phase === 'before' && `دکمه ساعت ${opensShort} خودش فعال می‌شود. `}
                 {'با زدن «ورود به صف» '}
                 <a className="underline" href="/home/rules/" target="_blank" rel="noreferrer">
                   شرایط استفاده از پذیرش۲۴
@@ -268,7 +306,12 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         </Text>
         <div className="flex flex-col w-full px-4 bg-white rounded-xl">
           <Row label="برای" value={ticket.patient.name} delay={400} />
-          <Row label="زمان نوبت" value={tehranDayAndClockShort(book.from * 1000)} delay={450} />
+          {/* with how far it is: «سه‌شنبه ۲۶ آبان» alone sent testers counting the days */}
+          <Row
+            label="زمان نوبت"
+            value={[tehranDayAndClockShort(book.from * 1000), tehranDaysAway(book.from * 1000, now)].filter(Boolean).join(' • ')}
+            delay={450}
+          />
           {book.ref_id && <Row label="کد پیگیری" value={digitsEnToFa(book.ref_id)} delay={500} />}
         </div>
         <div className={`w-full ${enterClass}`} style={after(600)}>

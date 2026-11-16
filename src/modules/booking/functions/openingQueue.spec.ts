@@ -11,11 +11,13 @@ import {
   openingQueuePhase,
   progressBetween,
   queueBookingForm,
+  queueNeedsNationalCode,
   resultAskAt,
   resultStillRecallable,
   tehranClock,
   tehranClockShort,
   tehranDayAndClockShort,
+  tehranDaysAway,
   tehranWaitDay,
   tehranWeekday,
   untilNextSecond,
@@ -121,6 +123,17 @@ describe('formatting', () => {
     expect(tehranWaitDay(at('2026-11-14T20:40:00Z'), at('2026-11-14T20:20:00Z'))).toBe('فردا');
   });
 
+  it('how far a day is, next to its date', () => {
+    const now = at('2026-11-14T04:32:00Z'); // شنبه ۲۳ آبان، ۸:۰۲
+    expect(tehranDaysAway(at('2026-11-14T14:30:00Z'), now)).toBe('امروز');
+    expect(tehranDaysAway(at('2026-11-15T04:30:00Z'), now)).toBe('فردا');
+    expect(tehranDaysAway(at('2026-11-17T14:30:00Z'), now)).toBe('۳ روز دیگر');
+    expect(tehranDaysAway(at('2026-11-13T04:30:00Z'), now)).toBeNull();
+    expect(tehranDaysAway(NaN, now)).toBeNull();
+    // Tehran's midnight: 23:50 Tehran, 00:10 is «فردا»
+    expect(tehranDaysAway(at('2026-11-14T20:40:00Z'), at('2026-11-14T20:20:00Z'))).toBe('فردا');
+  });
+
   it('how long entry stays open', () => {
     expect(formatEntryLength(60_000)).toBe('یک دقیقه');
     expect(formatEntryLength(120_000)).toBe('۲ دقیقه');
@@ -164,6 +177,22 @@ describe('letOpeningCentersInEarly', () => {
     const result = letOpeningCentersInEarly(centers, now);
     expect(result.map(center => center.isAvailable)).toEqual([true, false, false, false, true]);
     expect(letOpeningCentersInEarly([{ ...centers[0], freeturn: 'سه‌شنبه ساعت ۱۸:۰۰' }], now)[0].freeturn).toBeUndefined();
+  });
+});
+
+describe('queueNeedsNationalCode', () => {
+  it('as the queue service: a ten-digit national code, unless foreign', () => {
+    expect(queueNeedsNationalCode({ id: 7, name: 'مهدی', national_code: '0555555555' })).toBe(false);
+    expect(queueNeedsNationalCode({ id: 7, name: 'مهدی' })).toBe(true);
+    expect(queueNeedsNationalCode({ id: 7, name: 'مهدی', national_code: '' })).toBe(true);
+    expect(queueNeedsNationalCode({ id: 7, name: 'مهدی', national_code: '12345' })).toBe(true);
+    // the account says foreign with a boolean, a family member with «1»; «0» is not foreign
+    expect(queueNeedsNationalCode({ id: 7, name: 'محمد', is_foreigner: true })).toBe(false);
+    expect(queueNeedsNationalCode({ id: 8, name: 'زهرا', is_foreigner: '1' })).toBe(false);
+    expect(queueNeedsNationalCode({ id: 8, name: 'زهرا', is_foreigner: '0' })).toBe(true);
+    // nobody chosen yet: nothing to say
+    expect(queueNeedsNationalCode({})).toBe(false);
+    expect(queueNeedsNationalCode(undefined)).toBe(false);
   });
 });
 
