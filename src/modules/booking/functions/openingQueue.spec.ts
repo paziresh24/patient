@@ -11,6 +11,7 @@ import {
   openingQueuePhase,
   progressBetween,
   queueBookingForm,
+  queueHandoverAt,
   queueNeedsNationalCode,
   resultAskAt,
   resultStillRecallable,
@@ -177,6 +178,19 @@ describe('letOpeningCentersInEarly', () => {
     const result = letOpeningCentersInEarly(centers, now);
     expect(result.map(center => center.isAvailable)).toEqual([true, false, false, false, true]);
     expect(letOpeningCentersInEarly([{ ...centers[0], freeturn: 'سه‌شنبه ساعت ۱۸:۰۰' }], now)[0].freeturn).toBeUndefined();
+  });
+});
+
+describe('queueHandoverAt', () => {
+  it('spreads the pages that wait on «closed» over a few seconds after result_at, the same moment for one browser', () => {
+    const resultAt = at(window.result_at);
+    const browsers = ['t-1', 't-2', 't-3', 't-4', 't-5', 't-6', 't-7', 't-8'].map(key => queueHandoverAt(resultAt, key));
+    for (const when of browsers) {
+      expect(when).toBeGreaterThanOrEqual(resultAt + 1_000);
+      expect(when).toBeLessThan(resultAt + 1_000 + RESULT_SPREAD_MS);
+    }
+    expect(new Set(browsers).size).toBeGreaterThan(4);
+    expect(queueHandoverAt(resultAt, 't-1')).toBe(browsers[0]);
   });
 });
 

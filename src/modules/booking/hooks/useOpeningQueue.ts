@@ -16,6 +16,7 @@ import {
   RESULT_RETRY_MS,
   openingQueuePhase,
   queueBookingForm,
+  queueHandoverAt,
   resultAskAt,
   resultStillRecallable,
   untilNextSecond,
@@ -138,7 +139,7 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
       const { data } = await windowQuery.refetch();
       if (!stopped && data?.active !== false) timer = setTimeout(ask, RESULT_RETRY_MS);
     };
-    timer = setTimeout(ask, Math.max(0, resultAt - serverNow()) + 1_000);
+    timer = setTimeout(ask, Math.max(0, queueHandoverAt(resultAt, String(getCookie('terminal_id') || Math.random())) - serverNow()));
     return () => {
       stopped = true;
       clearTimeout(timer);

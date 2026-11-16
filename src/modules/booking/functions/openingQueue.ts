@@ -78,6 +78,14 @@ export const resultAskAt = (ticket: Pick<OpeningQueueTicket, 'ticket_id' | 'resu
 };
 
 /**
+ * When a page without a ticket asks whether the opening is over, after result_at. Everyone who came late waits on
+ * «closed» and then takes the normal time step (getFreeTurn): asked at the same second, they were one more wave at
+ * 8:02:01. Spread like the results, stable per browser (its terminal id), a second after result_at at the earliest.
+ */
+export const queueHandoverAt = (resultAt: number, browserKey: string) =>
+  (Number.isFinite(resultAt) ? resultAt : 0) + 1_000 + spreadOf(browserKey);
+
+/**
  * How long the page waits before it reads the queue's clock again: until just after that clock's next whole
  * second. Every device then counts down in step, and entry opens on the second for all of them, not up to a
  * second late for some (the order of entry is the order of turns).
