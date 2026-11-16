@@ -262,6 +262,8 @@ const nextConfig = {
     // DR-56 v0: share (0..100) of web visitors with a terminal_id who see the new city landing.
     // Unset or invalid ⇒ 0 (off). Read at process start ⇒ change it in platform-gitops and restart.
     SEARCH_LANDING_V0_PERCENT: process.env.SEARCH_LANDING_V0_PERCENT,
+    // DR-56: part (0..100) of that share drawn into Mohammad's design (`v0m`); unset = 50, "0" = off (landingVariant parseOwnShare)
+    SEARCH_LANDING_V0M_SHARE: process.env.SEARCH_LANDING_V0M_SHARE,
     // Home search-box hint experiment (ghane, owner 2026-10-31): share (0..100) of web visitors with a terminal_id
     // who enter the 3-arm split (today's hint / «جستجو در پذیرش۲۴» / rotating examples). Unset or invalid ⇒ 0 (off).
     SEARCH_HOME_HINT_PERCENT: process.env.SEARCH_HOME_HINT_PERCENT,

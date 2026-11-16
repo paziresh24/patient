@@ -79,7 +79,9 @@ export const gbFilterArm = async ({
 };
 
 /**
- * Never two rollouts on one visitor (owner 2026-11-14: «با کارت سرچ تداخل نداشته باشیم … با هم به کاربر نشون داده نشه»).
+ * NOT applied since 2026-11-16 (owner: the two rollouts run together — the card rollout holds ~every logged-in phone visitor, so
+ * this guard left the filter rollout with nobody). Kept as a helper for a report or a later guard. What it answered:
+ * never two rollouts on one visitor (owner 2026-11-14: «با کارت سرچ تداخل نداشته باشیم … با هم به کاربر نشون داده نشه»).
  * A visitor the card rollout already holds — its GrowthBook arm for this request, a page drawn in a card arm, or the card's
  * own cookies from earlier in the visit — gets no filter arm: today's filters, no filter events. Both filter arms lose the
  * same share (the two splits are independent), so the filter comparison stays fair and the card rollout is left untouched.

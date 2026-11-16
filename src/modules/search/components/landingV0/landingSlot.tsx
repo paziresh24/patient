@@ -15,6 +15,7 @@ import {
   isLandingPreview,
   isNationalTemplate,
   landingTemplate,
+  landingShown,
   landingVariant,
   parseLandingPercent,
 } from './landingVariant';
@@ -67,7 +68,8 @@ export const listHiddenByLanding = (el: Element | null | undefined, national = f
     isApp: isPWA() || isNativeWebView(),
     preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
   });
-  return arm === 'v0' || arm === 'preview';
+  // both designs (`v0`, `v0m`) hide the old list: the split is inside the same share (landingVariant ownBucket)
+  return landingShown(arm);
 };
 
 /**

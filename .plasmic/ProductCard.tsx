@@ -30,7 +30,7 @@ import {
   type DoctorCardV2Kind,
 } from "@/modules/search/components/productCard/doctorCardV2/gate";
 import type { DoctorCardV2Props } from "@/modules/search/components/productCard/doctorCardV2/doctorCardV2";
-import { phoneCallOf, presenceOf } from "@/modules/search/components/productCard/doctorCardV2/ssrShared";
+import { firstTurnDoctor, phoneCallOf, presenceOf } from "@/modules/search/components/productCard/doctorCardV2/ssrShared";
 
 // دکمه‌های «ذخیره/اشتراک» فقط سمت کلاینت بارگیری می‌شوند: لایهٔ API/لاگین را از bundle اولیهٔ لیست بیرون نگه می‌دارد.
 const CardActions = dynamic(() => import("@/modules/search/components/productCard/cardActions"), { ssr: false, loading: () => null });
@@ -107,7 +107,6 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const promoted = Array.isArray(earlyBadge) && earlyBadge[0]?.title !== undefined; // same test as isTopSuggested below
   const v2Slug =
     slug ?? (earlyLive || earlyV2 || (armVariant && promoted) ? slugFromProfileLink(props.url?.destination) : undefined);
-  const presence = useDoctorPresence(inPersonView ? undefined : v2Slug);
   // visit-price preview: only for a viewer who opted in (?visit_price_preview=1); everyone else gets props.price untouched
   const pricePreviewFlag = useClientFlag();
   // The real-data version of the new card (?doctor_card_live=, Mohammad 2026-11-09): only search data, so the
@@ -126,6 +125,10 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
+  const presence = useDoctorPresence(inPersonView ? undefined : v2Slug);
+  // «اولین نوبت: …» instead of «آخرین بازدید» on the new card for 25% of doctors (Mohammad 2026-11-16). Presence is still read
+  // as on main: a card that ends up drawn as today's card (factor modal, promoted in-person, render error) keeps it.
+  const firstTurn = firstTurnDoctor(v2Slug);
   const v2MayBeExternal = !!v2Variant && mayBeExternal(v2Actions);
   const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal, ssrDrawn ? cardSsr?.risman : undefined);
 
@@ -231,11 +234,13 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         actionButtons={v2Actions as DoctorCardV2Action[]}
         centers={v2Centers}
         presence={(ssrDrawn && !liveFlag && !inPersonView ? presenceOf(cardSsr?.presence, v2Slug) : undefined) ?? presence}
+        firstTurn={firstTurn}
         inPersonView={inPersonView}
         pricePreview={pricePreviewOn}
         live={!!liveFlag || !!armVariant || !!forcedDesign}
         topLabel={v2TopLabel}
         phoneCall={ssrDrawn && !liveFlag ? phoneCallOf(cardSsr?.phoneCall, v2Slug) : undefined}
+        drawnAt={ssrDrawn && !liveFlag ? cardSsr?.drawnAt : undefined}
         viewerIns={viewerIns}
         ringTone={armVariant && v2Variant === armVariant && !liveFlag && !forcedDesign ? cardRing : null}
       />

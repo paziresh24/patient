@@ -10,7 +10,7 @@ import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useRouter } from 'next/router';
 import { areaRelatedLinks, hasUserQuery } from '../../functions/areaPages';
-import { useDoctorCardLiveFlag } from '../../components/productCard/doctorCardV2/config';
+import { useLandingOwnDesign } from '../../components/landingV0/landingDesign';
 
 export const SearchSeoBox = () => {
   const customize = useCustomize(state => state.customize);
@@ -22,7 +22,7 @@ export const SearchSeoBox = () => {
   // DR-56 city landing, our preview link only (Mohammad 2026-11-12: «قسمت پذیرش24 تهران رو نمیفهمم متن زیرشم همینطور
   // خیلی شلوغ»): no breadcrumb, no «پذیرش۲۴ تهران» heading and no loose text under the categories — one closed white row
   // «درباره پزشکان و مراکز درمانی تهران» that holds the same text and links. Everyone else keeps the box below.
-  const landingBox = !!useDoctorCardLiveFlag() && !!isLanding;
+  const landingBox = useLandingOwnDesign() && !!isLanding;
 
   // DR-43: the neighbouring neighbourhoods / other specialties. Not a visible chip row (owner, 2026-10-30): a closed
   // <details> under the SEO box, plain <a href> links. NOT handed to the Plasmic box as `footer` groups: Plasmic renders its

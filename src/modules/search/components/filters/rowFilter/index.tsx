@@ -84,7 +84,8 @@ const ModernChip = (props: FilterProps) => {
       aria-disabled={disabled || undefined}
       data-filter-chip={name}
       // a chosen chip is a quiet tint (soft border, light fill, medium weight): it marks the choice without shouting over the results
-      className={`relative shrink-0 h-[30px] ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-[30px] justify-center') : 'ps-2 pe-2'} rounded-[9px] border inline-flex items-center gap-1 text-xs whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      // after:-inset-y-2 — the chip is 30px tall; its tap area reaches the row's full height (Fitts: a finger needs more than 30px)
+      className={`relative shrink-0 h-[30px] after:content-[''] after:absolute after:inset-x-0 after:-inset-y-2 ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-[30px] justify-center') : 'ps-2 pe-2'} rounded-[9px] border inline-flex items-center gap-1 text-xs whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
           ? 'text-primary border-primary/30 bg-[#F4F6FF] font-medium active:bg-[#EAEEFF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
@@ -106,7 +107,7 @@ const ModernChip = (props: FilterProps) => {
             ev.stopPropagation();
             removeFilter(name);
           }}
-          className="relative w-4 h-4 shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-3"
+          className="relative z-[1] w-4 h-4 shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-3"
         >
           <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
             <path d="m2 2 6 6M8 2 2 8" />
@@ -168,17 +169,14 @@ const LegacyChip = (props: FilterProps) => {
   );
 };
 
-export const FilterChip = (props: FilterProps) => (props.modern ? <ModernChip {...props} /> : <LegacyChip {...props} />);
-
 /**
- * Which chip did the visitor just choose? Both arguments list the chosen chips as «name:title» joined by «|» (empty for the others).
- * A chip counts when it was not chosen before, or its value changed (sort «محبوب‌ترین» → «نزدیک‌ترین نوبت»); removing one gives none.
+ * The two chips that open the row after the filters button. Redesigned look only: «تخصص» leads. In the 16 Nov 2026 round it was touched
+ * by twice as many visitors as «مرتب سازی» (29 vs 14 across both looks) while sitting second, so the most wanted chip takes the first
+ * place; today's row keeps its order.
  */
-export const freshlyChosenChip = (before: string, now: string): string | undefined => {
-  const was = new Set(before.split('|').filter(Boolean));
-  const fresh = now.split('|').filter(entry => entry && !was.has(entry));
-  return fresh[fresh.length - 1]?.split(':')[0];
-};
+export const rowLead = <T,>(newLook: boolean, sort: T, category: T): T[] => (newLook ? [category, sort] : [sort, category]);
+
+export const FilterChip = (props: FilterProps) => (props.modern ? <ModernChip {...props} /> : <LegacyChip {...props} />);
 
 export const MobileRowFilter = () => {
   const { total, isLoading, isLanding, orderItems, searchCity, selectedCategory, selectedSubCategory, filters: filterItems } = useSearch();
@@ -323,10 +321,8 @@ export const MobileRowFilter = () => {
       name: 'category',
     };
 
-    const dynamicFilters = sortBy(
-      [
-        sortChip,
-        categoryChip,
+    const rowChips = [
+        ...rowLead<FilterProps>(newFilterSheet, sortChip, categoryChip),
         ...[freeturnItemsFormatted, ...showFilters].map(filterOptions => {
           const { type, name, title, items } = filterOptions;
           const disabled = !!(filterOptions as any).disabled;
@@ -355,9 +351,10 @@ export const MobileRowFilter = () => {
             disabled,
           };
         }),
-      ],
-      item => !item.isActive,
-    );
+    ];
+    // today's row brings the chosen chips to the front. The redesigned row keeps every chip where it is: a chip chosen at the end of
+    // the row used to jump to its start and the row slid after it (owner 2026-11-16: «همان‌جا انتخاب شود و جایی نرود»)
+    const dynamicFilters = newFilterSheet ? rowChips : sortBy(rowChips, item => !item.isActive);
     const all: FilterProps[] = [filterChip, ...dynamicFilters];
     if (!newFilterSheet) return all;
     // redesigned look only: same chips and behaviour, but (like Booking.com) the first chip is just the icon with a count, «نوع نتایج»
@@ -372,56 +369,6 @@ export const MobileRowFilter = () => {
       { name: 'all_filters', title: 'همه فیلترها', modern: true, handleClick: openFullSheet },
     ];
   }, [filters, newFilterSheet]);
-
-  // redesigned look only: a chosen chip moves to the start of the row, which may be out of sight where the visitor tapped (owner
-  // 2026-11-15: «انتخاب می‌کنم، می‌رود اول لیست و جلوی چشم نیست؛ فکر می‌کنم انتخاب نشده»). The row glides sideways to the chip
-  // that was just chosen. Only the row scrolls (never the page), and nothing happens on the first paint.
-  const rowRef = useRef<HTMLDivElement>(null);
-  const activeNames = navFilters.filter(item => item.isActive).map(item => item.name).join(',');
-  const titles = navFilters.map(item => (item.isActive ? `${item.name}:${String(item.title)}` : '')).join('|');
-  const seenActive = useRef<string | null>(null);
-  // the pending «look again» of the last choice: stopped only by a newer choice or when the row goes away — NOT by the row's own
-  // re-renders (measured on the live site: the results' arrival re-rendered the row 0.6s after the choice, the effect's cleanup
-  // dropped the re-checks, and the chosen last chip stayed half outside the row)
-  const stopGlide = useRef<(() => void) | null>(null);
-  useEffect(() => () => stopGlide.current?.(), []);
-  useEffect(() => {
-    const before = seenActive.current;
-    seenActive.current = titles;
-    if (!newFilterSheet || before === null || before === titles) return;
-    const name = freshlyChosenChip(before, titles);
-    if (!name || !rowRef.current) return;
-    stopGlide.current?.();
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const glide = (onlyIfCut: boolean) => {
-      // read the row each time: it is the one on screen now
-      const row = rowRef.current;
-      const chip = row?.querySelector<HTMLElement>(`[data-filter-chip="${name}"]`);
-      if (!row || !chip) return;
-      const rowBox = row.getBoundingClientRect();
-      const chipBox = chip.getBoundingClientRect();
-      // a later look only moves the row when the chip is cut off again (never fights a row that already shows it)
-      if (onlyIfCut && chipBox.left >= rowBox.left + 8 && chipBox.right <= rowBox.right - 8) return;
-      // put the chip in the middle of the row (works in RTL and LTR: it is a distance on screen, not a scroll offset)
-      const delta = chipBox.left + chipBox.width / 2 - (rowBox.left + rowBox.width / 2);
-      if (Math.abs(delta) < 4) return;
-      row.scrollBy({ left: delta, behavior: calm ? 'auto' : 'smooth' });
-    };
-    const frame = requestAnimationFrame(() => glide(false));
-    // the new results arrive a moment later and can widen, hide or reorder the chips before this one. Look again once the page
-    // has settled — unless the visitor has started scrolling the row themselves.
-    let touched = false;
-    const onTouch = () => (touched = true);
-    const listened = rowRef.current;
-    listened.addEventListener('pointerdown', onTouch, { passive: true });
-    const timers = [700, 1600, 3000, 4500].map(ms => window.setTimeout(() => !touched && glide(true), ms));
-    stopGlide.current = () => {
-      cancelAnimationFrame(frame);
-      timers.forEach(t => window.clearTimeout(t));
-      listened.removeEventListener('pointerdown', onTouch);
-      stopGlide.current = null;
-    };
-  }, [titles, activeNames, newFilterSheet]);
 
   if (isLanding) {
     return (
@@ -439,13 +386,14 @@ export const MobileRowFilter = () => {
   return (
     <>
       <div
-        ref={rowRef}
         className={
-          // both looks are exactly 48px tall (h-12 here, py-2 + 32px chips + border-y in today's row): when a page swaps one row
-          // for the other after hydration (card-rollout guard, rollout stop), the results below must not move (rollout runs 1–6
-          // measured CLS ~0.03 in the new arm only: the old row is 48px, the new one was 39px, a 9px jump of the results)
+          // redesigned row: the same 8px everywhere — above the search box, between the box and the chips, and under the chips
+          // (owner 2026-11-16: «فاصله‌ها یکی باشد»). The box's wrapper already ends with 8px of padding; the row sits over it (-mt-2)
+          // and brings its own 8px above and below the chips, so a chip can be tapped across the whole 46px (see ModernChip's ::after).
+          // It takes 39px of the page where today's row takes 48px: a page that swaps looks after hydration moves its results by 9px
+          // (measured in rollout runs 1–6: CLS ~0.03, under the 0.1 limit).
           newFilterSheet
-            ? 'px-3 h-12 items-center bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 -mt-2 py-2 items-center bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >

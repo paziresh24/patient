@@ -442,6 +442,7 @@ function PlasmicSearchResults__RenderFunc(props: {
             <ProductCard
               data-plasmic-name={"topSuggestedCard"}
               data-plasmic-override={overrides.topSuggestedCard}
+              consultFreeturn={$props.searchConsultResponse?.search?.result?.[0]?.consult_freeturn}
               actionButtons={(() => {
                 try {
                   return (() => {
@@ -1771,6 +1772,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                       throw e;
                     }
                   })()}
+                  consultFreeturn={currentItem?.consult_freeturn}
                   searchCardId={(() => {
                     try {
                       return currentItem._id;

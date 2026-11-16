@@ -9,7 +9,7 @@ import useModal from '@/common/hooks/useModal';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { MouseEvent as ReactMouseEvent, ReactNode, useEffect, useRef, useState } from 'react';
-import { useDoctorCardLiveFlag } from '../productCard/doctorCardV2/config';
+import { useLandingOwnDesign } from './landingDesign';
 import dynamic from 'next/dynamic';
 const LandingSiteSearch = dynamic(() => import('./landingSiteSearch'));
 import { SEE_ALL } from './landingContent';
@@ -136,13 +136,13 @@ export const Scroller = ({ count, inner, children }: { count: number; inner?: st
   // Our link, desktop (owner 2026-11-16): drag the row sideways with the mouse, but only from a spot that does nothing
   // else (the gaps between cards, plain text): a hand cursor there and nowhere a click works. The row follows the
   // mouse one to one (no snap, no smooth scrolling while held) and a drag never ends as a click. Touch keeps its swipe.
-  const preview = !!useDoctorCardLiveFlag();
+  const preview = useLandingOwnDesign();
   const drag = useRef({ down: false, x: 0, left: 0, moved: false });
   const clickable = (target: EventTarget | null) => {
     const node = target as HTMLElement | null;
     if (!node || typeof node.closest !== 'function') return true;
     // inside a card that has anything to tap: the whole card is the card's, never a drag handle (owner 2026-11-16)
-    const card = ref.current && node !== ref.current ? [...ref.current.children].find(c => c.contains(node)) : undefined;
+    const card = ref.current && node !== ref.current ? Array.from(ref.current.children).find(c => c.contains(node)) : undefined;
     if (card && card.querySelector('a,button,[role=button],[role=link]')) return true;
     if (node.closest('a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[contenteditable=true]')) return true;
     // a card or a part with its own click handler shows the pointer (its own cursor, not ours)
@@ -429,7 +429,7 @@ export const ItemsSheet = ({
     setOpened(true);
     handleOpen();
   }, [openSignal]); // eslint-disable-line react-hooks/exhaustive-deps
-  const preview = !!useDoctorCardLiveFlag();
+  const preview = useLandingOwnDesign();
   const [query, setQuery] = useState('');
   if (!opened) return null;
   const tap = (item: BoxItem, position: number) => (event: { preventDefault: () => void }) => {
@@ -549,7 +549,7 @@ export const ItemsBox = ({
   // Our link only (owner 2026-11-12: «اگر جایی داره کل اطلاعات رو نشون میده … ولی همچنان دکمه مشاهده بیشتر داره … اینطور باگ ها
   // نداشته باشیم»): a chip strip that shows every chip without scrolling (desktop) has no «مشاهده همه», and a sheet that
   // holds more than the strip says how many.
-  const preview = !!useDoctorCardLiveFlag();
+  const preview = useLandingOwnDesign();
   const [fits, setFits] = useState(false);
   useEffect(() => {
     if (!preview || kind !== 'chips') return;

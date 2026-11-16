@@ -10,7 +10,7 @@ jest.mock('../advancedSearch/sections/radio', () => () => null);
 jest.mock('../mobileCategories', () => () => null);
 jest.mock('../sort', () => ({ freeturnItems: {} }));
 
-import { FilterChip, freshlyChosenChip } from './index';
+import { FilterChip, rowLead } from './index';
 
 describe('FilterChip', () => {
   it('has the same 8px radius as the search box and the cards, not a pill', () => {
@@ -64,19 +64,27 @@ describe('FilterChip', () => {
   });
 });
 
-describe('freshlyChosenChip (the row glides to the chip that was just chosen)', () => {
-  it('a newly chosen chip is the one to show', () => {
-    expect(freshlyChosenChip('|category:قلب|||', '|category:قلب||good_behave_doctor:خوش برخورد|')).toBe('good_behave_doctor');
-  });
-  it('a changed value of an already chosen chip counts too (another sort)', () => {
-    expect(freshlyChosenChip('sortBy:محبوب‌ترین|category:قلب', 'sortBy:نزدیک‌ترین نوبت|category:قلب')).toBe('sortBy');
-  });
-  it('removing a chip, or no change, moves nothing', () => {
-    expect(freshlyChosenChip('gender:خانم|category:قلب', '|category:قلب')).toBeUndefined();
-    expect(freshlyChosenChip('|category:قلب', '|category:قلب')).toBeUndefined();
-  });
-  it('the modern chip carries its filter name for the row to find it', () => {
+describe('modern chip', () => {
+  it('carries its filter name', () => {
     const { container } = render(<FilterChip modern name="gender" title="جنسیت" />);
     expect(container.querySelector('[data-filter-chip="gender"]')).toBeTruthy();
+  });
+});
+
+describe('modern chip tap area', () => {
+  it('reaches beyond the 30px chip (the row gives it 8px above and below), and the × stays on top of it', () => {
+    const { container } = render(<FilterChip modern name="gender" title="خانم" isActive removable />);
+    expect(container.querySelector('[data-filter-chip="gender"]')?.className).toContain('after:-inset-y-2');
+    expect(screen.getByLabelText('حذف خانم').className).toContain('z-[1]');
+  });
+});
+
+describe('rowLead (which chip opens the row)', () => {
+  it('redesigned look: «تخصص» comes before «مرتب سازی»', () => {
+    expect(rowLead(true, 'sortBy', 'category')).toEqual(['category', 'sortBy']);
+  });
+
+  it("today's row keeps «مرتب سازی» first", () => {
+    expect(rowLead(false, 'sortBy', 'category')).toEqual(['sortBy', 'category']);
   });
 });

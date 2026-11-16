@@ -1,12 +1,14 @@
 import { clearAppDataCache } from '@/modules/hami/app/utils/appDataCache';
 import { clearOfflineAppointments } from '@/modules/offlineAppointments/storage';
 import { clearAppServiceWorkerData } from './appServiceWorker';
+import { clearLastUser } from './offlineSession';
 
 const OWNER_KEY = 'p24-offline-cache-owner';
 
 /** Forget everything saved for offline use: appointments, chats, saved pages. */
 export const clearAllOfflineData = () => {
   clearOfflineAppointments();
+  clearLastUser();
   void clearAppServiceWorkerData();
   void clearAppDataCache();
   try {
