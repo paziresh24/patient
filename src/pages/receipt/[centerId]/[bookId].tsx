@@ -990,12 +990,22 @@ const Receipt = () => {
   const [receiptLink, setReceiptLink] = useState<{ status: 'idle' | 'building' | 'ready' | 'error'; url?: string }>({
     status: 'idle',
   });
+  // Next keeps this page mounted when only [bookId]/[centerId] change (e.g. «نوبت‌های من» → another receipt),
+  // so the built link must belong to the receipt on screen: reset it on every receipt change, and drop a reply
+  // that arrives for a receipt the user already left (it used to share the previous receipt's link).
+  const receiptLinkKey = `${centerId ?? ''}/${bookId ?? ''}/${pincode ?? ''}`;
+  const receiptLinkKeyRef = useRef(receiptLinkKey);
+  receiptLinkKeyRef.current = receiptLinkKey;
+  useEffect(() => {
+    setReceiptLink({ status: 'idle' });
+  }, [receiptLinkKey]);
   // `{ silent: true }` (the redesigned receipt's share): resolve to the link, no clipboard write, no toast
   const handleBuildReceiptLink = async (opts?: { silent?: boolean }): Promise<string | undefined> => {
     if (receiptLink.status === 'ready') return receiptLink.url;
     if (receiptLink.status === 'building') return;
     if (!bookDetailsData?.book_id) return;
     const silent = opts?.silent === true;
+    const key = receiptLinkKey;
     setReceiptLink({ status: 'building' });
     try {
       const { data } = await getReceiptShareUrl({
@@ -1004,6 +1014,7 @@ const Receipt = () => {
         ...(pincode ? { pincode: pincode as string } : {}),
       });
       const shareUrl = data?.share_url ?? data?.data?.share_url;
+      if (receiptLinkKeyRef.current !== key) return; // the user moved to another receipt meanwhile
       if (!shareUrl) {
         splunkInstance('booking').sendEvent({
           group: 'receipt_share',
@@ -1043,6 +1054,7 @@ const Receipt = () => {
       }
       return shareUrl;
     } catch {
+      if (receiptLinkKeyRef.current !== key) return;
       splunkInstance('booking').sendEvent({
         group: 'receipt_share',
         type: 'share_link_failed',

@@ -201,6 +201,19 @@ describe('mine: «اشتراک‌گذاری قبض» opens our own sheet', () =>
     expect(screen.getByTestId('receipt-share-sms').getAttribute('href')).toMatch(/^sms:\?&body=/);
   });
 
+  it('another receipt on the same page never shares the previous receipt\'s link', async () => {
+    const onBuild = jest.fn().mockResolvedValueOnce('https://p24.ir/r/OLD').mockResolvedValueOnce('https://p24.ir/r/NEW');
+    const a = turn(pick('online'), NOW + 30 * HOUR);
+    const b = { ...turn(pick('online'), NOW + 50 * HOUR), book_id: 'b2', reference_code: 'NEWCODE' };
+    const { rerender } = render(<ReceiptRedesign {...props({ turnData: a, receiptLink: { status: 'idle' }, onBuildReceiptLink: onBuild })} />);
+    fireEvent.click(await screen.findByTestId('receipt-share'));
+    await waitFor(() => expect(screen.getByTestId('receipt-share-telegram').getAttribute('href')).toMatch(/r%2FOLD/));
+    rerender(<ReceiptRedesign {...props({ turnData: b, bookId: 'b2', receiptLink: { status: 'idle' }, onBuildReceiptLink: onBuild })} />);
+    fireEvent.click(await screen.findByTestId('receipt-share'));
+    await waitFor(() => expect(screen.getByTestId('receipt-share-telegram').getAttribute('href')).toMatch(/r%2FNEW/));
+    expect(onBuild).toHaveBeenCalledTimes(2);
+  });
+
   it('a link already built is used as is; copying shows «کپی شد»', async () => {
     const onBuild = jest.fn();
     const writeText = jest.fn().mockResolvedValue(undefined);
