@@ -15,10 +15,10 @@ export const useOfflineAppointmentsSync = () => {
   const userId = useUserInfoStore(state => state.info?.id);
 
   useEffect(() => {
-    if (!isApplication || !isLogin || !userId || isDoctorDeviceCached()) return;
+    if (!isApplication || !isLogin || !userId) return;
 
     // entering the app signed in: install the whole-site worker (pages kept for offline use)
-    void ensureAppServiceWorker({ isDoctorDevice: false });
+    void ensureAppServiceWorker({ isDoctorDevice: isDoctorDeviceCached() });
 
     const sync = () => {
       if (document.visibilityState === 'visible' && navigator.onLine) void syncOfflineAppointments(String(userId));

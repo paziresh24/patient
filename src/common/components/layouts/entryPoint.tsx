@@ -1,4 +1,5 @@
 import { useGetMe } from '@/common/apis/services/auth/me';
+import { offlineSessionUser, saveLastUser } from '@/modules/offline/offlineSession';
 import { getCentersByUserId } from '@/common/apis/services/doctor/centersByUserId';
 import { getDoctorProfile } from '@/common/apis/services/doctor/profile';
 import { useDoctorHomeRedirect, isDoctorUser } from '@/common/hooks/useDoctorHomeRedirect';
@@ -181,6 +182,7 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
           ...currentInfo,
           ...userData,
         });
+        saveLastUser(useUserInfoStore.getState().info);
 
         // Unblock UI immediately after auth — centers/slug sync in background.
         setPending(false);
@@ -192,6 +194,20 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
 
         void syncDoctorCentersRef.current(userData.id.toString());
       } catch (error) {
+        // New app without internet: stay signed in as the last known user (nothing is cleared), and check again once back online.
+        const offlineUser = offlineSessionUser(error);
+        if (offlineUser) {
+          setUserInfo({ ...useUserInfoStore.getState().info, ...offlineUser });
+          setPending(false);
+          const retry = () => {
+            window.removeEventListener('online', retry);
+            hasCalledLogin.current = false;
+            void fetchUserData();
+          };
+          window.addEventListener('online', retry);
+          return;
+        }
+
         if (typeof window !== 'undefined' && window.user) {
           window.user = {};
         }

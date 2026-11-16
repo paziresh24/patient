@@ -1,7 +1,8 @@
 import { ENV } from "../env";
 import { useEffect, useRef } from "react";
 import { useCurrentUser } from "../context/CurrentUserContext";
-import { isPushSupported, subscribeToWebPush } from "../push/webPush";
+import { dropWebPushInNewApp, isPushSupported, subscribeToWebPush } from "../push/webPush";
+import { isNewApp } from "@/common/utils/newAppShell";
 
 /**
  * وقتی کاربر لاگین است و قبلاً اجازه نوتیف داده، subscription را با بک‌اند همگام می‌کند.
@@ -17,6 +18,12 @@ export default function PushSubscriptionSync() {
     }
     if (syncedRef.current) return;
     if (!ENV.PROD) return;
+    if (isNewApp()) {
+      // native notifications in the new app: no web push, and an old subscription is removed
+      syncedRef.current = true;
+      dropWebPushInNewApp().catch(() => {});
+      return;
+    }
     if (!isPushSupported()) return;
     if (Notification.permission !== "granted") return;
 

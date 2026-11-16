@@ -5,6 +5,7 @@
  * Doctor devices are excluded: their /apphome is already served by doctor-shell-sw.js (scope /).
  */
 import { ensureAppServiceWorker } from '@/modules/offline/appServiceWorker';
+import { isNewApp } from './newAppShell';
 
 const SW_PATH = '/app-sw.js';
 const SW_SCOPE = '/';
@@ -33,7 +34,8 @@ export const unregisterAppLaunchShell = async () => {
 /** Call on the app's launch page, after it has loaded; takes effect from the next launch. */
 export const ensureAppLaunchShell = ({ isDoctorDevice }: { isDoctorDevice: boolean }) => {
   if (!isServiceWorkerSupported()) return;
-  if (isDoctorDevice) {
+  // older app builds: doctor devices use doctor-shell-sw.js instead; in the new app doctors share this worker
+  if (isDoctorDevice && !isNewApp()) {
     void unregisterAppLaunchShell().catch(() => undefined);
     return;
   }
