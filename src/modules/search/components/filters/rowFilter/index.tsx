@@ -84,7 +84,8 @@ const ModernChip = (props: FilterProps) => {
       aria-disabled={disabled || undefined}
       data-filter-chip={name}
       // a chosen chip is a quiet tint (soft border, light fill, medium weight): it marks the choice without shouting over the results
-      className={`relative shrink-0 h-[30px] ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-[30px] justify-center') : 'ps-2 pe-2'} rounded-[9px] border inline-flex items-center gap-1 text-xs whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
+      // after:-inset-y-2 — the chip is 30px tall; its tap area reaches the row's full height (Fitts: a finger needs more than 30px)
+      className={`relative shrink-0 h-[30px] after:content-[''] after:absolute after:inset-x-0 after:-inset-y-2 ${disabled ? 'opacity-45 !cursor-default active:!scale-100' : ''} ${iconOnly ? (badge ? 'ps-2 pe-2 gap-1' : 'w-[30px] justify-center') : 'ps-2 pe-2'} rounded-[9px] border inline-flex items-center gap-1 text-xs whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
         isActive
           ? 'text-primary border-primary/30 bg-[#F4F6FF] font-medium active:bg-[#EAEEFF]'
           : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
@@ -106,7 +107,7 @@ const ModernChip = (props: FilterProps) => {
             ev.stopPropagation();
             removeFilter(name);
           }}
-          className="relative w-4 h-4 shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-3"
+          className="relative z-[1] w-4 h-4 shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-3"
         >
           <svg width="8" height="8" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
             <path d="m2 2 6 6M8 2 2 8" />
@@ -386,13 +387,13 @@ export const MobileRowFilter = () => {
     <>
       <div
         className={
-          // both looks are exactly 48px tall (h-12 here, py-2 + 32px chips + border-y in today's row): when a page swaps one row
-          // for the other after hydration (card-rollout guard, rollout stop), the results below must not move (rollout runs 1–6
-          // measured CLS ~0.03 in the new arm only: the old row is 48px, the new one was 39px, a 9px jump of the results)
+          // redesigned row: the same 8px everywhere — above the search box, between the box and the chips, and under the chips
+          // (owner 2026-11-16: «فاصله‌ها یکی باشد»). The box's wrapper already ends with 8px of padding; the row sits over it (-mt-2)
+          // and brings its own 8px above and below the chips, so a chip can be tapped across the whole 46px (see ModernChip's ::after).
+          // It takes 39px of the page where today's row takes 48px: a page that swaps looks after hydration moves its results by 9px
+          // (measured in rollout runs 1–6: CLS ~0.03, under the 0.1 limit).
           newFilterSheet
-            ? // pb-2: the search box ends 8px above this row and the redesigned row has no top line, so centred chips sat 17px under
-              // the box but 8px above the row's bottom line. With pb-2 both gaps are 13px; the row is still 48px tall.
-              'px-3 pb-2 h-12 items-center bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
+            ? 'px-3 -mt-2 py-2 items-center bg-white border-b border-slate-200 flex w-full gap-1.5 overflow-x-auto md:hidden no-scroll'
             : 'px-3 py-2 border-y border-slate-200 flex w-full overflow-auto md:hidden space-s-2 no-scroll'
         }
       >
