@@ -40,6 +40,7 @@ import ChatLifecycleUserOverrideSheet from "./ChatLifecycleUserOverrideSheet";
 import { confirmUnblockUser } from "../api/blockUser";
 import { useVardastBridge } from "../hooks/useVardastBridge";
 import VoiceCallButton from "../voiceCall/VoiceCallButton";
+import { canUse } from "../support/capabilities";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
 import ShareIcon from "@/common/components/icons/share";
@@ -934,7 +935,7 @@ export default function ChatHeader({
                 <span>{vardast.label}</span>
               </button>
             )}
-            {otherPerson && (isOwner || isAssignee) && (
+            {canUse("voiceCalls") && otherPerson && (isOwner || isAssignee) && (
               <VoiceCallButton ticketId={ticketId} peerName={otherName} viewerIsPatient={isOwner} isClosed={isClosed} />
             )}
             <div className="relative flex items-center">
@@ -1004,6 +1005,7 @@ export default function ChatHeader({
                       <ShareIcon />
                       <span>اشتراک‌گذاری</span>
                     </button>
+                    {canUse("ticketRename") && (
                     <button
                       type="button"
                       className={MENU_ITEM}
@@ -1013,7 +1015,8 @@ export default function ChatHeader({
                       <EditIcon />
                       <span>تغییر عنوان</span>
                     </button>
-                    {isOwner && !isClosed && (
+                    )}
+                    {canUse("ticketTransfer") && isOwner && !isClosed && (
                       <button
                         type="button"
                         className={MENU_ITEM}
@@ -1027,7 +1030,7 @@ export default function ChatHeader({
                         <span>انتقال به شخص دیگر</span>
                       </button>
                     )}
-                    {canManageLifecycleOverride && (
+                    {canUse("chatLifecycleSettings") && canManageLifecycleOverride && (
                       <button
                         type="button"
                         className={MENU_ITEM}
@@ -1041,7 +1044,7 @@ export default function ChatHeader({
                         <span>تنظیمات بستن برای این کاربر</span>
                       </button>
                     )}
-                    {otherPerson && !blockStatus?.is_blocked && (
+                    {canUse("blockUser") && otherPerson && !blockStatus?.is_blocked && (
                       <button
                         type="button"
                         className={MENU_ITEM_DANGER}
@@ -1052,7 +1055,7 @@ export default function ChatHeader({
                         <span>مسدود کردن این کاربر</span>
                       </button>
                     )}
-                    {otherPerson && blockStatus?.blocked_by_me && (
+                    {canUse("blockUser") && otherPerson && blockStatus?.blocked_by_me && (
                       <button
                         type="button"
                         className={MENU_ITEM}
@@ -1079,7 +1082,7 @@ export default function ChatHeader({
                         <span>{closing ? "در حال بستن..." : "بستن گفت‌وگو"}</span>
                       </button>
                     )}
-                    {isOwner && (
+                    {canUse("ticketDelete") && isOwner && (
                       <button
                         type="button"
                         className={MENU_ITEM_DANGER}

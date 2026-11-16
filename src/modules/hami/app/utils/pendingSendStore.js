@@ -3,7 +3,8 @@
  * Survives ChatPage unmount, route changes, and soft reloads.
  */
 
-const DB_NAME = "hami-pending-sends";
+import { isSupportMode } from "../support/mode";
+const dbName = () => (isSupportMode() ? "hami-support-pending-sends" : "hami-pending-sends");
 const DB_VERSION = 1;
 const STORE_NAME = "jobs";
 
@@ -17,7 +18,7 @@ function openDb() {
       reject(new Error("IndexedDB unavailable"));
       return;
     }
-    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+    const request = window.indexedDB.open(dbName(), DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {

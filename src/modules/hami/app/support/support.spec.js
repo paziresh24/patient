@@ -92,3 +92,61 @@ describe("postTicketMultipart", () => {
     await expect(p).rejects.toMatchObject({ name: "UploadAbortedError" });
   });
 });
+
+describe("what support serves", () => {
+  const { isServedBySupport, canUse, SUPPORT_CAPABILITIES } = require("./capabilities");
+
+  it("serves the ticket calls a person needs", () => {
+    expect(isServedBySupport("GET", "/tickets")).toBe(true);
+    expect(isServedBySupport("POST", "/tickets")).toBe(true);
+    expect(isServedBySupport("POST", "/tickets/triage")).toBe(true);
+    expect(isServedBySupport("GET", "/tickets/12")).toBe(true);
+    expect(isServedBySupport("POST", "/tickets/12/")).toBe(true);
+    expect(isServedBySupport("PUT", "/messages/7")).toBe(true);
+  });
+
+  it("does not serve what only Hami has", () => {
+    expect(isServedBySupport("GET", "/stories")).toBe(false);
+    expect(isServedBySupport("POST", "/attachments/presign")).toBe(false);
+    expect(isServedBySupport("PUT", "/tickets/12/pinned-message")).toBe(false);
+    expect(isServedBySupport("GET", "/announcements")).toBe(false);
+    expect(isServedBySupport("DELETE", "/tickets")).toBe(false);
+  });
+
+  it("keeps every Hami feature on Hami pages and switches the Hami-only ones off on support pages", () => {
+    goTo("/_/chats/");
+    expect(canUse("stories")).toBe(true);
+    expect(canUse("voiceCalls")).toBe(true);
+    goTo("/_/support/chats/");
+    expect(canUse("tickets")).toBe(true);
+    expect(canUse("voiceCalls")).toBe(false);
+    expect(canUse("somethingNew")).toBe(false);
+    expect(SUPPORT_CAPABILITIES.realtimeSocket).toBe(false);
+  });
+});
+
+describe("the messenger's fetch on support pages", () => {
+  it("answers an unserved call with a 404 and never sends it", async () => {
+    // jsdom has no fetch Response: a small stand-in with the part the messenger reads
+    window.Response = global.Response = class {
+      constructor(body, init = {}) {
+        this.body = body;
+        this.status = init.status ?? 200;
+      }
+      json() {
+        return Promise.resolve(JSON.parse(this.body));
+      }
+    };
+    const sent = jest.fn(() => Promise.resolve(new Response("{}", { status: 200 })));
+    window.fetch = sent;
+    jest.resetModules();
+    goTo("/_/support/chats/");
+    require("../api/client"); // installs the interceptor around window.fetch
+    const res = await window.fetch(`${SUPPORT_API_BASE}/stories`, { credentials: "include" });
+    expect(res.status).toBe(404);
+    expect((await res.json()).status).toBe("UNSUPPORTED");
+    expect(sent).not.toHaveBeenCalled();
+    await window.fetch(`${SUPPORT_API_BASE}/tickets/5`);
+    expect(sent).toHaveBeenCalledTimes(1);
+  });
+});

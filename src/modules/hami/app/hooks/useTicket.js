@@ -8,6 +8,8 @@ import { ENV } from "../env";
  */
 
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { isSupportMode } from "../support/mode";
+import { useSupportPolling } from "../support/useSupportPolling";
 import { getApiUrl, getWebSocketUrl } from "../api/client";
 import { fetchBlockStatus } from "../api/blockUser";
 import {
@@ -414,6 +416,9 @@ export function useTicket(ticketId) {
     }
     fetchTicket();
   }, [ticketId, fetchTicket]);
+
+  // Support has no WebSocket: the open chat asks for its latest page every few seconds (silent refetch)
+  useSupportPolling(() => fetchTicket(true), 8000, !!ticketId && isSupportMode());
 
   // WebSocket: یک اتصال مشترک؛ subscribe به سرور می‌رسد و با remount بسته نمی‌شود
   useEffect(() => {

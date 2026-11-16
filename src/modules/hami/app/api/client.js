@@ -8,6 +8,7 @@ import { ENV } from "../env";
 import { isPublicStoryApiRequest } from "../utils/storyPublicAccess";
 import { isUserFacingText } from "../utils/userMessage";
 import { isSupportMode, SUPPORT_API_BASE, SUPPORT_HOSTNAME } from "../support/mode";
+import { isServedBySupport, unsupportedResponse } from "../support/capabilities";
 
 const HAMI_BASE_URL =
   ENV.VITE_BACKEND_API_URI || "https://hami-back.paziresh24.com/api/external";
@@ -71,10 +72,27 @@ const NEED_TWO_FA_EVENT = "hami:needTwoFa";
 /** نشست نامعتبر یا منقضی — نمایش مودال ورود (به‌جای هدایت به URL لاگین) */
 export const NEED_LOGIN_EVENT = "hami:needLogin";
 
+/** «https://apigw…/v1/hami/tickets/5?x=1» → «/tickets/5» (null if it is not a call to the messenger's backend). */
+function apiPathOf(url) {
+  try {
+    const base = new URL(getBaseUrl(), window.location.origin);
+    const req = new URL(url, base);
+    if (req.host !== base.host || !req.pathname.startsWith(base.pathname.replace(/\/$/, ""))) return null;
+    return req.pathname.slice(base.pathname.replace(/\/$/, "").length) || "/";
+  } catch {
+    return null;
+  }
+}
+
 function installAuthInterceptor() {
   const originalFetch = window.fetch;
   window.fetch = function (input, init) {
     const method = init?.method || (typeof input === "object" && input?.method) || "GET";
+    // support mode: a call the support backend does not serve never leaves the phone
+    if (isSupportMode()) {
+      const apiPath = apiPathOf(typeof input === "string" ? input : input?.url ?? "");
+      if (apiPath != null && !isServedBySupport(method, apiPath)) return Promise.resolve(unsupportedResponse());
+    }
     return originalFetch.call(this, input, init).then(async (res) => {
       const url = typeof input === "string" ? input : input?.url ?? "";
       if (res.status === 401 && isOurApiUrl(url)) {

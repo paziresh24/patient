@@ -23,6 +23,9 @@ import QuickChatRecentChoiceModal from "./QuickChatRecentChoiceModal";
 import StoriesStrip from "./StoriesStrip";
 import ShareTargetBanner from "./ShareTargetBanner";
 import { useTicketsListRealtime } from "../hooks/useTicketsListRealtime";
+import { isSupportMode, scopedKey } from "../support/mode";
+import { canUse } from "../support/capabilities";
+import { useSupportPolling } from "../support/useSupportPolling";
 import { publishLocalMessagesRead, subscribeToAnnouncements, subscribeToConnectionRestored } from "../api/wsShared";
 import { ANNOUNCEMENTS_READ_EVENT, applyAnnouncementEvent, fetchAnnouncements } from "../api/announcements";
 import { applyLocalReadToTickets } from "../utils/locallyReadTickets";
@@ -114,7 +117,7 @@ const ARCHIVED_COUNTS_KEY = "hami_archived_counts";
 function readArchivedCounts() {
   if (!betaArchiveEnabled || typeof window === "undefined") return { count: 0, unread: 0 };
   try {
-    const v = JSON.parse(localStorage.getItem(ARCHIVED_COUNTS_KEY) || "null");
+    const v = JSON.parse(localStorage.getItem(scopedKey(ARCHIVED_COUNTS_KEY)) || "null");
     return { count: Number(v?.count) || 0, unread: Number(v?.unread) || 0 };
   } catch {
     return { count: 0, unread: 0 };
@@ -122,7 +125,7 @@ function readArchivedCounts() {
 }
 function writeArchivedCounts(count, unread) {
   try {
-    localStorage.setItem(ARCHIVED_COUNTS_KEY, JSON.stringify({ count, unread }));
+    localStorage.setItem(scopedKey(ARCHIVED_COUNTS_KEY), JSON.stringify({ count, unread }));
   } catch {
     /* storage full or blocked: the row just shows after the first load, as before */
   }
@@ -145,6 +148,7 @@ function readSavedProfileSections() {
 // the row's last answer on the device (latest + unread only), so it is in the list's first frame
 const SAVED_ANNOUNCEMENTS_KEY = "hami_announcements_row";
 function readSavedAnnouncements() {
+  if (!canUse("announcements")) return [];
   try {
     const saved = JSON.parse(localStorage.getItem(SAVED_ANNOUNCEMENTS_KEY) || "null");
     return Array.isArray(saved) ? saved : [];
@@ -153,6 +157,7 @@ function readSavedAnnouncements() {
   }
 }
 function saveAnnouncements(list) {
+  if (!canUse("announcements")) return; // never overwrite Hami's saved row with support's empty one
   try {
     const kept = list
       .filter((a, i) => i === 0 || a.seen_by_viewer === false)
@@ -321,6 +326,7 @@ export default function TicketsSidebar({
   // آخرین خبر مرتب می‌شود (نه سنجاق‌شده‌ی ثابت) — با پیام تازه در گفت‌وگوی دیگر پایین می‌رود.
   const [announcementList, setAnnouncementList] = useState(readSavedAnnouncements);
   const refreshAnnouncements = useCallback(() => {
+    if (!canUse("announcements")) return; // support has no announcements
     fetchAnnouncements().then(setAnnouncementList).catch(() => {});
   }, []);
   useEffect(() => {
@@ -606,6 +612,8 @@ export default function TicketsSidebar({
   }, [markLoadMoreFailed]);
 
   fetchTicketsRef.current = fetchTickets;
+  // Support has no WebSocket: the list asks for its first page every so often
+  useSupportPolling(() => fetchTicketsRef.current?.(1), 20000, isOpen && isSupportMode());
 
   useEffect(() => {
     if (!isOpen) return;

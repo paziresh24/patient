@@ -27,3 +27,12 @@ export function isSupportMode() {
   if (typeof window === "undefined") return false;
   return isSupportPath(window.location.pathname);
 }
+
+/**
+ * Hami and support both number their tickets from 1, so anything the phone keeps about a ticket
+ * (lists, details, unsent messages, scroll positions) must not be shared between them.
+ * «hami_x» stays as it is for Hami; on support pages it becomes «support:hami_x».
+ */
+export function scopedKey(key) {
+  return isSupportMode() ? `support:${key}` : key;
+}

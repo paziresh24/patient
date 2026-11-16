@@ -1,4 +1,5 @@
 import Loading from "@/common/components/atom/loading";
+import { canUse } from "../support/capabilities";
 import { ENV } from "../env";
 import { useEffect, useLayoutEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
@@ -988,6 +989,7 @@ function isMessageEditable(message, isMine, ticket) {
 }
 
 export function isMessageForwardable(message) {
+  if (!canUse("messageForward")) return false;
   if (!message || message.system) return false;
   if (message.private) return false;
   const id = message.id;
@@ -2789,7 +2791,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
               }
               return null;
             })()}
-            {!isMine && showReportPrompt && onOpenReportModal && (
+            {canUse("messageReport") && !isMine && showReportPrompt && onOpenReportModal && (
               <button
                 type="button"
                 className={classNames(
