@@ -6,10 +6,11 @@ interface OnlineVisitProps {
   description: string;
   buttonText: string;
   onBook: () => void;
+  variant?: 'primary' | 'secondary';
 }
 
 export const External = (props: OnlineVisitProps) => {
-  const { title, description, onBook, buttonText } = props;
+  const { title, description, onBook, buttonText, variant } = props;
   return (
     <ServiceCard
       header={{
@@ -24,6 +25,7 @@ export const External = (props: OnlineVisitProps) => {
           {
             text: buttonText,
             onClick: onBook,
+            variant,
           },
         ],
       }}
