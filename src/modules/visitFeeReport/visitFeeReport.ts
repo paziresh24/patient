@@ -39,6 +39,8 @@ export type Report = {
   doctor_reason: DoctorReason | null;
   doctor_reason_text: string | null;
   status: 'received' | 'withdrawn';
+  source?: string | null;
+  source_ref?: string | null;
 };
 
 export type ReportAnswers = {

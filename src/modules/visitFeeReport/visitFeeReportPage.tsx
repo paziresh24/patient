@@ -1,8 +1,24 @@
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { AlertCircle, AlertTriangle, ArrowRight, CalendarX2, Check, CheckCircle2, ChevronDown, ChevronLeft, Info, Loader2, Pencil, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight,
+  CalendarX2,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  Info,
+  Loader2,
+  Pencil,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useRouter } from 'next/router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   amountInWords,
   createReport,
@@ -36,7 +52,7 @@ const visitWhen = (iso: string) => {
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
   const date = d.toLocaleDateString('fa-IR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Tehran' });
-  const time = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Asia/Tehran' });
+  const time = d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'Asia/Tehran' });
   return `${date} • ساعت ${time}`;
 };
 
@@ -106,8 +122,10 @@ export const VisitFeeReportPage = () => {
     if (!isLogin || !userId) router.replace(`/login?redirect_url=${encodeURIComponent(router.asPath)}`);
   }, [pending, isLogin, userId, router]);
 
+  const opening = useRef<string | null>(null);
   const openExisting = useCallback(async (b: ReportableBooking) => {
-    if (!b.report_id) return;
+    if (!b.report_id || opening.current) return;
+    opening.current = b.report_id;
     setSubmitError(null);
     try {
       const r = await getReport(b.report_id);
@@ -117,6 +135,8 @@ export const VisitFeeReportPage = () => {
       setView(r.status === 'withdrawn' ? 'withdrawn' : 'done');
     } catch (e) {
       setSubmitError(e instanceof VisitFeeReportError ? e.message : 'گزارش باز نشد؛ دوباره تلاش کنید.');
+    } finally {
+      opening.current = null;
     }
   }, []);
 
@@ -131,6 +151,18 @@ export const VisitFeeReportPage = () => {
     } catch {
       setLoadFailed(true);
       return null;
+    }
+  }, [userId]);
+
+  /** بعد از ثبت/ویرایش/پس‌گرفتن: فهرست بی‌صدا تازه شود؛ خطایش نتیجهٔ موفق را نپوشاند. */
+  const refresh = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const items = await listReportableBookings(userId);
+      setBookings(items);
+      setSelected(prev => (prev && items.some(i => i.tracking_code === prev && !i.reported) ? prev : null));
+    } catch {
+      /* the list stays as it was */
     }
   }, [userId]);
 
@@ -173,17 +205,29 @@ export const VisitFeeReportPage = () => {
     if (bErr) setExpanded(true);
     if (aErr || bErr) return;
     setSubmitting(true);
-    const answers = { trackingCode: editing && report ? report.tracking_code : (selected as string), amountToman: amount, reason, reasonText, source, sourceRef };
+    const trackingCode = editing && report ? report.tracking_code : (selected as string);
+    const fromLink = !wanted || trackingCode === wanted;
+    const answers =
+      editing && report
+        ? {
+            trackingCode,
+            amountToman: amount,
+            reason,
+            reasonText,
+            source: safeSource(report.source),
+            sourceRef: safeSourceRef(report.source_ref ?? undefined),
+          }
+        : { trackingCode, amountToman: amount, reason, reasonText, source, sourceRef: fromLink ? sourceRef : undefined };
     try {
       const saved = editing && report ? await replaceReport(report.id, answers) : await createReport(answers);
       setReport(saved);
       setEditing(false);
       setView('done');
-      void load();
+      void refresh();
     } catch (err) {
       if (err instanceof VisitFeeReportError) {
         setSubmitError(err.message);
-        if (err.code === 'already_reported') void load();
+        if (err.code === 'already_reported') void refresh();
       } else setSubmitError('در ثبت گزارش مشکلی پیش آمد. اطلاعات شما در این صفحه پاک نشده است.');
     } finally {
       setSubmitting(false);
@@ -199,7 +243,7 @@ export const VisitFeeReportPage = () => {
       setReport({ ...report, status: 'withdrawn' });
       setConfirmWithdraw(false);
       setView('withdrawn');
-      void load();
+      void refresh();
     } catch (e) {
       setConfirmWithdraw(false);
       setSubmitError(e instanceof VisitFeeReportError ? e.message : 'پس‌گرفتن انجام نشد؛ دوباره تلاش کنید.');
@@ -283,7 +327,7 @@ export const VisitFeeReportPage = () => {
     );
   }
 
-  if (loadFailed) {
+  if (loadFailed && !bookings) {
     return frame(
       <div className="p-6 space-y-5 text-center">
         <div className="flex items-center justify-center mx-auto mt-2 text-red-600 rounded-lg w-11 h-11 bg-red-50">
@@ -320,7 +364,13 @@ export const VisitFeeReportPage = () => {
           <p className="text-[12.5px] text-slate-500 mt-1">تیم پشتیبانی پذیرش۲۴ آن را بررسی می‌کند.</p>
           <span className="inline-flex items-center gap-1.5 mt-3 px-2.5 h-7 rounded-full bg-slate-100 text-[11.5px] text-slate-600">
             شمارهٔ گزارش
-            <b dir="ltr" className="font-semibold tracking-wider text-slate-800" style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}>{shortId(report.id)}</b>
+            <b
+              dir="ltr"
+              className="font-semibold tracking-wider text-slate-800"
+              style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace' }}
+            >
+              {shortId(report.id)}
+            </b>
           </span>
         </div>
 
@@ -329,7 +379,9 @@ export const VisitFeeReportPage = () => {
             <DoctorAvatar name={reportBooking?.doctor_name ?? null} />
             <div className="min-w-0">
               <div className="text-[14px] font-bold text-slate-900 truncate">{reportBooking?.doctor_name || 'پزشک'}</div>
-              {reportBooking && <div className="text-[12px] text-slate-500 mt-0.5 whitespace-nowrap">{visitWhen(reportBooking.visit_at)}</div>}
+              {reportBooking && (
+                <div className="text-[12px] text-slate-500 mt-0.5 whitespace-nowrap">{visitWhen(reportBooking.visit_at)}</div>
+              )}
             </div>
           </div>
           <div className="p-3.5 space-y-3 text-[12.5px]">
@@ -413,7 +465,11 @@ export const VisitFeeReportPage = () => {
               ثبت دوباره
             </button>
           )}
-          <button type="button" onClick={backToForm} className="flex-1 h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[13px] rounded-lg">
+          <button
+            type="button"
+            onClick={backToForm}
+            className="flex-1 h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[13px] rounded-lg"
+          >
             بازگشت
           </button>
         </div>
@@ -429,7 +485,8 @@ export const VisitFeeReportPage = () => {
         </div>
         <h1 className="text-[15px] font-bold text-slate-900">نوبتی برای گزارش پیدا نشد</h1>
         <p className="text-[12.5px] text-slate-500 leading-6 mt-2 max-w-[310px] mx-auto">
-          ثبت گزارش فقط برای نوبت‌هایی ممکن است که زمانشان گذشته و حداکثر ۹۰ روز از آن‌ها نگذشته باشد. اگر فکر می‌کنید اشتباه است، با پشتیبانی تماس بگیرید.
+          ثبت گزارش فقط برای نوبت‌هایی ممکن است که زمانشان گذشته و حداکثر ۹۰ روز از آن‌ها نگذشته باشد. اگر فکر می‌کنید اشتباه است، با
+          پشتیبانی تماس بگیرید.
         </p>
       </div>,
     );
@@ -487,7 +544,12 @@ export const VisitFeeReportPage = () => {
             <div className="text-[11.5px] text-slate-500 mt-0.5 whitespace-nowrap">{visitWhen(b.visit_at)}</div>
           </div>
         </div>
-        <div className={classNames('w-4 h-4 rounded-full flex items-center justify-center shrink-0', on ? 'bg-blue-600 text-white' : 'border border-slate-300')}>
+        <div
+          className={classNames(
+            'w-4 h-4 rounded-full flex items-center justify-center shrink-0',
+            on ? 'bg-blue-600 text-white' : 'border border-slate-300',
+          )}
+        >
           {on && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
         </div>
       </button>
@@ -508,10 +570,14 @@ export const VisitFeeReportPage = () => {
       )}
 
       {unmatched && !editing && (
-        <div className="flex items-start gap-2.5 px-3.5 py-2.5 mb-4 text-amber-900 border rounded-lg bg-amber-50 border-amber-200" data-testid="vfr-unmatched">
+        <div
+          className="flex items-start gap-2.5 px-3.5 py-2.5 mb-4 text-amber-900 border rounded-lg bg-amber-50 border-amber-200"
+          data-testid="vfr-unmatched"
+        >
           <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
           <p className="text-[12px] leading-5">
-            نوبتی که از آن آمده‌اید فعلاً قابل گزارش نیست؛ گزارش فقط بعد از زمان ویزیت و تا ۹۰ روز پس از آن ثبت می‌شود. اگر گزارشتان برای نوبت دیگری است، آن را از فهرست زیر انتخاب کنید.
+            نوبتی که از آن آمده‌اید فعلاً قابل گزارش نیست؛ گزارش فقط بعد از زمان ویزیت و تا ۹۰ روز پس از آن ثبت می‌شود. اگر گزارشتان برای
+            نوبت دیگری است، آن را از فهرست زیر انتخاب کنید.
           </p>
         </div>
       )}
@@ -521,7 +587,11 @@ export const VisitFeeReportPage = () => {
           <div className="flex items-center justify-between mb-2">
             <span className="text-[12.5px] font-semibold text-slate-700">انتخاب نوبت</span>
             {current && (
-              <button type="button" onClick={() => setExpanded(false)} className="text-[11.5px] font-medium text-blue-600 hover:text-blue-700">
+              <button
+                type="button"
+                onClick={() => setExpanded(false)}
+                className="text-[11.5px] font-medium text-blue-600 hover:text-blue-700"
+              >
                 بستن
               </button>
             )}
@@ -537,124 +607,145 @@ export const VisitFeeReportPage = () => {
         </div>
       )}
 
-      <form onSubmit={submit} noValidate className="space-y-5">
-        <div>
-          <label htmlFor="vfr-amount" className="block text-[13px] font-semibold text-slate-800 mb-2">
-            چقدر در مطب پرداخت کردید؟ <span className="font-normal text-slate-500">(به تومان)</span>
-          </label>
-          <div
-            className={classNames(
-              'h-11 rounded-lg border px-3.5 flex items-center justify-between gap-2 transition-colors',
-              amountError ? 'border-red-500 ring-2 ring-red-500/10' : 'border-slate-300 bg-white focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-600/10',
-            )}
-          >
-            <input
-              id="vfr-amount"
-              inputMode="numeric"
-              autoComplete="off"
-              value={amountRaw}
-              aria-invalid={!!amountError}
-              aria-describedby="vfr-amount-help"
-              placeholder="مثلاً ۵۰۰٬۰۰۰"
-              onChange={e => {
-                setAmountRaw(formatAmount(parseAmount(e.target.value)));
-                setAmountError(null);
-              }}
-              className="w-full h-full bg-transparent text-right text-[15px] font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal placeholder:text-[13px] outline-none"
-            />
-            {amountRaw && (
-              <button type="button" onClick={() => setAmountRaw('')} aria-label="پاک کردن مبلغ" className="text-slate-400 hover:text-slate-600 p-0.5 shrink-0">
-                <X className="w-4 h-4" />
-              </button>
-            )}
-          </div>
-          <div id="vfr-amount-help" aria-live="polite">
-            {amountError ? (
-              <p role="alert" className="text-[11.5px] font-medium text-red-600 mt-1.5 pr-0.5">
-                {amountError}
-              </p>
-            ) : (
-              amount > 0 && <p className="text-[11.5px] font-medium text-slate-500 mt-1.5 pr-0.5">{amountInWords(amount)}</p>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-[13px] font-semibold text-slate-800">در مطب دربارهٔ مبلغ چه توضیحی دادند؟</span>
-            <span className="text-[11px] text-slate-400">اختیاری</span>
-          </div>
-          <div role="radiogroup" aria-label="توضیح مطب" className="flex flex-col gap-2">
-            {REASON_OPTIONS.map(o => {
-              const on = reason === o.value;
-              return (
-                <button
-                  key={o.value}
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => setReason(on ? null : o.value)}
-                  className={classNames(
-                    'w-full min-h-[42px] px-3.5 py-2.5 rounded-lg border text-[13px] transition-colors flex items-center justify-between gap-3 text-right',
-                    on ? 'bg-blue-50 border-blue-600 text-blue-700 font-semibold' : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700',
-                  )}
-                >
-                  <span className="leading-5">{o.label}</span>
-                  <span aria-hidden className={classNames('w-4 h-4 rounded-full flex items-center justify-center shrink-0', on ? 'bg-blue-600 text-white' : 'border border-slate-300')}>
-                    {on && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-          {reason === 'other' && (
-            <div className="mt-2 rounded-lg border border-slate-300 focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-600/10 bg-white px-3.5 py-2.5">
-              <textarea
-                aria-label="توضیح مطب"
-                rows={2}
-                maxLength={MAX_NOTE_LENGTH}
-                value={reasonText}
-                onChange={e => setReasonText(e.target.value.slice(0, MAX_NOTE_LENGTH))}
-                placeholder="مثلاً نوار قلب یا سونوگرافی هم انجام شد"
-                className="w-full bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 outline-none resize-none leading-5"
-              />
-              <div className="text-left text-[11px] text-slate-400 mt-0.5">
-                {reasonText.length.toLocaleString('fa-IR')} / {MAX_NOTE_LENGTH.toLocaleString('fa-IR')}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div className="pt-3 border-t border-slate-100 space-y-3.5">
-          <div className="flex items-center gap-1.5 text-slate-500">
-            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span className="text-[11.5px]">نام و شمارهٔ شما بدون اجازه‌تان به پزشک داده نمی‌شود.</span>
-          </div>
-          {errorBox}
-          {editing ? (
-            <div className="flex items-center gap-2.5">
-              <button type="submit" disabled={submitting} className={classNames(BTN_PRIMARY, 'flex-1')}>
-                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'ذخیرهٔ تغییرات'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditing(false);
-                  setSubmitError(null);
-                  setView(report?.status === 'withdrawn' ? 'withdrawn' : 'done');
+      {!editing && open.length === 0 ? (
+        <p className="text-[12.5px] leading-6 text-slate-500 text-center" data-testid="vfr-all-reported">
+          همهٔ نوبت‌های شما گزارش شده‌اند. برای دیدن یا ویرایش، روی «مشاهدهٔ گزارش» بزنید.
+        </p>
+      ) : (
+        <form onSubmit={submit} noValidate className="space-y-5">
+          <div>
+            <label htmlFor="vfr-amount" className="block text-[13px] font-semibold text-slate-800 mb-2">
+              چقدر در مطب پرداخت کردید؟ <span className="font-normal text-slate-500">(به تومان)</span>
+            </label>
+            <div
+              className={classNames(
+                'h-11 rounded-lg border px-3.5 flex items-center justify-between gap-2 transition-colors',
+                amountError
+                  ? 'border-red-500 ring-2 ring-red-500/10'
+                  : 'border-slate-300 bg-white focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-600/10',
+              )}
+            >
+              <input
+                id="vfr-amount"
+                inputMode="numeric"
+                autoComplete="off"
+                value={amountRaw}
+                aria-invalid={!!amountError}
+                aria-describedby="vfr-amount-help"
+                placeholder="مثلاً ۵۰۰٬۰۰۰"
+                onChange={e => {
+                  setAmountRaw(formatAmount(parseAmount(e.target.value)));
+                  setAmountError(null);
                 }}
-                className="w-1/3 h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[13px] rounded-lg"
-              >
-                انصراف
-              </button>
+                className="w-full h-full bg-transparent text-right text-[15px] font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal placeholder:text-[13px] outline-none"
+              />
+              {amountRaw && (
+                <button
+                  type="button"
+                  onClick={() => setAmountRaw('')}
+                  aria-label="پاک کردن مبلغ"
+                  className="text-slate-400 hover:text-slate-600 p-0.5 shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
-          ) : (
-            <button type="submit" disabled={submitting} className={classNames(BTN_PRIMARY, 'w-full text-[13.5px]')}>
-              {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'ثبت گزارش'}
-            </button>
-          )}
-        </div>
-      </form>
+            <div id="vfr-amount-help" aria-live="polite">
+              {amountError ? (
+                <p role="alert" className="text-[11.5px] font-medium text-red-600 mt-1.5 pr-0.5">
+                  {amountError}
+                </p>
+              ) : (
+                amount > 0 && <p className="text-[11.5px] font-medium text-slate-500 mt-1.5 pr-0.5">{amountInWords(amount)}</p>
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-[13px] font-semibold text-slate-800">در مطب دربارهٔ مبلغ چه توضیحی دادند؟</span>
+              <span className="text-[11px] text-slate-400">اختیاری</span>
+            </div>
+            <div role="radiogroup" aria-label="توضیح مطب" className="flex flex-col gap-2">
+              {REASON_OPTIONS.map(o => {
+                const on = reason === o.value;
+                return (
+                  <button
+                    key={o.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() => setReason(on ? null : o.value)}
+                    className={classNames(
+                      'w-full min-h-[42px] px-3.5 py-2.5 rounded-lg border text-[13px] transition-colors flex items-center justify-between gap-3 text-right',
+                      on
+                        ? 'bg-blue-50 border-blue-600 text-blue-700 font-semibold'
+                        : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700',
+                    )}
+                  >
+                    <span className="leading-5">{o.label}</span>
+                    <span
+                      aria-hidden
+                      className={classNames(
+                        'w-4 h-4 rounded-full flex items-center justify-center shrink-0',
+                        on ? 'bg-blue-600 text-white' : 'border border-slate-300',
+                      )}
+                    >
+                      {on && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {reason === 'other' && (
+              <div className="mt-2 rounded-lg border border-slate-300 focus-within:border-blue-600 focus-within:ring-4 focus-within:ring-blue-600/10 bg-white px-3.5 py-2.5">
+                <textarea
+                  aria-label="توضیح مطب"
+                  rows={2}
+                  maxLength={MAX_NOTE_LENGTH}
+                  value={reasonText}
+                  onChange={e => setReasonText(e.target.value.slice(0, MAX_NOTE_LENGTH))}
+                  placeholder="مثلاً نوار قلب یا سونوگرافی هم انجام شد"
+                  className="w-full bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 outline-none resize-none leading-5"
+                />
+                <div className="text-left text-[11px] text-slate-400 mt-0.5">
+                  {reasonText.length.toLocaleString('fa-IR')} / {MAX_NOTE_LENGTH.toLocaleString('fa-IR')}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="pt-3 border-t border-slate-100 space-y-3.5">
+            <div className="flex items-center gap-1.5 text-slate-500">
+              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span className="text-[11.5px]">نام و شمارهٔ شما بدون اجازه‌تان به پزشک داده نمی‌شود.</span>
+            </div>
+            {errorBox}
+            {editing ? (
+              <div className="flex items-center gap-2.5">
+                <button type="submit" disabled={submitting} className={classNames(BTN_PRIMARY, 'flex-1')}>
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'ذخیرهٔ تغییرات'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(false);
+                    setSubmitError(null);
+                    setView(report?.status === 'withdrawn' ? 'withdrawn' : 'done');
+                  }}
+                  className="w-1/3 h-11 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[13px] rounded-lg"
+                >
+                  انصراف
+                </button>
+              </div>
+            ) : (
+              <button type="submit" disabled={submitting} className={classNames(BTN_PRIMARY, 'w-full text-[13.5px]')}>
+                {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : 'ثبت گزارش'}
+              </button>
+            )}
+          </div>
+        </form>
+      )}
     </div>,
   );
 };

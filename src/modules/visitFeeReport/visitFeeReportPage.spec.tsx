@@ -140,4 +140,36 @@ describe('VisitFeeReportPage', () => {
     fireEvent.click(await screen.findByText('تلاش دوباره'));
     expect(await screen.findByText('نوبتی برای گزارش پیدا نشد')).toBeInTheDocument();
   });
+
+  it('ثبت موفق و بعد خطای تازه‌کردنِ فهرست: نمای «ثبت شد» می‌ماند', async () => {
+    api.list.mockResolvedValueOnce([bk('NEW2', '2026-11-10T10:00:00Z')]).mockRejectedValue(new Error('x'));
+    api.create.mockResolvedValue({ id: 'abcd1234-0000', tracking_code: 'NEW2', reported_amount_toman: 500000, doctor_reason: null, doctor_reason_text: null, status: 'received' });
+    render(<VisitFeeReportPage />);
+    await screen.findByRole('button', { name: 'ثبت گزارش' });
+    fireEvent.change(screen.getByLabelText(/چقدر در مطب پرداخت/), { target: { value: '500000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت گزارش' }));
+    await screen.findByText('گزارش شما ثبت شد');
+    await waitFor(() => expect(api.list).toHaveBeenCalledTimes(2));
+    expect(screen.getByText('گزارش شما ثبت شد')).toBeInTheDocument();
+    expect(screen.queryByText('خطا در دریافت اطلاعات')).toBeNull();
+  });
+
+  it('نوبتِ لینک در فهرست نیست و کاربر نوبت دیگری را انتخاب کرد: source_ref لینک همراهش نمی‌رود', async () => {
+    api.list.mockResolvedValue([bk('OLD1', '2026-11-01T10:00:00Z')]);
+    api.create.mockResolvedValue({ id: 'abcd1234-0000', tracking_code: 'OLD1', reported_amount_toman: 500000, doctor_reason: null, doctor_reason_text: null, status: 'received' });
+    query = { tracking_code: 'FUTURE9', source: 'receipt', source_ref: 'bk-A' };
+    render(<VisitFeeReportPage />);
+    fireEvent.click(await screen.findByRole('radio', { name: /OLD1/ }));
+    fireEvent.change(screen.getByLabelText(/چقدر در مطب پرداخت/), { target: { value: '500000' } });
+    fireEvent.click(screen.getByRole('button', { name: 'ثبت گزارش' }));
+    await screen.findByText('گزارش شما ثبت شد');
+    expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ trackingCode: 'OLD1', source: 'receipt', sourceRef: undefined }));
+  });
+
+  it('همهٔ نوبت‌ها گزارش شده و لینکی نیست: فرمِ بی‌نتیجه نشان داده نمی‌شود', async () => {
+    api.list.mockResolvedValue([bk('DONE1', '2026-11-10T10:00:00Z', true)]);
+    render(<VisitFeeReportPage />);
+    expect(await screen.findByTestId('vfr-all-reported')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'ثبت گزارش' })).toBeNull();
+  });
 });
