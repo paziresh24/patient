@@ -5,10 +5,20 @@ import {
   type OpeningQueueParams,
   type OpeningQueueTicket,
 } from '@/common/apis/services/booking/openingQueue';
+import { setTerminal } from '@/common/apis/services/auth/setTerminal';
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
+import type { UserInfo } from '@/modules/login/store/userInfo';
+import { getCookie } from 'cookies-next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RESULT_RETRY_MS, openingQueuePhase, resultAskAt, resultStillRecallable, untilNextSecond } from '../functions/openingQueue';
+import {
+  RESULT_RETRY_MS,
+  openingQueuePhase,
+  queueBookingForm,
+  resultAskAt,
+  resultStillRecallable,
+  untilNextSecond,
+} from '../functions/openingQueue';
 
 interface UseOpeningQueueProps {
   /** flag on, time step of an in-person center with its service chosen */
@@ -132,11 +142,20 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
   }, [ready, active, !!current, resultAt]);
 
   const enter = useCallback(
-    async (patientId: string) => {
+    async (user: UserInfo, { isWebView }: { isWebView: boolean }) => {
       if (entering) return null;
       setEntering(true);
       try {
-        const next = await enterOpeningQueue({ ...params, server_id: serverId ?? '', patient_id: patientId });
+        // the terminal the page books from (book.ts sends it too): made once per browser
+        await setTerminal().catch(() => undefined);
+        const terminal = getCookie('terminal_id');
+        const next = await enterOpeningQueue({
+          ...params,
+          server_id: serverId ?? '',
+          patient_id: String(user.id ?? ''),
+          patient: queueBookingForm(user, { isWebView }),
+          ...(typeof terminal === 'string' && terminal && { terminal_id: terminal }),
+        });
         await keepTicket(next);
         return next;
       } catch (error: any) {

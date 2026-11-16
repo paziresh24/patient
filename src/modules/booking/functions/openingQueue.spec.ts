@@ -10,6 +10,7 @@ import {
   openingProgress,
   openingQueuePhase,
   progressBetween,
+  queueBookingForm,
   resultAskAt,
   resultStillRecallable,
   tehranClock,
@@ -163,5 +164,45 @@ describe('letOpeningCentersInEarly', () => {
     const result = letOpeningCentersInEarly(centers, now);
     expect(result.map(center => center.isAvailable)).toEqual([true, false, false, false, true]);
     expect(letOpeningCentersInEarly([{ ...centers[0], freeturn: 'سه‌شنبه ساعت ۱۸:۰۰' }], now)[0].freeturn).toBeUndefined();
+  });
+});
+
+describe('queueBookingForm', () => {
+  const person = {
+    id: 7,
+    name: 'سارا',
+    family: 'احمدی',
+    national_code: '0012345678',
+    cell: '9121234567',
+    gender: 'female',
+    is_foreigner: false,
+    insurance_id: 3,
+    username: 'x',
+    image: 'https://img',
+    is_doctor: false,
+  };
+
+  it('is the form «ثبت نوبت» sends: names as first/last, cell with its 0, the person id as selected_user_id', () => {
+    expect(queueBookingForm(person, { isWebView: false })).toEqual({
+      is_webview: 0,
+      first_name: 'سارا',
+      last_name: 'احمدی',
+      gender: 'female',
+      cell: '09121234567',
+      selected_user_id: 7,
+      is_foreigner: 'false',
+      national_code: '0012345678',
+      insurance_id: 3,
+    });
+  });
+
+  it('no cell: the country prefix of the page; insurance -1 is none; a foreigner is «true» as the page sends it', () => {
+    const form = queueBookingForm({ ...person, cell: '', insurance_id: -1, is_foreigner: true, national_code: '' }, { isWebView: true });
+    expect(form.cell_country_prefix).toBe(1);
+    expect(form.cell).toBeUndefined();
+    expect(form.insurance_id).toBeUndefined();
+    expect(form.is_foreigner).toBe('true');
+    expect(form.is_webview).toBe(1);
+    expect(form.national_code).toBeUndefined();
   });
 });

@@ -31,10 +31,13 @@ export type OpeningQueueWindow = {
 export type OpeningQueueBook = {
   book_id: string;
   center_id: string;
-  /** the tracking code on the receipt */
-  ref_id: string;
+  /** the tracking code on the receipt (null when the clinic did not give it with the booking) */
+  ref_id: string | null;
   /** unix seconds of the turn */
   from: number;
+  /** the center asks for a payment first: the page leads to the factor instead of the receipt */
+  requires_payment?: boolean;
+  payment_url?: string | null;
 };
 
 export type OpeningQueueTicket = {
@@ -81,10 +84,15 @@ export const getMyOpeningQueueTicket = async (params: OpeningQueueParams) => {
 };
 
 /**
- * Enters the queue. Idempotent on the service: the same account or the same national code entering again gets
- * the ticket it already has, with its first arrival time. Refused (409 `closed`) once entry has closed.
+ * Enters the queue. Idempotent on the service: the same account entering again gets the ticket it already has,
+ * with its first arrival time. Refused (409 `closed`) once entry has closed. `patient` is the booking form the
+ * site would send for this patient (functions/openingQueue.ts queueBookingForm): the service books the turn with
+ * it and with this account's login, as the page does when «ثبت نوبت» is pressed.
+ * The service: infrustructure/opening-queue.
  */
-export const enterOpeningQueue = async (body: OpeningQueueParams & { server_id: string; patient_id: string }) => {
+export const enterOpeningQueue = async (
+  body: OpeningQueueParams & { server_id: string; patient_id: string; patient: Record<string, string | number>; terminal_id?: string },
+) => {
   const { data } = await apiGatewayClient.post<OpeningQueueTicket>('/booking/v2/opening-queue/tickets', body);
   return data;
 };

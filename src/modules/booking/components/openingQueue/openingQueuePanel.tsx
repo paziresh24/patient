@@ -1,6 +1,8 @@
 import Button from '@/common/components/atom/button';
 import Loading from '@/common/components/atom/loading';
 import Text from '@/common/components/atom/text';
+import useApplication from '@/common/hooks/useApplication';
+import useWebView from '@/common/hooks/useWebView';
 import { UserInfo } from '@/modules/login/store/userInfo';
 import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
@@ -70,6 +72,8 @@ const Note = ({ children }: { children: React.ReactNode }) => (
  */
 export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelProps) => {
   const router = useRouter();
+  const isWebView = useWebView();
+  const isApplication = useApplication();
   const { phase, window, ticket, now } = queue;
 
   if (phase === 'loading' || !window) {
@@ -105,7 +109,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
     const untilOpening = opensAt - now;
     const handleSubmit = async (user: UserInfo) => {
       try {
-        await queue.enter(String(user.id));
+        await queue.enter(user, { isWebView: !!(isWebView || isApplication) });
       } catch (error: any) {
         toast.error(error?.response?.data?.message ?? 'وارد صف نشدید. دوباره دکمه را بزنید.');
       }
@@ -232,11 +236,12 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         <div className="flex flex-col w-full px-4 bg-white rounded-xl">
           <Row label="برای" value={ticket.patient.name} delay={400} />
           <Row label="زمان نوبت" value={tehranDayAndClockShort(book.from * 1000)} delay={450} />
-          <Row label="کد پیگیری" value={digitsEnToFa(book.ref_id)} delay={500} />
+          {book.ref_id && <Row label="کد پیگیری" value={digitsEnToFa(book.ref_id)} delay={500} />}
         </div>
         <div className={`w-full ${enterClass}`} style={after(600)}>
-          <Button block onClick={() => router.push(`/receipt/${book.center_id}/${book.book_id}`)}>
-            مشاهدهٔ رسید
+          {/* a center that asks for payment first: its factor, as the page does after «ثبت نوبت» (views/index.tsx) */}
+          <Button block onClick={() => router.push(`/${book.requires_payment ? 'factor' : 'receipt'}/${book.center_id}/${book.book_id}`)}>
+            {book.requires_payment ? 'پرداخت' : 'مشاهدهٔ رسید'}
           </Button>
         </div>
       </div>

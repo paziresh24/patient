@@ -79,7 +79,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
       >
         {showTermsAndConditions && (
           <a className="text-sm font-medium" href="/home/rules/" target="_blank">
-            شرایط استفاده از خدمات پذیرش۲۴ را می‌پذیرم
+            شرایط کلی استفاده از خدمات پذیرش 24 را می پذیرم
           </a>
         )}
         {pricePreviewOn ? (

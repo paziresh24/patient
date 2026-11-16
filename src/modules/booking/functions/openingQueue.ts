@@ -157,6 +157,66 @@ export const openingProgress = (window: Pick<OpeningQueueWindow, 'opens_at' | 'c
   return (progressBetween(now, Date.parse(window.opens_at), closesAt) + progressBetween(now, closesAt, Date.parse(window.result_at))) / 2;
 };
 
+/** Fields of hooks/booking.ts that the page sets per booking, never from the person. */
+const BOOKING_FIELDS = [
+  'first_name',
+  'last_name',
+  'father_name',
+  'birth_date',
+  'gender',
+  'cell',
+  'selected_user_id',
+  'is_foreigner',
+  'national_code',
+  'cell_country_prefix',
+  'is_webview',
+];
+const NOT_SENT = new Set([
+  'name',
+  'family',
+  'id',
+  'messengerType',
+  'is_doctor',
+  'country_code_id',
+  'username',
+  'provider',
+  'image',
+  'profile',
+]);
+
+/**
+ * The booking form of a person, exactly as modules/booking/hooks/booking.ts sends it with «ثبت نوبت» (the in-person
+ * path of views/index.tsx: insurance -1 means none), so the queue service books the turn the way the page would:
+ * the named fields, then every other plain field of the person (insurance and the like) under its own name.
+ */
+export const queueBookingForm = (user: Record<string, any>, { isWebView }: { isWebView: boolean }): Record<string, string | number> => {
+  const named: Record<string, any> = {
+    is_webview: isWebView ? 1 : 0,
+    first_name: user.name,
+    last_name: user.family,
+    father_name: user.father_name,
+    birth_date: user.birth_date,
+    gender: user.gender,
+    cell: user.cell ? `0${user.cell}` : user.cell,
+    selected_user_id: user.id,
+    // FormData sends a boolean as its word: the clinic gets «true»/«false» from the page, so the same here
+    is_foreigner: user.is_foreigner ? 'true' : 'false',
+    national_code: user.national_code,
+    ...(!user.cell && { cell_country_prefix: 1 }),
+  };
+  const form: Record<string, string | number> = {};
+  for (const [key, value] of Object.entries(named)) {
+    if (value !== undefined && value !== null && value !== '') form[key] = value;
+  }
+  for (const [key, value] of Object.entries(user)) {
+    if (BOOKING_FIELDS.includes(key) || NOT_SENT.has(key) || value === undefined || value === null || value === '') continue;
+    if (key === 'insurance_id' && Number(value) === -1) continue;
+    if (typeof value === 'string' || typeof value === 'number') form[key] = value;
+    if (typeof value === 'boolean') form[key] = String(value);
+  }
+  return form;
+};
+
 /** How early before its opening an in-person center can be chosen, so the patient is picked before entry opens. */
 export const QUEUE_EARLY_CHOICE_MS = 60 * 60_000;
 
