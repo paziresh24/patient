@@ -16,6 +16,7 @@ import usePwa from '@/common/hooks/usePwa';
 import useShare from '@/common/hooks/useShare';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useSupportLink } from '@/modules/hami/supportLink';
 import { useActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
 import { ProLogoIcon } from './profileSettings/ProLogo';
 import { ProNameBadge, SparkField } from './profileSettings/Sparkles';
@@ -406,6 +407,7 @@ export const DoctorProfileSettings = () => {
   const logout = useUserInfoStore(state => state.logout);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const customize = useCustomize(state => state.customize);
+  const supportLink = useSupportLink();
   const isApp = useIsNewAppShell();
   // «منشی‌ها» is part of the product for every doctor: no flag decides it.
   const secretaryFeature = true;
@@ -873,7 +875,7 @@ export const DoctorProfileSettings = () => {
                 icon={Headphones}
                 iconColor="bg-orange-500"
                 title="ارتباط با پشتیبانی"
-                onClick={() => location.assign('https://support.paziresh24.com/')}
+                onClick={() => location.assign(supportLink)}
               />
             )}
             <SettingsRow icon={HelpCircle} iconColor="bg-sky-500" title="پرسش‌های متداول" onClick={() => router.push('/faq')} />

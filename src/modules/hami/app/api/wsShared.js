@@ -4,6 +4,7 @@
  */
 
 import { getWebSocketUrl } from "./client";
+import { canUse } from "../support/capabilities";
 
 /** @type {WebSocket | null} */
 let ws = null;
@@ -247,6 +248,14 @@ export function scheduleCloseWhenIdle(delayMs = 15000) {
 }
 
 function ensureConnected(url) {
+  // support has no WebSocket: nothing to connect, and the bar must not say «disconnected»
+  // (new messages come from polling, see useSupportPolling)
+  if (!canUse("realtimeSocket")) {
+    if (connectionStatus.state !== "connected") {
+      setConnectionStatus({ state: "connected", error: false, canReconnect: false, message: "" });
+    }
+    return null;
+  }
   if (ws && ws.url === url) {
     return ws;
   }

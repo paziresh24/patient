@@ -8,6 +8,9 @@ import { createPortal } from "react-dom";
 import { useWavesurfer } from "@wavesurfer/react";
 import { getApiUrl } from "../api/client";
 import { uploadFilesToS3, buildFilesForUpload, UploadAbortedError } from "../api/attachments";
+import { isSupportMode } from "../support/mode";
+import { canUse } from "../support/capabilities";
+import { postTicketMultipart } from "../support/multipartReply";
 import { sendTyping, sendRecording } from "../api/wsShared";
 import { formatMessageBody } from "../utils/formatMessageBody";
 import { stripQuickChatTokensForDisplay } from "../utils/easybookPayment";
@@ -669,12 +672,12 @@ export default function ReplyForm({
   // نسخه‌ی آزمایشی: همه‌ی پاسخ‌های سریع از اول در دست باشند، برای ردیف پرکاربردها و پیشنهاد هنگام نوشتن
   // kept on the device (not per tab): the row of chips is there in the first frame of a reload instead
   // of appearing a moment later and pushing the messages up; refreshed in the background
-  const [allQuickReplies, setAllQuickReplies] = useState(() => readSavedQuickReplies()?.list ?? []);
-  const [quickRepliesLoaded, setQuickRepliesLoaded] = useState(() => readSavedQuickReplies() != null);
-  const [quickRepliesUnavailable, setQuickRepliesUnavailable] = useState(false);
+  const [allQuickReplies, setAllQuickReplies] = useState(() => (canUse("quickReplies") ? readSavedQuickReplies()?.list ?? [] : []));
+  const [quickRepliesLoaded, setQuickRepliesLoaded] = useState(() => !canUse("quickReplies") || readSavedQuickReplies() != null);
+  const [quickRepliesUnavailable, setQuickRepliesUnavailable] = useState(!canUse("quickReplies"));
   const [starterToast, setStarterToast] = useState(null);
   useEffect(() => {
-    if (!betaQuickReplyEnabled || !canQuickReply) return undefined;
+    if (!betaQuickReplyEnabled || !canQuickReply || !canUse("quickReplies")) return undefined;
     let cancelled = false;
     const load = async (e) => {
       try {
@@ -744,6 +747,7 @@ export default function ReplyForm({
   const viewerIsAssignee =
     currentUserRemoteId != null && Number(ticket?.assignee?.remote_id) === Number(currentUserRemoteId);
   const starterChips = useMemo(() => {
+    if (!canUse("quickReplies")) return [];
     if (!quickRepliesLoaded || allQuickReplies.length >= STARTER_HIDE_AT) return [];
     const have = new Set(allQuickReplies.map((qr) => String(qr.shortcut || "").trim()));
     const set = STARTER_QUICK_REPLIES[viewerIsAssignee ? "doctor" : "patient"] || [];
@@ -1483,6 +1487,9 @@ export default function ReplyForm({
       const hasAttachments = files?.length > 0;
       const hasVoice = blobToSend && blobToSend.size > 0;
       let uploadedAttachments = [];
+      // Support has no presigned upload: the files travel with the message (multipart, below)
+      const sendFilesWithMessage = isSupportMode();
+      let multipartFiles = [];
 
       if (hasVoice || hasAttachments) {
         try {
@@ -1491,7 +1498,9 @@ export default function ReplyForm({
             : [];
           if (signal?.aborted) throw new UploadAbortedError();
           const filesToUpload = buildFilesForUpload(blobToSend, finalFiles);
-          if (filesToUpload.length > 0) {
+          if (filesToUpload.length > 0 && sendFilesWithMessage) {
+            multipartFiles = filesToUpload;
+          } else if (filesToUpload.length > 0) {
             setIsUploading(true);
             uploadedAttachments = await uploadFilesToS3(filesToUpload, {
               onOverallProgress: onUploadProgress,
@@ -1537,13 +1546,28 @@ export default function ReplyForm({
       }
       let res;
       try {
-        res = await fetch(getApiUrl(`/tickets/${ticketId}`), {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal,
-        });
+        res = multipartFiles.length
+          ? await postTicketMultipart(
+              getApiUrl(`/tickets/${ticketId}`),
+              {
+                content: body.content,
+                quotedMessageId: body.quoted_message_id,
+                quotedContent: body.quoted_content,
+                files: multipartFiles,
+              },
+              {
+                signal,
+                onProgress: hasVoice ? undefined : onUploadProgress,
+                onFileProgress: hasVoice ? undefined : perFile?.onProgress,
+              }
+            )
+          : await fetch(getApiUrl(`/tickets/${ticketId}`), {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+              signal,
+            });
       } catch (err) {
         if (
           err instanceof UploadAbortedError ||
@@ -1570,7 +1594,7 @@ export default function ReplyForm({
         onUpdateOptimisticMessage(null, { status: "sent" });
       }
 
-      const firstAttachment = uploadedAttachments[0];
+      const firstAttachment = uploadedAttachments[0] ?? multipartFiles[0];
       publishLocalTicketListPatch(ticketId, {
         event: "new_message",
         last_message_content: content || null,

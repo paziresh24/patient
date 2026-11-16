@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import { dropWebPushInNewApp, isPushSupported, subscribeToWebPush } from "../push/webPush";
 import { isNewApp } from "@/common/utils/newAppShell";
+import { canUse } from "../support/capabilities";
 
 /**
  * وقتی کاربر لاگین است و قبلاً اجازه نوتیف داده، subscription را با بک‌اند همگام می‌کند.
@@ -17,6 +18,7 @@ export default function PushSubscriptionSync() {
       return;
     }
     if (syncedRef.current) return;
+    if (!canUse("push")) return; // support has no push service
     if (!ENV.PROD) return;
     if (isNewApp()) {
       // native notifications in the new app: no web push, and an old subscription is removed

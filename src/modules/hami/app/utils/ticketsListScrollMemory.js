@@ -7,12 +7,14 @@
  * بالای دید بود + فاصله‌اش از بالای لیست نگه‌داری می‌شود؛ درست مثل chatScrollMemory.js
  * برای خودِ یک گفتگو.
  */
-const KEY = "hami_tickets_list_scroll_v2";
+import { scopedKey } from "../support/mode";
+const BASE_KEY = "hami_tickets_list_scroll_v2";
+const key = () => scopedKey(BASE_KEY);
 
 export function saveTicketsListAnchor(ticketId, offset) {
   if (ticketId == null) return;
   try {
-    sessionStorage.setItem(KEY, JSON.stringify({ ticketId: String(ticketId), offset: Math.round(offset) || 0 }));
+    sessionStorage.setItem(key(), JSON.stringify({ ticketId: String(ticketId), offset: Math.round(offset) || 0 }));
   } catch {
     // حافظه‌ی مرورگر در دسترس نیست؛ مهم نیست
   }
@@ -20,7 +22,7 @@ export function saveTicketsListAnchor(ticketId, offset) {
 
 export function readTicketsListAnchor() {
   try {
-    const raw = sessionStorage.getItem(KEY);
+    const raw = sessionStorage.getItem(key());
     if (!raw) return null;
     const v = JSON.parse(raw);
     if (!v || v.ticketId == null) return null;

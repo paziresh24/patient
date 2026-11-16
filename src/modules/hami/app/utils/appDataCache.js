@@ -4,8 +4,9 @@
  */
 
 import { shouldAllowStaleCache } from "./offline";
+import { isSupportMode } from "../support/mode";
 
-const DB_NAME = "hami-app-cache";
+const dbName = () => (isSupportMode() ? "hami-support-app-cache" : "hami-app-cache");
 const STORE_NAME = "entries";
 const DB_VERSION = 1;
 const MIGRATION_FLAG = "hami_idb_migrated_v1";
@@ -51,7 +52,7 @@ function openDb() {
       reject(new Error("IndexedDB unavailable"));
       return;
     }
-    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+    const request = window.indexedDB.open(dbName(), DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE_NAME)) {
@@ -200,6 +201,11 @@ async function idbGetAll() {
 }
 
 async function migrateLegacyLocalStorage() {
+  // the old localStorage copies are Hami's tickets: support never imports them
+  if (isSupportMode()) {
+    migrationDone = true;
+    return;
+  }
   if (migrationDone || typeof localStorage === "undefined") return;
   if (localStorage.getItem(MIGRATION_FLAG) === "1") {
     migrationDone = true;

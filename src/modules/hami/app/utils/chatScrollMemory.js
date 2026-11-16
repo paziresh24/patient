@@ -2,13 +2,15 @@
  * جای خواندنِ هر گفت‌وگو، مثل تلگرام: اگر کاربر بالاتر از آخرین پیام بود، دفعه‌ی بعد همان‌جا باز شود.
  * فقط روی همین دستگاه (localStorage). پیامی که لنگر است + فاصله‌اش از بالای صفحه.
  */
-const KEY = "hami_chat_scroll_v1";
+import { scopedKey } from "../support/mode";
+const BASE_KEY = "hami_chat_scroll_v1";
+const key = () => scopedKey(BASE_KEY);
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 200;
 
 function readAll() {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(key());
     const obj = raw ? JSON.parse(raw) : {};
     return obj && typeof obj === "object" ? obj : {};
   } catch {
@@ -19,7 +21,7 @@ function readAll() {
 function writeAll(obj) {
   try {
     const entries = Object.entries(obj).sort((a, b) => (b[1]?.at || 0) - (a[1]?.at || 0));
-    localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(entries.slice(0, MAX_ENTRIES))));
+    localStorage.setItem(key(), JSON.stringify(Object.fromEntries(entries.slice(0, MAX_ENTRIES))));
   } catch {
     // حافظه‌ی مرورگر در دسترس نیست؛ مهم نیست
   }
