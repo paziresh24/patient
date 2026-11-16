@@ -753,16 +753,15 @@ describe('booking steps (preview on)', () => {
   });
 });
 
-describe('prepaid test doctor (visitFeeV2): the same screens with the real price', () => {
+describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens with the real price', () => {
   const { setVisitFeeV2Price } = require('@/modules/visitFeeV2/visitFeeV2');
-  const { __resetRealPrice, setRealService } = require('@/modules/visitFeeV2/realPrice');
+  const { __resetRealPrice, setRealService, registerVisitFeeV2Doctor } = require('@/modules/visitFeeV2/realPrice');
   const { sampleVisitPrice: realOrSample, personShare: share } = require('./visitPricePreview');
   const slug = 'دکتر-آیدا-اردانی-0';
   const UC = '3c7bfc72-a09a-4882-af1e-594e7961ae10';
   const flush = () => new Promise(r => setTimeout(r, 0));
   beforeEach(() => {
     sessionStorage.clear();
-    localStorage.setItem('visit_price_preview', 'on'); // only the opted-in viewer gets real prices
     __resetRealPrice();
     global.fetch = jest.fn((url: any) =>
       Promise.resolve({
@@ -774,6 +773,7 @@ describe('prepaid test doctor (visitFeeV2): the same screens with the real price
                   centers: [
                     {
                       user_center_id: UC,
+                      rollout: true,
                       services: [
                         { service_id: 'visit', list_price: { amount: 100010 }, category: 'in_person_visit', payment_method: 'online', pricing_rules: [] },
                         {
@@ -791,13 +791,17 @@ describe('prepaid test doctor (visitFeeV2): the same screens with the real price
           ),
       }),
     ) as any;
+    registerVisitFeeV2Doctor(slug, '330782db-15c6-11eb-9a32-005056b09c11', 1);
   });
-  it('preview off: no request at all for this doctor', () => {
-    localStorage.removeItem('visit_price_preview');
-    expect(realOrSample(slug)).toBeNull();
+  it('a doctor no page registered: no request at all', () => {
+    (global.fetch as jest.Mock).mockClear();
+    realOrSample('دکتر-ثبت-نشده');
     expect(global.fetch).not.toHaveBeenCalled();
   });
-  it('no sample price for it: nothing until Luthuli’s price list answers', () => {
+  it('no sample price for it: nothing until Luthuli’s price list answers (no preview flag needed)', () => {
+    expect(localStorage.getItem('visit_price_preview')).toBeNull();
+    __resetRealPrice();
+    registerVisitFeeV2Doctor(slug, '330782db-15c6-11eb-9a32-005056b09c11', 1);
     expect(realOrSample(slug)).toBeNull();
   });
   it('the price list: the doctor’s cheapest in-person visit, online-paid, refund hours from the quote', async () => {
@@ -809,7 +813,7 @@ describe('prepaid test doctor (visitFeeV2): the same screens with the real price
   });
   it('the chosen service: paid in the office, its insurers, and the share Luthuli estimates for this patient', async () => {
     window.history.pushState({}, '', '/booking/x/');
-    setRealService(slug, 'office');
+    setRealService(slug, 'office', UC);
     realOrSample(slug);
     await flush();
     const p = realOrSample(slug);
@@ -823,7 +827,9 @@ describe('prepaid test doctor (visitFeeV2): the same screens with the real price
   });
   it('factor in today’s look: the visit fee, the amount paid and the refund rule first (owner 2026-11-16)', async () => {
     const { useFactorPreviewBreakdown } = require('./visitPricePreview');
-    window.history.pushState({}, '', '/factor/x/');
+    const { rememberVisitFeeV2Book } = require('@/modules/visitFeeV2/realPrice');
+    rememberVisitFeeV2Book('bk', { slug, owner_server: '330782db-15c6-11eb-9a32-005056b09c11_1', user_center_id: UC, service_id: 'visit' });
+    window.history.pushState({}, '', '/factor/c/bk/');
     realOrSample(slug);
     await flush();
     setVisitFeeV2Price(slug, { price_toman: 10001, cancel_hours: 3 });

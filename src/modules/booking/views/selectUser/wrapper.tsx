@@ -4,7 +4,7 @@ import { UserInfo } from '@/modules/login/store/userInfo';
 import { ReactNode, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import SelectUser from './selectUser';
-import { SelectStepPayable, useClientFlag } from '@/modules/visitPricePreview/visitPricePreview';
+import { SelectStepPayable, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
 import { useRouter } from 'next/router';
 
 interface SelectTimeWrapperProps {
@@ -40,7 +40,8 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
   } = props;
   const [userSelected, setUserSelected] = useState<UserInfo>({});
   const router = useRouter();
-  const pricePreviewOn = useClientFlag();
+  // the visit-price preview, or this booking's office is rolled out (Luthuli) — then for every patient
+  const pricePreviewOn = useVisitPriceOn(router?.query?.slug);
 
   const handleSubmit = (info: UserInfo) => {
     if (!info?.id) {
@@ -87,7 +88,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
           </a>
         )}
         {pricePreviewOn ? (
-          // opt-in visit-price preview only: the chosen person's amount next to the button, as on the factor
+          // visit-price preview or rolled-out office: the chosen person's amount next to the button, as on the factor
           <div className="flex items-center w-full gap-3 md:w-auto">
             <SelectStepPayable slug={router?.query?.slug} />
             <Button

@@ -17,7 +17,7 @@ import UserCard from '../../components/userCard';
 import { useRouter } from 'next/router';
 import { isSelfCardGuardEnabled } from '../../utils/selfCardGuard';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
-import { PatientInsuranceLine, setSelectedPatient, useClientFlag } from '@/modules/visitPricePreview/visitPricePreview';
+import { PatientInsuranceLine, setSelectedPatient, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface SelectUserProps {
   onSelect: (user: any) => void;
@@ -38,8 +38,8 @@ export const SelectUser = (props: SelectUserProps) => {
   const { handleOpen: handleOpenAddUserModal, handleClose: handleCloseAddUserModal, modalProps: addUserModalProps } = useModal();
   const [userSelected, setUserSelected] = useState(userInfo.id);
   const router = useRouter();
-  // visit-price preview only (?visit_price_preview=1): national code + insurance inside each card, pencil-only edit
-  const pricePreviewOn = useClientFlag();
+  // visit-price preview (?visit_price_preview=1), or a rolled-out office for every patient: insurance inside each card, pencil-only edit
+  const pricePreviewOn = useVisitPriceOn(router.query?.slug);
   const [selfCardGuard, setSelfCardGuard] = useState(false);
   useEffect(() => setSelfCardGuard(isSelfCardGuardEnabled()), []);
 

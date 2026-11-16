@@ -70,7 +70,7 @@ interface FactorWrapperProps {
   groupExpertise?: string;
   /** Doctor slug — top-up-first needs the doctor's online channels to book for the chosen patient. */
   doctorSlug?: string;
-  /** Doctor slug for the opt-in visit-price preview only (?visit_price_preview=1). */
+  /** Doctor slug for the visit-price invoice (opt-in preview, or a prepaid book of a rolled-out office). */
   previewSlug?: string;
   /** The book row came back deleted (book_delete=1) — show the expired banner, no payment UI. */
   isBookDeleted?: boolean;
@@ -91,7 +91,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
   const visitFeeV2 = useVisitFeeV2Factor(bookIdForV2);
   const previewSlug = props.previewSlug ?? visitFeeV2.slug;
   const { bookId, centerId, serviceId, userCenterId, respiteToRefundAfterDelete, doctorName, groupExpertise, doctorSlug, isBookDeleted = false, disabled = false, earlyServiceId, earlyUserCenterId } = props;
-  // opt-in visit-price preview only: the amount its invoice shows (null for everyone else)
+  // opt-in visit-price preview, or a prepaid (visitFeeV2) book of a rolled-out office: the amount its invoice shows (null otherwise)
   const previewAmountRaw = useFactorPreviewAmount(previewSlug);
   const previewAmount = centerId === CENTERS.CONSULT ? null : previewAmountRaw;
   // paid in the office (preview): the button only confirms the booking, which is already made — it opens the receipt

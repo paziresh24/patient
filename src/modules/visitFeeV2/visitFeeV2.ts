@@ -9,21 +9,9 @@
  * هر سه سرویس ورودِ خودِ بیمار (کوکیِ gozargah) را می‌پذیرند و CORS را برای www با credentials باز کرده‌اند
  * (سنجیده ۲۰۲۶-۱۱-۱۴). اپ هیچ مبلغی نمی‌سازد: مبلغِ نمایش از پیش‌فاکتور و مبلغِ نهایی از کتیبه است.
  *
- * فقط برای مطب‌های فهرستِ زیر روشن است؛ هر مطبِ دیگر دقیقاً مسیرِ امروز را می‌رود.
+ * روشن‌شدن برای هر مطب با کلیدِ `rollout` در فهرستِ قیمتِ لوتولی است، برای همهٔ بیماران (realPrice.ts: visitFeeV2Decision)؛
+ * هر مطبِ دیگر، یا لوتولیِ بی‌جواب، دقیقاً مسیرِ امروز را می‌رود.
  */
-
-/** user_center_idهایی که نوبت‌دهی (p24core) برایشان `commerce_mode=v2` دارد. */
-export const VISIT_FEE_V2_USER_CENTERS: readonly string[] = [
-  // مطبِ پزشکِ آزمایشیِ «دکتر آیدا اردانی» (slug دکتر-آیدا-اردانی-0، user 14985374) — rollout آزمایشی، ابراهیم ۲۰۲۶-۱۱-۱۴
-  '3c7bfc72-a09a-4882-af1e-594e7961ae10',
-  // مطبِ «اتاق دیزاین محصول 543» آقای ابراهیم قانع (slug ebrahimghane، user 5050715) — تستِ سرتاسری، آیدا ۱۴۰۵/۰۸/۲۵
-  '5cd6fc45-799a-11ea-8314-005056b09c11',
-];
-
-/** همان پزشک با slug (پیش‌نمایشِ قیمت با slug کار می‌کند). */
-export const VISIT_FEE_V2_SLUGS: readonly string[] = ['دکتر-آیدا-اردانی-0', 'ebrahimghane'];
-
-export const isVisitFeeV2Slug = (slug?: string | null) => !!slug && VISIT_FEE_V2_SLUGS.includes(slug);
 
 /**
  * قیمتِ واقعیِ همین نوبت برای صفحه‌های پیش‌نمایش (کارتِ مراجعه‌کننده، فاکتور، رسید) — به‌جای دادهٔ نمونه.
@@ -74,16 +62,15 @@ export const fullRefundHours = (policy?: Array<{ until_hours_before?: number; re
 
 export const VISIT_FEE_V2_BASES = {
   luthuli: 'https://apigw.paziresh24.com/v1/luthuli',
+  /** همان لوتولی از مسیرِ عمومیِ ماشین (بی کوکی، کش‌پذیر در CDN) — فقط خواندنِ فهرستِ قیمت */
+  luthuliPublic: 'https://apigw.paziresh24.com/v1/luthuli-machine',
   booking: 'https://clinic.paziresh24.com/booking/v2',
   katibe: 'https://apigw.paziresh24.com/katibe/v1',
 } as const;
 
-type CenterLike = { id?: string; user_center_id?: string | null; server_id?: number | string | null } | null | undefined;
-
-export const isVisitFeeV2Center = (center: CenterLike) =>
-  !!center?.user_center_id && VISIT_FEE_V2_USER_CENTERS.includes(center.user_center_id) && String(center.server_id ?? '1') === '1';
-
 export class VisitFeeV2Error extends Error {
+  /** where it failed: 'input' (nothing sent), 'quote' (before the legacy hold was released), 'reservation' (after it) */
+  public step?: 'input' | 'quote' | 'reservation';
   constructor(public code: string, message: string, public status?: number) {
     super(message);
   }
@@ -168,7 +155,8 @@ const MESSAGES: Record<string, string> = {
 
 const fail = (step: string, status: number, json: Json | null): never => {
   const code = codeOf(json);
-  if (status === 401 || status === 403) throw new VisitFeeV2Error('unauthorized', 'لطفاً دوباره وارد حساب کاربری شوید.', status);
+  // ۴۰۳ با کدِ خودش (center_not_in_rollout، not_enrolled، …) ورود نیست؛ فقط ۴۰۱ یا ۴۰۳ِ بی‌کد
+  if (status === 401 || (status === 403 && !code)) throw new VisitFeeV2Error('unauthorized', 'لطفاً دوباره وارد حساب کاربری شوید.', status);
   throw new VisitFeeV2Error(
     code || `${step}_${status}`,
     MESSAGES[code] ?? json?.message ?? 'ثبتِ نوبت انجام نشد؛ دوباره تلاش کنید.',
@@ -215,6 +203,34 @@ export const loadVisitFeeV2State = (bookId: string): VisitFeeV2State | null => {
   }
 };
 
+/* ---------- نوبت‌هایی که واقعاً از مسیرِ تازه رفتند (فاکتور و رسید فقط برای این‌ها قیمتِ واقعی دارند) ---------- */
+
+const LS_BOOKS = 'visit_fee_v2_books';
+export type VisitFeeV2Book = { slug: string; owner_server: string; user_center_id: string; service_id: string };
+const readBooks = (): Record<string, VisitFeeV2Book> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_BOOKS) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+};
+/** true فقط وقتی واقعاً نوشته شد (localStorageِ بسته/پر ⇒ false) */
+export const rememberVisitFeeV2Book = (bookId: string, book: VisitFeeV2Book): boolean => {
+  try {
+    const all = readBooks();
+    const ids = Object.keys(all);
+    // فقط چند نوبتِ آخر
+    const kept = Object.fromEntries(ids.slice(Math.max(0, ids.length - 19)).map(k => [k, all[k]]));
+    localStorage.setItem(LS_BOOKS, JSON.stringify({ ...kept, [bookId]: book }));
+    return true;
+  } catch {
+    return false;
+  }
+};
+export const visitFeeV2Book = (bookId?: string | null): VisitFeeV2Book | null => (bookId ? readBooks()[String(bookId)] ?? null : null);
+export const isVisitFeeV2Book = (bookId?: string | null) => !!bookId && (!!visitFeeV2Book(bookId) || !!loadVisitFeeV2State(String(bookId)));
+
 export type StartVisitFeeV2Input = {
   ownerId: string;
   serverId: string | number;
@@ -229,7 +245,13 @@ export type StartVisitFeeV2Input = {
   coverage?: Record<string, { payer: string }>;
 };
 
-export type StartVisitFeeV2Result = { kind: 'held' | 'confirmed'; bookId: string; reservationId: string };
+export type StartVisitFeeV2Result = {
+  kind: 'held' | 'confirmed';
+  bookId: string;
+  reservationId: string;
+  /** علامتِ نوبت (فاکتور و رسیدِ مسیرِ تازه) واقعاً ذخیره شد */
+  remembered?: boolean;
+};
 
 const PARTY_NAME_MAX = 50;
 /** نام نمایشی: فقط رشتهٔ trim‌شده، تا ۵۰ نویسه؛ تهی ⇒ undefined */
@@ -240,6 +262,16 @@ const partyName = (v?: string) => {
 
 /** پیش‌فاکتور ⇒ نگه‌داشت. برای پیش‌پرداخت، وضعیت را برای صفحهٔ پرداخت نگه می‌دارد. */
 export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<StartVisitFeeV2Result> => {
+  const stage: { at: 'input' | 'quote' | 'reservation' } = { at: 'input' };
+  try {
+    return await runVisitFeeV2(input, stage);
+  } catch (e) {
+    if (e instanceof VisitFeeV2Error && !e.step) e.step = stage.at;
+    throw e;
+  }
+};
+
+const runVisitFeeV2 = async (input: StartVisitFeeV2Input, stage: { at: 'input' | 'quote' | 'reservation' }): Promise<StartVisitFeeV2Result> => {
   const { ownerId, serverId, center, service, from, patient } = input;
   const nationalCode = String(patient.national_code ?? '').trim();
   if (!/^\d{10}$/.test(nationalCode))
@@ -249,6 +281,7 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
   const slotFrom = toTehranIso(from);
   const slotTo = toTehranIso(from + durationSeconds(service.duration));
 
+  stage.at = 'quote';
   const q = await request(`${VISIT_FEE_V2_BASES.luthuli}/providers/p24-owner-server/${ownerId}_${serverId}/quotes`, {
     method: 'POST',
     body: {
@@ -270,6 +303,8 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
   const quoteToken: string | undefined = q.json?.token;
   if (!quoteToken) throw new VisitFeeV2Error('quote_no_token', 'قیمتِ این خدمت هنوز آمادهٔ پرداخت نیست.');
 
+  // از این‌جا وقتِ معلقِ مسیرِ امروز آزاد شده: دیگر راهِ برگشت به /api/book نیست
+  stage.at = 'reservation';
   if (input.beforeReserve) await input.beforeReserve().catch(() => null);
 
   const r = await request(`${VISIT_FEE_V2_BASES.booking}/reservations`, {
@@ -294,13 +329,23 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
   const bookIdRaw = claims?.metadata?.book_id ?? res.book_id ?? res.book_info?.id;
   const bookId = bookIdRaw ? String(bookIdRaw) : '';
 
+  // فاکتور و رسیدِ همین نوبت (حتی بعد از برگشت از درگاه) بدانند از مسیرِ تازه رفته و قیمتش از کدام مطب و خدمت است
+  const rememberBook = () =>
+    !!input.doctor?.slug &&
+    rememberVisitFeeV2Book(bookId, {
+      slug: input.doctor.slug,
+      owner_server: `${ownerId}_${serverId}`,
+      user_center_id: center.user_center_id,
+      service_id: String(service.id),
+    });
   if (res.status === 'confirmed') {
     if (!bookId) throw new VisitFeeV2Error('no_book_id', 'نوبت ثبت شد ولی شناسهٔ رسید نیامد؛ آن را در «نوبت‌های من» ببینید.');
-    return { kind: 'confirmed', bookId, reservationId };
+    return { kind: 'confirmed', bookId, reservationId, remembered: rememberBook() };
   }
   // نگه‌داشت بی توکن یا بی شناسهٔ نوبت: نه رسیدِ درستی هست نه پرداختی؛ ادامه نمی‌دهیم
   if (res.status !== 'held' || !holdToken || !bookId) throw new VisitFeeV2Error('bad_reservation', 'ثبتِ نوبت کامل نشد؛ دوباره تلاش کنید.');
 
+  const remembered = rememberBook();
   saveVisitFeeV2State({
     v: 1,
     book_id: bookId,
@@ -315,7 +360,35 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
     center: { name: center.name, address: center.address },
     service: { title: service.alias_title },
   });
-  return { kind: 'held', bookId, reservationId };
+  return { kind: 'held', bookId, reservationId, remembered };
+};
+
+export type VisitFeeV2Next =
+  | { kind: 'go'; url: string; held: boolean; bookId: string }
+  | { kind: 'legacy' }
+  | { kind: 'error'; message: string; toTime: boolean };
+
+/**
+ * «ثبت نوبت» در مطبِ rolloutدار: کجا برود.
+ * - پیش‌فاکتور رد شد (مطب در rollout نیست، قیمت ندارد، ثبت‌نام نشده، لوتولی خطا داد) پیش از آزادسازیِ وقت ⇒ 'legacy':
+ *   همان وقتِ معلق با مسیرِ امروز ثبت شود. فقط «دوباره وارد شوید» و نبودِ کدِ ملی پیام می‌مانند.
+ * - بعد از آزادسازیِ وقت، نگه‌داشت رد شد (مثلاً commerce خاموش) ⇒ پیام و برگشت به انتخابِ زمان.
+ * - قطعی و پرداخت در مطب ⇒ فاکتورِ «پرداخت در مطب» فقط اگر علامتِ نوبت ذخیره شد؛ وگرنه رسید (فاکتور بی علامت قدیمی می‌شد).
+ */
+export const visitFeeV2Next = async (
+  start: () => Promise<StartVisitFeeV2Result>,
+  o: { centerId: string; officePaid: () => boolean },
+): Promise<VisitFeeV2Next> => {
+  try {
+    const r = await start();
+    if (r.kind === 'confirmed')
+      return { kind: 'go', url: `/${o.officePaid() && r.remembered ? 'factor' : 'receipt'}/${o.centerId}/${r.bookId}`, held: false, bookId: r.bookId };
+    return { kind: 'go', url: `/factor/${o.centerId}/${r.bookId}`, held: true, bookId: r.bookId };
+  } catch (error) {
+    const e = error instanceof VisitFeeV2Error ? error : null;
+    if (e?.step === 'quote' && e.code !== 'unauthorized') return { kind: 'legacy' };
+    return { kind: 'error', message: e?.message ?? 'ثبتِ نوبت انجام نشد؛ دوباره تلاش کنید.', toTime: e?.step === 'reservation' };
+  }
 };
 
 /** درگاهِ بانکی (همان گروهِ «پرداخت آنلاین با کارت بانکی» در فاکتور). */

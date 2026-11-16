@@ -59,6 +59,7 @@ import { buildDabbehDoctor } from '@/modules/dabbeh/functions/buildDabbehDoctor'
 import { buildDabbehFullSaman } from '@/modules/dabbeh/functions/buildDabbehFullSaman';
 import { useDabbehOnProfile } from '@/modules/dabbeh/rollout';
 import { useQueueEnabled } from '@/modules/dabbeh/useQueueEnabled';
+import { registerVisitFeeV2Doctor } from '@/modules/visitFeeV2/realPrice';
 
 const External = dynamic(() => import('./external'), {
   loading(loadingProps) {
@@ -109,6 +110,10 @@ export const Services = ({
   preview?: boolean;
 }) => {
   const router = useRouter();
+  // «آزادسازی حق ویزیت»: کلیدِ rolloutِ لوتولی برای مطب‌های این پزشک (فقط نمایشِ قیمت؛ پیش‌نمایشِ جستجو درخواستی نمی‌دهد)
+  useEffect(() => {
+    if (!preview) registerVisitFeeV2Doctor(slug, id, doctor?.server_id ?? centers?.[0]?.server_id ?? 1);
+  }, [preview, slug, id, doctor?.server_id, centers]);
   const [servicesRef, inViewServices] = useInView({
     initialInView: true,
   });

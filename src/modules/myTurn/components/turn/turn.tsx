@@ -103,8 +103,8 @@ export const Turn: React.FC<TurnProps> = props => {
       />
 
       <RefundReceiptStrip receipt={refundReceipt} />
-      {/* opt-in visit-price preview only: an upcoming in-person visit says whether anything is paid in the office */}
-      {centerType !== CenterType.consult && !isDelete && status === BookStatus.notVisited && <VisitPaidNote slug={doctorInfo.slug} />}
+      {/* visit-price preview, or a booking that went the prepaid way (rolled-out office): whether anything is paid in the office */}
+      {centerType !== CenterType.consult && !isDelete && status === BookStatus.notVisited && <VisitPaidNote slug={doctorInfo.slug} bookId={id} />}
 
       <TurnFooter
         id={id}
