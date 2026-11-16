@@ -7,9 +7,15 @@ import { ENV } from "../env";
 
 import { isPublicStoryApiRequest } from "../utils/storyPublicAccess";
 import { isUserFacingText } from "../utils/userMessage";
+import { isSupportMode, SUPPORT_API_BASE, SUPPORT_HOSTNAME } from "../support/mode";
 
-const BASE_URL =
+const HAMI_BASE_URL =
   ENV.VITE_BACKEND_API_URI || "https://hami-back.paziresh24.com/api/external";
+
+/** The backend the messenger talks to: Hami's, or — on the support pages — the support web services. */
+function getBaseUrl() {
+  return isSupportMode() ? SUPPORT_API_BASE : HAMI_BASE_URL;
+}
 
 function resolveBackendOrigin() {
   if (ENV.VITE_BACKEND_WS_ORIGIN) {
@@ -18,6 +24,7 @@ function resolveBackendOrigin() {
   if (ENV.VITE_BACKEND_PROXY_TARGET) {
     return ENV.VITE_BACKEND_PROXY_TARGET.replace(/\/$/, "");
   }
+  const BASE_URL = getBaseUrl();
   if (BASE_URL.startsWith("/")) {
     return typeof window !== "undefined" ? window.location.origin : "";
   }
@@ -29,7 +36,12 @@ function resolveBackendOrigin() {
 }
 
 export function getApiUrl(path) {
-  const p = path.startsWith("/") ? path : `/${path}`;
+  let p = path.startsWith("/") ? path : `/${path}`;
+  // the support backend scopes the ticket list by site (departments, settings) with a hostname query
+  if (isSupportMode() && /^\/tickets(\?|$)/.test(p) && !/[?&]hostname=/.test(p)) {
+    p += `${p.includes("?") ? "&" : "?"}hostname=${encodeURIComponent(SUPPORT_HOSTNAME)}`;
+  }
+  const BASE_URL = getBaseUrl();
   const base = BASE_URL.replace(/\/$/, "");
   if (base.startsWith("/")) {
     // the site runs with trailingSlash: true — without the slash every call through this
@@ -40,6 +52,7 @@ export function getApiUrl(path) {
 }
 
 function isOurApiUrl(url) {
+  const BASE_URL = getBaseUrl();
   try {
     if (BASE_URL.startsWith("/") && typeof window !== "undefined") {
       const req = typeof url === "string" ? new URL(url, window.location.origin) : url;

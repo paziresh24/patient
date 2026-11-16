@@ -8,6 +8,8 @@ import { createPortal } from "react-dom";
 import { useWavesurfer } from "@wavesurfer/react";
 import { getApiUrl } from "../api/client";
 import { uploadFilesToS3, buildFilesForUpload, UploadAbortedError } from "../api/attachments";
+import { isSupportMode } from "../support/mode";
+import { postTicketMultipart } from "../support/multipartReply";
 import { sendTyping, sendRecording } from "../api/wsShared";
 import { formatMessageBody } from "../utils/formatMessageBody";
 import { stripQuickChatTokensForDisplay } from "../utils/easybookPayment";
@@ -1483,6 +1485,9 @@ export default function ReplyForm({
       const hasAttachments = files?.length > 0;
       const hasVoice = blobToSend && blobToSend.size > 0;
       let uploadedAttachments = [];
+      // Support has no presigned upload: the files travel with the message (multipart, below)
+      const sendFilesWithMessage = isSupportMode();
+      let multipartFiles = [];
 
       if (hasVoice || hasAttachments) {
         try {
@@ -1491,7 +1496,9 @@ export default function ReplyForm({
             : [];
           if (signal?.aborted) throw new UploadAbortedError();
           const filesToUpload = buildFilesForUpload(blobToSend, finalFiles);
-          if (filesToUpload.length > 0) {
+          if (filesToUpload.length > 0 && sendFilesWithMessage) {
+            multipartFiles = filesToUpload;
+          } else if (filesToUpload.length > 0) {
             setIsUploading(true);
             uploadedAttachments = await uploadFilesToS3(filesToUpload, {
               onOverallProgress: onUploadProgress,
@@ -1537,13 +1544,28 @@ export default function ReplyForm({
       }
       let res;
       try {
-        res = await fetch(getApiUrl(`/tickets/${ticketId}`), {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
-          signal,
-        });
+        res = multipartFiles.length
+          ? await postTicketMultipart(
+              getApiUrl(`/tickets/${ticketId}`),
+              {
+                content: body.content,
+                quotedMessageId: body.quoted_message_id,
+                quotedContent: body.quoted_content,
+                files: multipartFiles,
+              },
+              {
+                signal,
+                onProgress: hasVoice ? undefined : onUploadProgress,
+                onFileProgress: hasVoice ? undefined : perFile?.onProgress,
+              }
+            )
+          : await fetch(getApiUrl(`/tickets/${ticketId}`), {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(body),
+              signal,
+            });
       } catch (err) {
         if (
           err instanceof UploadAbortedError ||
@@ -1570,7 +1592,7 @@ export default function ReplyForm({
         onUpdateOptimisticMessage(null, { status: "sent" });
       }
 
-      const firstAttachment = uploadedAttachments[0];
+      const firstAttachment = uploadedAttachments[0] ?? multipartFiles[0];
       publishLocalTicketListPatch(ticketId, {
         event: "new_message",
         last_message_content: content || null,

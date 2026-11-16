@@ -14,7 +14,8 @@ import LegacyIframeChatsPage from '@/modules/hami/legacyIframeChatsPage';
 import dynamic from 'next/dynamic';
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import { ReactElement, ReactNode, useState } from 'react';
+import { ReactElement, ReactNode, useEffect, useRef, useState } from 'react';
+import { isSupportPath } from '@/modules/hami/app/support/mode';
 
 // The messenger's shared shell (auth, user, presence, calls); its first frame is the same skeleton
 // the page shows before it, so nothing jumps.
@@ -32,8 +33,12 @@ const HamiApp = dynamic(loadHamiApp, {
   loading: () => <RouteChatsSkeleton />,
 });
 
-/** The messenger's own path for the current URL: «/_/chats/12/» → «/chats/12». */
-const messengerRoute = (asPath: string) => asPath.split(/[?#]/)[0].replace(/^\/_(?=\/|$)/, '').replace(/\/+$/, '') || '/';
+/** The messenger's own path for the current URL: «/_/chats/12/» → «/chats/12», «/_/support/chats/12/» → «/chats/12». */
+const messengerRoute = (asPath: string) =>
+  asPath.split(/[?#]/)[0].replace(/^\/_\/support(?=\/|$)/, '').replace(/^\/_(?=\/|$)/, '').replace(/\/+$/, '') || '/';
+
+/** Where support goes for people who do not have the native messenger (the website, older app builds). */
+const SUPPORT_SITE_URL = 'https://support.paziresh24.com/chats';
 
 /**
  * Layout of every messenger page (pages/_/chats, pages/_/chats/[id], pages/_/stories, …). It stays
@@ -47,12 +52,22 @@ export function HamiLayout({ config, children }: { config?: Record<string, unkno
   const router = useRouter();
   const isFloatingNav = useIsNewAppShell();
 
+  // Hami and support are two backends behind one set of screens. The shell and its caches belong to the
+  // mode the page was opened in, so moving from one to the other is a full page load, never a client-side hop.
+  const supportRoute = isSupportPath(router.asPath.split(/[?#]/)[0]);
+  const openedInSupport = useRef(supportRoute);
+  useEffect(() => {
+    if (openedInSupport.current !== supportRoute) window.location.assign(router.asPath);
+  }, [supportRoute, router.asPath]);
+
   // The new app is known from the <html> flag its head script sets, read before the first paint.
   const [newApp, setNewApp] = useState<boolean | null>(null);
   useIsomorphicLayoutEffect(() => setNewApp(isNewAppShell()), []);
   const force = router.query.legacy === '1' ? false : parseForce(router.query.native, process.env.NEXT_PUBLIC_HAMI_NATIVE_FRONT);
   const front = router.isReady ? decideHamiFront({ force, newApp }) : 'pending';
 
+  // Support has no old iframe of its own to fall back to: the website keeps using the support site.
+  if (front === 'legacy' && supportRoute) return <RedirectToSupportSite />;
   if (front === 'legacy') return <LegacyIframeChatsPage config={config} />;
 
   const route = messengerRoute(router.asPath);
@@ -100,6 +115,13 @@ export function HamiLayout({ config, children }: { config?: Record<string, unkno
       </LayoutWithHeaderAndFooter>
     </>
   );
+}
+
+function RedirectToSupportSite() {
+  useEffect(() => {
+    window.location.replace(SUPPORT_SITE_URL);
+  }, []);
+  return <RouteChatsSkeleton />;
 }
 
 /** getLayout for the messenger's pages: one HamiLayout instance across all of them. */
