@@ -71,6 +71,14 @@ describe('modern chip', () => {
   });
 });
 
+describe('modern chip tap area', () => {
+  it('reaches beyond the 30px chip (the row gives it 8px above and below), and the × stays on top of it', () => {
+    const { container } = render(<FilterChip modern name="gender" title="خانم" isActive removable />);
+    expect(container.querySelector('[data-filter-chip="gender"]')?.className).toContain('after:-inset-y-2');
+    expect(screen.getByLabelText('حذف خانم').className).toContain('z-[1]');
+  });
+});
+
 describe('rowLead (which chip opens the row)', () => {
   it('redesigned look: «تخصص» comes before «مرتب سازی»', () => {
     expect(rowLead(true, 'sortBy', 'category')).toEqual(['category', 'sortBy']);

@@ -88,9 +88,10 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
       <PreviousFilters />
       <SelectedSummary />
       <div>
-        <SortRowSection />
+        {/* same order as the chips row: «تخصص‌ها» first, then «مرتب‌سازی» (owner 2026-11-16) */}
         <SpecialtyRow onOpen={() => onView('category')} />
-        {/* where: right after what (specialty) — the neighbourhood is the next thing a patient narrows by */}
+        <SortRowSection />
+        {/* where: the neighbourhood, right after what (specialty) and how the list is ordered */}
         {radios.map((item: any) => (
           <CollapsibleListSection key={item.name} filter={item} icon={item.name === 'area' ? 'area' : undefined} />
         ))}
