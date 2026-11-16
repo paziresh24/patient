@@ -168,6 +168,13 @@ const LegacyChip = (props: FilterProps) => {
   );
 };
 
+/**
+ * The two chips that open the row after the filters button. Redesigned look only: «تخصص» leads. In the 16 Nov 2026 round it was touched
+ * by twice as many visitors as «مرتب سازی» (29 vs 14 across both looks) while sitting second, so the most wanted chip takes the first
+ * place; today's row keeps its order.
+ */
+export const rowLead = <T,>(newLook: boolean, sort: T, category: T): T[] => (newLook ? [category, sort] : [sort, category]);
+
 export const FilterChip = (props: FilterProps) => (props.modern ? <ModernChip {...props} /> : <LegacyChip {...props} />);
 
 /**
@@ -325,8 +332,7 @@ export const MobileRowFilter = () => {
 
     const dynamicFilters = sortBy(
       [
-        sortChip,
-        categoryChip,
+        ...rowLead<FilterProps>(newFilterSheet, sortChip, categoryChip),
         ...[freeturnItemsFormatted, ...showFilters].map(filterOptions => {
           const { type, name, title, items } = filterOptions;
           const disabled = !!(filterOptions as any).disabled;

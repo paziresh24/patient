@@ -10,7 +10,7 @@ jest.mock('../advancedSearch/sections/radio', () => () => null);
 jest.mock('../mobileCategories', () => () => null);
 jest.mock('../sort', () => ({ freeturnItems: {} }));
 
-import { FilterChip, freshlyChosenChip } from './index';
+import { FilterChip, freshlyChosenChip, rowLead } from './index';
 
 describe('FilterChip', () => {
   it('has the same 8px radius as the search box and the cards, not a pill', () => {
@@ -78,5 +78,15 @@ describe('freshlyChosenChip (the row glides to the chip that was just chosen)', 
   it('the modern chip carries its filter name for the row to find it', () => {
     const { container } = render(<FilterChip modern name="gender" title="جنسیت" />);
     expect(container.querySelector('[data-filter-chip="gender"]')).toBeTruthy();
+  });
+});
+
+describe('rowLead (which chip opens the row)', () => {
+  it('redesigned look: «تخصص» comes before «مرتب سازی»', () => {
+    expect(rowLead(true, 'sortBy', 'category')).toEqual(['category', 'sortBy']);
+  });
+
+  it("today's row keeps «مرتب سازی» first", () => {
+    expect(rowLead(false, 'sortBy', 'category')).toEqual(['sortBy', 'category']);
   });
 });
