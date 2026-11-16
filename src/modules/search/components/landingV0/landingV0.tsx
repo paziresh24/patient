@@ -565,7 +565,9 @@ export const LandingV0Top = () => {
       </p>
       <LandingLink
         ctx={ctx}
-        href={landingUrl(base + actions[heroIndex].path, actions[heroIndex].params, 'online_how', 1)}
+        // the doctors themselves, soonest free first (owner 2026-11-16): the bare `turn_type=consult` page is a landing
+        // of specialty groups, not «پزشکان آماده ویزیت»
+        href={landingUrl(base + actions[heroIndex].path, { ...actions[heroIndex].params, sortBy: 'clinic_first_freeturn' }, 'online_how', 1)}
         block="online_how"
         itemType="action"
         itemId="online_visit"

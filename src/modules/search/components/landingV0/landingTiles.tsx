@@ -133,30 +133,68 @@ export const Scroller = ({ count, inner, children }: { count: number; inner?: st
   };
   const arrow =
     'absolute top-1/2 z-10 hidden -translate-y-1/2 items-center justify-center w-9 h-9 bg-white rounded-full shadow-card text-slate-700 md:flex';
-  // Our link, desktop (owner 2026-11-15): drag the row sideways with the mouse, a grab hand anywhere on it; a drag never
-  // turns into a click on the card it ended on. Touch keeps the browser's own swipe.
+  // Our link, desktop (owner 2026-11-16): drag the row sideways with the mouse, but only from a spot that does nothing
+  // else (the gaps between cards, plain text): a hand cursor there and nowhere a click works. The row follows the
+  // mouse one to one (no snap, no smooth scrolling while held) and a drag never ends as a click. Touch keeps its swipe.
   const preview = !!useDoctorCardLiveFlag();
   const drag = useRef({ down: false, x: 0, left: 0, moved: false });
-  const [dragging, setDragging] = useState(false);
+  const clickable = (target: EventTarget | null) => {
+    const node = target as HTMLElement | null;
+    if (!node || typeof node.closest !== 'function') return true;
+    // inside a card that has anything to tap: the whole card is the card's, never a drag handle (owner 2026-11-16)
+    const card = ref.current && node !== ref.current ? [...ref.current.children].find(c => c.contains(node)) : undefined;
+    if (card && card.querySelector('a,button,[role=button],[role=link]')) return true;
+    if (node.closest('a,button,input,select,textarea,label,summary,[role=button],[role=link],[role=tab],[contenteditable=true]')) return true;
+    // a card or a part with its own click handler shows the pointer (its own cursor, not ours)
+    for (let n: HTMLElement | null = node; n && n !== ref.current; n = n.parentElement) {
+      if (getComputedStyle(n).cursor === 'pointer') return true;
+    }
+    return false;
+  };
+  const onMouseMove = (event: ReactMouseEvent) => {
+    const el = ref.current;
+    if (!preview || !el || drag.current.down) return;
+    if (window.matchMedia && !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+    const free = !clickable(event.target) && el.scrollWidth > el.clientWidth + 4;
+    el.style.cursor = free ? 'grab' : '';
+  };
   const onMouseDown = (event: ReactMouseEvent) => {
     const el = ref.current;
-    if (!preview || !el || event.button !== 0 || (event.target as HTMLElement).closest('input,textarea,select')) return;
+    if (!preview || !el || event.button !== 0 || clickable(event.target) || el.scrollWidth <= el.clientWidth + 4) return;
+    event.preventDefault(); // no text selection, no native drag
     drag.current = { down: true, x: event.clientX, left: el.scrollLeft, moved: false };
+    let frame = 0;
+    let lastX = event.clientX;
     const move = (e: MouseEvent) => {
       if (!drag.current.down) return;
-      const dx = e.clientX - drag.current.x;
-      if (!drag.current.moved && Math.abs(dx) < 5) return;
+      lastX = e.clientX;
+      const dx = lastX - drag.current.x;
       if (!drag.current.moved) {
+        if (Math.abs(dx) < 3) return;
         drag.current.moved = true;
-        setDragging(true);
+        el.style.scrollSnapType = 'none';
+        el.style.scrollBehavior = 'auto';
+        el.style.cursor = 'grabbing';
+        document.body.style.cursor = 'grabbing';
+        document.body.style.userSelect = 'none';
       }
-      el.scrollLeft = drag.current.left - dx;
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        el.scrollLeft = drag.current.left - (lastX - drag.current.x);
+      });
     };
     const up = () => {
       drag.current.down = false;
-      setDragging(false);
       window.removeEventListener('mousemove', move);
       window.removeEventListener('mouseup', up);
+      if (frame) window.cancelAnimationFrame(frame);
+      el.scrollLeft = drag.current.left - (lastX - drag.current.x);
+      el.style.scrollBehavior = '';
+      el.style.scrollSnapType = '';
+      el.style.cursor = 'grab';
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
       update();
     };
     window.addEventListener('mousemove', move);
@@ -167,7 +205,9 @@ export const Scroller = ({ count, inner, children }: { count: number; inner?: st
       <div
         ref={ref}
         onScroll={update}
-        onMouseDown={onMouseDown}
+        onMouseDown={preview ? onMouseDown : undefined}
+        onMouseMove={preview ? onMouseMove : undefined}
+        onMouseLeave={preview ? () => ref.current && !drag.current.down && (ref.current.style.cursor = '') : undefined}
         onDragStart={preview ? event => event.preventDefault() : undefined}
         onClickCapture={
           preview
@@ -179,9 +219,7 @@ export const Scroller = ({ count, inner, children }: { count: number; inner?: st
               }
             : undefined
         }
-        className={`${inner ?? 'flex items-stretch pb-1 overflow-x-auto no-scroll space-s-3 snap-x'}${
-          preview ? (dragging ? ' md:cursor-grabbing select-none !snap-none [&_*]:!cursor-grabbing' : ' md:cursor-grab') : ''
-        }`}
+        className={inner ?? 'flex items-stretch pb-1 overflow-x-auto no-scroll space-s-3 snap-x'}
         data-testid="landing-scroller"
       >
         {children}
