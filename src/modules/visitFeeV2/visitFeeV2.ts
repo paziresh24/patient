@@ -16,10 +16,12 @@
 export const VISIT_FEE_V2_USER_CENTERS: readonly string[] = [
   // مطبِ پزشکِ آزمایشیِ «دکتر آیدا اردانی» (slug دکتر-آیدا-اردانی-0، user 14985374) — rollout آزمایشی، ابراهیم ۲۰۲۶-۱۱-۱۴
   '3c7bfc72-a09a-4882-af1e-594e7961ae10',
+  // مطبِ «اتاق دیزاین محصول 543» آقای ابراهیم قانع (slug ebrahimghane، user 5050715) — تستِ سرتاسری، آیدا ۱۴۰۵/۰۸/۲۵
+  '5cd6fc45-799a-11ea-8314-005056b09c11',
 ];
 
 /** همان پزشک با slug (پیش‌نمایشِ قیمت با slug کار می‌کند). */
-export const VISIT_FEE_V2_SLUGS: readonly string[] = ['دکتر-آیدا-اردانی-0'];
+export const VISIT_FEE_V2_SLUGS: readonly string[] = ['دکتر-آیدا-اردانی-0', 'ebrahimghane'];
 
 export const isVisitFeeV2Slug = (slug?: string | null) => !!slug && VISIT_FEE_V2_SLUGS.includes(slug);
 
