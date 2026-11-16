@@ -205,3 +205,53 @@ describe('sample doctors stay preview-only', () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+describe('rollback and broken storage', () => {
+  it('the in-tab price list expires (~60s, as the CDN) so a rollback reaches an open tab', async () => {
+    const now = jest.spyOn(Date, 'now');
+    try {
+      now.mockReturnValue(1_000_000);
+      expect(await decide(priceList(true))).toBe(true);
+      mockFetch(priceList(false));
+      now.mockReturnValue(1_000_000 + 30_000);
+      expect(isVisitFeeV2On(SLUG, OFFICE, 'visit')).toBe(true); // still fresh: no request
+      expect(calls).toHaveLength(1);
+      now.mockReturnValue(1_000_000 + 61_000);
+      isVisitFeeV2On(SLUG, OFFICE, 'visit'); // stale: asks again
+      await flush();
+      expect(isVisitFeeV2On(SLUG, OFFICE, 'visit')).toBe(false);
+      expect(calls).toHaveLength(2);
+    } finally {
+      now.mockRestore();
+    }
+  });
+  it('sessionStorage unavailable: booking/factor/receipt never fall back to another office', async () => {
+    const other = { user_center_id: UC2, rollout: true, services: [{ service_id: 'visit', list_price: { amount: 1 }, category: 'in_person_visit' }] };
+    mockFetch(priceList(true, [other]));
+    registerVisitFeeV2Doctor(SLUG, OWNER, 1);
+    await flush();
+    const get = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    const set = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('denied');
+    });
+    try {
+      for (const path of [`/booking/${encodeURIComponent(SLUG)}/`, '/factor/c/legacy/', '/receipt/c/legacy/']) {
+        window.history.replaceState({}, '', path);
+        expect(sampleVisitPrice(SLUG)?.real).toBeUndefined(); // no office chosen ⇒ nothing real
+      }
+      // the 5532 / non-rolled-out booking said so, and it holds without storage
+      window.history.replaceState({}, '', `/booking/${encodeURIComponent(SLUG)}/`);
+      setRealService(SLUG, 'visit', '');
+      expect(sampleVisitPrice(SLUG)?.real).toBeUndefined();
+      setRealService(SLUG, 'visit', UC2);
+      expect(sampleVisitPrice(SLUG)?.real).toBeDefined(); // remembered in memory
+      window.history.replaceState({}, '', `/dr/${encodeURIComponent(SLUG)}/`);
+      expect(sampleVisitPrice(SLUG)?.real).toBeDefined(); // the profile may show the doctor's rolled-out price
+    } finally {
+      get.mockRestore();
+      set.mockRestore();
+    }
+  });
+});

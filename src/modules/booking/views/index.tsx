@@ -59,7 +59,7 @@ import {
   clearVisitFeeV2Price,
   setVisitFeeV2Price,
   startVisitFeeV2,
-  VisitFeeV2Error,
+  visitFeeV2Next,
 } from '@/modules/visitFeeV2/visitFeeV2';
 import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
 
@@ -600,42 +600,46 @@ const BookingSteps = (props: BookingStepsProps) => {
       visitFeeV2Busy.current = true;
       setVisitFeeV2Loading(true);
       const heldCode = reserveId;
-      try {
-        const result = await startVisitFeeV2({
-          ownerId: String(profile.id),
-          serverId: String(profile.server_id ?? center.server_id ?? 1),
-          center: { id: center.id, user_center_id: center.user_center_id, name: center.name, address: center.address },
-          service: { id: service.id, alias_title: service.alias_title, duration: service.duration },
-          from: slotFrom,
-          patient: { name: user?.name, family: user?.family, national_code: user?.national_code, cell: user?.cell },
-          // همان بیمه‌ای که کارتِ مراجعه‌کننده نشان داد (استعلامِ واقعی یا انتخابِ خودِ بیمار) ⇒ قاعده‌های بیمهٔ لوتولی
-          // فقط بیمهٔ استعلام‌شده (لوتولی) روی مبلغ اثر دارد؛ انتخابِ دستیِ بیمار تا «self_declared» مبلغ را کم نمی‌کند
-          coverage: insToCoverage(verifiedIns(user?.national_code)),
-          doctor: { name: profile.display_name ?? undefined, slug },
-          beforeReserve: heldCode
-            ? () => unsuspend.mutateAsync({ center_id: center.id, server_id: String(center.server_id ?? 1), request_code: heldCode })
-            : undefined,
-        });
-        haptic('success');
+      const next = await visitFeeV2Next(
+        () =>
+          startVisitFeeV2({
+            ownerId: String(profile.id),
+            serverId: String(profile.server_id ?? center.server_id ?? 1),
+            center: { id: center.id, user_center_id: center.user_center_id, name: center.name, address: center.address },
+            service: { id: service.id, alias_title: service.alias_title, duration: service.duration },
+            from: slotFrom!,
+            patient: { name: user?.name, family: user?.family, national_code: user?.national_code, cell: user?.cell },
+            // همان بیمه‌ای که کارتِ مراجعه‌کننده نشان داد (استعلامِ واقعی یا انتخابِ خودِ بیمار) ⇒ قاعده‌های بیمهٔ لوتولی
+            // فقط بیمهٔ استعلام‌شده (لوتولی) روی مبلغ اثر دارد؛ انتخابِ دستیِ بیمار تا «self_declared» مبلغ را کم نمی‌کند
+            coverage: insToCoverage(verifiedIns(user?.national_code)),
+            doctor: { name: profile.display_name ?? undefined, slug },
+            beforeReserve: heldCode
+              ? () => unsuspend.mutateAsync({ center_id: center.id, server_id: String(center.server_id ?? 1), request_code: heldCode })
+              : undefined,
+          }),
         // پرداخت در مطب: نوبت همین حالا قطعی است؛ همان فاکتورِ «پرداخت در مطب» با دکمهٔ «ثبت نوبت»، بعد رسید
-        if (result.kind === 'confirmed')
-          return void router.replace(
-            getRealService(slug)?.place === 'office' ? `/factor/${center.id}/${result.bookId}` : `/receipt/${center.id}/${result.bookId}`,
-          );
-        // همان فاکتورِ پیش‌نمایش، با مبلغ و شرطِ لغوِ واقعیِ پیش‌فاکتور
-        const held = loadVisitFeeV2State(result.bookId);
-        const payable = held?.display?.payable?.amount;
-        if (slug && typeof payable === 'number')
-          setVisitFeeV2Price(slug, { price_toman: Math.round(payable / 10), cancel_hours: fullRefundHours(held?.display?.cancellation_policy) });
-        return void router.replace(`/factor/${center.id}/${result.bookId}`);
-      } catch (error) {
-        const message = error instanceof VisitFeeV2Error ? error.message : 'ثبتِ نوبت انجام نشد؛ دوباره تلاش کنید.';
-        toast.error(message, { duration: 10000 });
-        if (error instanceof VisitFeeV2Error && /slot|quote_(expired|used)/.test(error.code)) handleChangeStep('SELECT_TIME');
-        visitFeeV2Busy.current = false;
-        setVisitFeeV2Loading(false);
+        { centerId: String(center.id), officePaid: () => getRealService(slug)?.place === 'office' },
+      );
+      if (next.kind === 'go') {
+        haptic('success');
+        if (next.held) {
+          // همان فاکتورِ پیش‌نمایش، با مبلغ و شرطِ لغوِ واقعیِ پیش‌فاکتور
+          const held = loadVisitFeeV2State(next.bookId);
+          const payable = held?.display?.payable?.amount;
+          if (slug && typeof payable === 'number')
+            setVisitFeeV2Price(slug, { price_toman: Math.round(payable / 10), cancel_hours: fullRefundHours(held?.display?.cancellation_policy) });
+        }
+        return void router.replace(next.url);
+      }
+      visitFeeV2Busy.current = false;
+      setVisitFeeV2Loading(false);
+      if (next.kind === 'error') {
+        toast.error(next.message, { duration: 10000 });
+        // نگه‌داشت بعد از آزادسازیِ وقت رد شد: وقتِ قبلی دیگر نگه داشته نیست
+        if (next.toTime) handleChangeStep('SELECT_TIME');
         return;
       }
+      // next.kind === 'legacy': لوتولی این مطب/خدمت را نپذیرفت و وقتِ معلق هنوز دست‌نخورده است ⇒ مسیرِ امروز (پایین)
     }
 
     // «صف ثبت نوبت» (rollout profile only): a slot the queue holds is booked with the code it holds now (it

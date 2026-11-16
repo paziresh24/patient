@@ -84,7 +84,7 @@ describe('startVisitFeeV2', () => {
     });
     const r = await startVisitFeeV2(input({ beforeReserve: async () => order.push('unsuspend') }));
     expect(order).toEqual(['quote', 'unsuspend', 'reserve']);
-    expect(r).toEqual({ kind: 'held', bookId: 'c307cf631c0084c', reservationId: 'r-uuid' });
+    expect(r).toEqual({ kind: 'held', bookId: 'c307cf631c0084c', reservationId: 'r-uuid', remembered: true });
 
     const q = JSON.parse(String(calls[0].init.body));
     expect(calls[0].url).toBe(`${VISIT_FEE_V2_BASES.luthuli}/providers/p24-owner-server/330782db-15c6-11eb-9a32-005056b09c11_1/quotes`);
@@ -113,7 +113,7 @@ describe('startVisitFeeV2', () => {
     mockFetch(url =>
       url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r2', status: 'confirmed', book_id: 'bk2' }),
     );
-    expect(await startVisitFeeV2(input())).toEqual({ kind: 'confirmed', bookId: 'bk2', reservationId: 'r2' });
+    expect(await startVisitFeeV2(input())).toEqual({ kind: 'confirmed', bookId: 'bk2', reservationId: 'r2', remembered: true });
     expect(loadVisitFeeV2State('bk2')).toBeNull();
   });
 
@@ -274,5 +274,59 @@ describe('درگاهِ بانکی روی نشانیِ کتیبه', () => {
     expect(withPaymentMethod(raw, 'mellat')).toBe(
       'https://apigw.paziresh24.com/katibe/v1/topups?returnlink=https%3A%2F%2Fa%2Fb%3Fx%3D1&sig=ab+c/d=&payment_method=mellat',
     );
+  });
+});
+
+describe('«ثبت نوبت»: راهِ برگشت به مسیرِ امروز (visitFeeV2Next)', () => {
+  const { visitFeeV2Next } = require('./visitFeeV2');
+  const run = (officePaid = false) => {
+    const beforeReserve = jest.fn(async () => undefined);
+    return { beforeReserve, next: visitFeeV2Next(() => startVisitFeeV2(input({ beforeReserve })), { centerId: CENTER.id, officePaid: () => officePaid }) };
+  };
+  it.each([
+    [403, { code: 'center_not_in_rollout' }],
+    [404, { code: 'list_price_not_set' }],
+    [403, { code: 'not_enrolled' }],
+    [422, { code: 'whatever' }],
+    [502, {}],
+  ])('پیش‌فاکتورِ رد شده (%s) پیش از آزادسازیِ وقت ⇒ مسیرِ امروز؛ وقتِ معلق دست نخورده', async (status, body) => {
+    mockFetch(url => (url.includes('/quotes') ? reply(status, body) : reply(500, {})));
+    const { beforeReserve, next } = run();
+    await expect(next).resolves.toEqual({ kind: 'legacy' });
+    expect(beforeReserve).not.toHaveBeenCalled();
+    expect(calls.filter(c => c.url.endsWith('/reservations'))).toHaveLength(0);
+  });
+  it('پیش‌فاکتورِ بی توکن ⇒ مسیرِ امروز', async () => {
+    mockFetch(() => reply(201, { id: 'qt', display: {} }));
+    await expect(run().next).resolves.toEqual({ kind: 'legacy' });
+  });
+  it('۴۰۱ در پیش‌فاکتور ⇒ پیامِ ورود، نه مسیرِ امروز', async () => {
+    mockFetch(() => reply(401, {}));
+    await expect(run().next).resolves.toMatchObject({ kind: 'error', toTime: false });
+  });
+  it('نگه‌داشت رد شد (commerce خاموش) بعد از آزادسازیِ وقت ⇒ پیام و برگشت به انتخابِ زمان', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(400, { code: 'invalid', message: 'commerce_mode off' })));
+    const { beforeReserve, next } = run();
+    const r = await next;
+    expect(beforeReserve).toHaveBeenCalled();
+    expect(r).toMatchObject({ kind: 'error', toTime: true });
+  });
+  it('پرداخت در مطب، قطعی، ثبت شد ⇒ فاکتور؛ ثبت نشد (localStorage خراب) ⇒ رسید', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r9', status: 'confirmed', book_id: 'bk9' })));
+    await expect(run(true).next).resolves.toEqual({ kind: 'go', url: `/factor/${CENTER.id}/bk9`, held: false, bookId: 'bk9' });
+    const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('quota');
+    });
+    try {
+      await expect(run(true).next).resolves.toEqual({ kind: 'go', url: `/receipt/${CENTER.id}/bk9`, held: false, bookId: 'bk9' });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it('نگه‌داشت ⇒ فاکتورِ پرداخت', async () => {
+    mockFetch(url =>
+      url.includes('/quotes') ? reply(201, quoteOk) : reply(200, { reservation_id: 'r-uuid', status: 'held', hold_token: hold, hold_expires_at: 'x' }),
+    );
+    await expect(run().next).resolves.toEqual({ kind: 'go', url: `/factor/${CENTER.id}/c307cf631c0084c`, held: true, bookId: 'c307cf631c0084c' });
   });
 });

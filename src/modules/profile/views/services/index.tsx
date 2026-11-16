@@ -113,7 +113,7 @@ export const Services = ({
   // «آزادسازی حق ویزیت»: کلیدِ rolloutِ لوتولی برای مطب‌های این پزشک (فقط نمایشِ قیمت؛ پیش‌نمایشِ جستجو درخواستی نمی‌دهد)
   useEffect(() => {
     if (!preview) registerVisitFeeV2Doctor(slug, id, doctor?.server_id ?? centers?.[0]?.server_id ?? 1);
-  }, [preview, slug, id, doctor?.server_id]);
+  }, [preview, slug, id, doctor?.server_id, centers]);
   const [servicesRef, inViewServices] = useInView({
     initialInView: true,
   });

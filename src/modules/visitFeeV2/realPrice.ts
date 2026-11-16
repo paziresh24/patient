@@ -51,7 +51,10 @@ export const subscribeRealPrice = (l: () => void) => {
 export type RealOffice = { user_center_id: string; rollout: boolean; services: RealService[] };
 
 /** کشِ فهرستِ قیمت با owner_server؛ slug ⇒ owner_server فقط نگاشتِ همین تب. */
-const lists = new Map<string, RealOffice[] | 'loading' | 'failed'>();
+type ListEntry = { at: number; value: RealOffice[] | 'loading' | 'failed'; refreshing?: boolean };
+const lists = new Map<string, ListEntry>();
+/** هم‌اندازهٔ s-maxageِ CDN: خاموش‌کردنِ rollout در لوتولی به تبِ باز هم می‌رسد */
+const PRICE_LIST_TTL_MS = 60_000;
 const doctors = new Map<string, string>();
 const estimates = new Map<string, number | 'loading' | 'failed'>();
 const inquiries = new Map<string, RealIns | 'loading' | 'failed'>();
@@ -90,14 +93,17 @@ export const registerVisitFeeV2Doctor = (slug?: string | null, ownerId?: string 
 
 const SS_SERVICE = 'visit_fee_v2_service';
 type Selection = { service?: string; office?: string };
+/** همان انتخاب در حافظهٔ این صفحه: sessionStorageِ بسته (حالتِ خصوصی، WebView) انتخاب را گم نکند */
+const memSelection = new Map<string, Selection>();
 /**
  * خدمت و مطبِ همین نوبت (صفحهٔ نوبت‌دهی می‌نویسد). office: user_center_id مطبِ انتخاب‌شده؛ '' یعنی این نوبت
  * مطبِ مسیرِ تازه نیست (مرکزِ ویزیتِ آنلاین، درمانگاه، …) و هیچ قیمتِ واقعی نشان داده نمی‌شود.
  */
 export const setRealService = (slug: string, serviceId?: string | null, userCenterId?: string | null) => {
+  const next: Selection = { service: serviceId ?? undefined, ...(userCenterId !== undefined ? { office: userCenterId ?? '' } : {}) };
+  memSelection.set(slug, next);
   try {
     const all = JSON.parse(sessionStorage.getItem(SS_SERVICE) ?? '{}');
-    const next: Selection = { service: serviceId ?? undefined, ...(userCenterId !== undefined ? { office: userCenterId ?? '' } : {}) };
     sessionStorage.setItem(SS_SERVICE, JSON.stringify({ ...all, [slug]: next }));
   } catch {
     /* بی‌اثر */
@@ -105,6 +111,8 @@ export const setRealService = (slug: string, serviceId?: string | null, userCent
   notify();
 };
 const selection = (slug: string): Selection => {
+  const mem = memSelection.get(slug);
+  if (mem) return mem;
   try {
     const v = JSON.parse(sessionStorage.getItem(SS_SERVICE) ?? '{}')[slug];
     if (typeof v === 'string') return { service: v || undefined }; // شکلِ قدیم
@@ -161,8 +169,12 @@ export const parsePriceList = (priceList: any): RealOffice[] =>
     .map((c: any) => ({ user_center_id: c.user_center_id, rollout: c.rollout === true, services: parseServices(priceList, c.user_center_id) }));
 
 const loadPriceList = (ownerServer: string) => {
-  if (lists.has(ownerServer) || typeof window === 'undefined') return;
-  lists.set(ownerServer, 'loading');
+  if (typeof window === 'undefined') return;
+  const cur = lists.get(ownerServer);
+  if (cur && (cur.value === 'loading' || cur.refreshing || Date.now() - cur.at < PRICE_LIST_TTL_MS)) return;
+  // کهنه: همان مقدار تا رسیدنِ تازه می‌ماند
+  if (cur) cur.refreshing = true;
+  else lists.set(ownerServer, { at: Date.now(), value: 'loading' });
   const gen = generation;
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : undefined;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), PRICE_LIST_TIMEOUT_MS) : undefined;
@@ -171,8 +183,8 @@ const loadPriceList = (ownerServer: string) => {
     credentials: 'omit',
     ...(ctrl ? { signal: ctrl.signal } : {}),
   })
-    .then(d => gen === generation && lists.set(ownerServer, parsePriceList(d)))
-    .catch(() => gen === generation && lists.set(ownerServer, 'failed'))
+    .then(d => gen === generation && lists.set(ownerServer, { at: Date.now(), value: parsePriceList(d) }))
+    .catch(() => gen === generation && lists.set(ownerServer, { at: Date.now(), value: 'failed' }))
     .finally(() => {
       if (timer) clearTimeout(timer);
       if (gen === generation) notify();
@@ -183,15 +195,16 @@ const loadPriceList = (ownerServer: string) => {
 export const realPriceState = (slug: string): 'unknown' | 'loading' | 'ready' | 'failed' => {
   const os = ownerServerOf(slug);
   if (!os) return 'unknown';
-  const v = lists.get(os);
-  if (v === undefined) loadPriceList(os);
+  loadPriceList(os); // نخستین بار، یا کهنه‌تر از TTL
+  const v = lists.get(os)?.value;
   if (v === undefined || v === 'loading') return 'loading';
   return v === 'failed' ? 'failed' : 'ready';
 };
 
 const officesOf = (slug: string): RealOffice[] | undefined => {
   const os = ownerServerOf(slug);
-  const v = os ? lists.get(os) : undefined;
+  if (os) loadPriceList(os);
+  const v = os ? lists.get(os)?.value : undefined;
   return Array.isArray(v) ? v : undefined;
 };
 
@@ -240,6 +253,7 @@ export const adoptVisitFeeV2Book = (bookId?: string | null) => {
   registerVisitFeeV2Doctor(b.slug, owner, server);
   const cur = selection(b.slug);
   if (cur.office !== b.user_center_id || cur.service !== b.service_id) {
+    memSelection.set(b.slug, { service: b.service_id, office: b.user_center_id });
     try {
       const all = JSON.parse(sessionStorage.getItem(SS_SERVICE) ?? '{}');
       sessionStorage.setItem(SS_SERVICE, JSON.stringify({ ...all, [b.slug]: { service: b.service_id, office: b.user_center_id } }));
@@ -262,15 +276,16 @@ const realOffice = (slug: string): { office: RealOffice; inBooking: boolean; cho
   const path = typeof window !== 'undefined' ? window.location.pathname : '';
   const inBooking = BOOKING_PATH.test(path);
   if (inBooking) {
+    // نوبت‌دهی، فاکتور و رسید: فقط مطبِ همین نوبت؛ نامعلوم ⇒ هیچ قیمتِ واقعی (هرگز مطبِ دیگرِ پزشک)
     const sel = selection(slug);
-    if (sel.office !== undefined) {
-      const office = offices.find(o => o.user_center_id === sel.office);
-      if (!office || (!office.rollout && !AFTER_BOOK_PATH.test(path))) return null;
-      return { office, inBooking, chosen: sel.service };
-    }
+    if (sel.office === undefined) return null;
+    const office = offices.find(o => o.user_center_id === sel.office);
+    if (!office || (!office.rollout && !AFTER_BOOK_PATH.test(path))) return null;
+    return { office, inBooking, chosen: sel.service };
   }
+  // پروفایل: اولین مطبِ rolloutدارِ پزشک (فقط نمایشِ قیمت)
   const office = offices.find(o => o.rollout && o.services.length);
-  return office ? { office, inBooking, chosen: inBooking ? selection(slug).service : undefined } : null;
+  return office ? { office, inBooking } : null;
 };
 
 /** خدمتِ این نوبت (اگر انتخاب شده) وگرنه ارزان‌ترین ویزیتِ حضوری — قیمتِ پروفایل. null: این‌جا مسیرِ تازه نیست. */
@@ -372,6 +387,7 @@ export const verifiedIns = (nationalCode?: string | null): RealIns | null => {
 export const __resetRealPrice = () => {
   generation++;
   lists.clear();
+  memSelection.clear();
   doctors.clear();
   estimates.clear();
   inquiries.clear();
