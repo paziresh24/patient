@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useDoctorCardLiveFlag } from '../productCard/doctorCardV2/config';
 
 /**
@@ -22,18 +22,18 @@ export const __resetLandingOwnArm = () => {
   listeners.clear();
 };
 
-export const useLandingOwnArm = (): boolean => {
-  const [on, setOn] = useState(ownArm);
-  useEffect(() => {
-    const listener = () => setOn(ownArm);
-    listeners.add(listener);
-    listener();
-    return () => {
-      listeners.delete(listener);
-    };
-  }, []);
-  return on;
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
 };
+/**
+ * The server and the hydration of server-rendered parts (the SEO box) read `false`, whatever the arm is by then: the landing
+ * may decide the arm before the rest of the page has hydrated, and reading it there was a hydration mismatch (React #418,
+ * live 2026-11-16 on /s/ for v0m only). Parts mounted after that read the arm at once, with no flash of the other design.
+ */
+export const useLandingOwnArm = (): boolean => useSyncExternalStore(subscribe, () => ownArm, () => false);
 
 /** Mohammad's design: drawn into `v0m`, or our preview link (`?doctor_card_live=`, a tester, never counted in an arm). */
 export const useLandingOwnDesign = (): boolean => {
