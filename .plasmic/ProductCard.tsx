@@ -125,13 +125,10 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
-  // Presence (Hami «آخرین بازدید») is not asked for a doctor of the «اولین نوبت» share when the card is drawn as the new card:
-  // that card shows the search time instead (Mohammad 2026-11-16, 25% of doctors). A card of an arm the design has no state for
-  // (chatbot, no design kind) stays today's card and keeps presence, as in control.
-  const drawnAsNewCard =
-    !!v2Variant && !forcedDesign && !!v2Slug && !!v2Kind && (props as { recordType?: string }).recordType !== "application.chatbot";
-  const firstTurn = drawnAsNewCard && firstTurnDoctor(v2Slug);
-  const presence = useDoctorPresence(inPersonView || firstTurn ? undefined : v2Slug);
+  const presence = useDoctorPresence(inPersonView ? undefined : v2Slug);
+  // «اولین نوبت: …» instead of «آخرین بازدید» on the new card for 25% of doctors (Mohammad 2026-11-16). Presence is still read
+  // as on main: a card that ends up drawn as today's card (factor modal, promoted in-person, render error) keeps it.
+  const firstTurn = firstTurnDoctor(v2Slug);
   const v2MayBeExternal = !!v2Variant && mayBeExternal(v2Actions);
   const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal, ssrDrawn ? cardSsr?.risman : undefined);
 
