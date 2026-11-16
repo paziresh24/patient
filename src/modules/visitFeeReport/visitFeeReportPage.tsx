@@ -73,6 +73,7 @@ const BTN_PRIMARY =
 /** عکسِ پزشک مثلِ قبض (picUserImageUrl از شناسهٔ کاربریِ پزشک)؛ بی‌شناسه یا خطای عکس ⇒ حرفِ اولِ نام. */
 const DoctorAvatar = ({ name, userId, size = 'md' }: { name: string | null; userId?: string | null; size?: 'sm' | 'md' }) => {
   const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [userId]);
   const box = size === 'sm' ? 'w-9 h-9 text-[12px]' : 'w-11 h-11 text-[14px]';
   const id = userId && /^[0-9]{1,18}$/.test(String(userId)) ? String(userId) : null;
   if (id && !broken)
@@ -258,6 +259,11 @@ export const VisitFeeReportPage = () => {
     try {
       const fresh = await getReport(id);
       setReport({ ...fresh, editable: false, withdrawable: false, review_stage: fresh.review_stage ?? 'reviewing' });
+      setEditing(false);
+      setConfirmWithdraw(false);
+      setView(fresh.status === 'withdrawn' ? 'withdrawn' : 'done');
+      setSubmitError(message);
+      return;
     } catch {
       setReport(r => (r ? { ...r, editable: false, withdrawable: false, review_stage: r.review_stage ?? 'reviewing' } : r));
     }
