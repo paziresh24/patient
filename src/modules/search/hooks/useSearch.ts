@@ -1,4 +1,5 @@
 import { PREVIEW_SORT, previewOrderItems, sortByInPersonPrice, useClientFlag, useViewerIns } from '@/modules/visitPricePreview/visitPricePreview';
+import { sortLabels } from './sortLabels';
 import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import { useSearch as useSearchRequest } from '@/common/apis/services/search/search';
 import { Center } from '@/common/types/doctorParams';
@@ -266,7 +267,7 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
     () => (pricePreviewOn && previewSort ? sortByInPersonPrice(baseShownResult, viewerIns) : baseShownResult),
     [baseShownResult, pricePreviewOn, previewSort, viewerIns],
   );
-  const shownOrderItems = useMemo(() => previewOrderItems(orderItems, pricePreviewOn), [orderItems, pricePreviewOn]);
+  const shownOrderItems = useMemo(() => previewOrderItems(sortLabels(orderItems), pricePreviewOn), [orderItems, pricePreviewOn]);
 
   // preview only (?filter_sheet_navid=1): after a city / specialty change the old answer stays on screen until the new one arrives
   // (keepPreviousData) — its neighbourhoods belong to the OLD city, so they are not shown meanwhile.
