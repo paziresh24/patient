@@ -1,8 +1,11 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DoctorInvoiceNotice } from './doctorInvoiceNotice';
+import { validateDoctorSlug } from '@/common/apis/services/doctor/validateDoctorSlug';
 
 let mockExpertises: any[] = [];
+let mockImage: { image: string } | undefined;
+const mockDoctorInfoProps: any[] = [];
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: jest.fn() }) }));
@@ -10,7 +13,7 @@ jest.mock('@/modules/booking/hooks/factor/useFactorDoctorData', () => ({
   useFactorDoctorData: () => ({
     fullName: { data: { name: 'الف', family: 'ب' }, isLoading: false },
     expertises: { data: mockExpertises, isLoading: false },
-    image: { data: undefined },
+    image: { data: mockImage },
   }),
 }));
 jest.mock('@/common/apis/services/doctor/getDoctorCenters', () => ({ getDoctorCenters: jest.fn(async () => []) }));
@@ -29,7 +32,13 @@ jest.mock('@/modules/booking/hooks/factor/useInvoiceNoticeFreeturn', () => ({
   useInvoiceNoticeFreeturn: () => ({ freeturnText: 'امروز', legacyFreeturnText: 'امروز حدود ساعت ۱۸:۰۰', isFreeturnLoading: false }),
 }));
 jest.mock('@/modules/booking/hooks/factor/priorDoctorData', () => ({ priorDoctorData: () => undefined }));
-jest.mock('@/modules/myTurn/components/doctorInfo', () => ({ __esModule: true, default: () => null }));
+jest.mock('@/modules/myTurn/components/doctorInfo', () => ({
+  __esModule: true,
+  default: (props: any) => {
+    mockDoctorInfoProps.push(props);
+    return null;
+  },
+}));
 jest.mock('@/modules/profile/utils/seedPiecesFromSearch', () => ({ findSearchDoctor: () => undefined }));
 
 const renderNotice = () =>
@@ -52,5 +61,47 @@ describe('DoctorInvoiceNotice legacy bubble', () => {
     renderNotice();
     expect(await screen.findByText(/شما را آنلاین ویزیت خواهم کرد/)).toBeTruthy();
     expect(screen.queryByText(/جلسهٔ آنلاین با شما/)).toBeNull();
+  });
+});
+
+describe('DoctorInvoiceNotice avatar', () => {
+  const LEGACY = '/getImage/p24/search-women/9dcea5b218a3a0101129a52d63c27d24.jpg';
+  const lastProps = () => mockDoctorInfoProps[mockDoctorInfoProps.length - 1];
+
+  beforeEach(() => {
+    mockExpertises = [];
+    mockDoctorInfoProps.length = 0;
+    (validateDoctorSlug as jest.Mock).mockReset();
+  });
+
+  it('shows the user_id photo even when the profile left the legacy image in the cache (no reload)', async () => {
+    mockImage = { image: LEGACY };
+    (validateDoctorSlug as jest.Mock).mockResolvedValue({ user_id: 11820107 });
+    renderNotice();
+    await waitFor(() => expect(lastProps().avatar).toBe('https://pic.paziresh24.com/api/image/11820107?p=thumb'));
+    expect(mockDoctorInfoProps.some(p => String(p.avatar ?? '').includes('getImage'))).toBe(false);
+  });
+
+  it('shows the same photo with an empty cache (after a reload)', async () => {
+    mockImage = undefined;
+    (validateDoctorSlug as jest.Mock).mockResolvedValue({ user_id: 11820107 });
+    renderNotice();
+    await waitFor(() => expect(lastProps().avatar).toBe('https://pic.paziresh24.com/api/image/11820107?p=thumb'));
+  });
+
+  it('never flashes the legacy image while the user_id is still loading', async () => {
+    mockImage = { image: LEGACY };
+    (validateDoctorSlug as jest.Mock).mockReturnValue(new Promise(() => {}));
+    renderNotice();
+    await waitFor(() => expect(mockDoctorInfoProps.length).toBeGreaterThan(0));
+    expect(mockDoctorInfoProps.every(p => !p.avatar)).toBe(true);
+    expect(lastProps().isLoading).toBe(true);
+  });
+
+  it('falls back to the API image only when the doctor has no user_id', async () => {
+    mockImage = { image: LEGACY };
+    (validateDoctorSlug as jest.Mock).mockResolvedValue({});
+    renderNotice();
+    await waitFor(() => expect(lastProps().avatar).toContain(LEGACY));
   });
 });

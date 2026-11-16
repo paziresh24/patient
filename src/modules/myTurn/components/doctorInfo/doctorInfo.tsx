@@ -6,9 +6,7 @@ import { useDoctorFullName } from '@/common/hooks/useDoctorFullName';
 import { useDoctorImage } from '@/common/hooks/useDoctorImage';
 import { useDoctorExpertise } from '@/common/hooks/useDoctorExpertise';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
-import getConfig from 'next/config';
-import { getImageUrl } from '@/common/utils/getImageUrl';
-const { publicRuntimeConfig } = getConfig();
+import { useDoctorAvatarUrl } from '@/common/hooks/useDoctorAvatarUrl';
 
 interface DoctorInfoProps {
   /**
@@ -62,12 +60,13 @@ export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
     return `${doctorFullNameData?.name ?? ''} ${doctorFullNameData?.family ?? ''}`.trim();
   }, [fullName, doctorFullNameData, firstName, lastName]);
 
-  // Determine the final doctor image
-  const finalDoctorImage = React.useMemo(() => {
-    if (avatar) return avatar;
-    if (doctorImageData?.image) return getImageUrl(doctorImageData.image, publicRuntimeConfig.CDN_BASE_URL);
-    return '';
-  }, [avatar, doctorImageData]);
+  // Determine the final doctor image: the user_id photo (same as search / profile); the API image is only a
+  // last resort, as it can be an older photo.
+  const { avatar: resolvedAvatar, isPending: isAvatarPending } = useDoctorAvatarUrl(slug, {
+    enabled: shouldFetchDoctorData && !avatar,
+    image: doctorImageData?.image,
+  });
+  const finalDoctorImage = avatar || resolvedAvatar || '';
 
   // Determine the final doctor expertise
   const finalDoctorExpertise = React.useMemo(() => {
@@ -84,7 +83,7 @@ export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
   }, [expertise, doctorExpertiseData]);
 
   // Show loading if either the main loading state is true or we're fetching doctor data
-  const showLoading = isLoading || (shouldFetchDoctorData && (isDoctorNameLoading || isDoctorImageLoading || isDoctorExpertiseLoading));
+  const showLoading = isLoading || (shouldFetchDoctorData && (isDoctorNameLoading || isDoctorImageLoading || isAvatarPending || isDoctorExpertiseLoading));
 
   return (
     <div className={`flex items-center space-s-3 ${className ?? ''}`}>
