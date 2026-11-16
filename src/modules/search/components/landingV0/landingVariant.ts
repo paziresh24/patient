@@ -10,8 +10,15 @@
 /** Must match the `argIn.ref` entry of `semantic-core` in semantic-search rules.json (!249). */
 export const LANDING_REF = 'search_landing';
 
-/** `preview` = the owner's look before launch (cookie `dr56_preview=1`); outside both arms. */
-export type LandingArm = 'v0' | 'control' | 'preview';
+/**
+ * `preview` = the owner's look before launch (cookie `dr56_preview=1`); outside both arms.
+ * `v0m` = Mohammad's design of the same landing (owner 2026-11-16: «ببینم کدوم بهتره مال اقای قانع یا مال من»): half of the
+ * new-landing share, drawn by its own hash (`ownBucket`), so `v0` and `v0m` come from one pool under the same rules and
+ * `control` is untouched. Reports that count `v0` keep counting only Mr. Ghane's design.
+ */
+export type LandingArm = 'v0' | 'v0m' | 'control' | 'preview';
+/** Does this arm see a new landing (either design, or a preview)? The old list is hidden then. */
+export const landingShown = (arm: LandingArm | null | undefined): boolean => arm === 'v0' || arm === 'v0m' || arm === 'preview';
 
 /**
  * The experiment runs on the main site only. A partner's own site (white-label, `partnerKey`) limits search to
@@ -108,22 +115,40 @@ export const ctaCookieFor = (search: string): string | null => {
     : `${CTA_COOKIE}=${m[1]}; path=/; max-age=${LANDING_PREVIEW_DAYS * 86400}; samesite=lax`;
 };
 
+/**
+ * `SEARCH_LANDING_V0M_SHARE`: the part (0..100) of the new-landing share that gets Mohammad's design. Unset = 50 (two equal
+ * halves); `0` turns his design off and gives the whole share back to `v0`; anything unreadable = 0 (off, never a guess).
+ */
+export const DEFAULT_OWN_SHARE = 50;
+export const parseOwnShare = (raw: unknown): number => {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return DEFAULT_OWN_SHARE;
+  const n = Number.parseInt(String(raw).trim(), 10);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(n, 100);
+};
+/** 0..99 with its own salt and the murmur mix: independent of the landing bucket and of the card-button half. */
+export const ownBucket = (terminalId: string): number => fmix32(fnv1a32(`dr56own:${terminalId}`)) % 100;
+
 /** `null` = not in the experiment at all (no `landing_view` either). */
 export const landingVariant = ({
   terminalId,
   percent,
   isApp,
   preview = false,
+  ownShare = 0,
 }: {
   terminalId?: string | null;
   percent: number;
   isApp: boolean;
   preview?: boolean;
+  /** `parseOwnShare`: part of the new-landing share drawn into `v0m`; 0 (the default) = all of it `v0`. */
+  ownShare?: number;
 }): LandingArm | null => {
   // Shown regardless of the share, and tagged `preview` so the report counts it in neither arm.
   if (preview) return 'preview';
   if (isApp || !terminalId) return null;
-  return landingBucket(terminalId) < percent ? 'v0' : 'control';
+  if (landingBucket(terminalId) >= percent) return 'control';
+  return ownBucket(terminalId) < ownShare ? 'v0m' : 'v0';
 };
 
 /** A landing link: the target plus `ref`, block (`lb`) and position (`lp`), empty params dropped. */

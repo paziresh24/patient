@@ -49,6 +49,58 @@ describe('DR-56 landing v0 — who sees it', () => {
   });
 });
 
+describe('DR-56 — the split between the two designs (owner 2026-11-16)', () => {
+  const { ownBucket, parseOwnShare, ctaStyle } = require('./landingVariant');
+  const ids = Array.from({ length: 40000 }, (_, i) => `term-${i}-${(i * 7919) % 104729}`);
+
+  it('takes v0m only out of the new-landing share: control and the share itself are unchanged', () => {
+    ids.forEach(t => {
+      const before = landingVariant({ terminalId: t, percent: 20, isApp: false });
+      const after = landingVariant({ terminalId: t, percent: 20, isApp: false, ownShare: 50 });
+      if (before === 'control') expect(after).toBe('control');
+      else expect(['v0', 'v0m']).toContain(after);
+    });
+  });
+
+  it('splits the share in two halves, each with both card-button styles in half', () => {
+    const arms: Record<string, string[]> = { v0: [], v0m: [] };
+    ids.forEach(t => {
+      const arm = landingVariant({ terminalId: t, percent: 20, isApp: false, ownShare: 50 });
+      if (arm === 'v0' || arm === 'v0m') arms[arm].push(t);
+    });
+    const total = arms.v0.length + arms.v0m.length;
+    expect(arms.v0m.length / total).toBeGreaterThan(0.47);
+    expect(arms.v0m.length / total).toBeLessThan(0.53);
+    (['v0', 'v0m'] as const).forEach(arm => {
+      const outline = arms[arm].filter(t => ctaStyle({ terminalId: t }) === 'outline').length / arms[arm].length;
+      expect(outline).toBeGreaterThan(0.46);
+      expect(outline).toBeLessThan(0.54);
+    });
+  });
+
+  it('is the same for a terminal on every call, and off at share 0', () => {
+    expect(ownBucket('abc')).toBe(ownBucket('abc'));
+    expect(ids.some(t => landingVariant({ terminalId: t, percent: 100, isApp: false, ownShare: 0 }) === 'v0m')).toBe(false);
+    expect(ids.every(t => landingVariant({ terminalId: t, percent: 100, isApp: false, ownShare: 100 }) === 'v0m')).toBe(true);
+  });
+
+  it('keeps the app, first visits and the preview out of both designs', () => {
+    expect(landingVariant({ terminalId: 'abc', percent: 100, isApp: true, ownShare: 100 })).toBeNull();
+    expect(landingVariant({ terminalId: undefined, percent: 100, isApp: false, ownShare: 100 })).toBeNull();
+    expect(landingVariant({ terminalId: 'abc', percent: 100, isApp: false, preview: true, ownShare: 100 })).toBe('preview');
+  });
+
+  it('reads the share: unset = 50, unreadable or 0 = off, capped at 100', () => {
+    expect(parseOwnShare(undefined)).toBe(50);
+    expect(parseOwnShare('')).toBe(50);
+    expect(parseOwnShare('0')).toBe(0);
+    expect(parseOwnShare('abc')).toBe(0);
+    expect(parseOwnShare('-5')).toBe(0);
+    expect(parseOwnShare('30')).toBe(30);
+    expect(parseOwnShare('250')).toBe(100);
+  });
+});
+
 describe('DR-56 landing v0 — owner preview', () => {
   it('shows the new landing to whoever has the preview cookie, even at 0% and without a terminal', () => {
     expect(landingVariant({ terminalId: undefined, percent: 0, isApp: false, preview: true })).toBe('preview');

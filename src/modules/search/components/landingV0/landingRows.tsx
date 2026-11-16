@@ -80,6 +80,8 @@ import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { NearMeChip } from './landingNearMe';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
+import { useLandingOwnArm, useLandingOwnDesign } from './landingDesign';
+import { useCardView } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 
 export interface RowsProps {
   citySlug: string;
@@ -143,7 +145,7 @@ const bookableHere = (card: LandingCard) => {
  * Mohammad's mobile redesign of this page (2026-11-11): only in a browser that opened our own link
  * (`?doctor_card_live=`, read after mount like the card itself); everyone else keeps the page exactly as it is.
  */
-export const useLandingMobilePreview = () => !!useDoctorCardLiveFlag();
+export const useLandingMobilePreview = () => useLandingOwnDesign();
 
 /** Own cache root: the profile page seeds itself from every `Search` entry, and these lists are not a search. */
 const LANDING_QUERY_KEY = 'dr56-landing';
@@ -269,7 +271,13 @@ const DoctorCards = ({
   const preview = useLandingMobilePreview();
   const liveLink = useDoctorCardLiveFlag();
   const v2Link = useDoctorCardV2Flag();
-  const v2On = (card: LandingCard) => !!(liveLink ?? v2Link) && hasV2Data(card);
+  // Mohammad's arm (`v0m`) draws the same card as our link (design 2, `cardDesign` below), without any browser flag — except
+  // for a visitor of the doctor-card experiment, whose landing rows keep today's card as in `v0` (ProductCard: «never the
+  // DR-56 landing rows»), so that experiment's arms are not mixed by this one.
+  const ownArm = useLandingOwnArm();
+  const { arm: cardArm } = useCardView();
+  const ownCard = ownArm && !cardArm;
+  const v2On = (card: LandingCard) => !!(liveLink ?? v2Link ?? (ownCard || null)) && hasV2Data(card);
   const withVat = useOnlineVisitPriceWithVat('search');
   const corporateMember = useCorporateMember();
   const priceOf = (card: LandingCard) => {
