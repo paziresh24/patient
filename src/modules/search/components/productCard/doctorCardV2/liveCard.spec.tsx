@@ -143,6 +143,34 @@ describe('real-data card (?doctor_card_live=)', () => {
     }
   });
 
+  // owner 2026-11-16: «مشاهده صفحه» of a risman card opened a new tab with no way back. Live card: same tab, the site's path;
+  // the DR-56 landing (cardDesign) keeps the old link.
+  it('risman card: «مشاهده صفحه» opens the doctor page in the same tab (live); DR-56 landing unchanged', () => {
+    const external = { doctorId: '7', fullName: 'x', destination: { url: 'https://doctoreto.com/a', platform: 'doctoreto', 'btn-text': 'نوبت‌دهی در دکترتو', 'first-appointment': 'امروز' } };
+    const phone = [{ title: 'نوبت دهی تلفنی', outline: true, url: '/dr/dr-a/' }];
+    for (const variant of ['icon', 'stack'] as const) {
+      const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} kind="external" external={external as never} actionButtons={phone as never} />);
+      const a = Array.from(container.querySelectorAll('a')).find(x => x.textContent?.includes('مشاهده صفحه'))!;
+      expect([variant, a.getAttribute('href')?.replace(/\/$/, ''), a.getAttribute('target')]).toEqual([variant, '/dr/dr-a', null]);
+      expect([variant, container.textContent?.includes('نوبت اینترنتی ندارد')]).toEqual([variant, false]);
+      unmount();
+    }
+    const { container } = render(<DoctorCardV2 {...base} variant="stack" cardDesign="stack" kind="external" external={external as never} actionButtons={phone as never} />);
+    const a = Array.from(container.querySelectorAll('a')).find(x => x.textContent?.includes('مشاهده صفحه'))!;
+    expect([a.getAttribute('href'), a.getAttribute('target')]).toEqual(['https://paziresh24.com/dr/dr-a', '_blank']);
+  });
+
+  it('DR-56 landing (cardDesign): a slot-less in-person doctor and a no-booking doctor keep the old boxes', () => {
+    const { container, unmount } = render(<DoctorCardV2 {...base} variant="stack" cardDesign="stack" actionButtons={[online, office('')]} />);
+    expect(container.textContent).toContain('ویزیت حضوری');
+    expect(container.querySelector('[data-testid="card-info-box"]')).toBeNull();
+    unmount();
+    const nb = render(<DoctorCardV2 {...base} variant="stack" cardDesign="stack" kind="no_booking" actionButtons={[{ title: 'آدرس و اطلاعات بیشتر', outline: true, url: '/dr/dr-a/' }] as never} />);
+    expect(nb.container.textContent).toContain('آدرس و اطلاعات بیشتر');
+    expect(nb.container.textContent).toContain('تلفن و ساعت کاری');
+    expect(nb.container.querySelector('[data-testid="card-info-box"]')).toBeNull();
+  });
+
   it('a slot on the in-person action keeps the booking tap and never says «نوبت اینترنتی ندارد»', () => {
     for (const variant of ['icon', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('اولین نوبت: فردا')]} />);

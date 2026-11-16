@@ -1011,7 +1011,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <Link
       href={href ?? ''}
       onClick={onClick}
-      data-testid="card-info-box"
+      data-testid={liveInfo ? 'card-info-box' : undefined}
       className={
         liveInfo
           ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] ${isStack ? '' : `bg-white ${SHADOW_2XS} `}hover:border-[#cad5e2] transition-all cursor-pointer group`
@@ -1147,7 +1147,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         {/* محمد 2026-11-16: «روی مشاهده صفحه میزنم پرت میشم یه صفحه دیگه که نه میتونم بک بزنم» — `target="_blank"` صفحه‌ی پزشک را
             در تبِ تازه (و در وب‌ویوی اپ، پنجره‌ی بی‌تاریخچه) باز می‌کرد و برگشت نداشت؛ حالا همان تب، با مسیرِ خودِ سایت. */}
         <Link
-          href={profileHref ?? viewPageLink({ slug, url: props.url })}
+          {...(props.live && !onLanding
+            ? { href: profileHref ?? viewPageLink({ slug, url: props.url }) }
+            : { href: viewPageLink({ slug, url: props.url }) ?? profileHref, target: '_blank' })}
           onClick={() => props.eventTrigger?.('action-button', 'مشاهده صفحه')}
           className={`rounded-lg p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
         >
