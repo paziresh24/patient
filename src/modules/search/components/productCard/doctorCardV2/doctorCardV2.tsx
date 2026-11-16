@@ -1063,7 +1063,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-16: «اگر ندارد چرا اصلا باید دکمه ویزیت حضوری نمایش داده بشه» — بی نوبتِ خالیِ حضوری، کادرِ حضوری نیست و
   // باکسِ «مشاهده صفحه» جایش است (صفحه‌ی پزشک؛ همان مقصدی که کادرِ حضوری بی‌نوبت داشت). آنلاین اگر هست، تمام‌عرض بالای آن.
   const noSlotInfo = noSlot
-    ? renderInfoBox(profileHref ?? cleanLink(inPerson?.url), () => props.eventTrigger?.('action-button', 'مشاهده صفحه'), false)
+    ? renderInfoBox(profileHref ?? viewPageLink({ slug, url: props.url }) ?? cleanLink(inPerson?.url), () => props.eventTrigger?.('action-button', 'مشاهده صفحه'), false)
     : null;
 
   let boxes: React.ReactNode = null;
