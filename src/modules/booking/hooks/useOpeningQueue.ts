@@ -183,14 +183,17 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
 
   // someone who came after entry closed waits on «closed»; at result_at the page turns into the usual time step on
   // its own. Testers did not see why the page changed: one line says it.
+  // only a «closed» that was on screen: while this account's ticket is still being asked the bare phase reads
+  // «closed» for a moment, and a patient with a result who then asks for the turns left was told «صف تمام شد»
   const wasClosed = useRef(false);
   useEffect(() => {
-    if (holds && phase === 'closed') wasClosed.current = true;
+    if (holds && !asksMine && phase === 'closed') wasClosed.current = true;
+    if (current) wasClosed.current = false;
     if (!holds && wasClosed.current) {
       wasClosed.current = false;
       toast('صف تمام شد. اگر نوبتی مانده باشد، همین‌جا می‌بینید.', { duration: 6000 });
     }
-  }, [holds, phase]);
+  }, [holds, phase, asksMine, current]);
 
   return {
     /**

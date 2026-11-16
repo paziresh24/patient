@@ -314,16 +314,18 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
             </div>
           )}
         </div>
+        {/* the way to a turn left over comes right under the answer: under the online doctors a tester did not find it */}
+        <div className={enterClass} style={after(600)}>
+          <Button variant="secondary" block onClick={() => queue.release()}>
+            دیدن نوبت‌های خالی مانده
+          </Button>
+        </div>
         {recommend && (
           <div className={enterClass} style={after(650)}>
             {recommend}
           </div>
         )}
-        <div className={`flex flex-col gap-2 ${enterClass}`} style={after(750)}>
-          {/* «اگر نوبتی بماند، از ساعت ۸:۰۲ مثل همیشه…» was promised before entry: here is that way, on request */}
-          <Button variant="secondary" block onClick={() => queue.release()}>
-            دیدن نوبت‌های خالی مانده
-          </Button>
+        <div className={enterClass} style={after(750)}>
           {toDoctor}
         </div>
       </div>
