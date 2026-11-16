@@ -16,8 +16,8 @@ import { FACTOR_EXTRA_WALLET_TOPUP_FEATURE, isSnappPaymentMethod } from '@/modul
 import { tomanToRial } from '@/modules/booking/utils/encodeExtraWalletTopupPaymentMethod';
 import { CORPORATE_PAYMENT_METHOD, corporatePaymentMethodFor } from '@/modules/corporate/components/factor';
 import { useCorporateMember } from '@/modules/corporate/rollout';
-import { isBankGatewayMethod } from '@/modules/visitFeeV2/visitFeeV2';
-import { FactorPricePreview, useFactorPreviewMode, useFactorPreviewOn } from '@/modules/visitPricePreview/visitPricePreview';
+import { isCheckoutPaymentMethod } from '@/modules/visitFeeV2/visitFeeV2';
+import { FactorPricePreview, useFactorPreviewBreakdown, useFactorPreviewMode, useFactorPreviewOn } from '@/modules/visitPricePreview/visitPricePreview';
 import { invoiceLabels } from './invoiceLabels';
 
 interface FactorProps {
@@ -49,8 +49,13 @@ interface FactorProps {
   onPayableAmountChange?: (amount?: number) => void;
   /** Doctor slug — only the opt-in visit-price preview reads it. */
   previewSlug?: string;
-  /** Prepaid test doctor (visitFeeV2): only the bank gateways — Katibe's checkout page takes one of them. */
+  /**
+   * Prepaid test doctor (visitFeeV2): only the methods Katibe's checkout page takes (bank gateways and blu), and
+   * today's invoice card and rules box, filled with the visit fee and the patient's share.
+   */
   onlyBankMethods?: boolean;
+  /** Prepaid test doctor: what goes to the gateway after the wallet (rial), for the pay bar. */
+  onPreviewPayableChange?: (amount?: number) => void;
   /** Psychologist: «مبلغ جلسه» / «درمانگر پرداخت کرده» instead of «مبلغ ویزیت» / «پزشک پرداخت کرده». */
   isPsychologist?: boolean;
 }
@@ -77,6 +82,7 @@ export const Factor = (props: FactorProps) => {
     onPayableAmountChange,
     previewSlug,
     onlyBankMethods = false,
+    onPreviewPayableChange,
     isPsychologist = false,
   } = props;
 
@@ -88,6 +94,10 @@ export const Factor = (props: FactorProps) => {
   const visitPricePreview = useFactorPreviewOn(previewSlug) && centerId !== CENTERS.CONSULT;
   // paid in the office: no payment method to choose here
   const previewOffice = useFactorPreviewMode(previewSlug) === 'office' && visitPricePreview;
+  // prepaid test doctor: today's «جزئیات پرداخت» card (wallet as today: Katibe takes the balance off the gateway
+  // amount, as for the office deposit), the visit fee, the share, and the refund lines as its small print
+  const v2Breakdown = useFactorPreviewBreakdown(previewSlug, rules);
+  const v2Invoice = onlyBankMethods && visitPricePreview && v2Breakdown ? v2Breakdown : null;
   const isExtraWalletTopupFeatureOn = useFeatureIsOn(FACTOR_EXTRA_WALLET_TOPUP_FEATURE);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userInfo = useUserInfoStore(state => state.info);
@@ -135,7 +145,7 @@ export const Factor = (props: FactorProps) => {
   const corporateMember = useCorporateMember();
   const corporateMethod = !onlyBankMethods && corporateMember && centerId === CENTERS.CONSULT && paymentMethodsData ? corporatePaymentMethodFor(corporateMember.plan) : null;
   const allPaymentMethods = corporateMethod ? [corporateMethod, ...basePaymentMethods] : basePaymentMethods;
-  const paymentMethods = onlyBankMethods ? allPaymentMethods.filter(m => isBankGatewayMethod(m.payment_method)) : allPaymentMethods;
+  const paymentMethods = onlyBankMethods ? allPaymentMethods.filter(m => isCheckoutPaymentMethod(m.payment_method)) : allPaymentMethods;
   const isCorporateSelected = !!corporateMethod && selectedPaymentMethod === CORPORATE_PAYMENT_METHOD;
   const additionalContent = paymentMethodsData?.data?.data?.additional_html || '';
   const payment_description_html = paymentMethodsData?.data?.data?.payment_description_html || '';
@@ -204,7 +214,7 @@ export const Factor = (props: FactorProps) => {
   return (
     <div className="flex flex-col space-y-2 md:space-y-5">
       {/* opt-in visit-price preview: what is paid comes first, then how */}
-      {visitPricePreview && <FactorPricePreview slug={previewSlug} rules={rules} />}
+      {visitPricePreview && !v2Invoice && <FactorPricePreview slug={previewSlug} rules={rules} />}
       {!previewOffice && (
         <PaymentMethods
           paymentMethods={paymentMethods}
@@ -221,6 +231,26 @@ export const Factor = (props: FactorProps) => {
           status={isValidDiscount !== undefined ? (isValidDiscount ? 'successful' : 'unSuccessful') : 'default'}
           errorMessage={discountErrorMessage}
         />
+      )}
+      {v2Invoice && (
+        <div className="flex flex-col justify-center px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card" data-testid="visit-fee-v2-invoice">
+          <Invoice
+            serviceFeeText="مالیات و کارمزد خدمات آنلاین"
+            serviceFee="رایگان"
+            priceText="حق ویزیت"
+            price={String(v2Invoice.priceToman * 10)}
+            totalPrice={String(v2Invoice.shareToman * 10)}
+            creditRows={
+              v2Invoice.priceToman > v2Invoice.shareToman
+                ? [{ label: `سهم ${v2Invoice.used.join(' و ') || 'بیمه'}`, amountRial: (v2Invoice.priceToman - v2Invoice.shareToman) * 10 }]
+                : undefined
+            }
+            walletAmount={balance?.data?.data?.balance}
+            notes={v2Invoice.lines}
+            loading={isLogin && balanceLoading}
+            onPayableAmountChange={onPreviewPayableChange}
+          />
+        </div>
       )}
       <div className={clsx('flex flex-col justify-center px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card', { hidden: visitPricePreview })}>
         <Invoice

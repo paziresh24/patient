@@ -1074,6 +1074,23 @@ export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { s
   );
 }
 
+/**
+ * The same numbers and lines as FactorPricePreview's «جزئیات», for the prepaid test doctor (visitFeeV2), whose factor
+ * keeps today's look — the «جزئیات پرداخت» card, with these lines as its small print, not a yellow box (owner 2026-11-16).
+ */
+export function useFactorPreviewBreakdown(
+  slugLike: unknown,
+  allRules: string[] = [],
+): { priceToman: number; shareToman: number; used: string[]; lines: string[] } | null {
+  const on = useClientFlag();
+  const st = usePreviewStore();
+  const { p, ins, office } = factorContext(st, slugLike);
+  if (!on || !p || office) return null;
+  const { share, used } = personShare(p, ins);
+  const rules = allRules.map(r => plainText(r)).filter(r => r && !GENERIC_RULE.test(r));
+  return { priceToman: p.price, shareToman: share, used, lines: [DOCTOR_CANCELS, p.cancel.self, EXTRA_SERVICES, ...rules] };
+}
+
 /* ---------- after booking: receipt and «نوبت‌های من» ---------- */
 
 /**

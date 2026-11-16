@@ -821,4 +821,37 @@ describe('prepaid test doctor (visitFeeV2): the same screens with the real price
   it('other doctors keep their sample', () => {
     expect(realOrSample('دکتر-نمونه')).not.toBeNull();
   });
+  it('factor in today’s look: the visit fee, the amount paid and the refund rule first (owner 2026-11-16)', async () => {
+    const { useFactorPreviewBreakdown } = require('./visitPricePreview');
+    window.history.pushState({}, '', '/factor/x/');
+    realOrSample(slug);
+    await flush();
+    setVisitFeeV2Price(slug, { price_toman: 10001, cancel_hours: 3 });
+    let got: any;
+    const Probe = () => {
+      got = useFactorPreviewBreakdown(slug, ['<b>تنها در صورت لغو نوبت تا ۵ ساعت…</b>', 'لطفاً ۱۰ دقیقه زودتر حاضر شوید']);
+      return null;
+    };
+    render(<Probe />);
+    await act(async () => {});
+    expect(got).toMatchObject({ priceToman: 10001, shareToman: 10001, used: [] });
+    // the refund rule of this booking first; today’s generic deposit/refund lines are replaced, the doctor’s own rule stays
+    // the same lines, in the same order, as the latest preview's «جزئیات»
+    expect(got.lines.slice(0, 3)).toEqual([
+      'بازگشت کل وجه در صورت لغو نوبت توسط پزشک یا عدم حضور وی.',
+      'بازگشت کل وجه پرداختی در صورت لغو نوبت توسط شما تا ۳ ساعت قبل از زمان نوبت.',
+      'خدمات اضافه ارائه شده در مطب، هزینهٔ جداگانه دارد.',
+    ]);
+    expect(got.lines).toContain('لطفاً ۱۰ دقیقه زودتر حاضر شوید');
+    expect(got.lines.join(' ')).not.toMatch(/لغو نوبت تا ۵ ساعت/);
+  });
+  it('factor in today’s look: the factor file renders today’s invoice card and rules box for this doctor', () => {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../booking/views/factor/factor.tsx'), 'utf8');
+    expect(src).toMatch(/visitPricePreview && !v2Invoice && <FactorPricePreview/);
+    expect(src).toMatch(/priceText="حق ویزیت"/);
+    // the refund lines are the card's small print (folded on mobile), not a yellow box; the wallet row as today
+    expect(src).toMatch(/notes=\{v2Invoice\.lines\}/);
+    expect(src).toMatch(/walletAmount=\{balance\?\.data\?\.data\?\.balance\}/);
+    expect(src).not.toMatch(/v2Invoice\.lines\.map/);
+  });
 });

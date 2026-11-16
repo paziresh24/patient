@@ -30,6 +30,8 @@ interface InvoiceProps {
   onExtraWalletTopupTomanChange?: (toman: number) => void;
   loading: boolean;
   payment_description_html?: string;
+  /** Small print under the total, inside the same «جزئیات پرداخت» (folded on mobile) — prepaid test doctor only. */
+  notes?: string[];
   onPayableAmountChange?: (amount?: number) => void;
 }
 export const Invoice = (props: InvoiceProps) => {
@@ -51,6 +53,7 @@ export const Invoice = (props: InvoiceProps) => {
     onExtraWalletTopupTomanChange,
     loading = false,
     payment_description_html,
+    notes = [],
     onPayableAmountChange,
   } = props;
   const rialFromField = (value?: string) => {
@@ -235,6 +238,13 @@ export const Invoice = (props: InvoiceProps) => {
       </div>
       {!loading && payment_description_html && (
         <div className="mt-3 text-sm text-slate-500 [&>p]:m-0" dangerouslySetInnerHTML={{ __html: payment_description_html }} />
+      )}
+      {!loading && notes.length > 0 && (
+        <ul className="mt-3 p-3 space-y-1 text-xs leading-5 rounded-lg bg-[#F8F9FA] text-slate-700" data-testid="invoice-notes">
+          {notes.map(note => (
+            <li key={note}>• {note}</li>
+          ))}
+        </ul>
       )}
       </div>
     </section>

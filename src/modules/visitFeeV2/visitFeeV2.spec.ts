@@ -2,7 +2,7 @@ import {
   createVisitFeeV2Checkout,
   durationSeconds,
   fullRefundHours,
-  isBankGatewayMethod,
+  isCheckoutPaymentMethod,
   isSafePaymentUrl,
   withPaymentMethod,
   isVisitFeeV2Center,
@@ -254,9 +254,12 @@ describe('fullRefundHours', () => {
 
 describe('درگاهِ بانکی روی نشانیِ کتیبه', () => {
   const url = 'https://apigw.paziresh24.com/katibe/v1/topups?amount=100010&receipt_id=r';
-  it('فقط درگاهِ بانکی', () => {
-    expect(isBankGatewayMethod('mellat')).toBe(true);
-    expect(isBankGatewayMethod('blu')).toBe(false);
+  it('درگاه‌های بانکی و بلو بانک؛ نه اسنپ‌پی یا روشِ ناشناخته', () => {
+    expect(isCheckoutPaymentMethod('mellat')).toBe(true);
+    expect(isCheckoutPaymentMethod('blue')).toBe(true);
+    expect(withPaymentMethod(url, 'blue')).toBe(`${url}&payment_method=blue`);
+    expect(isCheckoutPaymentMethod('snapppay')).toBe(false);
+    expect(isCheckoutPaymentMethod('blu')).toBe(false);
     expect(withPaymentMethod(url, 'mellat')).toBe(`${url}&payment_method=mellat`);
     expect(withPaymentMethod(url, 'link')).toBe(url);
     expect(withPaymentMethod(url, undefined)).toBe(url);
