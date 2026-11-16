@@ -577,14 +577,21 @@ function TimeFirstReceipt(d: Data) {
     // a build already running (reopened sheet): wait for the page's link instead of showing an error
     if (d.receiptLink?.status !== 'building') setShareLink({ status: 'error' });
   };
+  // another receipt on the same page (Next keeps the page mounted): never keep the previous receipt's link
+  const receiptKey = `${t.book_id ?? ''}/${t.reference_code ?? ''}`;
   useEffect(() => {
+    setShareLink({ status: 'loading' });
+    setShareOpen(false);
+  }, [receiptKey]);
+  useEffect(() => {
+    if (d.receiptLink?.status === 'idle' && shareLink.status === 'ready') setShareLink({ status: 'loading' });
     if (d.receiptLink?.status === 'ready' && d.receiptLink.url && shareLink.status !== 'ready') setShareLink({ status: 'ready', url: d.receiptLink.url });
     if (d.receiptLink?.status === 'error' && shareLink.status === 'loading') setShareLink({ status: 'error' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.receiptLink?.status, d.receiptLink?.url]);
   const onShare = () => {
     setShareOpen(true);
-    if (shareLink.status !== 'ready') loadShareLink();
+    if (shareLink.status !== 'ready' || d.receiptLink?.status !== 'ready' || d.receiptLink.url !== shareLink.url) loadShareLink();
   };
   const onDownload = async () => {
     setDownloading(true);
