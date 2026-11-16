@@ -709,12 +709,30 @@ export const isQaView = () => typeof document !== 'undefined' && document.docume
 export const CARD_PENDING_ATTR = 'data-dcard-pending';
 
 /**
- * Shows a design arm's hidden list, but only once no card on the page is still waiting to become a new card: a list
- * revealed early would show empty boxes that then fill (a jump). Called from layout effects, so the DOM is committed.
+ * A pending box the visitor would see if the list were shown now: on screen (or within `CARD_READY_BELOW_PX` under it).
+ * A box with no size (layout unknown, e.g. not laid out yet) counts as seen: wait for it, as before.
+ */
+export const CARD_READY_BELOW_PX = 120;
+const pendingInSight = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  if (!r.width && !r.height) return true;
+  const vh = window.innerHeight || document.documentElement.clientHeight || 0;
+  if (!vh) return true;
+  return r.bottom > 0 && r.top < vh + CARD_READY_BELOW_PX;
+};
+/**
+ * The hidden list of a design arm is shown once every card the visitor can SEE is drawn. Measured 2026-11-15/16 (Splunk
+ * `card_exp_ready`, searches inside the app): waiting for all ~20 cards held the list ~480 ms at the median, 1.7 s at
+ * p90 and 4 s (then today's card) for ~2% of searches, because a list mounted inside the app draws one card per frame
+ * (`useProgressiveMount`) and a card risman may change waits for risman. Today's card showed in 87 ms. Boxes below the
+ * screen are drawn the same way, out of sight, before the visitor scrolls to them; none of them ever shows today's card
+ * first, so no card changes design on screen (owner 2026-11-10: «صفحه بین طراحی هامون نپره»). Owner 2026-11-16:
+ * «ادغام ها و اصلاح هارو بزن بفرست».
  */
 export const markCardsReady = () => {
   if (typeof document === 'undefined') return;
-  if (document.querySelector(`[${CARD_PENDING_ATTR}]`)) return;
+  const pending = document.querySelectorAll(`[${CARD_PENDING_ATTR}]`);
+  for (let i = 0; i < pending.length; i++) if (pendingInSight(pending[i])) return;
   document.documentElement.setAttribute(CARD_READY_ATTR, '');
 };
 
