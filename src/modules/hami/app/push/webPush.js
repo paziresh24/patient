@@ -1,5 +1,6 @@
 import { ENV } from "../env";
 import { apiFetch } from "../api/client";
+import { isNewApp } from "@/common/utils/newAppShell";
 
 function urlBase64ToUint8Array(base64String) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -15,6 +16,8 @@ function urlBase64ToUint8Array(base64String) {
 export function isPushSupported() {
   return (
     typeof window !== "undefined" &&
+    // the new Android app has native notifications: no web push there
+    !isNewApp() &&
     "serviceWorker" in navigator &&
     "PushManager" in window &&
     "Notification" in window
@@ -70,6 +73,19 @@ export async function subscribeToWebPush() {
   }
 
   return { status: "subscribed", subscription };
+}
+
+/**
+ * New app only: a web push subscription left from before (the old doctor worker) would show a second, browser-made
+ * notification next to the native one. Drop it here and on the server, once per page load.
+ */
+export async function dropWebPushInNewApp() {
+  if (typeof window === "undefined" || !isNewApp() || !("serviceWorker" in navigator) || !("PushManager" in window)) return;
+  const registration = await navigator.serviceWorker.getRegistration().catch(() => null);
+  const subscription = await registration?.pushManager?.getSubscription().catch(() => null);
+  if (!subscription) return;
+  await apiFetch("/push/subscribe", { method: "DELETE", body: JSON.stringify({ endpoint: subscription.endpoint }) }).catch(() => {});
+  await subscription.unsubscribe().catch(() => {});
 }
 
 export async function unsubscribeFromWebPush() {
