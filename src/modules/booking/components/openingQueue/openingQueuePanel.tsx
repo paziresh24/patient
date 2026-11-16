@@ -115,7 +115,9 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
       }
     };
     return (
-      <div className="flex flex-col space-y-5" data-testid={`opening-queue-${phase}`}>
+      // the fixed bar at the bottom is taller here (who the turn is for, the terms sentence): room under the list so
+      // its last button («دریافت نوبت برای فرد دیگر») scrolls out from under the bar (a tester could not reach it)
+      <div className="flex flex-col pb-20 space-y-5 md:pb-0" data-testid={`opening-queue-${phase}`}>
         <div className="flex flex-col gap-5 p-4 border rounded-2xl border-slate-200 bg-slate-50">
           {timeline}
           {phase === 'before' ? (
