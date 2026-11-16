@@ -269,16 +269,23 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const shownOrderItems = useMemo(() => previewOrderItems(orderItems, pricePreviewOn), [orderItems, pricePreviewOn]);
 
   // preview only (?filter_sheet_navid=1): after a city / specialty change the old answer stays on screen until the new one arrives
-  // (keepPreviousData) — its neighbourhoods belong to the OLD city, so they are not shown meanwhile
+  // (keepPreviousData) — its neighbourhoods belong to the OLD city, so they are not shown meanwhile.
+  // Only then: for a filter chosen in the SAME city and specialty the neighbourhoods are still right, and dropping «محله» for the
+  // second the answer takes made the chips row shrink and slide away from the chip that was just chosen (owner 2026-11-16).
   const filterSheetPreview = useFilterSheetPreview();
+  const place = ((params as string[]) ?? []).slice(0, 2).join('/');
+  const answeredPlace = useRef(place);
+  useEffect(() => {
+    if (!searchRequest.isPreviousData) answeredPlace.current = place;
+  }, [searchRequest.isPreviousData, place]);
   const shownFilters = useMemo(() => {
     if (!filterSheetPreview) return filters;
     const stale = searchRequest.isPreviousData;
     // a switch the API dropped because nothing matches it right now keeps its place, greyed (see rememberedSwitches.ts)
     const key = `${selectedFilters?.city ?? ''}|${selectedFilters?.category ?? ''}|${selectedFilters?.sub_category ?? ''}`;
     const list = withRememberedSwitches(key, filters, !stale);
-    return stale ? list.filter(f => f.name !== 'area') : list;
-  }, [filterSheetPreview, searchRequest.isPreviousData, filters, selectedFilters]);
+    return stale && answeredPlace.current !== place ? list.filter(f => f.name !== 'area') : list;
+  }, [filterSheetPreview, searchRequest.isPreviousData, filters, selectedFilters, place]);
 
   return {
     isLanding,
