@@ -121,6 +121,15 @@ const clientFetchFallbackProps = (slug: string, extras?: Record<string, unknown>
     ...extras,
   });
 
+/** decodeURIComponent that keeps the input when it is not valid percent-encoding (never throws). */
+export const safeDecodeSlug = (value: string): string => {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+};
+
 export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
   async (context: GetServerSidePropsContext, themeConfing: ThemeConfig) => {
     // Shared-cache window for edge TTFB; SWR keeps serving while revalidating.
@@ -135,7 +144,10 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
     if (!rawSlug) {
       return { notFound: true };
     }
-    const slug = decodeURIComponent(rawSlug as string);
+    // Next has already decoded the path once; a slug that still holds a lone «%» (scanners: /dr/%E0%A4%A/…) made
+    // this second decode throw URIError outside the try below -> bare 500 (7 a day on the gateway, 2026-11-15/16).
+    // Such a slug is kept as-is: the slug check then answers it like any unknown doctor (404).
+    const slug = safeDecodeSlug(rawSlug as string);
     const university = themeConfing?.partnerKey as string;
 
     let prefetchSamanAvailability = true;
