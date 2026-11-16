@@ -1007,9 +1007,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // باکسِ «اطلاعات»: پزشکی که نوبتِ اینترنتی ندارد. پیش‌نمایش‌ها همان قبلی؛ نسخه‌ی واقعی (محمد 2026-11-16): تیتر «مشاهده صفحه»،
   // بی‌پس‌زمینه مثلِ کادرهای دیگرِ همان طرح، بی «تلفن و ساعت کاری».
   const liveInfo = !!props.live && !onLanding;
-  const renderInfoBox = (href: string | undefined, onClick: () => void) => (
+  const renderInfoBox = (href: string, onClick: () => void) => (
     <Link
-      href={href ?? ''}
+      href={href}
       onClick={onClick}
       data-testid={liveInfo ? 'card-info-box' : undefined}
       className={
@@ -1055,7 +1055,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-16: «اگر ندارد چرا اصلا باید دکمه ویزیت حضوری نمایش داده بشه» — بی نوبتِ خالیِ حضوری، کادرِ حضوری نیست و
   // باکسِ «مشاهده صفحه» جایش است (صفحه‌ی پزشک؛ همان مقصدی که کادرِ حضوری بی‌نوبت داشت). اگر آنلاین هم هست، فقط کادرِ آنلاین (11-16).
   const noSlotInfo = noSlot
-    ? renderInfoBox(profileHref ?? viewPageLink({ slug, url: props.url }) ?? cleanLink(inPerson?.url), () => props.eventTrigger?.('action-button', 'مشاهده صفحه'))
+    ? renderInfoBox(props.url?.destination ? profileHref : viewPageLink({ slug, url: props.url }) ?? cleanLink(inPerson?.url), () => props.eventTrigger?.('action-button', 'مشاهده صفحه'))
     : null;
 
   let boxes: React.ReactNode = null;
@@ -1148,7 +1148,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             در تبِ تازه (و در وب‌ویوی اپ، پنجره‌ی بی‌تاریخچه) باز می‌کرد و برگشت نداشت؛ حالا همان تب، با مسیرِ خودِ سایت. */}
         <Link
           {...(props.live && !onLanding
-            ? { href: profileHref ?? viewPageLink({ slug, url: props.url }) }
+            ? { href: props.url?.destination ? profileHref : viewPageLink({ slug, url: props.url }) ?? profileHref }
             : { href: viewPageLink({ slug, url: props.url }) ?? profileHref, target: '_blank' })}
           onClick={() => props.eventTrigger?.('action-button', 'مشاهده صفحه')}
           className={`rounded-lg p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}

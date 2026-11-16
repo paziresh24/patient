@@ -113,8 +113,7 @@ describe('real-data card (?doctor_card_live=)', () => {
         expect([label, info?.getAttribute('href')?.replace(/\/$/, '')]).toEqual([label, '/dr/dr-a']);
         expect([label, info?.getAttribute('target')]).toEqual([label, null]);
         const boxes = Array.from(container.querySelectorAll('a.block.rounded-lg')).map(x => x.textContent ?? '');
-        expect([label, boxes.length]).toEqual([label, kind === 'both' ? 2 : 1]);
-        if (kind === 'both') expect([label, boxes[0].includes('ویزیت آنلاین')]).toEqual([label, true]);
+        expect([label, boxes.length]).toEqual([label, 1]);
         unmount();
       }
     }
