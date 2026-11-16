@@ -444,12 +444,18 @@ export const readCardView = (
     gbRing?: (userId: string | number) => CardRing | null;
     /**
      * The arm the browser's own GrowthBook gives that user now (same rules, seed and attributes as the server), `'out'`
-     * when the live rules give them no arm, null when there is no answer (not loaded, no rules, an error). Asked only for a visitor `dcard_gb` already holds (the server checked them: logged
-     * in, phone, not a doctor); it wins over the cookie, so a changed split reaches a search inside the app at once.
+     * when the live rules give them no arm, null when there is no answer (not loaded, no rules, an error). Asked for a visitor `dcard_gb` already holds (it wins
+     * over the cookie, so a changed split reaches a search inside the app at once), and for a first search inside the app
+     * of a visitor the server would arm (logged in, phone, `userDoctor === false`, no preview): that visitor's first arm.
      */
     gbArm?: (userId: string | number) => CardArm | 'out' | null;
     /** a phone browser by its user agent and not an old app web view: the server's own test for a GrowthBook arm */
     phoneUa?: boolean;
+    /**
+     * The user the site loaded is known NOT to be a doctor (`hasDoctorIdentity`, the server's own test on the same
+     * `/v1/auth/me` answer). Only an explicit `false` lets the browser give a first arm (below); unknown ⇒ never.
+     */
+    userDoctor?: boolean;
     /** the browser's own GrowthBook is loaded and still has rules for the rollout (a stop = production off = no rules) */
     gbLive?: boolean;
   },
@@ -474,7 +480,33 @@ export const readCardView = (
       // (the cookie is dropped, as a search page the server draws outside an arm does); no live answer ⇒ the cookie
       const gbLiveArm = gbOk && e.userId !== undefined && e.userId !== null ? e.gbArm?.(e.userId) ?? null : null;
       if (gbLiveArm === 'out') dropGbCookie();
-      const gbArm = gbOk && gbLiveArm !== 'out' ? (isArm(gbLiveArm) ? gbLiveArm : gbKept) : null;
+      // A first arm in the browser (owner 2026-11-16: «اگر کار درسته برو بالا دیگه»). Measured 2026-11-16: about half of
+      // the logged-in non-doctor visitors who searched never got an arm, because their page load was another page (the
+      // home page, a profile, the app's home) and they searched inside the app: the server decides only on a search page
+      // it draws, and the browser only kept an arm it had been given. The same visitor the server would put in an arm
+      // (logged in, a phone by its user agent, not a doctor, no preview) now takes the arm the browser's own copy of the
+      // live rules gives that user: the same rules, seed and attributes as the server (`armInBrowser`, parity tested),
+      // so the same arm the server gives them on their next search page load. Never for an unknown user or doctor.
+      // Known limits (independent review 2026-11-16): a later search page the server draws without an arm (its user
+      // lookup slow or failing) drops dcard_gb, so that page load shows today's card and a later search inside the app
+      // arms them again — always into the same arm (the hash is fixed). Measure: users with a browser-given arm and an
+      // unarmed server `/s/` page the same day. And in the few seconds after a split is published, a browser still on
+      // its saved copy of the rules may give the old split's arm for that page load; the next page load corrects it.
+      const freshOk =
+        !qa &&
+        // the server arms on these hosts only (`gbCardArm`): never a browser arm the server would not give
+        CARD_EXP_HOSTS.includes(window.location.hostname) &&
+        !gbKept &&
+        e.gbLive === true &&
+        e.userDoctor === false &&
+        !e.doctorDevice &&
+        !e.preview &&
+        !!e.phoneUa &&
+        e.userId !== undefined &&
+        e.userId !== null &&
+        String(e.userId) !== '';
+      const gbFreshArm = freshOk ? e.gbArm?.(e.userId as string | number) ?? null : null;
+      const gbArm = gbOk && gbLiveArm !== 'out' ? (isArm(gbLiveArm) ? gbLiveArm : gbKept) : isArm(gbFreshArm) ? gbFreshArm : null;
       const arm = qa ?? gbArm ?? cardArmFor({ ...e, now, host: window.location.hostname });
       if (qa) root.setAttribute(CARD_QA_ATTR, '');
       else if (gbArm) {
@@ -534,7 +566,7 @@ export const readCardView = (
           // a GrowthBook arm (drawn by the server, or kept from dcard_gb): the whole page load stays in it, like every
           // other page load the server drew (owner 2026-11-11: «یهو صفحش عوض نشه نره رو قدیمی»)
           (root.hasAttribute(CARD_SSR_GB_ATTR)
-            ? !env().doctorDevice && !env().preview
+            ? !env().doctorDevice && !env().preview && sameGbUser(env().userId)
             : Date.now() < cardExpWindow().end && !env().doctorDevice)));
     frozen.set(key, on);
     // a new search drawn in a GrowthBook arm: the visit is still going, so `dcard_gb` runs `CARD_GB_KEEP_MS` from now (not
@@ -566,11 +598,25 @@ export const NONE: CardView = Object.freeze({ arm: null, held: false, entry: fal
  * their arm); null while loading or logged out. The login cookie is HttpOnly on www, so this is how the browser knows who.
  */
 let cardUser: string | null = null;
-export const noteCardUser = (id: unknown) => {
+/** whether that user is a doctor (`hasDoctorIdentity`); null while unknown (loading, logged out) */
+let cardUserDoctor: boolean | null = null;
+export const noteCardUser = (id: unknown, doctor?: boolean) => {
   if (typeof window === 'undefined') return; // the server never reads it: no state shared between requests
   cardUser = id === undefined || id === null || String(id) === '' ? null : String(id);
+  cardUserDoctor = cardUser === null || typeof doctor !== 'boolean' ? null : doctor;
 };
 export const cardUserId = () => cardUser;
+export const cardUserIsDoctor = () => cardUserDoctor;
+
+/**
+ * A new search of a page load in a GrowthBook arm stays in it only for the user that arm was given to: another account
+ * logged in on that page load (no reload) is never shown, nor counted in, someone else's arm (independent review
+ * 2026-11-16). Unknown (the user store between answers) keeps the arm: nothing on screen switches for a blink.
+ */
+const sameGbUser = (userId: string | number | null | undefined) => {
+  if (!docGbPrint || userId === undefined || userId === null || String(userId) === '') return true;
+  return idPrint(userId) === docGbPrint;
+};
 
 /** Refreshes `dcard_gb` for this document's GrowthBook arm, only for the very user it was given to (never QA, a leak, a doctor). */
 const keepGbArm = (env: () => { userId?: string | number | null; doctorDevice: boolean; preview: boolean; gbLive?: boolean }) => {

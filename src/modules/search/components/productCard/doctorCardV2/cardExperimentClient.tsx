@@ -42,6 +42,7 @@ import {
   viewOf,
   writeArmCookie,
   cardUserId,
+  cardUserIsDoctor,
   searchKeyOf,
   isHeldSearch,
 } from './experiment';
@@ -121,6 +122,7 @@ export const cardArmEnv = () => {
     phone,
     armCookie,
     userId: cardUserId(),
+    userDoctor: cardUserIsDoctor() ?? undefined,
     gbCookie: getCookie(CARD_GB_COOKIE) ?? null,
     ringCookie: getCookie(CARD_RING_COOKIE) ?? null,
     gbRing: (userId: string | number) => ringInBrowser(userId),
@@ -189,6 +191,25 @@ export const ringInBrowser = (userId: string | number, given?: BrowserGb | null)
  * the next page load reads it.
  */
 export type LiveArm = CardArm | 'out';
+/** The attributes the server and the browser set identically for the rollout (`gbCardArm`, `armInBrowser`). */
+const SHARED_ATTRS = new Set(['user_id', 'id', 'logged_in', 'is_doctor', 'device']);
+/** A rule the browser can answer exactly like the server: shared attributes only, hashed on the user, no prerequisites. */
+export const ruleOnShared = (rule: unknown): boolean => {
+  if (!rule || typeof rule !== 'object') return false;
+  const r = rule as Record<string, unknown>;
+  if (r.hashAttribute !== undefined && r.hashAttribute !== 'id' && r.hashAttribute !== 'user_id') return false;
+  if (r.fallbackAttribute !== undefined || r.parentConditions !== undefined || r.filters !== undefined) return false;
+  return conditionOnShared(r.condition);
+};
+export const conditionOnShared = (condition: unknown): boolean => {
+  if (condition === undefined || condition === null) return true;
+  if (typeof condition !== 'object' || Array.isArray(condition)) return false;
+  return Object.entries(condition as Record<string, unknown>).every(([k, v]) => {
+    if (k === '$and' || k === '$or' || k === '$nor') return Array.isArray(v) && v.every(conditionOnShared);
+    if (k === '$not') return conditionOnShared(v);
+    return SHARED_ATTRS.has(k) && !JSON.stringify(v ?? null).includes('$inGroup');
+  });
+};
 export const armInBrowser = (userId: string | number, given?: BrowserGb | null): LiveArm | null => {
   let own: GrowthBook | null = null;
   try {
@@ -199,6 +220,9 @@ export const armInBrowser = (userId: string | number, given?: BrowserGb | null):
     if (!feature || !Array.isArray(feature.rules) || feature.rules.length === 0) return null;
     const id = String(userId);
     if (!id) return null;
+    // parity with the server holds only for conditions on the attributes both set the same way: a rule on anything else
+    // (the url, a saved group, a new attribute) ⇒ no answer, never a guess (independent review 2026-11-16)
+    if (!feature.rules.every(ruleOnShared)) return null;
     // the server's attributes exactly (`gbCardArm` + the page's `url`)
     const url = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}${window.location.search}` : undefined;
     own = new GrowthBook({
