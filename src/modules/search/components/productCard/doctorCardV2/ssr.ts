@@ -266,6 +266,7 @@ export const cardSsrFor = async ({
       factorModalSlugs: slugs,
       phoneCall,
       presence: presenceBySlug,
+      drawnAt: now,
       ...viaGb,
       ...(ring && { ring }),
     };

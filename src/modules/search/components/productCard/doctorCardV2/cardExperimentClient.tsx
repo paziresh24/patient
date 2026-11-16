@@ -72,6 +72,8 @@ export interface CardSsr {
   gbPrint?: string;
   /** GrowthBook's record of the assignment, the server's user-lookup time and when the server drew the page (a CDN copy is older) */
   gbInfo?: { experiment: string | null; variation: number | null; hash: number | null; meMs: number; drawnAt: number };
+  /** when the server drew the page (ms): the new card's first «اولین نوبت: تا … دیگر» uses it, so hydration matches */
+  drawnAt?: number;
   /** design arms only: the avatar ring + tick colour (`search:doctor-card-ring`, or `?dcard_qa_ring=` on a QA look); absent = today's card */
   ring?: CardRing;
 }
