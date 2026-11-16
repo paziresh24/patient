@@ -38,8 +38,10 @@ function resolveBackendOrigin() {
 
 export function getApiUrl(path) {
   let p = path.startsWith("/") ? path : `/${path}`;
-  // the support backend scopes the ticket list by site (departments, settings) with a hostname query
-  if (isSupportMode() && /^\/tickets(\?|$)/.test(p) && !/[?&]hostname=/.test(p)) {
+  // the support backend scopes the ticket list by site (its departments and settings) with a hostname query:
+  // always the support site's, whatever site the messenger itself runs on (the list code adds its own host)
+  if (isSupportMode() && /^\/tickets(\?|$)/.test(p)) {
+    p = p.replace(/([?&])hostname=[^&]*&?/, "$1").replace(/[?&]$/, "");
     p += `${p.includes("?") ? "&" : "?"}hostname=${encodeURIComponent(SUPPORT_HOSTNAME)}`;
   }
   const BASE_URL = getBaseUrl();

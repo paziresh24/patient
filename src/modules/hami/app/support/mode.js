@@ -9,8 +9,8 @@ import { ENV } from "../env";
 
 export const SUPPORT_MOUNT = "/_/support";
 
-/** Support's web services sit behind the API gateway, as they do for support.paziresh24.com. */
-export const SUPPORT_API_BASE = ENV.VITE_SUPPORT_API_URI || "https://apigw.paziresh24.com/v1/hami";
+/** The support backend, the one support.paziresh24.com itself talks to (checked in its network calls). */
+export const SUPPORT_API_BASE = ENV.VITE_SUPPORT_API_URI || "https://support-back.paziresh24.com/api/external";
 
 /** The support backend scopes departments and settings by site; this is the site the tickets belong to. */
 export const SUPPORT_HOSTNAME = ENV.VITE_SUPPORT_HOSTNAME || "support.paziresh24.com";

@@ -39,6 +39,10 @@ describe("getApiUrl", () => {
     expect(getApiUrl("/tickets/5")).toBe(`${SUPPORT_API_BASE}/tickets/5`);
     expect(getApiUrl("/tickets?page=1")).toBe(`${SUPPORT_API_BASE}/tickets?page=1&hostname=support.paziresh24.com`);
     expect(getApiUrl("/tickets")).toBe(`${SUPPORT_API_BASE}/tickets?hostname=support.paziresh24.com`);
+    // the list code adds the site it runs on: support always asks as the support site
+    expect(getApiUrl("/tickets?page=1&hostname=www.paziresh24.com&archived=exclude")).toBe(
+      `${SUPPORT_API_BASE}/tickets?page=1&archived=exclude&hostname=support.paziresh24.com`
+    );
   });
 });
 
