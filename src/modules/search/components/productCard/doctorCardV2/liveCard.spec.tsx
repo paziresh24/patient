@@ -99,9 +99,16 @@ describe('real-data card (?doctor_card_live=)', () => {
         );
         const label = `${variant}/${kind}`;
         expect([label, container.textContent?.includes('ویزیت حضوری')]).toEqual([label, false]);
-        expect([label, (container.textContent?.match(/فعلاً نوبت اینترنتی ندارد/g) ?? []).length]).toEqual([label, 1]);
+        expect([label, (container.textContent?.match(/نوبت اینترنتی ندارد/g) ?? []).length]).toEqual([label, kind === 'both' ? 0 : 1]);
         expect([label, container.querySelectorAll('.vpp-box').length]).toEqual([label, 0]);
         const info = container.querySelector('[data-testid="card-info-box"]');
+        if (kind === 'both') {
+          // owner 2026-11-16: online + slot-less in-person ⇒ only the online box
+          expect([label, info]).toEqual([label, null]);
+          expect([label, Array.from(container.querySelectorAll('a.block.rounded-lg')).map(x => (x.textContent ?? '').includes('ویزیت آنلاین'))]).toEqual([label, [true]]);
+          unmount();
+          continue;
+        }
         expect([label, info?.textContent?.includes('مشاهده صفحه')]).toEqual([label, true]);
         expect([label, info?.getAttribute('href')?.replace(/\/$/, '')]).toEqual([label, '/dr/dr-a']);
         expect([label, info?.getAttribute('target')]).toEqual([label, null]);
@@ -113,7 +120,7 @@ describe('real-data card (?doctor_card_live=)', () => {
     }
   });
 
-  it('live info box: no background of its own, no phone/hours row, «فعلاً نوبت اینترنتی ندارد» under the title', () => {
+  it('live info box: no background of its own, no phone/hours row, «نوبت اینترنتی ندارد» under the title', () => {
     for (const variant of ['icon', 'stack'] as const) {
       for (const [kind, title, phone] of [
         ['no_booking', 'آدرس و اطلاعات بیشتر', false],
@@ -128,7 +135,7 @@ describe('real-data card (?doctor_card_live=)', () => {
         expect([label, container.textContent?.includes('آدرس و اطلاعات بیشتر')]).toEqual([label, false]);
         expect([label, container.textContent?.includes('ساعت کاری')]).toEqual([label, false]);
         expect([label, /تلفن/.test(info.textContent ?? '')]).toEqual([label, false]);
-        expect([label, info.textContent?.includes('فعلاً نوبت اینترنتی ندارد')]).toEqual([label, true]);
+        expect([label, info.textContent?.includes('نوبت اینترنتی ندارد')]).toEqual([label, true]);
         void phone;
         expect([label, /bg-\[#f8fafc/.test(info.className)]).toEqual([label, false]);
         unmount();
@@ -136,7 +143,7 @@ describe('real-data card (?doctor_card_live=)', () => {
     }
   });
 
-  it('a slot on the in-person action keeps the booking tap and never says «فعلاً نوبت اینترنتی ندارد»', () => {
+  it('a slot on the in-person action keeps the booking tap and never says «نوبت اینترنتی ندارد»', () => {
     for (const variant of ['icon', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('اولین نوبت: فردا')]} />);
       expect(container.textContent).not.toContain('نوبت اینترنتی ندارد');
@@ -154,7 +161,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   it('a tap on the info box that replaces a slot-less in-person box sends the card click once', () => {
     for (const variant of ['icon', 'stack'] as const) {
       const eventTrigger = jest.fn();
-      const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} eventTrigger={eventTrigger} actionButtons={[online, office('')]} />);
+      const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} kind="clinic" eventTrigger={eventTrigger} actionButtons={[office('')]} />);
       fireEvent.click(container.querySelector('[data-testid="card-info-box"]')!);
       expect([variant, eventTrigger.mock.calls]).toEqual([variant, [['action-button', 'مشاهده صفحه']]]);
       unmount();

@@ -553,7 +553,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-12: «یه سری کارت پزشک … نه ساعت دارن نه هیچی ولی بازم دکمه ویزیت حضوری دارن» ⇒ «فعلاً نوبت اینترنتی ندارد»
   // (برای «پر است» و «نوبت‌دهیِ اینترنتی ندارد» هر دو درست؛ «فعلاً» چون داده‌ی جستجو کمی دیر به‌روز می‌شود) و لمس به صفحه‌ی
   // پزشک می‌رود، نه به نوبت‌گیری (که «نوبت پزشک پر شده» نشان می‌داد). فقط نسخه‌ی واقعی؛ پیش‌نمایش‌ها دست نخورده.
-  const NO_SLOT = 'فعلاً نوبت اینترنتی ندارد';
+  // محمد 2026-11-16: «فعلاً» برداشته شد (برای «پر است» و «نوبت‌دهی ندارد» هر دو درست).
+  const NO_SLOT = 'نوبت اینترنتی ندارد';
   const inPersonSlot = splitTopTitle(inPerson?.top_title);
   // صفحه‌ی تخصص و شهر (DR-56، `cardDesign`) مالِ آقای قانع است و دست نمی‌خورد (محمد 2026-11-11: «کاری به اون صفحه تخصص نداشته باش»).
   const noSlot = !!props.live && !props.cardDesign && !!inPerson && !inPersonSlot;
@@ -1060,12 +1061,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   let boxes: React.ReactNode = null;
 
   if ((kind === 'both' || kind === 'expert_both') && noSlotInfo) {
-    boxes = (
-      <div className={desk === 'bottom' ? 'grid grid-cols-2 gap-3 mt-3.5 items-stretch' : desk ? 'flex flex-col gap-2' : 'mt-2.5 flex flex-col gap-2'}>
-        {renderOnlineRow(true)}
-        {noSlotInfo}
-      </div>
-    );
+    // محمد 2026-11-16: آنلاین + حضوریِ بی‌نوبت ⇒ فقط کادرِ آنلاین (باکسِ اطلاعات نه).
+    boxes = <div className={single}>{onlineRow}</div>;
   } else if ((kind === 'clinic' || kind === 'hospital') && noSlotInfo) {
     boxes = <div className={single}>{noSlotInfo}</div>;
   } else if ((kind === 'both' || kind === 'expert_both') && desk) {

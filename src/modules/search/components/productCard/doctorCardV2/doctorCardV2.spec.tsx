@@ -395,7 +395,7 @@ describe('DoctorCardV2 states', () => {
     // owner 2026-11-16: «مشاهده صفحه» opened a new tab with no way back; same tab, the site's own path
     expect(screen.getByText('مشاهده صفحه').closest('a')?.getAttribute('href')?.replace(/\/$/, '')).toBe('/dr/dr-a');
     expect(screen.getByText('مشاهده صفحه').closest('a')).not.toHaveAttribute('target');
-    expect(screen.queryByText('فعلاً نوبت اینترنتی ندارد')).toBeNull();
+    expect(screen.queryByText(/نوبت اینترنتی ندارد/)).toBeNull();
     expect(screen.getByText('نوبت‌دهی در دکترتو').closest('a')?.getAttribute('href')).toContain('risman-bridge.paziresh24.com');
     // owner 2026-11-09: under the platform only «اولین نوبت»; the other texts are gone
     expect(screen.getByText('امروز')).toBeInTheDocument();
