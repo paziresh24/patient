@@ -223,6 +223,71 @@ module.exports = {
           from: { opacity: '0', filter: 'blur(8px)', transform: 'translateY(5px) scale(0.96)' },
           to: { opacity: '1', filter: 'blur(0px)', transform: 'translateY(0) scale(1)' },
         },
+        // booking opening queue (src/modules/booking/components/openingQueue)
+        'opening-queue-in': {
+          from: { opacity: '0', transform: 'translateY(10px)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
+        // booking opening queue: a countdown digit that just changed
+        'opening-queue-digit': {
+          from: { opacity: '0', transform: 'translateY(-45%)' },
+          to: { opacity: '1', transform: 'translateY(0)' },
+        },
+        // booking opening queue: the row of people standing while entry is still open
+        'opening-queue-idle': {
+          '0%, 100%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(-4px)' },
+        },
+        // booking opening queue: a figure steps into the row from the far end
+        'opening-queue-arrive': {
+          from: { opacity: '0', transform: 'translateX(18px) scale(0.6)' },
+          to: { opacity: '1', transform: 'translateX(0) scale(1)' },
+        },
+        // booking opening queue: one loop is three steps of 1.6s; in each the row rests, goes one place towards the
+        // desk (--queue-step) and rests again. The row's picture repeats every three figures (queueMarch.tsx)
+        'opening-queue-march': {
+          '0%, 10%': { transform: 'translateX(0)' },
+          '25%, 43.33%': { transform: 'translateX(var(--queue-step))' },
+          '58.33%, 76.67%': { transform: 'translateX(calc(var(--queue-step) * 2))' },
+          '91.67%, 100%': { transform: 'translateX(calc(var(--queue-step) * 3))' },
+        },
+        // booking opening queue: the figure in front goes into the desk, on the loop's first, second and third step
+        'opening-queue-leave-1': {
+          '0%, 10%': { opacity: '1', transform: 'scale(1)' },
+          '25%, 100%': { opacity: '0', transform: 'scale(0.4)' },
+        },
+        'opening-queue-leave-2': {
+          '0%, 43.33%': { opacity: '1', transform: 'scale(1)' },
+          '58.33%, 100%': { opacity: '0', transform: 'scale(0.4)' },
+        },
+        'opening-queue-leave-3': {
+          '0%, 76.67%': { opacity: '1', transform: 'scale(1)' },
+          '91.67%, 100%': { opacity: '0', transform: 'scale(0.4)' },
+        },
+        // booking opening queue: the desk answers each figure that reaches it (same 1.6s as one step of the row)
+        'opening-queue-serve': {
+          '0%, 62%, 100%': { transform: 'scale(1)' },
+          '80%': { transform: 'scale(1.09)' },
+        },
+        // booking opening queue: the result mark
+        'opening-queue-pop': {
+          '0%': { opacity: '0', transform: 'scale(0.5)' },
+          '60%': { opacity: '1', transform: 'scale(1.1)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
+        'opening-queue-draw': {
+          from: { 'stroke-dashoffset': '1' },
+          to: { 'stroke-dashoffset': '0' },
+        },
+        'opening-queue-burst': {
+          '0%': { opacity: '0.55', transform: 'scale(0.8)' },
+          '100%': { opacity: '0', transform: 'scale(2)' },
+        },
+        // booking opening queue: the entry button while entry is open
+        'opening-queue-nudge': {
+          '0%, 100%': { 'box-shadow': '0 0 0 0 rgba(56, 97, 251, 0.45)' },
+          '65%': { 'box-shadow': '0 0 0 12px rgba(56, 97, 251, 0)' },
+        },
       },
       animation: {
         'chat-bubble-in': 'chat-bubble-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
@@ -248,6 +313,20 @@ module.exports = {
         'doctor-sheet-out': 'doctor-sheet-out 0.2s ease-in forwards',
         'doctor-backdrop-out': 'doctor-backdrop-out 0.18s ease-in forwards',
         'doctor-wallet-swap': 'doctor-wallet-swap 0.34s cubic-bezier(0.32,0.72,0,1) forwards',
+        'opening-queue-in': 'opening-queue-in 0.38s cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        'opening-queue-digit': 'opening-queue-digit 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both',
+        // steps in, then stands: the two delays are set per figure (queueMarch.tsx)
+        'opening-queue-stand':
+          'opening-queue-arrive 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both, opening-queue-idle 1.8s ease-in-out infinite',
+        'opening-queue-march': 'opening-queue-march 4.8s cubic-bezier(0.45, 0, 0.2, 1) infinite',
+        'opening-queue-leave-1': 'opening-queue-leave-1 4.8s cubic-bezier(0.45, 0, 0.2, 1) infinite',
+        'opening-queue-leave-2': 'opening-queue-leave-2 4.8s cubic-bezier(0.45, 0, 0.2, 1) infinite',
+        'opening-queue-leave-3': 'opening-queue-leave-3 4.8s cubic-bezier(0.45, 0, 0.2, 1) infinite',
+        'opening-queue-serve': 'opening-queue-serve 1.6s ease-out infinite',
+        'opening-queue-pop': 'opening-queue-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both',
+        'opening-queue-draw': 'opening-queue-draw 0.4s ease-out 0.32s both',
+        'opening-queue-burst': 'opening-queue-burst 0.9s ease-out 0.2s both',
+        'opening-queue-nudge': 'opening-queue-nudge 1.6s ease-out infinite',
       },
       maxHeight: theme => ({
         0: '0',

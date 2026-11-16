@@ -18,7 +18,7 @@ import queryStirng from 'querystring';
 import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
-import { useBookingOpeningFlag } from '@/modules/booking/functions/bookingOpeningFlag';
+import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '@/modules/booking/functions/bookingOpeningFlag';
 import { getClosedTextOverride } from './closedTextOverride';
 import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
 import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
@@ -170,6 +170,29 @@ export const Services = ({
   const openingCountdown =
     openingFlagOn && !preview && !dabbehOn && samanQuery.data
       ? { slug, samanData: samanQuery.data, onFire: () => void samanQuery.refetch() }
+      : undefined;
+  // Opening queue (flag `booking-opening-queue`, off = as before): in the hour before the opening the in-person
+  // «closed» card leads to the queue's page, where the patient is picked ahead. With both flags on the queue wins.
+  const queueFlagOn = useBookingOpeningQueueFlag(slug);
+  const openingQueueEntry =
+    queueFlagOn && !preview && !dabbehOn && samanQuery.data
+      ? {
+          slug,
+          samanData: samanQuery.data,
+          onFire: () => void samanQuery.refetch(),
+          onGo: () => {
+            // one in-person center (and one service): straight to its queue; otherwise the page asks which
+            const inPerson = centers.filter((center: any) => String(center.id) !== CENTERS.CONSULT);
+            const only = inPerson.length === 1 ? inPerson[0] : undefined;
+            const onlyService = only?.services?.length === 1 ? only.services[0]?.id : undefined;
+            const query = queryStirng.stringify({
+              ...(only && { centerId: only.id }),
+              ...(only && onlyService && String(onlyService) !== '-1' && { serviceId: onlyService }),
+              ...(doctor?.city_en_slug && { cityName: doctor.city_en_slug }),
+            });
+            router.push(`/booking/${slug}${query ? `?${query}` : ''}`);
+          },
+        }
       : undefined;
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
@@ -500,7 +523,8 @@ export const Services = ({
           showSubstituteDoctor={!localSpecialistsConfig}
           closedText={getClosedTextOverride(slug)}
           // the time shown is the earliest of in-person and online: count down only when it is the in-person one
-          opening={inPersonReopensFirst ? openingCountdown : undefined}
+          opening={inPersonReopensFirst && !openingQueueEntry ? openingCountdown : undefined}
+          queue={inPersonReopensFirst ? openingQueueEntry : undefined}
         />
         {localSpecialistsConfig ? (
           <LocalPrivateSpecialistSuggestion config={localSpecialistsConfig} ownSlug={slug} />
@@ -573,7 +597,8 @@ export const Services = ({
               demandLine={getDemandLine(slug)}
               closedCenterName={localSpecialistsConfig?.inlineOnBookingError ? closedInPersonCenterName : undefined}
               closedText={getClosedTextOverride(slug)}
-              opening={openingCountdown}
+              opening={openingQueueEntry ? undefined : openingCountdown}
+              queue={openingQueueEntry}
             />
           ) : (
             <Presence

@@ -1,7 +1,7 @@
 import Button from '@/common/components/atom/button';
 import classNames from '@/common/utils/classNames';
 import { UserInfo } from '@/modules/login/store/userInfo';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import SelectUser from './selectUser';
 import { SelectStepPayable, useClientFlag } from '@/modules/visitPricePreview/visitPricePreview';
@@ -11,11 +11,17 @@ interface SelectTimeWrapperProps {
   onSubmit: (userInfo: UserInfo) => void;
   loading?: boolean;
   submitButtonText: string;
+  /** opening queue: the patient can be picked before the button may be used */
+  submitDisabled?: boolean;
+  /** opening queue: the button draws the eye while entry is open */
+  submitButtonClassName?: string;
   className?: string;
   showTermsAndConditions?: boolean;
   shouldShowMessengers: boolean;
   buttonSticky?: boolean;
   onTrack?: (type: string, event?: Record<string, unknown>) => void;
+  /** opening queue: a line above the button, told who is chosen (who the turn is for, why the button waits) */
+  footerNote?: (selected: UserInfo) => ReactNode;
 }
 
 export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
@@ -23,11 +29,14 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
     onSubmit,
     loading,
     submitButtonText,
+    submitDisabled,
+    submitButtonClassName,
     className,
     showTermsAndConditions = true,
     shouldShowMessengers,
     buttonSticky,
     onTrack,
+    footerNote,
   } = props;
   const [userSelected, setUserSelected] = useState<UserInfo>({});
   const router = useRouter();
@@ -71,6 +80,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
           },
         )}
       >
+        {footerNote?.(userSelected)}
         {showTermsAndConditions && (
           <a className="text-sm font-medium" href="/home/rules/" target="_blank">
             شرایط کلی استفاده از خدمات پذیرش 24 را می پذیرم
@@ -80,14 +90,20 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
           // opt-in visit-price preview only: the chosen person's amount next to the button, as on the factor
           <div className="flex items-center w-full gap-3 md:w-auto">
             <SelectStepPayable slug={router?.query?.slug} />
-            <Button loading={loading} className="flex-1 md:flex-none md:w-48" onClick={() => handleSubmit(userSelected)}>
+            <Button
+              loading={loading}
+              disabled={submitDisabled}
+              className={classNames('flex-1 md:flex-none md:w-48', submitButtonClassName)}
+              onClick={() => handleSubmit(userSelected)}
+            >
               {submitButtonText}
             </Button>
           </div>
         ) : (
           <Button
             loading={loading}
-            className={classNames('self-end w-full md:w-1/5', { '!w-full': !showTermsAndConditions })}
+            disabled={submitDisabled}
+            className={classNames('self-end w-full md:w-1/5', { '!w-full': !showTermsAndConditions }, submitButtonClassName)}
             onClick={() => handleSubmit(userSelected)}
           >
             {submitButtonText}
