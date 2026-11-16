@@ -7,13 +7,11 @@ import Modal from '@/common/components/atom/modal';
 import Text from '@/common/components/atom/text';
 import { splunkInstance } from '@/common/services/splunk';
 import { CENTERS } from '@/common/types/centers';
-import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
+import { useDoctorAvatarUrl } from '@/common/hooks/useDoctorAvatarUrl';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { resolveRetryPaymentMethod } from '@/modules/booking/utils/retryPaymentMethod';
 import { CANCEL_REASONS, CancelReason, LeavingNotice, PendingPaymentFollowUp } from './pendingPaymentFollowUp';
 import classNames from '@/common/utils/classNames';
-import { getImageUrl } from '@/common/utils/getImageUrl';
-import getConfig from 'next/config';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
 import { useFactorDoctorData } from '@/modules/booking/hooks/factor/useFactorDoctorData';
 import Avatar from '@/common/components/atom/avatar';
@@ -43,7 +41,6 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { setRumBook } from '@/common/services/rum/elastic/ids';
 
-const { publicRuntimeConfig } = getConfig();
 
 const REASON_ICONS: Record<CancelReason, React.ComponentType<{ className?: string }>> = {
   inPerson: OfficeIcon,
@@ -139,6 +136,13 @@ export const PendingPaymentSheet = () => {
   const bookQuery = useBookDetailsQuery({ bookId: pending?.bookId, enabled: isOpen && !!pending && isLogin });
   const book = bookQuery.data?.data?.result?.[0];
 
+  // Same photo source as the search card / profile (user_id); the book row's user id skips the lookup.
+  const { avatar: doctorAvatar } = useDoctorAvatarUrl(factorSlug, {
+    enabled: isOpen,
+    userId: book?.doctor_user_id,
+    image: factorDoctor.image.data?.image,
+  });
+
   // The slot was already released: nothing to continue.
   useEffect(() => {
     if (!book) return;
@@ -210,9 +214,6 @@ export const PendingPaymentSheet = () => {
   const factorName = factorDoctor.fullName.data;
   const doctorName =
     [factorName?.name, factorName?.family].filter(Boolean).join(' ') || (book ? [book.doctor_name, book.doctor_family].filter(Boolean).join(' ') : undefined);
-  const doctorAvatar = book?.doctor_user_id
-    ? picUserImageUrl(String(book.doctor_user_id))
-    : getImageUrl(factorDoctor.image.data?.image, publicRuntimeConfig.CDN_BASE_URL) || undefined;
   const doctorLoading = !doctorName;
   // Same line as under the name on the factor page (its doctor card), not the book row's label.
   const factorExpertise = factorExpertises?.[0];

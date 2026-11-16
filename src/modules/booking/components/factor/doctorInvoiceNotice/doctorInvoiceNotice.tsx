@@ -5,16 +5,11 @@ import type React from 'react';
 import { useFactorDoctorData } from '@/modules/booking/hooks/factor/useFactorDoctorData';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { getDoctorCenters } from '@/common/apis/services/doctor/getDoctorCenters';
-import {
-  validateDoctorSlug,
-  DoctorSlugValidationResponse,
-} from '@/common/apis/services/doctor/validateDoctorSlug';
+import { useDoctorAvatarUrl } from '@/common/hooks/useDoctorAvatarUrl';
 import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
 import { CENTERS } from '@/common/types/centers';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
-import { getImageUrl } from '@/common/utils/getImageUrl';
-import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { useInvoiceNoticeFreeturn } from '@/modules/booking/hooks/factor/useInvoiceNoticeFreeturn';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { chatLifecycleHoursToDisplayDays, useChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
@@ -24,9 +19,7 @@ import { findSearchDoctor } from '@/modules/profile/utils/seedPiecesFromSearch';
 import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
 import { priorDoctorData } from '@/modules/booking/hooks/factor/priorDoctorData';
 import { QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
-import getConfig from 'next/config';
 
-const { publicRuntimeConfig } = getConfig();
 
 export const DoctorInvoiceNotice = ({
   slug,
@@ -49,17 +42,10 @@ export const DoctorInvoiceNotice = ({
     staleTime: 60_000,
     refetchOnWindowFocus: false,
   });
-  const { data: doctorSlugData } = useQuery(
-    ['doctorSlugForFactorImage', slug],
-    () => validateDoctorSlug(slug),
-    {
-      enabled: !!slug && !doctorImage?.image,
-      refetchOnWindowFocus: false,
-      refetchOnReconnect: false,
-      staleTime: 5 * 60 * 1000,
-      retry: 2,
-    },
-  );
+  // The photo always comes from the same place as the search card and the profile (pic.paziresh24.com by
+  // user_id): the profile API's /image answers with an older photo, which this card used to show when it was
+  // cached (coming from the profile) and not after a reload.
+  const { avatar: doctorAvatar, isPending: isAvatarPending } = useDoctorAvatarUrl(slug, { image: doctorImage?.image });
 
   // Same rate line as the profile header (hidden rates / under 5 reviews are not shown). Coming from the
   // profile or search, the rate is already in the cache: show it at once, then confirm from the API.
@@ -116,10 +102,6 @@ export const DoctorInvoiceNotice = ({
   });
 
   const doctorName = [fullName?.name, fullName?.family].filter(Boolean).join(' ');
-  const doctorUserId = (doctorSlugData as DoctorSlugValidationResponse | undefined)?.user_id;
-  const doctorAvatar = doctorUserId
-    ? picUserImageUrl(doctorUserId)
-    : getImageUrl(doctorImage?.image, publicRuntimeConfig.CDN_BASE_URL) || undefined;
 
   const primaryExpertise = expertises?.[0];
   const isPsychologist = isPsychologistProfile(expertises);
@@ -171,7 +153,7 @@ export const DoctorInvoiceNotice = ({
         avatar={doctorAvatar}
         fullName={doctorName}
         expertise={expertiseLabel}
-        isLoading={isLoading}
+        isLoading={isLoading || isAvatarPending}
         extra={
           isTrustUi && rate && (
             <div className="flex items-center gap-1 mt-2 text-xs">
