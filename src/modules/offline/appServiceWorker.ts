@@ -58,6 +58,8 @@ export const ensureAppServiceWorker = async ({ isDoctorDevice }: { isDoctorDevic
     const refresh = () => {
       void registration.update().catch(() => undefined); // a new worker version is picked up now, not on the browser's schedule
       precacheMainPages(ready.active ?? registration.active, isDoctorDevice ? DOCTOR_PRECACHE_URLS : PRECACHE_URLS);
+      // chats: the messenger's code, the list and recent chats, so /_/chats opens without internet
+      void import('@/modules/hami/offlineWarm').then(m => m.warmMessengerOffline()).catch(() => undefined);
     };
     refresh();
     if (!listening) {
