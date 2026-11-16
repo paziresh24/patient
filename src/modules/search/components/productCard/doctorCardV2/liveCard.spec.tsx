@@ -99,7 +99,7 @@ describe('real-data card (?doctor_card_live=)', () => {
         );
         const label = `${variant}/${kind}`;
         expect([label, container.textContent?.includes('ویزیت حضوری')]).toEqual([label, false]);
-        expect([label, container.textContent?.includes('نوبت اینترنتی ندارد')]).toEqual([label, false]);
+        expect([label, (container.textContent?.match(/فعلاً نوبت اینترنتی ندارد/g) ?? []).length]).toEqual([label, 1]);
         expect([label, container.querySelectorAll('.vpp-box').length]).toEqual([label, 0]);
         const info = container.querySelector('[data-testid="card-info-box"]');
         expect([label, info?.textContent?.includes('مشاهده صفحه')]).toEqual([label, true]);
@@ -113,7 +113,7 @@ describe('real-data card (?doctor_card_live=)', () => {
     }
   });
 
-  it('live info box: no background of its own, no «ساعت کاری»; «تلفن» only for a phone-booking doctor', () => {
+  it('live info box: no background of its own, no phone/hours row, «فعلاً نوبت اینترنتی ندارد» under the title', () => {
     for (const variant of ['icon', 'stack'] as const) {
       for (const [kind, title, phone] of [
         ['no_booking', 'آدرس و اطلاعات بیشتر', false],
@@ -127,7 +127,9 @@ describe('real-data card (?doctor_card_live=)', () => {
         expect([label, info.textContent?.includes('مشاهده صفحه')]).toEqual([label, true]);
         expect([label, container.textContent?.includes('آدرس و اطلاعات بیشتر')]).toEqual([label, false]);
         expect([label, container.textContent?.includes('ساعت کاری')]).toEqual([label, false]);
-        expect([label, /(^|[^و])تلفن/.test(info.textContent ?? '')]).toEqual([label, phone]);
+        expect([label, /تلفن/.test(info.textContent ?? '')]).toEqual([label, false]);
+        expect([label, info.textContent?.includes('فعلاً نوبت اینترنتی ندارد')]).toEqual([label, true]);
+        void phone;
         expect([label, /bg-\[#f8fafc/.test(info.className)]).toEqual([label, false]);
         unmount();
       }

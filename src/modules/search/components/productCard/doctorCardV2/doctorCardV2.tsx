@@ -1004,10 +1004,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   );
 
   // باکسِ «اطلاعات»: پزشکی که نوبتِ اینترنتی ندارد. پیش‌نمایش‌ها همان قبلی؛ نسخه‌ی واقعی (محمد 2026-11-16): تیتر «مشاهده صفحه»،
-  // بی‌پس‌زمینه مثلِ کادرهای دیگرِ همان طرح، «ساعت کاری» نه (در داده‌ی جستجو نیست)، «تلفن» فقط وقتی خودِ دکمه‌ی جستجو
-  // «نوبت دهی تلفنی» است (یعنی تلفن قطعاً هست؛ محاسبه‌ی تازه‌ای نیست).
+  // بی‌پس‌زمینه مثلِ کادرهای دیگرِ همان طرح، بی «تلفن و ساعت کاری».
   const liveInfo = !!props.live && !onLanding;
-  const renderInfoBox = (href: string | undefined, onClick: () => void, hasPhone: boolean) => (
+  const renderInfoBox = (href: string | undefined, onClick: () => void) => (
     <Link
       href={href ?? ''}
       onClick={onClick}
@@ -1036,19 +1035,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         )}
       </div>
       {liveInfo ? (
-        (hasPhone || address) && (
-          <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
-            {hasPhone ? (
-              <span className="inline-flex items-center gap-1 text-[11px] md:text-[12px] text-[#62748e] shrink-0">
-                <Phone className="w-3 h-3 text-[#90a1b9]" strokeWidth={1.75} />
-                <span>تلفن</span>
-              </span>
-            ) : (
-              <span />
-            )}
-            {renderInlineAddress('more-info', { end: true, inline: true })}
-          </div>
-        )
+        // محمد 2026-11-16: «تلفن» نه؛ زیرِ تیتر «فعلاً نوبت اینترنتی ندارد» تا معلوم باشد لمس به نوبت‌گیری نمی‌رود؛ آدرس اگر هست.
+        <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
+          <span className="text-[11px] md:text-[12px] text-[#90a1b9] font-medium truncate shrink-0 max-w-[55%]">{NO_SLOT}</span>
+          {renderInlineAddress('more-info', { end: true, inline: true })}
+        </div>
       ) : (
         <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
           <span className="inline-flex items-center gap-1 text-[11px] md:text-[12px] text-[#62748e] shrink-0">
@@ -1063,7 +1054,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-16: «اگر ندارد چرا اصلا باید دکمه ویزیت حضوری نمایش داده بشه» — بی نوبتِ خالیِ حضوری، کادرِ حضوری نیست و
   // باکسِ «مشاهده صفحه» جایش است (صفحه‌ی پزشک؛ همان مقصدی که کادرِ حضوری بی‌نوبت داشت). آنلاین اگر هست، تمام‌عرض بالای آن.
   const noSlotInfo = noSlot
-    ? renderInfoBox(profileHref ?? viewPageLink({ slug, url: props.url }) ?? cleanLink(inPerson?.url), () => props.eventTrigger?.('action-button', 'مشاهده صفحه'), false)
+    ? renderInfoBox(profileHref ?? viewPageLink({ slug, url: props.url }) ?? cleanLink(inPerson?.url), () => props.eventTrigger?.('action-button', 'مشاهده صفحه'))
     : null;
 
   let boxes: React.ReactNode = null;
@@ -1196,7 +1187,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   } else if (kind === 'no_booking' || kind === 'phone') {
     // محمد 2026-11-09: «نوبت دهی تلفنی … بزار رو همون سناریو اطلاعات بیشتر … یو ایش رو درست کن». همان باکسِ تکِ فشرده.
     const info = actionButtons[0];
-    boxes = <div className={single}>{renderInfoBox(cleanLink(info?.url), go(info), kind === 'phone')}</div>;
+    boxes = <div className={single}>{renderInfoBox(cleanLink(info?.url), go(info))}</div>;
   }
 
   const traitRow = (hasRating || traits.length > 0) && (
