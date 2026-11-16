@@ -1,4 +1,5 @@
 import classNames from '@/common/utils/classNames';
+import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import {
   AlertCircle,
@@ -69,17 +70,35 @@ const BTN_PRIMARY =
   'h-11 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-60 text-white font-semibold text-[13px] rounded-lg transition-colors flex items-center justify-center gap-1.5';
 
 /** سرور عکس پزشک را نمی‌دهد؛ حرف اول نام. */
-const DoctorAvatar = ({ name, size = 'md' }: { name: string | null; size?: 'sm' | 'md' }) => (
-  <div
-    aria-hidden
-    className={classNames(
-      'rounded-full bg-blue-50 text-blue-600 font-bold flex items-center justify-center shrink-0 ring-1 ring-slate-200',
-      size === 'sm' ? 'w-9 h-9 text-[12px]' : 'w-11 h-11 text-[14px]',
-    )}
-  >
-    {(name ?? '').replace(/^دکتر\s+/, '').charAt(0) || '؟'}
-  </div>
-);
+/** عکسِ پزشک مثلِ قبض (picUserImageUrl از شناسهٔ کاربریِ پزشک)؛ بی‌شناسه یا خطای عکس ⇒ حرفِ اولِ نام. */
+const DoctorAvatar = ({ name, userId, size = 'md' }: { name: string | null; userId?: string | null; size?: 'sm' | 'md' }) => {
+  const [broken, setBroken] = useState(false);
+  useEffect(() => setBroken(false), [userId]);
+  const box = size === 'sm' ? 'w-9 h-9 text-[12px]' : 'w-11 h-11 text-[14px]';
+  const id = userId && /^[0-9]{1,18}$/.test(String(userId)) ? String(userId) : null;
+  if (id && !broken)
+    return (
+      <img
+        src={picUserImageUrl(id)}
+        alt=""
+        aria-hidden
+        onError={() => setBroken(true)}
+        className={classNames('rounded-full object-cover shrink-0 ring-1 ring-slate-200 bg-slate-100', box)}
+        data-testid="vfr-avatar-img"
+      />
+    );
+  return (
+    <div
+      aria-hidden
+      className={classNames(
+        'rounded-full bg-blue-50 text-blue-600 font-bold flex items-center justify-center shrink-0 ring-1 ring-slate-200',
+        box,
+      )}
+    >
+      {(name ?? '').replace(/^دکتر\s+/, '').charAt(0) || '؟'}
+    </div>
+  );
+};
 
 const Shell = ({ children }: { children: React.ReactNode }) => (
   <div className="w-full max-w-[480px] px-4 pt-6 pb-10 mx-auto" data-testid="visit-fee-report">
@@ -228,10 +247,30 @@ export const VisitFeeReportPage = () => {
       if (err instanceof VisitFeeReportError) {
         setSubmitError(err.message);
         if (err.code === 'already_reported') void refresh();
+        if (err.code === 'report_locked' && editing && report) void showLocked(report.id, err.message);
       } else setSubmitError('در ثبت گزارش مشکلی پیش آمد. اطلاعات شما در این صفحه پاک نشده است.');
     } finally {
       setSubmitting(false);
     }
+  };
+
+  /** بررسی همین حالا شروع شده (report_locked): گزارشِ تازه را بخوان و نمای «ثبت شد» را بدون دکمه‌های تغییر نشان بده. */
+  const showLocked = async (id: string, message: string) => {
+    try {
+      const fresh = await getReport(id);
+      setReport({ ...fresh, editable: false, withdrawable: false, review_stage: fresh.review_stage ?? 'reviewing' });
+      setEditing(false);
+      setConfirmWithdraw(false);
+      setView(fresh.status === 'withdrawn' ? 'withdrawn' : 'done');
+      setSubmitError(message);
+      return;
+    } catch {
+      setReport(r => (r ? { ...r, editable: false, withdrawable: false, review_stage: r.review_stage ?? 'reviewing' } : r));
+    }
+    setEditing(false);
+    setConfirmWithdraw(false);
+    setView('done');
+    setSubmitError(message);
   };
 
   const withdraw = async () => {
@@ -240,13 +279,18 @@ export const VisitFeeReportPage = () => {
     setSubmitError(null);
     try {
       await withdrawReport(report.id);
-      setReport({ ...report, status: 'withdrawn' });
+      setReport({
+        ...report,
+        status: 'withdrawn',
+        ...(report.editable !== undefined ? { editable: true, withdrawable: false, review_stage: 'pending' as const } : {}),
+      });
       setConfirmWithdraw(false);
       setView('withdrawn');
       void refresh();
     } catch (e) {
       setConfirmWithdraw(false);
       setSubmitError(e instanceof VisitFeeReportError ? e.message : 'پس‌گرفتن انجام نشد؛ دوباره تلاش کنید.');
+      if (e instanceof VisitFeeReportError && e.code === 'report_locked') void showLocked(report.id, e.message);
     } finally {
       setSubmitting(false);
     }
@@ -354,6 +398,9 @@ export const VisitFeeReportPage = () => {
 
   if (view === 'done' && report) {
     const why = reasonLabel(report.doctor_reason, report.doctor_reason_text);
+    const canEdit = report.editable !== false;
+    const canWithdraw = report.withdrawable !== false;
+    const stage = report.review_stage;
     return frame(
       <div className="p-5 space-y-5">
         <div className="flex flex-col items-center pt-3 text-center">
@@ -361,7 +408,24 @@ export const VisitFeeReportPage = () => {
             <CheckCircle2 className="w-7 h-7 text-emerald-600" />
           </div>
           <h1 className="text-[16px] font-bold text-slate-900">گزارش شما ثبت شد</h1>
-          <p className="text-[12.5px] text-slate-500 mt-1">تیم پشتیبانی پذیرش۲۴ آن را بررسی می‌کند.</p>
+          <p className="text-[12.5px] text-slate-500 mt-1">
+            {stage === 'reviewing'
+              ? 'تیم پشتیبانی پذیرش۲۴ در حال بررسی آن است.'
+              : stage === 'done'
+              ? 'بررسی این گزارش توسط پشتیبانی پذیرش۲۴ تمام شده است.'
+              : 'تیم پشتیبانی پذیرش۲۴ آن را بررسی می‌کند.'}
+          </p>
+          {(stage === 'reviewing' || stage === 'done') && (
+            <span
+              data-testid="vfr-stage"
+              className={classNames(
+                'inline-flex items-center mt-2 px-2.5 h-6 rounded-full text-[11px] font-medium',
+                stage === 'reviewing' ? 'bg-amber-50 text-amber-700' : 'bg-emerald-50 text-emerald-700',
+              )}
+            >
+              {stage === 'reviewing' ? 'در حال بررسی' : 'بررسی شد'}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5 mt-3 px-2.5 h-7 rounded-full bg-slate-100 text-[11.5px] text-slate-600">
             شمارهٔ گزارش
             <b
@@ -376,7 +440,7 @@ export const VisitFeeReportPage = () => {
 
         <div className="overflow-hidden border rounded-lg border-slate-200">
           <div className="flex items-center gap-3 p-3.5 border-b border-slate-100">
-            <DoctorAvatar name={reportBooking?.doctor_name ?? null} />
+            <DoctorAvatar name={reportBooking?.doctor_name ?? null} userId={reportBooking?.doctor_user_id} />
             <div className="min-w-0">
               <div className="text-[14px] font-bold text-slate-900 truncate">{reportBooking?.doctor_name || 'پزشک'}</div>
               {reportBooking && (
@@ -396,31 +460,37 @@ export const VisitFeeReportPage = () => {
           </div>
         </div>
 
-        <p className="flex items-start gap-1.5 text-[11.5px] leading-5 text-slate-500">
-          <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
-          تا وقتی بررسی شروع نشده، می‌توانید گزارش را ویرایش کنید یا پس بگیرید.
-        </p>
+        {(canEdit || canWithdraw) && (
+          <p className="flex items-start gap-1.5 text-[11.5px] leading-5 text-slate-500">
+            <Info className="w-3.5 h-3.5 mt-0.5 shrink-0 text-slate-400" />
+            تا وقتی بررسی شروع نشده، می‌توانید گزارش را ویرایش کنید یا پس بگیرید.
+          </p>
+        )}
 
         {errorBox}
 
-        {!confirmWithdraw ? (
+        {!canEdit && !canWithdraw ? null : !confirmWithdraw ? (
           <div className="flex items-center gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={startEdit}
-              className="flex-1 h-11 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-semibold text-[13px] rounded-lg flex items-center justify-center gap-1.5"
-            >
-              <Pencil className="w-3.5 h-3.5" />
-              <span>ویرایش گزارش</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmWithdraw(true)}
-              className="flex-1 h-11 bg-white hover:bg-red-50 text-red-600 border border-slate-300 hover:border-red-200 font-semibold text-[13px] rounded-lg flex items-center justify-center gap-1.5"
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>پس‌گرفتن گزارش</span>
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={startEdit}
+                className="flex-1 h-11 bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-semibold text-[13px] rounded-lg flex items-center justify-center gap-1.5"
+              >
+                <Pencil className="w-3.5 h-3.5" />
+                <span>ویرایش گزارش</span>
+              </button>
+            )}
+            {canWithdraw && (
+              <button
+                type="button"
+                onClick={() => setConfirmWithdraw(true)}
+                className="flex-1 h-11 bg-white hover:bg-red-50 text-red-600 border border-slate-300 hover:border-red-200 font-semibold text-[13px] rounded-lg flex items-center justify-center gap-1.5"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>پس‌گرفتن گزارش</span>
+              </button>
+            )}
           </div>
         ) : (
           <div className="rounded-lg bg-red-50 border border-red-200 p-3.5 space-y-3">
@@ -460,7 +530,7 @@ export const VisitFeeReportPage = () => {
         </div>
         {errorBox}
         <div className="flex items-center gap-2.5 pt-1">
-          {report && (
+          {report && report.editable !== false && (
             <button type="button" onClick={startEdit} className={classNames(BTN_PRIMARY, 'flex-1')}>
               ثبت دوباره
             </button>
@@ -505,7 +575,7 @@ export const VisitFeeReportPage = () => {
           className="w-full rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 px-3 py-2.5 text-right flex items-center justify-between gap-2.5"
         >
           <div className="flex items-center gap-2.5 min-w-0 opacity-75">
-            <DoctorAvatar name={b.doctor_name} size="sm" />
+            <DoctorAvatar name={b.doctor_name} userId={b.doctor_user_id} size="sm" />
             <div className="min-w-0">
               <div className="text-[13px] font-semibold text-slate-700 truncate">{b.doctor_name || 'پزشک'}</div>
               <div className="text-[11.5px] text-slate-500 mt-0.5 whitespace-nowrap">{visitWhen(b.visit_at)}</div>
@@ -538,7 +608,7 @@ export const VisitFeeReportPage = () => {
         )}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <DoctorAvatar name={b.doctor_name} size="sm" />
+          <DoctorAvatar name={b.doctor_name} userId={b.doctor_user_id} size="sm" />
           <div className="min-w-0">
             <div className="text-[13px] font-semibold text-slate-900 truncate">{b.doctor_name || 'پزشک'}</div>
             <div className="text-[11.5px] text-slate-500 mt-0.5 whitespace-nowrap">{visitWhen(b.visit_at)}</div>
@@ -560,7 +630,7 @@ export const VisitFeeReportPage = () => {
     <div className="p-5">
       {headBooking && (
         <div className="flex items-center gap-3 pb-4 mb-5 border-b border-slate-100">
-          <DoctorAvatar name={headBooking.doctor_name} />
+          <DoctorAvatar name={headBooking.doctor_name} userId={headBooking.doctor_user_id} />
           <div className="min-w-0">
             {editing && <div className="text-[11px] font-medium text-blue-600 mb-0.5">در حال ویرایش گزارش</div>}
             <div className="text-[14px] font-bold text-slate-900 truncate">{headBooking.doctor_name || 'پزشک'}</div>

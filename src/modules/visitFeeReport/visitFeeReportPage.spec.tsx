@@ -172,4 +172,48 @@ describe('VisitFeeReportPage', () => {
     expect(await screen.findByTestId('vfr-all-reported')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'ثبت گزارش' })).toBeNull();
   });
+
+  it('عکس پزشک از doctor_user_id (مثل قبض)؛ بی‌شناسه حرف اول', async () => {
+    api.list.mockResolvedValue([{ ...bk('NEW2', '2026-11-10T10:00:00Z'), doctor_user_id: '14985374' }, bk('OLD1', '2026-11-01T10:00:00Z')]);
+    render(<VisitFeeReportPage />);
+    await screen.findByRole('button', { name: 'ثبت گزارش' });
+    const img = screen.getByTestId('vfr-avatar-img');
+    expect(img.getAttribute('src')).toContain('/14985374');
+  });
+
+  it('گزارش در حال بررسی: برچسب و بدون دکمهٔ ویرایش و پس‌گرفتن', async () => {
+    api.list.mockResolvedValue([bk('DONE1', '2026-11-10T10:00:00Z', true)]);
+    api.get.mockResolvedValue({ id: 'r-1', tracking_code: 'DONE1', reported_amount_toman: 300000, doctor_reason: null, doctor_reason_text: null, status: 'received', editable: false, withdrawable: false, review_stage: 'reviewing' });
+    query = { tracking_code: 'DONE1' };
+    render(<VisitFeeReportPage />);
+    expect((await screen.findByTestId('vfr-stage')).textContent).toBe('در حال بررسی');
+    expect(screen.queryByText('ویرایش گزارش')).toBeNull();
+    expect(screen.queryByText('پس‌گرفتن گزارش')).toBeNull();
+  });
+
+  it('فیلدهای تازه نیامده (بک‌اند قدیمی): دکمه‌ها مثل قبل هستند', async () => {
+    api.list.mockResolvedValue([bk('DONE1', '2026-11-10T10:00:00Z', true)]);
+    api.get.mockResolvedValue({ id: 'r-1', tracking_code: 'DONE1', reported_amount_toman: 300000, doctor_reason: null, doctor_reason_text: null, status: 'received' });
+    query = { tracking_code: 'DONE1' };
+    render(<VisitFeeReportPage />);
+    expect(await screen.findByText('ویرایش گزارش')).toBeInTheDocument();
+    expect(screen.getByText('پس‌گرفتن گزارش')).toBeInTheDocument();
+    expect(screen.queryByTestId('vfr-stage')).toBeNull();
+  });
+
+  it('ویرایش و همان لحظه قفل شد (report_locked): نمای ثبت شد بدون دکمه‌ها و پیام', async () => {
+    const { VisitFeeReportError } = jest.requireActual('./visitFeeReport');
+    api.list.mockResolvedValue([bk('DONE1', '2026-11-10T10:00:00Z', true)]);
+    api.get
+      .mockResolvedValueOnce({ id: 'r-1', tracking_code: 'DONE1', reported_amount_toman: 300000, doctor_reason: null, doctor_reason_text: null, status: 'received', editable: true, withdrawable: true, review_stage: 'pending' })
+      .mockResolvedValue({ id: 'r-1', tracking_code: 'DONE1', reported_amount_toman: 300000, doctor_reason: null, doctor_reason_text: null, status: 'received', editable: false, withdrawable: false, review_stage: 'reviewing' });
+    api.replace.mockRejectedValue(new VisitFeeReportError('report_locked', 'بررسی گزارش شروع شده و دیگر قابل ویرایش نیست.', 409));
+    query = { tracking_code: 'DONE1' };
+    render(<VisitFeeReportPage />);
+    fireEvent.click(await screen.findByText('ویرایش گزارش'));
+    fireEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ تغییرات' }));
+    expect(await screen.findByTestId('vfr-stage')).toBeInTheDocument();
+    expect(screen.getByText('بررسی گزارش شروع شده و دیگر قابل ویرایش نیست.')).toBeInTheDocument();
+    expect(screen.queryByText('ویرایش گزارش')).toBeNull();
+  });
 });

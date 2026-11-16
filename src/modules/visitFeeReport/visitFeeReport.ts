@@ -20,6 +20,8 @@ export type ReportableBooking = {
   center_name: string | null;
   report_id: string | null;
   reported: boolean;
+  /** شناسهٔ کاربریِ پزشک برای عکس (luthuli!907)؛ تا وقتی نیامده null/undefined */
+  doctor_user_id?: string | null;
 };
 
 export type DoctorReason = 'extra_service' | 'price_changed' | 'none_given' | 'other';
@@ -41,6 +43,10 @@ export type Report = {
   status: 'received' | 'withdrawn';
   source?: string | null;
   source_ref?: string | null;
+  /** luthuli!907؛ نبودن = مثل قبل (همه مجاز، سرور خودش قفل را می‌گوید) */
+  editable?: boolean;
+  withdrawable?: boolean;
+  review_stage?: 'pending' | 'reviewing' | 'done';
 };
 
 export type ReportAnswers = {
