@@ -15,7 +15,7 @@ import {
   CARD_ENTRY_ATTR,
   CARD_GB_COOKIE,
   CARD_GB_STICKY_ATTR,
-  CARD_GB_KEEP_UNTIL,
+  CARD_GB_KEEP_MS,
   CARD_GB_STICKY_MS,
   CARD_LEAK_ATTR,
   CARD_READY_ATTR,
@@ -139,7 +139,7 @@ const runScript = ({
   const gbWrite = writes.filter(w => w.startsWith(`${CARD_GB_COOKIE}=`));
   return { attrs, arm: attrs[CARD_ARM_ATTR] || null, writes, gbWrite, gbCookie: jar.get(CARD_GB_COOKIE) ?? null };
 };
-const TO_END = Math.ceil((Date.parse('2026-11-17T09:00:00+03:30') - NOW) / 1000);
+const TO_END = 7 * 24 * 3600; // rolling: 7 days from the last page or search drawn in the arm
 const maxAge = (w: string) => Number(/max-age=(\d+)/.exec(w)?.[1]);
 const gbPage = (over: Partial<{ arm: string; at: number; print: string }> = {}) => ({ arm: 'design2', gb: true, at: NOW, print: idPrint(USER), ...over });
 
@@ -156,15 +156,17 @@ describe('pre-paint: a page the server drew in a GrowthBook arm keeps the arm fo
     expect(runScript({ ssr: gbPage({ at: NOW - 15 * 60 * 1000 }) }).gbWrite).toEqual([]);
   });
 
-  // Mohammad 2026-11-12: «کوکی رو تا آخر فاز نگه دار». Measured the same day: ~10% of the later searches in every arm
-  // lost the arm because the visitor came back through a page that was not a search more than 15 minutes after the
-  // last search page. Red before the change: max-age was 900.
-  it('the end of the phase is Tehran 09:00 on 2026-11-17; after it, 15 minutes from the draw as before', () => {
-    expect(CARD_GB_KEEP_UNTIL).toBe('2026-11-17T09:00:00+03:30');
-    expect(TO_END).toBe(107.5 * 3600);
-    const late = Date.parse('2026-11-17T05:40:00Z');
-    expect(maxAge(runScript({ ssr: gbPage({ at: late }), now: late }).gbWrite[0])).toBe(900);
-    expect(maxAge(runScript({ ssr: gbPage({ at: late - 10 * 60 * 1000 }), now: late }).gbWrite[0])).toBe(300);
+  // Owner 2026-11-16 («اینارو درست پیش ببر»): the fixed end of phase had to be moved by hand at every phase change, and
+  // when it was not, design visitors fell back to today's card (2026-11-14). Now a rolling lifetime: no date to forget.
+  // Red before the change: the max-age ran to 2026-11-17 09:00 and was 900 s after it.
+  it('lasts 7 days from the draw, on any date (no end of phase to move by hand)', () => {
+    expect(CARD_GB_KEEP_MS).toBe(7 * 24 * 3600 * 1000);
+    for (const at of [Date.parse('2026-11-17T05:40:00Z'), Date.parse('2026-12-20T10:00:00Z')]) {
+      expect(maxAge(runScript({ ssr: gbPage({ at }), now: at }).gbWrite[0])).toBe(TO_END);
+      expect(maxAge(runScript({ ssr: gbPage({ at: at - 10 * 60 * 1000 }), now: at }).gbWrite[0])).toBe(TO_END);
+      // still only from a fresh page: an old CDN copy writes nothing
+      expect(runScript({ ssr: gbPage({ at: at - 15 * 60 * 1000 }), now: at }).gbWrite).toEqual([]);
+    }
   });
 
   it('a stop or the close reaches a kept visitor at their next search page: a search page outside an arm removes dcard_gb', () => {
@@ -273,6 +275,46 @@ describe('a search reached inside the app on a page load that was not a search (
       go('/s/zahedan/');
       expect([gbLive, readCardView(env({ gbLive }), true).arm]).toEqual([gbLive, null]);
     }
+  });
+
+  // Owner 2026-11-16: the split may change (control 25% ⇒ 10%); a visitor dcard_gb holds must follow the live rules in a
+  // search inside the app, not keep a stale arm for the cookie's 7 days.
+  it('the live rules win over dcard_gb: a changed split reaches a search inside the app, and the cookie is rewritten', () => {
+    const writes: string[] = [];
+    const desc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!;
+    jest.spyOn(document, 'cookie', 'set').mockImplementation(v => {
+      writes.push(v);
+      desc.set!.call(document, v);
+    });
+    const asked: unknown[] = [];
+    const gbArm = (id: string | number) => (asked.push(id), 'design1' as const);
+    expect(readCardView(() => ({ ...env({ gbCookie: gbValue('control') })(), gbArm }), true).arm).toBe('design1');
+    expect(asked).toEqual([USER]);
+    // rewritten to the live arm (then kept going by this very search, the same value)
+    const gb = writes.filter(w => w.startsWith(`${CARD_GB_COOKIE}=`));
+    expect(gb.length).toBeGreaterThanOrEqual(1);
+    gb.forEach(w => expect(w).toMatch(new RegExp(`^${CARD_GB_COOKIE}=design1\\.${idPrint(USER)}; path=/; max-age=${TO_END}; samesite=lax`)));
+  });
+
+  it('no live answer (not loaded, no arm): the cookie stands, nothing rewritten', () => {
+    const writes: string[] = [];
+    const desc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!;
+    jest.spyOn(document, 'cookie', 'set').mockImplementation(v => {
+      writes.push(v);
+      desc.set!.call(document, v);
+    });
+    expect(readCardView(() => ({ ...env()(), gbArm: () => null }), true).arm).toBe('design2');
+    expect(writes.filter(w => w.startsWith(`${CARD_GB_COOKIE}=`))).toEqual([]);
+  });
+
+  it('the live rules are asked only for a visitor dcard_gb holds: never gives an arm to anyone else (a doctor, another user, a stop)', () => {
+    const gbArm = jest.fn(() => 'design1' as const);
+    const cases: Over[] = [{ gbCookie: null }, { userId: OTHER }, { doctorDevice: true }, { preview: true }, { phoneUa: false }, { gbLive: false }];
+    for (const c of cases) {
+      clean();
+      expect(readCardView(() => ({ ...env(c)(), gbArm }), true).arm).toBeNull();
+    }
+    expect(gbArm).not.toHaveBeenCalled();
   });
 
   it('control stays control (today’s card, tagged); nothing hidden', () => {
@@ -419,14 +461,15 @@ describe('dcard_gb is kept going by the searches the visitor sees in the arm', (
     expect(gbWrites()).toEqual([]);
   });
 
-  it('after the end of the phase: never refreshed', () => {
-    (Date.now as jest.Mock).mockReturnValue(Date.parse('2026-11-17T05:31:00Z'));
+  it('on any later date the searches in the arm keep refreshing it (rolling), while the rollout is live', () => {
+    (Date.now as jest.Mock).mockReturnValue(Date.parse('2026-12-01T05:31:00Z'));
     go('/s/orumieh/');
     serverDrewDesign2();
     readCardView(env(), true);
     go('/s/orumieh/?text=a');
     readCardView(env(), true);
-    expect(gbWrites()).toEqual([]);
+    expect(gbWrites()).toHaveLength(1);
+    expect(gbWrites()[0]).toMatch(new RegExp(`^${CARD_GB_COOKIE}=design2\\.${idPrint(USER)}; path=/; max-age=${TO_END}; samesite=lax`));
   });
 
   it('never for another user logged in on that page load, a doctor device, a preview, or a QA look', () => {

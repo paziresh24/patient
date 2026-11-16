@@ -4,7 +4,7 @@
  * GrowthBook decides whether dcard_gb is honoured. Not loaded or unreadable ⇒ not honoured.
  */
 jest.mock('@/common/growthbook/client', () => ({ growthbook: { ready: true, getFeatures: () => ({ 'search:doctor-card-rollout': { rules: [{}] } }) } }));
-import { rolloutLiveInBrowser } from './cardExperimentClient';
+import { armInBrowser, rolloutLiveInBrowser } from './cardExperimentClient';
 
 const gb = (ready: boolean, features: Record<string, { rules?: unknown[] }>) => ({ ready, getFeatures: () => features });
 
@@ -22,5 +22,31 @@ describe('rolloutLiveInBrowser', () => {
 
   it('reads the app’s own GrowthBook singleton by default', () => {
     expect(rolloutLiveInBrowser()).toBe(true);
+  });
+});
+
+describe('armInBrowser', () => {
+  // the live rollout's shape: a force list, then hash blocks on user_id (seed = the feature key, as on the server)
+  const feature = {
+    defaultValue: 'off',
+    rules: [
+      { force: 'design2', condition: { logged_in: true, device: 'mobile', is_doctor: false, user_id: { $in: [42] } } },
+      { force: 'control', condition: { logged_in: true, device: 'mobile', is_doctor: false }, coverage: 0.5, hashAttribute: 'user_id' },
+      { force: 'design1', condition: { logged_in: true, device: 'mobile', is_doctor: false }, hashAttribute: 'user_id' },
+    ],
+  };
+  const live = (f: unknown) => ({ ready: true, getFeatures: () => ({ 'search:doctor-card-rollout': f as { rules?: unknown[] } }) });
+  it('gives the arm the rules give this user (the same evaluation as the server)', () => {
+    expect(armInBrowser(42, live(feature))).toBe('design2');
+    const arms = new Set(Array.from({ length: 200 }, (_, i) => armInBrowser(1000 + i, live(feature))));
+    expect(arms).toEqual(new Set(['control', 'design1']));
+  });
+  it('not loaded, no rules, no arm, or junk: null (the cookie stands)', () => {
+    expect(armInBrowser(42, { ready: false, getFeatures: () => ({}) })).toBeNull();
+    expect(armInBrowser(42, live({ rules: [] }))).toBeNull();
+    expect(armInBrowser(42, live({ defaultValue: 'off', rules: [{ force: 'off' }] }))).toBeNull();
+    expect(armInBrowser(42, live({ defaultValue: 'off', rules: [{ force: 'design3' }] }))).toBeNull();
+    expect(armInBrowser('', live(feature))).toBeNull();
+    expect(armInBrowser(42, null)).toBeNull();
   });
 });
