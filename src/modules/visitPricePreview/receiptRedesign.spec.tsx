@@ -510,11 +510,33 @@ describe('live rollout on one doctor (user 14985374): every visitor, real data o
     expect(screen.queryByTestId('receipt-pay-note')).toBeNull();
   });
 
-  it('after the visit: no support report in the live rollout', async () => {
+  it('after the visit: «گزارش دهید» goes to /visit-fee-report with the tracking code; no support modal', async () => {
     live({ isPaid: true, paidToman: 350000 }, NOW - 2 * HOUR);
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-report')).toBeNull();
-    expect(screen.queryByTestId('receipt-pay-note')).toBeNull();
+    const a = screen.getByTestId('receipt-fee-report');
+    expect(a.getAttribute('href')).toMatch(/^\/visit-fee-report\/\?tracking_code=[^&]+&source=receipt/);
+    expect(a.getAttribute('href')).toContain(`tracking_code=${encodeURIComponent(String(real(NOW).reference_code))}`);
+  });
+
+  it('live: no fee-report link before the visit, in the last hour, after 90 days, or for a shared-link viewer', async () => {
+    let r = live({ isPaid: true, paidToman: 350000 }, NOW + 30 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+    r.unmount();
+    r = live({ isPaid: false }, NOW - 91 * 24 * HOUR);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+    r.unmount();
+    render(<ReceiptRedesign design="mine" viewer="link" live={{ isPaid: true }} turnData={real(NOW - 2 * HOUR)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+  });
+
+  it('live, not paid online: after the visit the fee-report link still shows (paid at the office)', async () => {
+    live({ isPaid: false }, NOW - 2 * HOUR);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
   });
 
   it('cancel sheet: the visit card always; the money only from the backend policy, without an amount', async () => {

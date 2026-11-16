@@ -857,10 +857,39 @@ function TimeFirstReceipt(d: Data) {
  * last hour on it asks Mohammad's question instead, with the same support report as today. Paid at the office:
  * a plain reminder until the visit. Nothing once the booking is cancelled.
  */
+const FEE_REPORT_MAX_AGE_MS = 90 * 24 * 3600 * 1000;
+/** Link to «گزارش مبلغ متفاوت در مطب» for the booking's own patient, only after the visit and within 90 days (what the backend accepts). */
+export function feeReportHref(d: { t: any; viewer?: 'owner' | 'link'; bookId?: unknown; visitMs: number; now: number }): string | null {
+  if (d.viewer === 'link') return null;
+  const code = d.t?.reference_code;
+  if (code == null || code === '') return null;
+  if (!Number.isFinite(d.visitMs) || d.now <= d.visitMs || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
+  const ref = String(d.bookId ?? d.t?.book_id ?? '').slice(0, 64);
+  const okRef = /^[A-Za-z0-9_.:-]{1,64}$/.test(ref);
+  return `/visit-fee-report/?tracking_code=${encodeURIComponent(String(code))}&source=receipt${okRef ? `&source_ref=${encodeURIComponent(ref)}` : ''}`;
+}
+
 function PayLine({ d }: { d: Data }) {
   const { phase, pay, report } = d;
   if (phase === 'cancelled') return null;
-  // live: a reassurance only when the backend says it was paid online; no office line, no support report
+  // live: after the visit (and within the 90 days the backend accepts) the question links to /visit-fee-report;
+  // only for the booking's own patient (a shared-link viewer is not the owner)
+  if (pay.live && phase === 'passed') {
+    const href = feeReportHref(d);
+    if (!href) return null;
+    return (
+      <p className="flex items-center justify-between gap-2 text-xs text-slate-600" data-testid="receipt-pay-note">
+        <span className="flex items-center gap-1.5">
+          <Wallet {...IC} size={14} className="text-slate-400" />
+          {REPORT_QUESTION}
+        </span>
+        <a href={href} className="font-medium shrink-0 text-primary" data-testid="receipt-fee-report">
+          گزارش دهید
+        </a>
+      </p>
+    );
+  }
+  // live before the visit: a reassurance only when the backend says it was paid online; no office line
   if (pay.live && (!pay.paidOnline || (phase !== 'booked' && phase !== 'upcoming'))) return null;
   if (pay.office) {
     if (phase === 'passed') return null;
