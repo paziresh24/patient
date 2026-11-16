@@ -1036,7 +1036,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         )}
       </div>
       {liveInfo ? (
-        // محمد 2026-11-16: «تلفن» نه؛ زیرِ تیتر «فعلاً نوبت اینترنتی ندارد» تا معلوم باشد لمس به نوبت‌گیری نمی‌رود؛ آدرس اگر هست.
+        // محمد 2026-11-16: «تلفن» نه؛ زیرِ تیتر «نوبت اینترنتی ندارد» تا معلوم باشد لمس به نوبت‌گیری نمی‌رود؛ آدرس اگر هست.
         <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
           <span className="text-[11px] md:text-[12px] text-[#90a1b9] font-medium truncate shrink-0 max-w-[55%]">{NO_SLOT}</span>
           {renderInlineAddress('more-info', { end: true, inline: true })}
@@ -1053,7 +1053,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </Link>
   );
   // محمد 2026-11-16: «اگر ندارد چرا اصلا باید دکمه ویزیت حضوری نمایش داده بشه» — بی نوبتِ خالیِ حضوری، کادرِ حضوری نیست و
-  // باکسِ «مشاهده صفحه» جایش است (صفحه‌ی پزشک؛ همان مقصدی که کادرِ حضوری بی‌نوبت داشت). آنلاین اگر هست، تمام‌عرض بالای آن.
+  // باکسِ «مشاهده صفحه» جایش است (صفحه‌ی پزشک؛ همان مقصدی که کادرِ حضوری بی‌نوبت داشت). اگر آنلاین هم هست، فقط کادرِ آنلاین (11-16).
   const noSlotInfo = noSlot
     ? renderInfoBox(profileHref ?? viewPageLink({ slug, url: props.url }) ?? cleanLink(inPerson?.url), () => props.eventTrigger?.('action-button', 'مشاهده صفحه'))
     : null;

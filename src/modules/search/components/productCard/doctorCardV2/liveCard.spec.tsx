@@ -86,7 +86,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   });
 
   // Mohammad 2026-11-12 then 2026-11-16: no in-person slot in search ⇒ no «ویزیت حضوری» box at all; the «مشاهده صفحه» info box
-  // (the doctor page) takes its place, and the online box (if any) stays above it.
+  // (the doctor page) takes its place, with an online visit only the online box is left.
   it('in-person without a free slot: no in-person box, the «مشاهده صفحه» info box to the doctor page instead', () => {
     for (const variant of ['icon', 'stack'] as const) {
       for (const [kind, actions] of [
