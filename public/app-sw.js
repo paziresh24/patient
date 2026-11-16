@@ -137,8 +137,17 @@ const isLaunchNavigation = request => {
   );
 };
 
+/** One Next page serves every path under these prefixes; its saved copy renders any of them (e.g. one chat) from its own data. */
+const SHARED_PAGE_PREFIXES = ['/_/chats/', '/_/chat-profile/', '/_/stories/'];
+
 const offlineFallback = async request => {
-  const path = new URL(request.url).pathname;
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const family = SHARED_PAGE_PREFIXES.find(prefix => path.startsWith(prefix) && path !== prefix);
+  if (family) {
+    const page = await caches.match(url.origin + family, { cacheName: PAGES_CACHE });
+    if (page) return page;
+  }
   const shell = await caches.open(SHELL_CACHE);
   const wanted = path.startsWith('/apphome') || matches(APPOINTMENT_PATHS, path) ? OFFLINE_APPOINTMENTS_URL : OFFLINE_UNAVAILABLE_URL;
   return (await shell.match(wanted)) || (await shell.match(OFFLINE_UNAVAILABLE_URL)) || Response.error();

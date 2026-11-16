@@ -11,6 +11,25 @@ type TicketRow = { id?: number | string; unread_count?: number | string; marked_
 const isAlreadyRead = (t: TicketRow) => !(Number(t.unread_count) > 0) && t.marked_unread !== true && t.seen !== false;
 
 /**
+ * The chats page pulls more code at run time than its imports name (nested lazy parts). Running it once, hidden,
+ * makes every one of those files go through the worker, which keeps them, so the page opens without internet.
+ * The list view only reads: it marks nothing as read.
+ */
+const runChatsPageOnce = () => {
+  if (document.getElementById('p24-chats-warm')) return;
+  const frame = document.createElement('iframe');
+  frame.id = 'p24-chats-warm';
+  frame.src = '/_/chats/';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  frame.style.cssText = 'position:fixed;width:1px;height:1px;left:-10px;top:-10px;opacity:0;pointer-events:none;border:0';
+  const remove = () => frame.remove();
+  frame.addEventListener('load', () => window.setTimeout(remove, 20000), { once: true });
+  window.setTimeout(remove, 60000);
+  document.body.appendChild(frame);
+};
+
+/**
  * New app, online, signed in: make the chats work without internet before the user ever opens them.
  *  1. the messenger's code (its chunks are only fetched when a chats page runs; the worker keeps what is fetched)
  *  2. the chat list, saved exactly where the messenger reads it offline (tickets_sidebar)
@@ -32,6 +51,7 @@ export const warmMessengerOffline = async () => {
   } catch {
     // offline or a failed chunk: the next entry tries again
   }
+  runChatsPageOnce();
 
   try {
     const [{ getApiUrl }, { saveTicketsSidebarCache }, { betaArchiveEnabled }, { loadTicketFromNetwork }] = await Promise.all([
