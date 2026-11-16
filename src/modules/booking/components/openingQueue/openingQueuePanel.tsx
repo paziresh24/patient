@@ -154,7 +154,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
             </div>
           )}
         </div>
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1 scroll-mt-20" id="opening-queue-patients">
           <Text fontWeight="bold">نوبت برای چه کسی است؟</Text>
           <Text fontSize="sm" className="leading-6 text-slate-500">
             {phase === 'before'
@@ -169,6 +169,37 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           submitButtonText={phase === 'before' ? `ورود به صف، ساعت ${opensShort}` : 'ورود به صف'}
           submitButtonClassName={phase === 'open' && !queue.entering ? 'animate-opening-queue-nudge motion-reduce:animate-none' : undefined}
           onSubmit={handleSubmit}
+          // On a phone the countdown fills the first screen and only the first patient card shows: a tester picked
+          // «ویرایش» to change the patient and lost the opening seconds. The fixed bar says whom the turn is for and
+          // why the button is grey; the terms are a sentence, not a line that looks like a box to tick.
+          showTermsAndConditions={false}
+          footerNote={selected => (
+            <div className="flex flex-col gap-1 text-sm">
+              {selected?.id && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate">
+                    {'نوبت برای '}
+                    <b>{[selected.name, selected.family].filter(Boolean).join(' ')}</b>
+                  </span>
+                  <button
+                    type="button"
+                    className="text-primary font-medium shrink-0"
+                    onClick={() => document.getElementById('opening-queue-patients')?.scrollIntoView({ behavior: 'smooth' })}
+                  >
+                    تغییر بیمار
+                  </button>
+                </div>
+              )}
+              <span className="text-xs leading-5 text-slate-500">
+                {phase === 'before' && `دکمه ساعت ${opensShort} خودش فعال می‌شود. `}
+                {'با زدن «ورود به صف» '}
+                <a className="underline" href="/home/rules/" target="_blank" rel="noreferrer">
+                  شرایط استفاده از پذیرش۲۴
+                </a>
+                {' را می‌پذیرید.'}
+              </span>
+            </div>
+          )}
         />
       </div>
     );
@@ -214,8 +245,9 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
           )}
         </div>
         <ul className="flex flex-col gap-1">
-          <Note>نوبت‌ها محدود است و به ترتیب ورود داده می‌شود.</Note>
-          <Note>این صفحه را باز نگه دارید. اگر بسته شد، دوباره بازش کنید؛ جای‌تان در صف محفوظ است.</Note>
+          {/* «جای‌تان در صف محفوظ است» read as a turn kept: a tester closed the page and went to class */}
+          <Note>نوبت‌ها محدود است و به ترتیب ورود داده می‌شود؛ ممکن است به همه نرسد.</Note>
+          <Note>این صفحه را باز نگه دارید. اگر بسته شد، دوباره بازش کنید تا نتیجه را همین‌جا ببینید.</Note>
         </ul>
       </div>
     );
@@ -288,7 +320,11 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
             {recommend}
           </div>
         )}
-        <div className={enterClass} style={after(750)}>
+        <div className={`flex flex-col gap-2 ${enterClass}`} style={after(750)}>
+          {/* «اگر نوبتی بماند، از ساعت ۸:۰۲ مثل همیشه…» was promised before entry: here is that way, on request */}
+          <Button variant="secondary" block onClick={() => queue.release()}>
+            دیدن نوبت‌های خالی مانده
+          </Button>
           {toDoctor}
         </div>
       </div>

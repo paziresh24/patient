@@ -10,7 +10,8 @@ import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import type { UserInfo } from '@/modules/login/store/userInfo';
 import { getCookie } from 'cookies-next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import {
   RESULT_RETRY_MS,
   openingQueuePhase,
@@ -84,8 +85,11 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
 
   const [entering, setEntering] = useState(false);
   const [closedByService, setClosedByService] = useState(false);
+  // after a result without a turn the patient may still look for a turn left over: the normal path, on request
+  const [released, setReleased] = useState(false);
   useEffect(() => {
     setClosedByService(false);
+    setReleased(false);
   }, [params]);
 
   const current: OpeningQueueTicket | null = mineQuery.data ?? null;
@@ -172,13 +176,30 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
   );
 
   const phase = openingQueuePhase({ window: windowQuery.data, ticket: current, closedByService, now });
+  const holds =
+    ready &&
+    !(released && current?.state !== 'waiting') &&
+    (windowQuery.isLoading || (active && !windowQuery.isError) || !!current || asksMine);
+
+  // someone who came after entry closed waits on «closed»; at result_at the page turns into the usual time step on
+  // its own. Testers did not see why the page changed: one line says it.
+  const wasClosed = useRef(false);
+  useEffect(() => {
+    if (holds && phase === 'closed') wasClosed.current = true;
+    if (!holds && wasClosed.current) {
+      wasClosed.current = false;
+      toast('صف تمام شد. اگر نوبتی مانده باشد، همین‌جا می‌بینید.', { duration: 6000 });
+    }
+  }, [holds, phase]);
 
   return {
     /**
      * the page must not ask getFreeTurn (it would hold a turn for five minutes): the queue is on, it is still
      * being asked whether it is, or this account has a ticket of this opening
      */
-    holdsTimeStep: ready && (windowQuery.isLoading || (active && !windowQuery.isError) || !!current || asksMine),
+    holdsTimeStep: holds,
+    /** after a result without a turn: show the usual time step (turns left over, or the usual «full» answer) */
+    release: () => setReleased(true),
     active,
     failed: windowQuery.isError,
     retry: () => windowQuery.refetch(),

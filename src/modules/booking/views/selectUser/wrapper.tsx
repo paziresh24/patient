@@ -1,7 +1,7 @@
 import Button from '@/common/components/atom/button';
 import classNames from '@/common/utils/classNames';
 import { UserInfo } from '@/modules/login/store/userInfo';
-import { useState } from 'react';
+import { ReactNode, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import SelectUser from './selectUser';
 import { SelectStepPayable, useClientFlag } from '@/modules/visitPricePreview/visitPricePreview';
@@ -20,6 +20,8 @@ interface SelectTimeWrapperProps {
   shouldShowMessengers: boolean;
   buttonSticky?: boolean;
   onTrack?: (type: string, event?: Record<string, unknown>) => void;
+  /** opening queue: a line above the button, told who is chosen (who the turn is for, why the button waits) */
+  footerNote?: (selected: UserInfo) => ReactNode;
 }
 
 export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
@@ -34,6 +36,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
     shouldShowMessengers,
     buttonSticky,
     onTrack,
+    footerNote,
   } = props;
   const [userSelected, setUserSelected] = useState<UserInfo>({});
   const router = useRouter();
@@ -77,6 +80,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
           },
         )}
       >
+        {footerNote?.(userSelected)}
         {showTermsAndConditions && (
           <a className="text-sm font-medium" href="/home/rules/" target="_blank">
             شرایط کلی استفاده از خدمات پذیرش 24 را می پذیرم

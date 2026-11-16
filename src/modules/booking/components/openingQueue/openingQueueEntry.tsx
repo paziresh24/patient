@@ -44,7 +44,9 @@ export const OpeningQueueEntry = ({ slug, samanData, onFire, onGo, onShownChange
       {/* the time left is said with its units («۸ دقیقه و ۲۷ ثانیه»): «۰۸:۲۷» next to «ساعت ۸» reads as a clock time */}
       <div className="flex flex-col gap-1">
         <Text fontWeight="bold" className="leading-7">
-          {before ? `نوبت‌دهی ساعت ${tehranClockShort(opening.opensAt!)} شروع می‌شود` : 'صف نوبت‌دهی باز است'}
+          {/* after the opening this box does not know when entry closes (only the queue's own page asks the
+              service): it says what is sure, a late tester read «باز است» a minute after entry had closed */}
+          {before ? `نوبت‌دهی ساعت ${tehranClockShort(opening.opensAt!)} شروع می‌شود` : 'نوبت‌دهی شروع شده است'}
         </Text>
         {before && (
           <Text fontSize="sm" fontWeight="semiBold" className="text-primary tabular-nums">
@@ -57,7 +59,7 @@ export const OpeningQueueEntry = ({ slug, samanData, onFire, onGo, onShownChange
           ? `نوبت‌های این پزشک با صف داده می‌شود. از همین حالا به صفحهٔ صف بروید و بیمار را انتخاب کنید؛ ساعت ${tehranClockShort(
               opening.opensAt!,
             )} کافی است یک دکمه را بزنید.`
-          : 'فرصت کوتاه است. به صفحهٔ صف بروید و دکمهٔ «ورود به صف» را بزنید.'}
+          : 'وضعیت صف و نوبت‌ها را در صفحهٔ صف ببینید.'}
       </Text>
       {/* «رفتن به صف» in both states: this button only leads to the queue's page, «ورود به صف» is the name of the
           button there (a patient who reads this one as the entry itself waits here while the minute runs out) */}
