@@ -135,11 +135,11 @@ describe('MobileFilterSheet', () => {
     expect(screen.queryByText('حذف تمام فیلترها')).toBeNull();
   });
 
-  it('neighbourhood comes right after the specialty, before the rest (no insurance section outside the price preview)', async () => {
+  it('specialty, sort, neighbourhood, then the rest (no insurance section outside the price preview)', async () => {
     const { container } = render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
     await act(async () => {});
     const ids = Array.from(container.querySelectorAll('section[id^="fs-"]')).map(el => el.id);
-    expect(ids.slice(0, 4)).toEqual(['fs-sortBy', 'fs-category', 'fs-area', 'fs-gender']);
+    expect(ids.slice(0, 4)).toEqual(['fs-category', 'fs-sortBy', 'fs-area', 'fs-gender']);
     expect(ids).not.toContain('fs-insurance');
     expect(container.querySelector('#fs-sortBy')!.querySelectorAll('button')).toHaveLength(1); // folded: it takes one row, not a third of the screen
   });
@@ -281,6 +281,13 @@ describe('MobileFilterSingle (what a top chip opens)', () => {
     fireEvent.click(screen.getAllByText('انتخاب کنید')[0]);
     expect(onView).toHaveBeenCalledWith('category');
     expect(screen.queryByText('قلب و عروق')).toBeNull();
+  });
+
+  it('the full sheet lists «تخصص‌ها» before «مرتب‌سازی», like the chips row', () => {
+    render(<MobileFilterSheet onClose={jest.fn()} onRemoveAll={jest.fn()} view="main" onView={jest.fn()} />);
+    const specialty = screen.getByText('تخصص‌ها');
+    const sort = screen.getByTestId('sort-row');
+    expect(specialty.compareDocumentPosition(sort) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('inside the price preview, the insurance row opens the insurance page of the same sheet, never a second sheet', async () => {
