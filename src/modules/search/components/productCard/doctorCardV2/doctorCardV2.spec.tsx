@@ -392,7 +392,10 @@ describe('DoctorCardV2 states', () => {
         external={external}
       />,
     );
+    // preview card: unchanged (the 11-16 same-tab fix is for the live card only)
     expect(screen.getByText('مشاهده صفحه').closest('a')).toHaveAttribute('href', 'https://paziresh24.com/dr/dr-a');
+    expect(screen.getByText('مشاهده صفحه').closest('a')).toHaveAttribute('target', '_blank');
+    expect(screen.queryByText(/نوبت اینترنتی ندارد/)).toBeNull();
     expect(screen.getByText('نوبت‌دهی در دکترتو').closest('a')?.getAttribute('href')).toContain('risman-bridge.paziresh24.com');
     // owner 2026-11-09: under the platform only «اولین نوبت»; the other texts are gone
     expect(screen.getByText('امروز')).toBeInTheDocument();
