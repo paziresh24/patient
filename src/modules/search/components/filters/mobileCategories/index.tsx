@@ -5,7 +5,7 @@ import { Category, useSearch } from '@/modules/search/hooks/useSearch';
 import classNames from '@/common/utils/classNames';
 import Link from 'next/link';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const Chevron = ({ dir }: { dir: 'left' | 'right' }) => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden className={classNames('shrink-0 text-slate-400', dir === 'right' && 'rotate-180')}>
@@ -32,8 +32,29 @@ const SpecialtyImage = ({ url }: { url?: string }) => {
  */
 const ModernCategories = ({ className, onClickSubCategory }: { className?: string; onClickSubCategory?: () => void }) => {
   const { categories, selectedCategory, selectedSubCategory } = useSearch();
-  // opening one never folds another: a row above that folded would pull the tapped row away from under the finger
-  const [open, setOpen] = useState<string[]>(selectedCategory ? [selectedCategory.value] : []);
+  // one specialty is open at a time: opening another folds the one before, so the list never grows into a long scroll
+  // (owner 2026-11-16: «تخصص قبلی با زیرتخصص‌هایش بسته نمی‌شود … صفحه دراز می‌شود»)
+  const [open, setOpen] = useState<string | undefined>(selectedCategory?.value);
+  // a folded specialty ABOVE the tapped one would pull the tapped row away from under the finger: the row's place on screen is
+  // noted at the tap, and the list is scrolled back by exactly what the fold took
+  const tapped = useRef<{ row: HTMLElement; top: number } | null>(null);
+  const toggle = (value: string, row: HTMLElement) => {
+    tapped.current = { row, top: row.getBoundingClientRect().top };
+    setOpen(now => (now === value ? undefined : value));
+  };
+  useLayoutEffect(() => {
+    const kept = tapped.current;
+    tapped.current = null;
+    if (!kept) return;
+    const moved = kept.row.getBoundingClientRect().top - kept.top;
+    if (!moved) return;
+    for (let el = kept.row.parentElement; el; el = el.parentElement) {
+      if (el.scrollHeight > el.clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) {
+        el.scrollTop += moved;
+        break;
+      }
+    }
+  }, [open]);
   const openRow = useRef<HTMLLIElement>(null);
 
   // opened on a chosen specialty: bring its row to the top once, so its sub-specialties are what the visitor sees first
@@ -49,14 +70,14 @@ const ModernCategories = ({ className, onClickSubCategory }: { className?: strin
     <div className={classNames('bg-white', className)} data-testid="specialty-list">
       <ul className="divide-y divide-slate-100">
         {categories?.map(item => {
-          const isOpen = open.includes(item.value);
+          const isOpen = open === item.value;
           const isChosen = selectedCategory?.value === item.value;
           return (
             <li key={item.title} ref={selectedCategory?.value === item.value ? openRow : undefined} className="scroll-mt-2">
               <button
                 type="button"
                 aria-expanded={isOpen}
-                onClick={() => setOpen(o => (isOpen ? o.filter(v => v !== item.value) : [...o, item.value]))}
+                onClick={e => toggle(item.value, e.currentTarget)}
                 className="flex h-[56px] w-full items-center justify-between gap-3 px-1 text-right active:bg-slate-50"
               >
                 <span className="flex min-w-0 items-center gap-3">

@@ -44,15 +44,36 @@ describe('MobileCategories (modern look: one list, sub-specialties open under th
     expect((screen.getByText('همه تخصص های پوست و مو').closest('a') as HTMLAnchorElement).getAttribute('href')).toBe('/s/tehran/dermatology/');
   });
 
-  it('has no «بازگشت به تخصص ها»; opening another specialty leaves the first one open (nothing above the finger moves), a second tap folds', () => {
+  it('has no «بازگشت به تخصص ها»; opening another specialty folds the one before (one open at a time), a second tap folds', () => {
     render(<MobileCategories modern />);
     fireEvent.click(screen.getByText('پوست و مو'));
     expect(screen.queryByText('بازگشت به تخصص ها')).toBeNull();
     fireEvent.click(screen.getByText('قلب و عروق'));
-    expect(screen.getByText('بیماریهای پوست')).toBeTruthy();
+    expect(screen.queryByText('بیماریهای پوست')).toBeNull();
+    expect(screen.getByText('پوست و مو').closest('button')?.getAttribute('aria-expanded')).toBe('false');
     expect(screen.getByText('قلب کودکان')).toBeTruthy();
     fireEvent.click(screen.getByText('قلب و عروق'));
     expect(screen.queryByText('قلب کودکان')).toBeNull();
+  });
+
+  it('the tapped row stays under the finger: the list scrolls back by what the folded specialty above it took', () => {
+    const { container } = render(
+      <div data-testid="scroller" style={{ overflowY: 'auto' }}>
+        <MobileCategories modern />
+      </div>,
+    );
+    const scroller = container.firstElementChild as HTMLElement;
+    Object.defineProperty(scroller, 'scrollHeight', { configurable: true, value: 2000 });
+    Object.defineProperty(scroller, 'clientHeight', { configurable: true, value: 600 });
+    scroller.scrollTop = 300;
+    fireEvent.click(screen.getByText('پوست و مو'));
+    expect(scroller.scrollTop).toBe(300); // nothing above it folded
+    const second = screen.getByText('قلب و عروق').closest('button') as HTMLElement;
+    // before the tap the row is 400px down the screen; after the fold above it, it would sit at 280px
+    const tops = [400, 280];
+    second.getBoundingClientRect = () => ({ top: tops.shift() ?? 280 }) as DOMRect;
+    fireEvent.click(second);
+    expect(scroller.scrollTop).toBe(180);
   });
 
   it('opens on the chosen specialty, with the chosen sub-specialty marked', () => {
