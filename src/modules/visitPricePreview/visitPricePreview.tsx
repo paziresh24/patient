@@ -1,6 +1,10 @@
 /**
  * Preview of free in-person visit pricing («آزادسازی قیمت ویزیت حضوری», item 3: what the patient gains).
  *
+ * Two audiences. (1) A doctor's office that Luthuli rolled out («آزادسازی حق ویزیت», price list `rollout: true`): the
+ * real price and the real screens below are on for EVERY patient, no flag (realPrice.ts decides; the booking itself
+ * goes the new way only through useVisitFeeV2On at «ثبت نوبت»). (2) Everyone else: SAMPLE values, as follows.
+ *
  * Off for everyone by default, on production too. A viewer turns it on for their own browser with
  * `?visit_price_preview=1` on any page (stored in localStorage + cookie) and off with
  * `?visit_price_preview=0` or the ✕ on the floating bar. A preview build (NEXT_PUBLIC_VISIT_PRICE_PREVIEW=1)
@@ -28,8 +32,16 @@ import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
 import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { CENTERS } from '@/common/types/centers';
-import { getVisitFeeV2Price, isVisitFeeV2Slug, subscribeVisitFeeV2Price } from '@/modules/visitFeeV2/visitFeeV2';
-import { getRealInquiry, getRealService, getRealShare, subscribeRealPrice } from '@/modules/visitFeeV2/realPrice';
+import { getVisitFeeV2Price, subscribeVisitFeeV2Price } from '@/modules/visitFeeV2/visitFeeV2';
+import {
+  adoptVisitFeeV2Book,
+  getRealInquiry,
+  getRealService,
+  getRealShare,
+  isVisitFeeV2Book,
+  realPriceState,
+  subscribeRealPrice,
+} from '@/modules/visitFeeV2/realPrice';
 import { markFromSearchCard } from '@/modules/booking/utils/fromSearchCard';
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
@@ -235,8 +247,7 @@ function placeOverride(): PayPlace | null {
  * with that booking's real numbers (service price, then Luthuli's quote and Katibe's total). No sample for it.
  */
 function realVisitPrice(slug: string): VisitPrice | null {
-  // only the viewer who opted into the preview: nobody else's page asks Luthuli for anything
-  if (!isVisitPricePreviewOn()) return null;
+  // a doctor this page registered (profile/booking know owner/server); Luthuli's rollout key decides the office.
   // Luthuli's price list: the service of this booking (or the doctor's cheapest in-person visit), its payment place
   // and the insurers its price rules name — the doctor's «طرف قرارداد»
   const svc = getRealService(slug);
@@ -263,7 +274,13 @@ function realVisitPrice(slug: string): VisitPrice | null {
 export function sampleVisitPrice(slugLike: unknown): VisitPrice | null {
   const slug = normaliseSlug(slugLike);
   if (!slug) return null;
-  if (isVisitFeeV2Slug(slug)) return realVisitPrice(slug);
+  // a registered doctor: nothing until Luthuli's key is known; a rolled-out office in this context ⇒ the real price
+  const state = realPriceState(slug);
+  if (state === 'loading') return null;
+  if (state === 'ready') {
+    const real = realVisitPrice(slug);
+    if (real) return real;
+  }
   const h = hash(slug);
   const price = 300_000 + (h % 13) * 50_000;
   // the doctor sets one payment place (owner 2026-11-07: never the patient's choice)
@@ -287,6 +304,23 @@ export function sampleVisitPrice(slugLike: unknown): VisitPrice | null {
     baseCover: 135_000,
     cancel: CANCEL_POLICIES[(h >>> 10) % CANCEL_POLICIES.length],
   };
+}
+
+/**
+ * The price a screen may show: the real one (rolled-out office) for everyone, a sample only to the opted-in viewer.
+ */
+export function shownVisitPrice(on: boolean, slugLike: unknown): VisitPrice | null {
+  const p = sampleVisitPrice(slugLike);
+  return p && (on || p.real) ? p : null;
+}
+
+/** The booking steps' pieces (patient card, amount next to «ادامه»): the preview, or this booking's office is rolled out. */
+export function useVisitPriceOn(slugLike: unknown): boolean {
+  const on = useClientFlag();
+  usePreviewStore(); // re-read once Luthuli's key or the chosen office changes
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return on || (mounted && !!sampleVisitPrice(slugLike)?.real);
 }
 
 /** Persian digits with «٬» grouping, built by hand: Node and the browser format fa-IR differently (hydration mismatch). */
@@ -372,7 +406,7 @@ function usePreviewStore(): Store {
 }
 /** The patient picked on the booking page, and that doctor — read again by the factor (payment) page. */
 export const setSelectedPatient = (id: unknown, slug?: unknown, isHolder?: boolean) => {
-  if (!isVisitPricePreviewOn()) return;
+  if (!isVisitPricePreviewOn() && !sampleVisitPrice(slug)?.real) return;
   const s = normaliseSlug(slug);
   const key = id == null ? undefined : String(id);
   // the account holder starts from the insurance chosen on the search page, everywhere after this step too
@@ -912,8 +946,10 @@ export function cardActionPrice(
 export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; lines: string[] } | null {
   const on = useClientFlag();
   const ins = useViewerIns();
-  if (!on) return null;
-  const p = sampleVisitPrice(slug);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  // the server and the first client render show nothing (same HTML for everyone)
+  const p = mounted ? shownVisitPrice(on, slug) : null;
   if (!p) return null;
   // no payment or cancellation line on the profile (owner 2026-11-08): the patient meets both on the factor
   return { hint: <BookingPrice p={p} ins={ins} anchored />, lines: [] };
@@ -927,9 +963,14 @@ export function usePresenceBoxPreview(slug: unknown): { hint?: React.ReactNode; 
  * invoice is priced as «بیمه آزاد». The factor page exists only for an online-paid visit (an office-paid one
  * goes straight to the receipt), so the amount here is always paid online now.
  */
-function factorContext(st: Store, slugLike: unknown) {
+function factorContext(st: Store, slugLike: unknown, on: boolean, bookIdLike?: unknown) {
   const slug = normaliseSlug(slugLike);
-  const sample = slug ? sampleVisitPrice(slug) : null;
+  // the real price after booking only for a book that went the new way (a legacy book of the same doctor keeps today's)
+  const bookId = bookIdLike != null && bookIdLike !== '' ? String(bookIdLike) : bookIdInPath();
+  if (bookId) adoptVisitFeeV2Book(bookId);
+  const v2Book = !!bookId && isVisitFeeV2Book(bookId);
+  const any = slug ? sampleVisitPrice(slug) : null;
+  const sample = any && (on || (any.real && v2Book)) ? any : null;
   // the real doctor's factor and receipt: the amount of its own quote / Katibe checkout, once there is one
   const paid = sample?.real ? getVisitFeeV2Price(slug)?.price_toman : undefined;
   const p = sample?.real && paid !== undefined ? { ...sample, real: { ...sample.real, paidToman: paid } } : sample;
@@ -937,9 +978,21 @@ function factorContext(st: Store, slugLike: unknown) {
   return { p, ins, office: !!p && p.places[0] === 'office' };
 }
 
+/** The book of a factor, receipt or payment-return page (/factor/<centre>/<book>/…). */
+function bookIdInPath(): string | undefined {
+  if (typeof window === 'undefined') return undefined;
+  const m = window.location.pathname.match(/^\/(?:factor|receipt|visit-fee)\/[^/]+\/([^/?#]+)/);
+  if (!m) return undefined;
+  try {
+    return decodeURIComponent(m[1]);
+  } catch {
+    return m[1];
+  }
+}
+
 /** No entry yet: the sample inquiry for sample doctors; the real doctor waits for the real inquiry (none until then). */
 function personInsFallback(slug: string, personId: unknown): PersonIns {
-  return isVisitFeeV2Slug(slug) ? { base: 'none', supp: 'none' } : inquiredIns(personId);
+  return sampleVisitPrice(slug)?.real ? { base: 'none', supp: 'none' } : inquiredIns(personId);
 }
 
 /** The insurance the patient step holds for one person (the real inquiry or their own choice), for the real quote. */
@@ -952,8 +1005,8 @@ export function previewPersonIns(personId: unknown): PersonIns | null {
 export function useFactorPreviewAmount(slugLike: unknown): number | null {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const { p, ins, office } = factorContext(st, slugLike);
-  if (!on || !p) return null;
+  const { p, ins } = factorContext(st, slugLike, on);
+  if (!p) return null;
   return personShare(p, ins).share;
 }
 
@@ -961,8 +1014,8 @@ export function useFactorPreviewAmount(slugLike: unknown): number | null {
 export function useFactorPreviewMode(slugLike: unknown): 'online' | 'office' | null {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const { p, office } = factorContext(st, slugLike);
-  if (!on || !p) return null;
+  const { p, office } = factorContext(st, slugLike, on);
+  if (!p) return null;
   return office ? 'office' : 'online';
 }
 
@@ -972,6 +1025,7 @@ export function useFactorPreviewMode(slugLike: unknown): 'online' | 'office' | n
  * a factor whose button only books (owner 2026-11-08: «لینک ویژهٔ حالت حضوری»).
  */
 export function previewOpensFactor(slugLike: unknown): boolean {
+  // today's flow (/api/book) only: a rolled-out office never books that way, so this stays the opted-in preview
   if (!isVisitPricePreviewOn()) return false;
   return !!sampleVisitPrice(slugLike);
 }
@@ -1000,8 +1054,8 @@ export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { s
   const on = useClientFlag();
   const st = usePreviewStore();
   const [more, setMore] = useState(false);
-  const { p, ins, office } = factorContext(st, slugLike);
-  if (!on || !p) return null;
+  const { p, ins, office } = factorContext(st, slugLike, on);
+  if (!p) return null;
   const { share, used } = personShare(p, ins);
   const rules = allRules.map(r => plainText(r)).filter(r => r && !GENERIC_RULE.test(r));
   const row = (label: React.ReactNode, value: React.ReactNode, cls = '') => (
@@ -1084,8 +1138,8 @@ export function useFactorPreviewBreakdown(
 ): { priceToman: number; shareToman: number; used: string[]; lines: string[] } | null {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const { p, ins, office } = factorContext(st, slugLike);
-  if (!on || !p || office) return null;
+  const { p, ins, office } = factorContext(st, slugLike, on);
+  if (!p || office) return null;
   const { share, used } = personShare(p, ins);
   const rules = allRules.map(r => plainText(r)).filter(r => r && !GENERIC_RULE.test(r));
   return { priceToman: p.price, shareToman: share, used, lines: [DOCTOR_CANCELS, p.cancel.self, EXTRA_SERVICES, ...rules] };
@@ -1097,11 +1151,11 @@ export function useFactorPreviewBreakdown(
  * The receipt's «قوانین» list, preview only: the same refund lines the factor's «جزئیات» showed before paying
  * (owner's wording), first, then the rules the receipt already had. Office-paid: only the extra-services line.
  */
-export function useReceiptPreviewRules(slug: unknown, rules: string[] | undefined): string[] | undefined {
+export function useReceiptPreviewRules(slug: unknown, rules: string[] | undefined, bookId?: unknown): string[] | undefined {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const { p, office } = factorContext(st, slug);
-  if (!on || !p) return rules;
+  const { p, office } = factorContext(st, slug, on, bookId);
+  if (!p) return rules;
   const mine = office ? [EXTRA_SERVICES] : [DOCTOR_CANCELS, p.cancel.self, EXTRA_SERVICES];
   return [...mine, ...(rules ?? [])];
 }
@@ -1227,11 +1281,11 @@ export function useSecondPaymentReport(d: { paid: number; bookId?: unknown; refC
 }
 
 /** The sample payment of a booked in-person visit (preview on only): the patient's own share, where it is paid, the doctor's refund hours. */
-export function useReceiptPayment(slug: unknown): { paid: number; office: boolean; hours: number } | null {
+export function useReceiptPayment(slug: unknown, bookId?: unknown): { paid: number; office: boolean; hours: number } | null {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const { p, ins, office } = factorContext(st, slug);
-  if (!on || !p) return null;
+  const { p, ins, office } = factorContext(st, slug, on, bookId);
+  if (!p) return null;
   return { paid: personShare(p, ins).share, office, hours: p.cancel.hours };
 }
 
@@ -1305,7 +1359,7 @@ export function VisitPaidNote({
   doctorName?: string;
   visitTime?: string;
 }) {
-  const pay = useReceiptPayment(slug);
+  const pay = useReceiptPayment(slug, bookId);
   const report = useSecondPaymentReport({ paid: pay?.paid ?? 0, bookId, refCode, doctorName, visitTime });
   if (!pay) return null;
   const amount = <TomanPrice>{fa(pay.paid)}</TomanPrice>;
@@ -1673,27 +1727,28 @@ export function PatientInsuranceLine({
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
   // the real doctor: once Luthuli's inquiry answers, it becomes this person's insurance (the factor and the quote read it)
-  const realDoctorEarly = isVisitFeeV2Slug(normaliseSlug(slug));
+  const shown = shownVisitPrice(on, slug);
+  const realDoctorEarly = !!shown?.real;
   const inquiredEarly =
-    on && realDoctorEarly && selected && userId != null && !st.ins[String(userId)]
+    realDoctorEarly && selected && userId != null && !st.ins[String(userId)]
       ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]))
       : undefined;
   useEffect(() => {
     if (!inquiredEarly || inquiredEarly === 'failed' || userId == null || store.ins[String(userId)]) return;
     emit({ ...store, ins: { ...store.ins, [String(userId)]: inquiredEarly as PersonIns } });
   }, [inquiredEarly, userId]);
-  if (!on || userId == null) return null;
+  if (!(on || realDoctorEarly) || userId == null) return null;
   const id = String(userId);
   // no entry yet: «بیمه آزاد»; the holder starts from what they chose on the search page
   // nobody is empty here: the automatic inquiry already ran (sample); the holder starts from the search choice
   // the real doctor (visitFeeV2): Luthuli's real inquiry with the person's national code, kept as their insurance
-  const realDoctor = isVisitFeeV2Slug(normaliseSlug(slug));
+  const realDoctor = realDoctorEarly;
   const inquired = realDoctor && selected && !st.ins[id] ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string])) : undefined;
   const ins = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined) ?? (realDoctor ? (inquired && inquired !== 'failed' ? inquired : { base: 'none', supp: 'none' }) : inquiredIns(id));
   const set = (next: PersonIns) =>
     // the account holder's own insurance also prices search and the profile
     emit({ ...store, ins: { ...store.ins, [id]: next, ...(isHolder ? { [SELF]: next } : {}) } });
-  const p = sampleVisitPrice(slug);
+  const p = shown;
   const items: { label: string; accepted: boolean }[] = [];
   if (p && ins && ins.base !== 'none') items.push({ label: BASE_LABEL[ins.base], accepted: p.base.includes(ins.base) });
   if (p && ins && ins.supp !== 'none') items.push({ label: SUPP_LABEL[ins.supp], accepted: p.supp.includes(ins.supp) });
@@ -1765,8 +1820,8 @@ export function PatientInsuranceLine({
 export function SelectStepPayable({ slug }: { slug?: unknown }) {
   const on = useClientFlag();
   const st = usePreviewStore();
-  const p = sampleVisitPrice(slug);
-  if (!on || !p || !st.selected || st.slug !== normaliseSlug(slug)) return null;
+  const p = shownVisitPrice(on, slug);
+  if (!p || !st.selected || st.slug !== normaliseSlug(slug)) return null;
   const ins = st.ins[st.selected] ?? personInsFallback(normaliseSlug(slug), st.selected);
   return (
     <span className="flex flex-col items-start gap-1 shrink-0 text-start" data-testid="select-step-payable">

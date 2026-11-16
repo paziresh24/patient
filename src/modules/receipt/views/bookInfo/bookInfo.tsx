@@ -45,7 +45,11 @@ export const BookInfo = (props: PaymentDetailsProps) => {
   const messengerButtonType = useFeatureValue('receipt:messenger-button-type', 'OUTLINE');
   const isConsultReceipt = centerId === '5532';
   // opt-in visit-price preview only: the factor's refund lines lead the in-person receipt's «قوانین»
-  const bookNotices = useReceiptPreviewRules(isConsultReceipt || turnData?.is_online_visit ? undefined : turnData?.doctor?.slug, turnData?.book_notices);
+  const bookNotices = useReceiptPreviewRules(
+    isConsultReceipt || turnData?.is_online_visit ? undefined : turnData?.doctor?.slug,
+    turnData?.book_notices,
+    bookId ?? turnData?.book_id,
+  );
   const { customize } = useCustomize();
   // a redesigned in-person receipt: opt-in preview (?receipt_design=gemini|mine), or one doctor's live rollout
   const redesign = useReceiptRedesign(turnData, centerId, loading, redesignDoctorUserId);
@@ -83,7 +87,7 @@ export const BookInfo = (props: PaymentDetailsProps) => {
 
   return (
     <div className="flex flex-col space-y-6">
-      {/* opt-in visit-price preview only: is anything left to pay in the office */}
+      {/* visit-price preview, or a prepaid booking of a rolled-out office: is anything left to pay in the office */}
       {!loading && !isConsultReceipt && !turnData?.is_online_visit && !turnData?.is_deleted && (
         <VisitPaidNote
           slug={turnData?.doctor?.slug}

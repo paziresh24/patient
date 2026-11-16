@@ -5,9 +5,10 @@ import {
   isCheckoutPaymentMethod,
   isSafePaymentUrl,
   withPaymentMethod,
-  isVisitFeeV2Center,
   normalizeCell,
   loadVisitFeeV2State,
+  isVisitFeeV2Book,
+  visitFeeV2Book,
   startVisitFeeV2,
   toTehranIso,
   VISIT_FEE_V2_BASES,
@@ -54,16 +55,6 @@ const mockFetch = (handler: (url: string, init: any) => Promise<Response>) => {
     return handler(String(url), init);
   }) as any;
 };
-
-describe('isVisitFeeV2Center', () => {
-  it('فقط مطبِ آزمایشی روی سرورِ ۱', () => {
-    expect(isVisitFeeV2Center({ user_center_id: UC, server_id: 1 })).toBe(true);
-    expect(isVisitFeeV2Center({ user_center_id: UC, server_id: '1' })).toBe(true);
-    expect(isVisitFeeV2Center({ user_center_id: UC, server_id: 2 })).toBe(false);
-    expect(isVisitFeeV2Center({ user_center_id: 'other', server_id: 1 })).toBe(false);
-    expect(isVisitFeeV2Center(undefined)).toBe(false);
-  });
-});
 
 describe('زمان و مدت', () => {
   it('epoch ⇒ ISOِ تهران', () => expect(toTehranIso(FROM)).toBe('2026-11-17T10:00:00+03:30'));
@@ -124,6 +115,21 @@ describe('startVisitFeeV2', () => {
     );
     expect(await startVisitFeeV2(input())).toEqual({ kind: 'confirmed', bookId: 'bk2', reservationId: 'r2' });
     expect(loadVisitFeeV2State('bk2')).toBeNull();
+  });
+
+  it('هر نوبتِ مسیرِ تازه (نگه‌داشت یا قطعی) علامت می‌خورد تا فاکتور و رسیدش قیمتِ واقعی بگیرند؛ نوبتِ دیگر نه', async () => {
+    mockFetch(url =>
+      url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r3', status: 'confirmed', book_id: 'bk3' }),
+    );
+    await startVisitFeeV2(input());
+    expect(visitFeeV2Book('bk3')).toEqual({
+      slug: 'دکتر-آیدا-اردانی-0',
+      owner_server: '330782db-15c6-11eb-9a32-005056b09c11_1',
+      user_center_id: UC,
+      service_id: SERVICE.id,
+    });
+    expect(isVisitFeeV2Book('bk3')).toBe(true);
+    expect(isVisitFeeV2Book('legacy-book')).toBe(false);
   });
 
   it('نام مراجع در بدنهٔ quote: trim و سقف ۵۰؛ تهی فرستاده نمی‌شود (quote نمی‌شکند)', async () => {

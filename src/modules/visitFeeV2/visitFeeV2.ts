@@ -9,21 +9,9 @@
  * هر سه سرویس ورودِ خودِ بیمار (کوکیِ gozargah) را می‌پذیرند و CORS را برای www با credentials باز کرده‌اند
  * (سنجیده ۲۰۲۶-۱۱-۱۴). اپ هیچ مبلغی نمی‌سازد: مبلغِ نمایش از پیش‌فاکتور و مبلغِ نهایی از کتیبه است.
  *
- * فقط برای مطب‌های فهرستِ زیر روشن است؛ هر مطبِ دیگر دقیقاً مسیرِ امروز را می‌رود.
+ * روشن‌شدن برای هر مطب با کلیدِ `rollout` در فهرستِ قیمتِ لوتولی است، برای همهٔ بیماران (realPrice.ts: visitFeeV2Decision)؛
+ * هر مطبِ دیگر، یا لوتولیِ بی‌جواب، دقیقاً مسیرِ امروز را می‌رود.
  */
-
-/** user_center_idهایی که نوبت‌دهی (p24core) برایشان `commerce_mode=v2` دارد. */
-export const VISIT_FEE_V2_USER_CENTERS: readonly string[] = [
-  // مطبِ پزشکِ آزمایشیِ «دکتر آیدا اردانی» (slug دکتر-آیدا-اردانی-0، user 14985374) — rollout آزمایشی، ابراهیم ۲۰۲۶-۱۱-۱۴
-  '3c7bfc72-a09a-4882-af1e-594e7961ae10',
-  // مطبِ «اتاق دیزاین محصول 543» آقای ابراهیم قانع (slug ebrahimghane، user 5050715) — تستِ سرتاسری، آیدا ۱۴۰۵/۰۸/۲۵
-  '5cd6fc45-799a-11ea-8314-005056b09c11',
-];
-
-/** همان پزشک با slug (پیش‌نمایشِ قیمت با slug کار می‌کند). */
-export const VISIT_FEE_V2_SLUGS: readonly string[] = ['دکتر-آیدا-اردانی-0', 'ebrahimghane'];
-
-export const isVisitFeeV2Slug = (slug?: string | null) => !!slug && VISIT_FEE_V2_SLUGS.includes(slug);
 
 /**
  * قیمتِ واقعیِ همین نوبت برای صفحه‌های پیش‌نمایش (کارتِ مراجعه‌کننده، فاکتور، رسید) — به‌جای دادهٔ نمونه.
@@ -74,14 +62,11 @@ export const fullRefundHours = (policy?: Array<{ until_hours_before?: number; re
 
 export const VISIT_FEE_V2_BASES = {
   luthuli: 'https://apigw.paziresh24.com/v1/luthuli',
+  /** همان لوتولی از مسیرِ عمومیِ ماشین (بی کوکی، کش‌پذیر در CDN) — فقط خواندنِ فهرستِ قیمت */
+  luthuliPublic: 'https://apigw.paziresh24.com/v1/luthuli-machine',
   booking: 'https://clinic.paziresh24.com/booking/v2',
   katibe: 'https://apigw.paziresh24.com/katibe/v1',
 } as const;
-
-type CenterLike = { id?: string; user_center_id?: string | null; server_id?: number | string | null } | null | undefined;
-
-export const isVisitFeeV2Center = (center: CenterLike) =>
-  !!center?.user_center_id && VISIT_FEE_V2_USER_CENTERS.includes(center.user_center_id) && String(center.server_id ?? '1') === '1';
 
 export class VisitFeeV2Error extends Error {
   constructor(public code: string, message: string, public status?: number) {
@@ -215,6 +200,32 @@ export const loadVisitFeeV2State = (bookId: string): VisitFeeV2State | null => {
   }
 };
 
+/* ---------- نوبت‌هایی که واقعاً از مسیرِ تازه رفتند (فاکتور و رسید فقط برای این‌ها قیمتِ واقعی دارند) ---------- */
+
+const LS_BOOKS = 'visit_fee_v2_books';
+export type VisitFeeV2Book = { slug: string; owner_server: string; user_center_id: string; service_id: string };
+const readBooks = (): Record<string, VisitFeeV2Book> => {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_BOOKS) ?? '{}');
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch {
+    return {};
+  }
+};
+export const rememberVisitFeeV2Book = (bookId: string, book: VisitFeeV2Book) => {
+  try {
+    const all = readBooks();
+    const ids = Object.keys(all);
+    // فقط چند نوبتِ آخر
+    const kept = Object.fromEntries(ids.slice(Math.max(0, ids.length - 19)).map(k => [k, all[k]]));
+    localStorage.setItem(LS_BOOKS, JSON.stringify({ ...kept, [bookId]: book }));
+  } catch {
+    /* بی‌اثر */
+  }
+};
+export const visitFeeV2Book = (bookId?: string | null): VisitFeeV2Book | null => (bookId ? readBooks()[String(bookId)] ?? null : null);
+export const isVisitFeeV2Book = (bookId?: string | null) => !!bookId && (!!visitFeeV2Book(bookId) || !!loadVisitFeeV2State(String(bookId)));
+
 export type StartVisitFeeV2Input = {
   ownerId: string;
   serverId: string | number;
@@ -294,13 +305,24 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
   const bookIdRaw = claims?.metadata?.book_id ?? res.book_id ?? res.book_info?.id;
   const bookId = bookIdRaw ? String(bookIdRaw) : '';
 
+  // فاکتور و رسیدِ همین نوبت (حتی بعد از برگشت از درگاه) بدانند از مسیرِ تازه رفته و قیمتش از کدام مطب و خدمت است
+  const rememberBook = () =>
+    input.doctor?.slug &&
+    rememberVisitFeeV2Book(bookId, {
+      slug: input.doctor.slug,
+      owner_server: `${ownerId}_${serverId}`,
+      user_center_id: center.user_center_id,
+      service_id: String(service.id),
+    });
   if (res.status === 'confirmed') {
     if (!bookId) throw new VisitFeeV2Error('no_book_id', 'نوبت ثبت شد ولی شناسهٔ رسید نیامد؛ آن را در «نوبت‌های من» ببینید.');
+    rememberBook();
     return { kind: 'confirmed', bookId, reservationId };
   }
   // نگه‌داشت بی توکن یا بی شناسهٔ نوبت: نه رسیدِ درستی هست نه پرداختی؛ ادامه نمی‌دهیم
   if (res.status !== 'held' || !holdToken || !bookId) throw new VisitFeeV2Error('bad_reservation', 'ثبتِ نوبت کامل نشد؛ دوباره تلاش کنید.');
 
+  rememberBook();
   saveVisitFeeV2State({
     v: 1,
     book_id: bookId,

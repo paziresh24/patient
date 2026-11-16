@@ -6,12 +6,14 @@ import {
   inquiryToIns,
   insToCoverage,
   parseServices,
+  registerVisitFeeV2Doctor,
   setRealService,
   verifiedIns,
 } from './realPrice';
 
 const SLUG = 'دکتر-آیدا-اردانی-0';
 const UC = '3c7bfc72-a09a-4882-af1e-594e7961ae10';
+const OWNER = '330782db-15c6-11eb-9a32-005056b09c11';
 const SUPP: [string, string][] = [
   ['asia', 'بیمه آسیا'],
   ['day', 'بیمه دی'],
@@ -22,6 +24,7 @@ const priceList = {
   centers: [
     {
       user_center_id: UC,
+      rollout: true,
       services: [
         {
           service_id: 'visit-a',
@@ -80,17 +83,18 @@ describe('parseServices', () => {
 describe('getRealService', () => {
   it('بی انتخاب: ارزان‌ترین ویزیتِ حضوری؛ با انتخاب: همان خدمت', async () => {
     mockFetch(u => (u.includes('/price-list') ? priceList : undefined));
+    registerVisitFeeV2Doctor(SLUG, OWNER, 1);
     expect(getRealService(SLUG)).toBeNull(); // درخواست رفت
     await flush();
     expect(getRealService(SLUG)?.id).toBe('visit-c');
-    setRealService(SLUG, 'treat-b');
+    setRealService(SLUG, 'treat-b', UC);
     expect(getRealService(SLUG)?.id).toBe('visit-c'); // پروفایل و جستجو: خدمتِ نوبتِ قبلی نمی‌چسبد
     window.history.pushState({}, '', '/factor/c/b/');
     expect(getRealService(SLUG)?.place).toBe('office');
     window.history.pushState({}, '', '/');
     expect(calls.filter(u => u.includes('/price-list'))).toHaveLength(1);
   });
-  it('پزشکِ دیگر ⇒ هیچ درخواستی', () => {
+  it('پزشکِ ثبت‌نشده ⇒ هیچ درخواستی', () => {
     mockFetch(() => priceList);
     expect(getRealService('دکتر-دیگر')).toBeNull();
     expect(calls).toHaveLength(0);
@@ -102,16 +106,22 @@ describe('getRealShare', () => {
     mockFetch(u =>
       u.includes('/price-estimates')
         ? { centers: [{ user_center_id: UC, services: [{ service_id: 'treat-b', patient_responsibility: { amount: 3500000 } }] }] }
-        : undefined,
+        : priceList,
     );
+    registerVisitFeeV2Doctor(SLUG, OWNER, 1);
+    await flush();
+    calls = [];
     expect(getRealShare(SLUG, 'treat-b', { base: 'mosalah', supp: 'asia' })).toBeUndefined();
     await flush();
     expect(getRealShare(SLUG, 'treat-b', { base: 'mosalah', supp: 'asia' })).toBe(3500000);
     expect(calls[0]).toMatch(/patient\.primary_coverage\.payer=niruhaye-mosalah/);
     expect(calls[0]).toMatch(/patient\.secondary_coverage\.payer=asia/);
   });
-  it('بی بیمه ⇒ بی درخواست (قیمتِ فهرست)', () => {
-    mockFetch(() => ({}));
+  it('بی بیمه ⇒ بی درخواست (قیمتِ فهرست)', async () => {
+    mockFetch(() => priceList);
+    registerVisitFeeV2Doctor(SLUG, OWNER, 1);
+    await flush();
+    calls = [];
     expect(getRealShare(SLUG, 'treat-b', { base: 'none', supp: 'none' })).toBeUndefined();
     expect(calls).toHaveLength(0);
   });

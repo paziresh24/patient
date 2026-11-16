@@ -50,12 +50,11 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
-import { isVisitPricePreviewOn, previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
-import { getRealService, insToCoverage, setRealService, verifiedIns } from '@/modules/visitFeeV2/realPrice';
+import { previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
+import { getRealService, insToCoverage, setRealService, useVisitFeeV2On, verifiedIns } from '@/modules/visitFeeV2/realPrice';
 import { markJustBooked } from '@/modules/visitPricePreview/receiptRedesign';
 import {
   fullRefundHours,
-  isVisitFeeV2Center,
   loadVisitFeeV2State,
   clearVisitFeeV2Price,
   setVisitFeeV2Price,
@@ -289,17 +288,15 @@ const BookingSteps = (props: BookingStepsProps) => {
   ) : null;
   const { handleBook, isLoading: bookLoading } = useBooking();
   const visitFeeV2Busy = useRef(false);
-  // پزشکِ آزمایشیِ «آزادسازی حق ویزیت»، فقط برای بیننده‌ای که پیش‌نمایشِ قیمت را روشن کرده (کلاینت)
-  const [previewOn, setPreviewOn] = useState(false);
-  useEffect(() => setPreviewOn(isVisitPricePreviewOn()), []);
-  const visitFeeV2On = previewOn && isVisitFeeV2Center(center) && center?.id !== CENTERS.CONSULT;
+  // «آزادسازی حق ویزیت» برای همهٔ بیماران، هر مطب با کلیدِ rolloutِ لوتولی (realPrice.ts: visitFeeV2Decision):
+  // rollout=true + خدمتِ قیمت‌دار در همین مطب + نوبتِ حضوری (نه 5532). نبودِ کلید، شکستِ لوتولی یا هر حالتِ دیگر ⇒ مسیرِ امروز.
+  const visitFeeV2On = useVisitFeeV2On(slug, profile?.id, profile?.server_id ?? center?.server_id, center, service?.id);
   useEffect(() => {
-    // کارتِ مراجعه‌کننده و دکمهٔ «ادامه» مبلغِ همین خدمت را نشان دهند، نه نمونه
-    if (visitFeeV2On && slug && service?.id) {
-      setRealService(slug, service.id);
-      clearVisitFeeV2Price(slug);
-    }
-  }, [visitFeeV2On, slug, service?.id]);
+    // کارتِ مراجعه‌کننده و دکمهٔ «ادامه» مبلغِ همین مطب و خدمت را نشان دهند (مطبِ بی rollout ⇒ هیچ قیمتِ واقعی)
+    if (!slug || !center?.id) return;
+    setRealService(slug, service?.id, visitFeeV2On ? center.user_center_id : '');
+    if (visitFeeV2On) clearVisitFeeV2Price(slug);
+  }, [visitFeeV2On, slug, center?.id, center?.user_center_id, service?.id]);
   const [visitFeeV2Loading, setVisitFeeV2Loading] = useState(false);
   const getNationalCodeConfirmation = useGetNationalCodeConfirmation();
   const inquiryIdentityInformation = useInquiryIdentityInformation();
@@ -590,8 +587,8 @@ const BookingSteps = (props: BookingStepsProps) => {
       slotFrom = freeturnData.from;
     }
 
-    // «آزادسازی حق ویزیت» (فقط مطب‌های VISIT_FEE_V2_USER_CENTERS): پیش‌فاکتورِ لوتولی ⇒ نگه‌داشتِ نوبت‌دهیِ v2 ⇒ پرداختِ کتیبه
-    // فقط وقتی پیش‌نمایشِ قیمت برای همین بیننده روشن است (?visit_price_preview=1): برای بقیه مسیرِ امروز
+    // «آزادسازی حق ویزیت» (مطبی که لوتولی rollout کرده، برای همهٔ بیماران): پیش‌فاکتورِ لوتولی ⇒ نگه‌داشتِ نوبت‌دهیِ v2 ⇒ پرداختِ کتیبه.
+    // تنها جایی که چیزی متعهد می‌شود همین‌جاست، بعد از انتخابِ صریحِ مطب و خدمت؛ هر مطبِ دیگر مسیرِ امروز
     if (visitFeeV2On) {
       // این مطب هرگز به /api/bookِ قدیم نمی‌رود: بی زمانِ معلوم (مثلاً بعد از reload) از نو زمان بگیرد
       if (!profile?.id || !service?.id || !slotFrom) {
@@ -623,7 +620,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         // پرداخت در مطب: نوبت همین حالا قطعی است؛ همان فاکتورِ «پرداخت در مطب» با دکمهٔ «ثبت نوبت»، بعد رسید
         if (result.kind === 'confirmed')
           return void router.replace(
-            getRealService(slug)?.place === 'office' && previewOpensFactor(slug) ? `/factor/${center.id}/${result.bookId}` : `/receipt/${center.id}/${result.bookId}`,
+            getRealService(slug)?.place === 'office' ? `/factor/${center.id}/${result.bookId}` : `/receipt/${center.id}/${result.bookId}`,
           );
         // همان فاکتورِ پیش‌نمایش، با مبلغ و شرطِ لغوِ واقعیِ پیش‌فاکتور
         const held = loadVisitFeeV2State(result.bookId);

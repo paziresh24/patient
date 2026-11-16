@@ -7,7 +7,7 @@ import { GetServerSidePropsContext } from 'next';
 import { useRouter } from 'next/router';
 import { ReactElement } from 'react';
 
-/** صفحهٔ پرداخت و برگشت از درگاهِ «آزادسازی حق ویزیت» (فقط مطب‌های VISIT_FEE_V2_USER_CENTERS به این‌جا می‌آیند). */
+/** صفحهٔ پرداخت و برگشت از درگاهِ «آزادسازی حق ویزیت» (فقط نوبت‌های مطب‌هایی که لوتولی rollout کرده به این‌جا می‌آیند). */
 const VisitFee = () => {
   const { query } = useRouter();
   return (

@@ -90,7 +90,8 @@ export const Factor = (props: FactorProps) => {
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>(propSelectedPaymentMethod || '');
 
   const useKatibePaymentForEarnestFactor = useFeatureIsOn('use-katibe-payment-for-earnest-factor');
-  // opt-in preview only (?visit_price_preview=1): its invoice replaces the deposit invoice and the rules box;
+  // opt-in preview (?visit_price_preview=1), or a book that went the prepaid way at a rolled-out office (every patient):
+  // its invoice replaces the deposit invoice and the rules box;
   // the real invoice stays mounted (hidden) because it reports the payable amount the pay button needs.
   const visitPricePreview = useFactorPreviewOn(previewSlug) && centerId !== CENTERS.CONSULT;
   // paid in the office: no payment method to choose here
