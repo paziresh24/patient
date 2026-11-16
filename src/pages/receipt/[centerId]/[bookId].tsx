@@ -52,7 +52,7 @@ import {
 } from '@/modules/myTurn/constants/deleteTurnReasons';
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
-import { ReceiptCancelSheet, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
+import { ReceiptCancelSheet, receiptBookingId, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
@@ -228,6 +228,18 @@ const Receipt = () => {
     if (uid === undefined || uid === null || uid === '') return null;
     return uid;
   }, [receiptAppointmentDoctorForPic?.user_id]);
+
+  // After payment the receipt opens by reference code (/receipt/<center>/<reference_code>/), and the appointment-doctor
+  // lookup answers {} for it: the live receipt rollout asks again with the booking's own id, so it is decided the same
+  // way as from «نوبت‌های من». Only the rollout uses this; widgets and the avatar keep the lookup above.
+  const receiptFullBookId = receiptBookingId(bookId, bookDetailsData);
+  const rolloutLookupBookId = receiptFullBookId && receiptFullBookId !== bookId ? receiptFullBookId : undefined;
+  const { data: rolloutAppointmentDoctor } = useQuery(
+    ['receiptAppointmentDoctorByBookId', rolloutLookupBookId],
+    () => getAppointmentDoctor(rolloutLookupBookId as string),
+    { enabled: !!rolloutLookupBookId, refetchOnWindowFocus: false, refetchOnReconnect: false, staleTime: 5 * 60 * 1000, retry: 2 },
+  );
+  const rolloutDoctorUserId = widgetDoctorUserId ?? (rolloutLookupBookId ? rolloutAppointmentDoctor?.user_id || null : null);
 
   const receiptDoctorAvatar = useMemo(() => {
     if (!bookDetailsData || typeof bookDetailsData !== 'object' || !bookDetailsData.doctor) return undefined;
@@ -1142,7 +1154,12 @@ const Receipt = () => {
 
   // the redesigned receipt carries the doctor and the status itself: opt-in preview (?receipt_design=mine), or the
   // live rollout on one doctor's receipts (by the appointment's doctor user id), with real money facts only
-  const receiptRedesign = useReceiptRedesign(bookDetailsData, centerId?.toString(), getReceiptDetails.isLoading, widgetDoctorUserId);
+  const receiptRedesign = useReceiptRedesign(
+    bookDetailsData,
+    centerId?.toString(),
+    getReceiptDetails.isLoading,
+    rolloutDoctorUserId,
+  );
   const receiptLive = receiptRedesign === 'live';
   const ticketReceipt = receiptRedesign === 'mine' || receiptLive;
   const receiptCancelInfo = useReceiptCancelInfo(ticketReceipt ? bookDetailsData : undefined, undefined, receiptLive);
@@ -1154,7 +1171,8 @@ const Receipt = () => {
   useEffect(() => {
     if (livePolicyTrusted && !getCancellationPolicyStatus.isFetched && !getCancellationPolicyStatus.isFetching) getCancellationPolicyStatus.refetch();
   }, [livePolicyTrusted]);
-  const liveInvoice = useGetBookingInvoice(bookId as string, liveOwner);
+  // Katibe knows the booking by its own id: a receipt opened by reference code (after payment) asks with that id too
+  const liveInvoice = useGetBookingInvoice(receiptFullBookId as string, liveOwner);
   const receiptLiveMoney = useMemo(() => {
     if (!receiptLive) return undefined;
     const policy = livePolicyTrusted ? getCancellationPolicyStatus.data?.data : undefined;
@@ -1409,12 +1427,12 @@ const Receipt = () => {
               bookId={bookId as string}
               doctorUserId={doctorUserId ?? widgetDoctorUserId}
               doctorProfilePending={!!bookDetailsData?.doctor?.slug && !doctorProfileResolved}
-              redesignDoctor={{ name: doctorName, expertise: bookDetailsData?.doctor?.display_expertise, avatar: receiptDoctorAvatar }}
+              redesignDoctor={{ name: doctorName, expertise: bookDetailsData?.doctor?.display_expertise, avatar: !widgetDoctorUserId && rolloutDoctorUserId ? picUserImageUrl(rolloutDoctorUserId) : receiptDoctorAvatar }}
               redesignStatusText={statusText}
               redesignActions={{ onCancel: handleRemoveBookClick, onDownload: pdfGenerator, downloading: isPdfGenerating, onMyTurns: handleMyTrunButtonAction }}
               redesignViewer={pincode ? 'link' : 'owner'}
               redesignReady={growthbook.ready && !userPednding}
-              redesignDoctorUserId={widgetDoctorUserId}
+              redesignDoctorUserId={rolloutDoctorUserId}
               redesignLive={receiptLiveMoney}
             />
             <RefundReceiptCard receipt={refundReceipt} />
