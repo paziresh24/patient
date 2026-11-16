@@ -419,19 +419,23 @@ describe('DoctorCardV2 states', () => {
     }
   });
 
-  it('state 4 (hospital): the hospital name is the address', () => {
-    render(
-      <DoctorCardV2
-        {...baseProps}
-        kind="hospital"
-        actionButtons={[office]}
-        centers={[{ id: 'h', center_type: 2, name: 'بیمارستان شهید رجایی', city_name: 'تهران' }]}
-      />,
-    );
-    // owner 2026-11-09: a hospital is the same «ویزیت حضوری» box; only its address is the hospital
+  // محمد 2026-11-16: «لطفا ادرس رو همونی که سرچ میفرسته بزن» — a hospital-only doctor shows search's own address, exactly
+  // like an office card (the design's «hospital name as address» guessed from center_type=2 is gone).
+  it('state 4 (hospital): the address is the one search sends, the card is identical to an office card', () => {
+    const props = {
+      ...baseProps,
+      address: 'بیمارستان شهید فقیهی شیراز|شیراز,شیراز - خیابان زند',
+      actionButtons: [office],
+      centers: [{ id: 'h', center_type: 2, name: 'بیمارستان شهید رجایی', city_name: 'تهران' }],
+    };
+    const { container, unmount } = render(<DoctorCardV2 {...props} kind="hospital" />);
+    const strip = (html: string) => html.replace(/data-doctor-card-v2-kind="[a-z_]+"/, '');
+    const hospitalHtml = strip(container.innerHTML);
     expect(screen.getByText('ویزیت حضوری')).toBeInTheDocument();
-    expect(screen.queryByText('نوبت‌دهی حضوری (بیمارستان)')).toBeNull();
-    expect(screen.getByText('تهران، بیمارستان شهید رجایی')).toBeInTheDocument();
+    expect(screen.queryByText('تهران، بیمارستان شهید رجایی')).toBeNull();
+    unmount();
+    const office_ = render(<DoctorCardV2 {...props} kind="clinic" />);
+    expect(hospitalHtml).toBe(strip(office_.container.innerHTML));
   });
 
   it('state 5 (external): profile box and the platform box with the bridge link', () => {

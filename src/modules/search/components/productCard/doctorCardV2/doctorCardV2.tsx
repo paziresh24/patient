@@ -26,7 +26,6 @@ import { ensureDesktopGrid } from './desktopGrid';
 import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
 import { markCardsReady } from './experiment';
 import {
-  inPersonCenters,
   isOnline,
   type DoctorCardV2Action,
   type DoctorCardV2Center,
@@ -645,8 +644,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const nameWeight = isStack ? "font-[750] [font-variation-settings:'wght'_750]" : 'font-extrabold';
 
   // حالتِ ۴: آدرسِ داخلِ کادر نامِ بیمارستان است
-  const hospital = kind === 'hospital' ? inPersonCenters(props.centers)[0] : undefined;
-  const address = hospital?.name ? [hospital.city_name, hospital.name].filter(Boolean).join('، ') : displayAddress(props.address);
+  // محمد 2026-11-16: «لطفا ادرس رو همونی که سرچ میفرسته بزن» — every card shows search's own address, as today's card does.
+  const address = displayAddress(props.address);
 
   const go = (a?: DoctorCardV2Action) => () => props.eventTrigger?.('action-button', a?.title ?? '');
 

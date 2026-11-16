@@ -153,7 +153,9 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     document.cookie = 'visit_price_preview=; path=/; max-age=0';
   });
 
-  it('expert state comes from the «کارشناس» name, not from a filled booking button', async () => {
+  // محمد 2026-11-16: the design's «both boxes filled for an expert» had no product reason and keyed off the slug;
+  // a «کارشناس» card is drawn exactly like a doctor's.
+  it('a «کارشناس» card gets the same state as a doctor (no expert state)', async () => {
     on();
     const filled = [BOTH[0], { ...BOTH[1], outline: false }];
     expect(
@@ -161,7 +163,10 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     ).toBe('both');
     expect(
       kindOf(await renderedV2(<ProductCard slug={EMADIAN} title="لیلا" avatarAltText="کارشناس لیلا تغذیه" actionButtons={BOTH} />)),
-    ).toBe('expert_both');
+    ).toBe('both');
+    expect(
+      kindOf(await renderedV2(<ProductCard slug="کارشناس-لیلا" title="لیلا" avatarAltText="لیلا تغذیه" actionButtons={BOTH} />)),
+    ).toBe('both');
   });
 
   it('with the flag, a card gets the design state its data asks for; unknown shapes keep the current card', async () => {

@@ -22,7 +22,6 @@ import { CardErrorBoundary, CardsReadyMark, useCardRing, useCardSsr, useCardView
 import { CARD_PENDING_ATTR, CARD_READY_ATTR, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
-  isExpertName,
   mayBeExternal,
   useRisman,
   type DoctorCardV2Action,
@@ -182,7 +181,6 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const topBadge = (props as { topBadge?: Array<{ title?: string | null }> }).topBadge;
   const isTopSuggested = Array.isArray(topBadge) && topBadge[0]?.title !== undefined;
   const isChatbot = (props as { recordType?: string }).recordType === "application.chatbot";
-  const v2Names = props as { avatarAltText?: string; url?: { title?: string } };
   // risman: a card the design covers waits for it (boxes hold their place); a card it does not cover (e.g. «نوبت دهی
   // تلفنی») stays the current card unless risman says external. With more than one button the current card shows
   // both its buttons and the risman ones, which the design has no state for: that card stays the current card.
@@ -190,9 +188,8 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const kind: DoctorCardV2Kind | null =
     externalKind !== undefined
       ? externalKind
-      : v2Kind === "both" && isExpertName(v2Names.avatarAltText, v2Names.url?.title, v2Slug)
-        ? "expert_both"
-        : v2Kind;
+      : // Mohammad 2026-11-16: no «expert» state — a «کارشناس» card is drawn exactly like a doctor's
+        v2Kind;
   const hasOnlineBox = kind === "both" || kind === "expert_both" || kind === "online_only";
   const waitingRisman = v2MayBeExternal && risman.loading && !!v2Kind && v2Actions?.length === 1;
   // Mohammad 2026-11-09: «کارت‌هایی که در قالبِ پیشنهادِ ویزیت آنلاین پذیرش۲۴ میاد اصلاً دیزاین کاردها رو نمی‌گیره». The promoted
