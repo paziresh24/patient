@@ -85,10 +85,9 @@ describe('real-data card (?doctor_card_live=)', () => {
     }
   });
 
-  // Mohammad 2026-11-12: a doctor with no in-person time in search still showed «ویزیت حضوری» that led to «نوبت پزشک پر شده».
-  // In search data «full» and «no internet booking» look the same, so the text is true for both, and the tap opens the
-  // doctor's page (which shows the live state) instead of the booking steps.
-  it('in-person without a free slot: «فعلاً نوبت اینترنتی ندارد» and the tap opens the doctor page, not booking', () => {
+  // Mohammad 2026-11-12 then 2026-11-16: no in-person slot in search ⇒ no «ویزیت حضوری» box at all; the «مشاهده صفحه» info box
+  // (the doctor page) takes its place, and the online box (if any) stays above it.
+  it('in-person without a free slot: no in-person box, the «مشاهده صفحه» info box to the doctor page instead', () => {
     for (const variant of ['icon', 'stack'] as const) {
       for (const [kind, actions] of [
         ['both', [online, office('')]],
@@ -99,11 +98,37 @@ describe('real-data card (?doctor_card_live=)', () => {
           <DoctorCardV2 {...base} variant={variant} kind={kind} actionButtons={actions as never} centers={kind === 'hospital' ? [{ id: 'h', center_type: 2 }] : undefined} />,
         );
         const label = `${variant}/${kind}`;
-        expect([label, (container.textContent?.match(/فعلاً نوبت اینترنتی ندارد/g) ?? []).length]).toEqual([label, 1]);
-        // no booking tap on the box: Mr. Ghane's BookingTapMark would take the visitor to «نوبت پزشک پر شده»
+        expect([label, container.textContent?.includes('ویزیت حضوری')]).toEqual([label, false]);
+        expect([label, container.textContent?.includes('نوبت اینترنتی ندارد')]).toEqual([label, false]);
         expect([label, container.querySelectorAll('.vpp-box').length]).toEqual([label, 0]);
-        const box = Array.from(container.querySelectorAll('a')).find(a => a.textContent?.includes('ویزیت حضوری'));
-        expect([label, box?.getAttribute('href')?.replace(/\/$/, '')]).toEqual([label, '/dr/dr-a']);
+        const info = container.querySelector('[data-testid="card-info-box"]');
+        expect([label, info?.textContent?.includes('مشاهده صفحه')]).toEqual([label, true]);
+        expect([label, info?.getAttribute('href')?.replace(/\/$/, '')]).toEqual([label, '/dr/dr-a']);
+        expect([label, info?.getAttribute('target')]).toEqual([label, null]);
+        const boxes = Array.from(container.querySelectorAll('a.block.rounded-lg')).map(x => x.textContent ?? '');
+        expect([label, boxes.length]).toEqual([label, kind === 'both' ? 2 : 1]);
+        if (kind === 'both') expect([label, boxes[0].includes('ویزیت آنلاین')]).toEqual([label, true]);
+        unmount();
+      }
+    }
+  });
+
+  it('live info box: no background of its own, no «ساعت کاری»; «تلفن» only for a phone-booking doctor', () => {
+    for (const variant of ['icon', 'stack'] as const) {
+      for (const [kind, title, phone] of [
+        ['no_booking', 'آدرس و اطلاعات بیشتر', false],
+        ['phone', 'نوبت دهی تلفنی', true],
+      ] as const) {
+        const { container, unmount } = render(
+          <DoctorCardV2 {...base} variant={variant} kind={kind} actionButtons={[{ title, outline: true, url: '/dr/dr-a/' }] as never} />,
+        );
+        const label = `${variant}/${kind}`;
+        const info = container.querySelector('[data-testid="card-info-box"]')!;
+        expect([label, info.textContent?.includes('مشاهده صفحه')]).toEqual([label, true]);
+        expect([label, container.textContent?.includes('آدرس و اطلاعات بیشتر')]).toEqual([label, false]);
+        expect([label, container.textContent?.includes('ساعت کاری')]).toEqual([label, false]);
+        expect([label, /(^|[^و])تلفن/.test(info.textContent ?? '')]).toEqual([label, phone]);
+        expect([label, /bg-\[#f8fafc/.test(info.className)]).toEqual([label, false]);
         unmount();
       }
     }
@@ -124,13 +149,12 @@ describe('real-data card (?doctor_card_live=)', () => {
     expect(container.querySelectorAll('.vpp-box')).toHaveLength(1);
   });
 
-  it('a tap on the in-person box without a slot sends the card click once', () => {
+  it('a tap on the info box that replaces a slot-less in-person box sends the card click once', () => {
     for (const variant of ['icon', 'stack'] as const) {
       const eventTrigger = jest.fn();
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} eventTrigger={eventTrigger} actionButtons={[online, office('')]} />);
-      const box = Array.from(container.querySelectorAll('a')).find(a => a.textContent?.includes('ویزیت حضوری'))!;
-      fireEvent.click(box);
-      expect([variant, eventTrigger.mock.calls]).toEqual([variant, [['action-button', 'نوبت‌دهی']]]);
+      fireEvent.click(container.querySelector('[data-testid="card-info-box"]')!);
+      expect([variant, eventTrigger.mock.calls]).toEqual([variant, [['action-button', 'مشاهده صفحه']]]);
       unmount();
     }
   });

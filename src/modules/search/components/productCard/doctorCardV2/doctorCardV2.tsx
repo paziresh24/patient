@@ -1003,9 +1003,81 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   </Link>
   );
 
+  // باکسِ «اطلاعات»: پزشکی که نوبتِ اینترنتی ندارد. پیش‌نمایش‌ها همان قبلی؛ نسخه‌ی واقعی (محمد 2026-11-16): تیتر «مشاهده صفحه»،
+  // بی‌پس‌زمینه مثلِ کادرهای دیگرِ همان طرح، «ساعت کاری» نه (در داده‌ی جستجو نیست)، «تلفن» فقط وقتی خودِ دکمه‌ی جستجو
+  // «نوبت دهی تلفنی» است (یعنی تلفن قطعاً هست؛ محاسبه‌ی تازه‌ای نیست).
+  const liveInfo = !!props.live && !onLanding;
+  const renderInfoBox = (href: string | undefined, onClick: () => void, hasPhone: boolean) => (
+    <Link
+      href={href ?? ''}
+      onClick={onClick}
+      data-testid="card-info-box"
+      className={
+        liveInfo
+          ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] ${isStack ? '' : `bg-white ${SHADOW_2XS} `}hover:border-[#cad5e2] transition-all cursor-pointer group`
+          : `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`
+      }
+    >
+      <div className="flex items-center justify-between gap-2">
+        {titleLabel(
+          liveInfo ? (
+            <User className="w-3.5 h-3.5 text-[#62748e] [@media(max-width:359px)]:hidden" strokeWidth={2} />
+          ) : (
+            <Info className="w-3.5 h-3.5 text-[#62748e] [@media(max-width:359px)]:hidden" strokeWidth={2} />
+          ),
+          liveInfo ? 'مشاهده صفحه' : 'آدرس و اطلاعات بیشتر',
+        )}
+        {liveInfo ? (
+          chevronPlain('group-hover:text-[#45556c]')
+        ) : (
+          <div className="w-5 h-5 rounded-full bg-[#e2e8f0cc] text-[#45556c] group-hover:bg-[#45556c] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+            <ChevronLeft className="w-3 h-3" strokeWidth={2.5} />
+          </div>
+        )}
+      </div>
+      {liveInfo ? (
+        (hasPhone || address) && (
+          <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
+            {hasPhone ? (
+              <span className="inline-flex items-center gap-1 text-[11px] md:text-[12px] text-[#62748e] shrink-0">
+                <Phone className="w-3 h-3 text-[#90a1b9]" strokeWidth={1.75} />
+                <span>تلفن</span>
+              </span>
+            ) : (
+              <span />
+            )}
+            {renderInlineAddress('more-info', { end: true, inline: true })}
+          </div>
+        )
+      ) : (
+        <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
+          <span className="inline-flex items-center gap-1 text-[11px] md:text-[12px] text-[#62748e] shrink-0">
+            <Phone className="w-3 h-3 text-[#90a1b9]" strokeWidth={1.75} />
+            <span>تلفن و ساعت کاری</span>
+          </span>
+          {renderInlineAddress('more-info', { end: true, inline: true })}
+        </div>
+      )}
+    </Link>
+  );
+  // محمد 2026-11-16: «اگر ندارد چرا اصلا باید دکمه ویزیت حضوری نمایش داده بشه» — بی نوبتِ خالیِ حضوری، کادرِ حضوری نیست و
+  // باکسِ «مشاهده صفحه» جایش است (صفحه‌ی پزشک؛ همان مقصدی که کادرِ حضوری بی‌نوبت داشت). آنلاین اگر هست، تمام‌عرض بالای آن.
+  const noSlotInfo = noSlot
+    ? renderInfoBox(profileHref ?? cleanLink(inPerson?.url), () => props.eventTrigger?.('action-button', 'مشاهده صفحه'), false)
+    : null;
+
   let boxes: React.ReactNode = null;
 
-  if ((kind === 'both' || kind === 'expert_both') && desk) {
+  if ((kind === 'both' || kind === 'expert_both') && noSlotInfo) {
+    boxes = (
+      <div className={desk === 'bottom' ? 'grid grid-cols-2 gap-3 mt-3.5 items-stretch' : desk ? 'flex flex-col gap-2' : 'mt-2.5 flex flex-col gap-2'}>
+        {renderOnlineRow(true)}
+        {noSlotInfo}
+      </div>
+    );
+  } else if ((kind === 'clinic' || kind === 'hospital') && noSlotInfo) {
+    boxes = <div className={single}>{noSlotInfo}</div>;
+  } else if ((kind === 'both' || kind === 'expert_both') && desk) {
     // دسکتاپ: همان دو کادرِ افقیِ طرحِ دوم؛ در `split` زیرِ هم در ستونِ چپ، در `bottom` کنارِ هم زیرِ مشخصات
     boxes = (
       <div className={desk === 'bottom' ? 'grid grid-cols-2 gap-3 mt-3.5 items-stretch' : 'flex flex-col gap-2'}>
@@ -1084,9 +1156,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     const firstAppointment = String(ext.destination?.['first-appointment'] ?? '').trim();
     boxes = (
       <div className={gap}>
+        {/* محمد 2026-11-16: «روی مشاهده صفحه میزنم پرت میشم یه صفحه دیگه که نه میتونم بک بزنم» — `target="_blank"` صفحه‌ی پزشک را
+            در تبِ تازه (و در وب‌ویوی اپ، پنجره‌ی بی‌تاریخچه) باز می‌کرد و برگشت نداشت؛ حالا همان تب، با مسیرِ خودِ سایت. */}
         <Link
-          href={viewPageLink({ slug, url: props.url }) ?? profileHref}
-          target="_blank"
+          href={profileHref ?? viewPageLink({ slug, url: props.url })}
           onClick={() => props.eventTrigger?.('action-button', 'مشاهده صفحه')}
           className={`rounded-lg p-2.5 border border-[#e2e8f0] bg-white hover:border-[#cad5e2] transition-colors cursor-pointer group min-w-0 ${SHADOW_2XS}`}
         >
@@ -1121,35 +1194,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     );
   } else if (kind === 'no_booking' || kind === 'phone') {
-    // محمد 2026-11-09: «نوبت دهی تلفنی … بزار رو همون سناریو اطلاعات بیشتر … یو ایش رو درست کن». همان باکسِ تکِ فشرده:
-    // ردیف ۱: «آدرس و اطلاعات بیشتر» … دکمه. ردیف ۲: «تلفن و ساعت کاری» … آدرسِ کوتاه. دکمه‌ی خودِ کارت.
+    // محمد 2026-11-09: «نوبت دهی تلفنی … بزار رو همون سناریو اطلاعات بیشتر … یو ایش رو درست کن». همان باکسِ تکِ فشرده.
     const info = actionButtons[0];
-    boxes = (
-      <div className={single}>
-        <Link
-          href={cleanLink(info?.url)}
-          onClick={go(info)}
-          className={`block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`}
-        >
-          <div className="flex items-center justify-between gap-2">
-            {titleLabel(
-              <Info className="w-3.5 h-3.5 text-[#62748e] [@media(max-width:359px)]:hidden" strokeWidth={2} />,
-              'آدرس و اطلاعات بیشتر',
-            )}
-            <div className="w-5 h-5 rounded-full bg-[#e2e8f0cc] text-[#45556c] group-hover:bg-[#45556c] group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
-              <ChevronLeft className="w-3 h-3" strokeWidth={2.5} />
-            </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
-            <span className="inline-flex items-center gap-1 text-[11px] md:text-[12px] text-[#62748e] shrink-0">
-              <Phone className="w-3 h-3 text-[#90a1b9]" strokeWidth={1.75} />
-              <span>تلفن و ساعت کاری</span>
-            </span>
-            {renderInlineAddress('more-info', { end: true, inline: true })}
-          </div>
-        </Link>
-      </div>
-    );
+    boxes = <div className={single}>{renderInfoBox(cleanLink(info?.url), go(info), kind === 'phone')}</div>;
   }
 
   const traitRow = (hasRating || traits.length > 0) && (
