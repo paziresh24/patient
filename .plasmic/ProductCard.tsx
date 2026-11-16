@@ -305,8 +305,21 @@ function DoctorCardV2OrCurrent({
   const decided = React.useRef<string[] | null | undefined>(undefined);
   // never a box left blank: once the list is shown (a card mounted later, GrowthBook never answering) it decides now
   const revealed = typeof document !== "undefined" && document.documentElement.hasAttribute(CARD_READY_ATTR);
+  // a box below the screen may still be waiting when the list is shown (only the cards in sight hold it, owner
+  // 2026-11-16): it decides the moment the list is shown, never stays blank (independent review)
+  const [stopWaiting, setStopWaiting] = React.useState(false);
+  const waiting = decided.current === undefined && !known && loading && waitForValue && !revealed && !stopWaiting;
+  React.useEffect(() => {
+    if (!waiting || typeof document === "undefined") return;
+    const root = document.documentElement;
+    const give = () => setStopWaiting(true);
+    const mo = new MutationObserver(() => root.hasAttribute(CARD_READY_ATTR) && give());
+    mo.observe(root, { attributes: true, attributeFilter: [CARD_READY_ATTR] });
+    // while the list is hidden the failsafe decides (today's card for that search), as before
+    return () => mo.disconnect();
+  }, [waiting]);
   if (decided.current === undefined && known) decided.current = known;
-  if (decided.current === undefined && (!loading || !waitForValue || revealed)) decided.current = liveSlugs;
+  if (decided.current === undefined && (!loading || !waitForValue || revealed || stopWaiting)) decided.current = liveSlugs;
   if (decided.current === undefined) return <PendingNewCard />;
   const factorModalSlugs = decided.current;
   const opensFactorModal = hasOnlineBox && Array.isArray(factorModalSlugs) && factorModalSlugs.includes(slug);
