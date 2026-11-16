@@ -1,6 +1,7 @@
 import { APP_SPLASH_DOCTOR_HOME_KEY, APP_SPLASH_MIN_VERSION_CODE } from './appSplash';
 import { unregisterAppLaunchShell } from './appLaunchShell';
 import { NEW_APP_SHELL_ATTR, isNewApp } from './newAppShell';
+import { APP_SW_URL } from './appSwUrl';
 import { isDoctorHomeRedirectPath } from './doctorHomePaths';
 import { clearDoctorShellCache, ensureDoctorShellCache, prefetchDoctorShellDocuments } from './doctorShellCache';
 import { isCentersUserNotFound } from '@/common/apis/services/doctor/centersByUserId';
@@ -82,7 +83,7 @@ export const DOCTOR_HOME_INLINE_REDIRECT_SCRIPT =
   DOCTOR_DEVICE_CACHE_KEY +
   "';if(localStorage.getItem(k)!=='1')return;if(!window.matchMedia('(max-width:767px)').matches)return;var p=location.pathname;if(p.length>1&&p.charAt(p.length-1)==='/')p=p.slice(0,-1);if(!p)p='/';if(p!=='/'&&p!=='/apphome')return;var h='/_/';var q=location.search;var splash=p==='/apphome'&&/[?&]application=true(&|$)/.test(q)&&(+((/[?&]version_code=(\\d+)/.exec(q)||[])[1])>=" +
   APP_SPLASH_MIN_VERSION_CODE +
-  ");try{var l=document.createElement('link');l.rel='prefetch';l.href=h;document.head.appendChild(l);}catch(e){}try{var hn=location.hostname;if(hn!=='localhost'&&hn!=='127.0.0.1'&&hn!=='local.paziresh24.com'&&'serviceWorker' in navigator){navigator.serviceWorker.register(document.documentElement.hasAttribute('" + NEW_APP_SHELL_ATTR + "')?'/app-sw.js':'/doctor-shell-sw.js',{scope:'/'}).catch(function(){});}}catch(e){}if(splash){window." +
+  ");try{var l=document.createElement('link');l.rel='prefetch';l.href=h;document.head.appendChild(l);}catch(e){}try{var hn=location.hostname;if(hn!=='localhost'&&hn!=='127.0.0.1'&&hn!=='local.paziresh24.com'&&'serviceWorker' in navigator){navigator.serviceWorker.register(document.documentElement.hasAttribute('" + NEW_APP_SHELL_ATTR + "')?'" + APP_SW_URL + "':'/doctor-shell-sw.js',{scope:'/'}).catch(function(){});}}catch(e){}if(splash){window." +
   APP_SPLASH_DOCTOR_HOME_KEY +
   "=h;return;}location.replace(h);}catch(e){}})();";
 
