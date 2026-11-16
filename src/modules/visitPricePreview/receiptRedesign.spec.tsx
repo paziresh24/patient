@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { oneDoctorTitle, ReceiptCancelSheet, ReceiptRedesign, receiptShareText, useReceiptCancelInfo } from './receiptRedesign';
+import { oneDoctorTitle, receiptBookingId, ReceiptCancelSheet, ReceiptRedesign, receiptShareText, useReceiptCancelInfo } from './receiptRedesign';
 import { readReceiptDesign, sampleVisitPrice } from './visitPricePreview';
 
 // jsdom has no matchMedia (useShare → useWebView asks it)
@@ -563,5 +563,19 @@ describe('live rollout on one doctor (user 14985374): every visitor, real data o
     unmount();
     render(<Sheet policy={{ isPaid: true, refundable: true }} />);
     expect((await screen.findByTestId('receipt-cancel-money')).textContent).toBe('مبلغ پرداختی به حساب شما برمی‌گردد');
+  });
+});
+
+describe('receiptBookingId (receipt opened by reference code after payment)', () => {
+  const uuid = '930c3abb-e1c8-11f1-b1c0-005056978c16';
+  it('a reference-code URL asks the doctor and Katibe with the booking id from the receipt data', () => {
+    expect(receiptBookingId('cfccdd403be6326', { book_id: uuid, reference_code: 'cfccdd403be6326' })).toBe(uuid);
+  });
+  it('a booking-id URL stays the same id', () => {
+    expect(receiptBookingId(uuid, { book_id: uuid })).toBe(uuid);
+  });
+  it('before the receipt data arrives, the URL id', () => {
+    expect(receiptBookingId('cfccdd403be6326', false)).toBe('cfccdd403be6326');
+    expect(receiptBookingId(undefined, undefined)).toBeUndefined();
   });
 });

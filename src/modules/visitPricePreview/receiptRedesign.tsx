@@ -44,6 +44,16 @@ export const RECEIPT_ROLLOUT_DOCTOR_USER_IDS = ['14985374'];
 export const isReceiptRolloutDoctor = (doctorUserId: unknown) =>
   doctorUserId != null && doctorUserId !== '' && RECEIPT_ROLLOUT_DOCTOR_USER_IDS.includes(String(doctorUserId));
 
+/**
+ * The booking's own id for lookups that know only that id (appointment doctor, Katibe's invoice). After payment the
+ * receipt opens by reference code (/receipt/<center>/<reference_code>/); its data still carries the booking id.
+ */
+export function receiptBookingId(urlBookId: unknown, turnData: any): string | undefined {
+  const own = turnData && typeof turnData === 'object' ? turnData.book_id : undefined;
+  if (typeof own === 'string' && own) return own;
+  return typeof urlBookId === 'string' && urlBookId ? urlBookId : undefined;
+}
+
 /** Real money facts for the live rollout: the cancellation policy (paid online?) and Katibe's invoice (how much). */
 export interface ReceiptLiveMoney {
   /** undefined while the policy is not known: no money line is shown */
