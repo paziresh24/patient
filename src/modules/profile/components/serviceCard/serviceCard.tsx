@@ -26,6 +26,7 @@ interface ServiceCardProps {
       hint?: ReactNode;
       icon?: ReactNode;
       className?: string;
+      variant?: 'primary' | 'secondary';
     }[];
   };
 }
@@ -70,6 +71,7 @@ export const ServiceCard = (props: ServiceCardProps) => {
               disabled={action.disabled}
               data-profile-booking-cta={action.bookingCta ? 'presence' : undefined}
               {...(action.icon && { icon: action.icon })}
+              variant={action.variant}
               onClick={action.onClick}
               className={action.className ?? ''}
             >

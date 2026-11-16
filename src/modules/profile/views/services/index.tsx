@@ -44,6 +44,7 @@ import {
 } from '@/modules/booking/functions/mapDoctorCenterServices';
 import { useDoctorCenterServices } from '@/common/apis/services/doctor/getDoctorCenterServices';
 import { getProfileOnlineVisitVisibility } from '@/modules/profile/utils/onlineVisitVisibility';
+import { showExternalOnlineVisit } from '@/modules/profile/utils/externalOnlineVisit';
 import { shouldShowRismanExternalBooking } from '@/modules/profile/utils/rismanBookingVisibility';
 import { useChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
 import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents';
@@ -521,14 +522,6 @@ export const Services = ({
   return (
     <>
       <div ref={servicesRef} className="flex flex-col space-y-3">
-        {slug === 'دکتر-پروفسور-نور-بالا' && (
-          <External
-            title="ویزیت آنلاین (غیر فعال)"
-            buttonText="ورود به سایت دکتر پروفسور محمد تقی نوربالا"
-            description={`در حال حاضر ویزیت آنلاین این پزشک در پذیرش 24 <strong>غیرفعال</strong> می باشد! شما میتوانید با کلیک بر روی دکمه زیر، از طریق سایت تخصصی این پزشک، نوبت ویزیت آنلاین دریافت کنید.`}
-            onBook={() => location.assign('http://drnoorbala.ir/')}
-          />
-        )}
         {showOnlineVisit && needsOnlineServices && onlineServicesQuery.isFetching && (
           <Skeleton w="100%" h="120px" rounded="lg" />
         )}
@@ -595,6 +588,16 @@ export const Services = ({
               bookingDisabled={samanLoaded && !canBookPresence}
             />
           ))}
+        {/* Dr. Noorbala: external-site link only while his online visit is off, below the in-person/internet booking card. */}
+        {showExternalOnlineVisit(slug, showOnlineVisit) && (
+          <External
+            title="ویزیت آنلاین (غیر فعال)"
+            buttonText="ورود به سایت دکتر پروفسور محمد تقی نوربالا"
+            description={`در حال حاضر ویزیت آنلاین این پزشک در پذیرش 24 <strong>غیرفعال</strong> می باشد! شما میتوانید با کلیک بر روی دکمه زیر، از طریق سایت تخصصی این پزشک، نوبت ویزیت آنلاین دریافت کنید.`}
+            variant="secondary"
+            onBook={() => location.assign('http://drnoorbala.ir/')}
+          />
+        )}
         {/* Per-profile override with showWhenBookable: the suggestion stays under the booking card
             while booking is open too (and under the in-person "closed" card when online is open). */}
         {localSpecialistsConfig?.showWhenBookable && showPresenceSection && samanLoaded && (
