@@ -439,6 +439,8 @@ export interface DoctorCardV2Props {
   presence?: DoctorPresenceState;
   /** the earliest free online visit (search `consult_freeturn`, unix seconds), for «اولین نوبت: …» in the online box */
   consultFreeturn?: number | string | null;
+  /** this doctor is in the «اولین نوبت» share (`firstTurnDoctor`): the online box shows the search time, not «آخرین بازدید» */
+  firstTurn?: boolean;
   /** when the server drew this page (ms): the clock of the first draw, so the browser draws the same text */
   drawnAt?: number;
   inPersonView?: boolean;
@@ -600,7 +602,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const onlineFirstTime = onlineReply ? onlineFirstTurn(props.consultFreeturn, nowMs) : null;
   const onlineTime = props.inPersonView
     ? null
-    : !onLanding
+    : !onLanding && props.firstTurn
     ? onlineFirstTime === 'now' || (!onlineFirstTime && onlineReply && /آنلاین و آماده مشاوره/.test(onlineReply.value))
       ? { label: '', value: READY }
       : { label: 'اولین نوبت: ', value: onlineFirstTime ?? onlineReply?.value ?? UNKNOWN }

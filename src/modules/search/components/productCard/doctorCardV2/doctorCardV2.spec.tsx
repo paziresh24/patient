@@ -40,6 +40,7 @@ const BOTH = [
 const NOW = Date.UTC(2026, 10, 15, 6, 30);
 
 const baseProps = {
+  firstTurn: true,
   variant: 'text' as const,
   kind: 'both' as const,
   slug: 'dr-a',

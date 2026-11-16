@@ -15,6 +15,7 @@ const gbPage: CardSsr = {
   risman: {},
   factorModalSlugs: [],
   phoneCall: {},
+  presence: {},
   gb: true,
   uid: '123',
   gbPrint: 'abc123',

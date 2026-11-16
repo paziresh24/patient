@@ -70,6 +70,7 @@ const SSR: CardSsr = {
   risman: { b1: { doctorId: 'b1', destination: { url: 'https://ext.example/b', 'btn-text': 'نوبت در سامانه‌ی دیگر', platform: 'x' } } },
   factorModalSlugs: [],
   phoneCall: { 'dr-a': true },
+  presence: { 'dr-a': { slug: 'dr-a', online: false, last_seen: '۳ ساعت پیش آنلاین بوده' }, 'dr-b': null },
 };
 
 let fetchMock: jest.Mock;

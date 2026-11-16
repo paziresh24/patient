@@ -97,11 +97,11 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
   });
 
-  it('Mohammad 2026-11-13: the new card sends no presence request (it shows the search «پاسخ»); today\'s card still does', async () => {
+  it('Mohammad 2026-11-16: a doctor of the 25% share (new card) sends no presence request and shows «اولین نوبت»; today\'s card still asks', async () => {
     const presenceCalls = () =>
       ((global as unknown as { fetch: jest.Mock }).fetch.mock.calls as unknown[][]).map(a => String(a[0])).filter(u => u.includes('doctor-search-cards'));
     on('icon');
-    const c = await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />);
+    const c = await renderedV2(<ProductCard slug="dr-c" title="دیگری" actionButtons={BOTH} />);
     await new Promise(r => setTimeout(r, 600)); // past the presence batch window (300ms)
     expect(c.textContent).toContain('اولین نوبت:');
     expect(c.textContent).not.toContain('آخرین بازدید');
@@ -110,6 +110,15 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     __resetDoctorCardV2Flag();
     await rendered(<ProductCard slug="dr-today" title="امروز" actionButtons={BOTH} />);
     await waitFor(() => expect(presenceCalls()).toHaveLength(1));
+  });
+
+  it('Mohammad 2026-11-16: a doctor outside the 25% share keeps today\'s «آخرین بازدید» on the new card (presence asked)', async () => {
+    const presenceCalls = () =>
+      ((global as unknown as { fetch: jest.Mock }).fetch.mock.calls as unknown[][]).map(a => String(a[0])).filter(u => u.includes('doctor-search-cards'));
+    on('icon');
+    const c = await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />);
+    await waitFor(() => expect(presenceCalls()).toHaveLength(1));
+    expect(c.textContent).toContain('ویزیت آنلاینآخرین بازدید'); // the online box keeps today's text (the in-person box has its own «اولین نوبت»)
   });
 
   it('flag on, a card the design has no state for stays today\'s card and keeps its presence request', async () => {

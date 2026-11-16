@@ -30,7 +30,7 @@ import {
   type DoctorCardV2Kind,
 } from "@/modules/search/components/productCard/doctorCardV2/gate";
 import type { DoctorCardV2Props } from "@/modules/search/components/productCard/doctorCardV2/doctorCardV2";
-import { phoneCallOf } from "@/modules/search/components/productCard/doctorCardV2/ssrShared";
+import { firstTurnDoctor, phoneCallOf, presenceOf } from "@/modules/search/components/productCard/doctorCardV2/ssrShared";
 
 // دکمه‌های «ذخیره/اشتراک» فقط سمت کلاینت بارگیری می‌شوند: لایهٔ API/لاگین را از bundle اولیهٔ لیست بیرون نگه می‌دارد.
 const CardActions = dynamic(() => import("@/modules/search/components/productCard/cardActions"), { ssr: false, loading: () => null });
@@ -125,12 +125,13 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
-  // Presence (Hami «آنلاین: …») is asked only for today's card and the DR-56 rows: the new card shows its own «اولین نوبت: …»
-  // instead (Mohammad 2026-11-13/15), so a card that will be drawn as the new card sends no presence request. A card of an arm
-  // the design has no state for (chatbot, no design kind) stays today's card and keeps it, as in control.
+  // Presence (Hami «آخرین بازدید») is not asked for a doctor of the «اولین نوبت» share when the card is drawn as the new card:
+  // that card shows the search time instead (Mohammad 2026-11-16, 25% of doctors). A card of an arm the design has no state for
+  // (chatbot, no design kind) stays today's card and keeps presence, as in control.
   const drawnAsNewCard =
     !!v2Variant && !forcedDesign && !!v2Slug && !!v2Kind && (props as { recordType?: string }).recordType !== "application.chatbot";
-  const presence = useDoctorPresence(inPersonView || drawnAsNewCard ? undefined : v2Slug);
+  const firstTurn = drawnAsNewCard && firstTurnDoctor(v2Slug);
+  const presence = useDoctorPresence(inPersonView || firstTurn ? undefined : v2Slug);
   const v2MayBeExternal = !!v2Variant && mayBeExternal(v2Actions);
   const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal, ssrDrawn ? cardSsr?.risman : undefined);
 
@@ -235,7 +236,8 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         slug={v2Slug}
         actionButtons={v2Actions as DoctorCardV2Action[]}
         centers={v2Centers}
-        presence={presence}
+        presence={(ssrDrawn && !liveFlag && !inPersonView ? presenceOf(cardSsr?.presence, v2Slug) : undefined) ?? presence}
+        firstTurn={firstTurn}
         inPersonView={inPersonView}
         pricePreview={pricePreviewOn}
         live={!!liveFlag || !!armVariant || !!forcedDesign}

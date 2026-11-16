@@ -68,6 +68,7 @@ const SSR: CardSsr = {
   risman: { b1: { doctorId: 'b1', destination: { url: 'https://ext.example/b', 'btn-text': 'نوبت در سامانه‌ی دیگر', platform: 'x' } } },
   factorModalSlugs: [],
   phoneCall: { 'dr-a': true },
+  presence: { 'dr-a': { slug: 'dr-a', online: false, last_seen: '۳ ساعت پیش آنلاین بوده' }, 'dr-b': null },
 };
 
 let fetchMock: jest.Mock;
@@ -122,7 +123,7 @@ describe('a page the server drew in a design arm', () => {
     expect(box.querySelector('[data-card-placeholder]')).toBeNull(); // no pending box
     expect(box.textContent).toContain('نوبت در سامانه‌ی دیگر'); // risman's answer from the server
     expect(box.textContent).toContain('تلفنی'); // the doctor's channels, read by the server
-    expect(box.textContent).not.toContain('آخرین بازدید'); // no presence: the search «پاسخ» (Mohammad 2026-11-13)
+    expect(box.textContent).toContain('۳ ساعت پیش'); // presence, read by the server
     expect(box.textContent).not.toContain('…'); // no placeholder waiting to be filled
   });
 

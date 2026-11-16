@@ -47,6 +47,7 @@ import {
 } from './experiment';
 import type { RismanDoctor } from './gate';
 import { CARD_ROLLOUT_FEATURE, isAppWebViewUserAgent } from './gbArm';
+import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
 
 /**
  * What the server decided for this page load (`getServerSideProps` of /s/*, only for a page drawn in an arm): the arm,
@@ -61,6 +62,8 @@ export interface CardSsr {
   factorModalSlugs: string[];
   /** «تلفنی» per doctor (plain slug), read by the server; false when it could not be known */
   phoneCall: Record<string, boolean>;
+  /** presence per doctor (plain slug), read by the server; null = none / no answer («نامشخص») */
+  presence: Record<string, DoctorPresence | null>;
   /** drawn in the arm GrowthBook gave this logged-in visitor on the server (no cookie) */
   gb?: true;
   /** that visitor's user id (only on a GrowthBook arm: the page is cached for this login cookie only) */
