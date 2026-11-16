@@ -97,7 +97,7 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
   });
 
-  it('Mohammad 2026-11-16: a doctor of the 25% share (new card) shows «اولین نوبت», not «آخرین بازدید»; presence is still read as on main', async () => {
+  it('Mohammad 2026-11-16: every doctor (new card) shows «اولین نوبت», not «آخرین بازدید»; presence is still read as on main', async () => {
     const presenceCalls = () =>
       ((global as unknown as { fetch: jest.Mock }).fetch.mock.calls as unknown[][]).map(a => String(a[0])).filter(u => u.includes('doctor-search-cards'));
     on('icon');
@@ -105,15 +105,6 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     await waitFor(() => expect(presenceCalls()).toHaveLength(1));
     expect(c.textContent).toContain('ویزیت آنلایناولین نوبت:');
     expect(c.textContent).not.toContain('آخرین بازدید');
-  });
-
-  it('Mohammad 2026-11-16: a doctor outside the 25% share keeps today\'s «آخرین بازدید» on the new card (presence asked)', async () => {
-    const presenceCalls = () =>
-      ((global as unknown as { fetch: jest.Mock }).fetch.mock.calls as unknown[][]).map(a => String(a[0])).filter(u => u.includes('doctor-search-cards'));
-    on('icon');
-    const c = await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />);
-    await waitFor(() => expect(presenceCalls()).toHaveLength(1));
-    expect(c.textContent).toContain('ویزیت آنلاینآخرین بازدید'); // the online box keeps today's text (the in-person box has its own «اولین نوبت»)
   });
 
   it('flag on, a card the design has no state for stays today\'s card and keeps its presence request', async () => {

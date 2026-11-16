@@ -17,8 +17,8 @@ export const presenceOf = <P>(map: Record<string, P | null> | undefined, slug: s
     ? { presence: map[plainSlug(slug)] ?? null, resolved: true }
     : undefined;
 
-/** Share of doctors whose new card shows «اولین نوبت: …» instead of «آخرین بازدید» (Mohammad 2026-11-16: «برای 25 درصد از دکترا روشنش کن»). */
-export const FIRST_TURN_PERCENT = 25;
+/** Share of doctors whose new card shows «اولین نوبت: …» instead of «آخرین بازدید» (Mohammad 2026-11-16: 25%, then «برسه به کل کسانی که توی رول اوت کنونی کارد های جدیدم هستن» = all). */
+export const FIRST_TURN_PERCENT = 100;
 
 /**
  * Whether this doctor's new card shows «اولین نوبت: …» (the search time) instead of Hami's «آخرین بازدید». Fixed per doctor
