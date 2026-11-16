@@ -24,7 +24,7 @@ import {
   trackResultTap,
   type FilterArmInfo,
 } from '@/modules/search/hooks/filterRollout';
-import { gbFilterArm, inCardRollout } from '@/modules/search/hooks/filterRolloutServer';
+import { gbFilterArm } from '@/modules/search/hooks/filterRolloutServer';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { useStat } from '@/common/apis/services/search/stat';
 import { search as searchApi } from '@/common/apis/services/search/search';
@@ -129,26 +129,24 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   const [filterGbChecked, setFilterGbChecked] = useState(false);
   useEffect(() => setFilterGbChecked(true), []);
   const filterRolloutStopped = filterGbChecked && growthbook.ready && isFilterRolloutStopped(growthbook.getFeatures?.() as any);
-  // never two rollouts on one visitor, also when the card rollout's arm is decided in the browser (an entry page, an arm kept in
-  // its cookie) after the server drew this page in a filter arm: the browser's card arm wins, the filter arm is dropped for the
-  // visit (today's filters, no filter events). Read after hydration, like the stop above, so the first paint matches the server.
-  const inCardArm = filterGbChecked && (() => {
-    try {
-      return !!currentCardArm();
-    } catch {
-      return false;
-    }
-  })();
+  // a visitor in a card arm keeps their filter arm (owner 2026-11-16: the two rollouts run together, see getServerSideProps)
   const filterArmInfo: FilterArmInfo | null = useMemo(
-    () => (filterRolloutStopped || inCardArm ? stopFilterArm() : keepFilterArm(filterArm)),
-    [filterRolloutStopped, inCardArm, filterArm?.arm, filterArm?.device],
+    () => (filterRolloutStopped ? stopFilterArm() : keepFilterArm(filterArm)),
+    [filterRolloutStopped, filterArm?.arm, filterArm?.device],
   );
   setCurrentFilterArm(filterArmInfo);
   const filterGbReady = filterGbChecked && !!growthbook.ready;
   useEffect(() => {
     // counted once the browser's GrowthBook has confirmed the rollout is still on (a page the CDN kept after a stop is not)
     if (!filterArmInfo || !filterGbReady) return;
-    trackFilter('filter_exposure', {});
+    // the card arm of this visitor, when the browser knows it by now (else join on search_card_experiment by terminal_id)
+    let cardArm: string | null = null;
+    try {
+      cardArm = cardArmTag();
+    } catch {
+      cardArm = null;
+    }
+    trackFilter('filter_exposure', { ...(cardArm && { doctor_card_arm: cardArm }) });
     // page errors of a visitor in an arm (at most 3 per page view): a broken page in one arm shows up within minutes
     let sent = 0;
     const onError = (e: ErrorEvent) => {
@@ -780,13 +778,11 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         gb: cardGb,
       });
 
-      // never two rollouts on one visitor: someone the card rollout holds keeps today's filters (filterRolloutServer.ts)
-      const filterArmRaw = await filterGbArm;
-      const filterArm =
-        filterArmRaw &&
-        !inCardRollout({ cardGb, cardSsr, cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies })
-          ? filterArmRaw
-          : null;
+      // The filter rollout runs next to the card rollout (owner 2026-11-16): the card rollout now holds ~every logged-in phone
+      // visitor, so «never both on one visitor» left the filter rollout with nobody. The two splits are independent (each hashes
+      // the user id with its own feature key), so every card arm falls into both filter arms in the same share and the filter
+      // comparison stays fair; the card arm is sent with `filter_exposure` so a report can split by it.
+      const filterArm = await filterGbArm;
       return {
         props: {
           ...(cardSsr && { cardSsr }),

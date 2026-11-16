@@ -244,7 +244,7 @@ describe('a stop in GrowthBook ends the rollout in the browser at once (also on 
   });
 });
 
-describe('inCardRollout: never two rollouts on one visitor', () => {
+describe('inCardRollout (kept as a helper; the search page no longer applies it)', () => {
   it('a visitor the card rollout holds (its GrowthBook arm, a page drawn in a card arm, or its cookies) is out of the filter rollout', () => {
     expect(inCardRollout({ cardGb: { arm: 'design1' } })).toBe(true);
     expect(inCardRollout({ cardSsr: { arm: 'control' } })).toBe(true);
@@ -259,18 +259,21 @@ describe('inCardRollout: never two rollouts on one visitor', () => {
     expect(inCardRollout({ cookies: { dcard_arm: 'nope', dcard_gb: 'off.x' } })).toBe(false);
   });
 
-  it('the search page drops the filter arm for a visitor in the card rollout', () => {
+  it('the search page keeps the filter arm of a visitor in the card rollout (owner 2026-11-16: the two rollouts run together)', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const src = require('fs').readFileSync(require('path').join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
-    expect(src).toMatch(/inCardRollout\(\{ cardGb, cardSsr, cookies:/);
+    expect(src).not.toMatch(/inCardRollout\(/);
+    expect(src).toMatch(/const filterArm = await filterGbArm;/);
     expect(src).toMatch(/\.\.\.\(filterArm && \{ filterArm \}\)/);
+    // the exposure carries the card arm, so a report can split the filter comparison by it
+    expect(src).toMatch(/trackFilter\('filter_exposure', \{ \.\.\.\(cardArm && \{ doctor_card_arm: cardArm \}\) \}\)/);
   });
 
-  it('in the browser, a card arm (also one decided there, after the server drew a filter arm) drops the filter arm for the visit', () => {
+  it('in the browser a card arm no longer drops the filter arm; a stopped rollout still does, for the rest of the visit', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const src = require('fs').readFileSync(require('path').join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
-    expect(src).toMatch(/const inCardArm = filterGbChecked && /);
-    expect(src).toMatch(/filterRolloutStopped \|\| inCardArm \? stopFilterArm\(\) : keepFilterArm\(filterArm\)/);
+    expect(src).not.toMatch(/inCardArm/);
+    expect(src).toMatch(/filterRolloutStopped \? stopFilterArm\(\) : keepFilterArm\(filterArm\)/);
     // and a dropped arm is really gone for the rest of the visit: no events, nothing kept
     keepFilterArm({ arm: 'new', device: 'mobile' });
     setCurrentFilterArm({ arm: 'new', device: 'mobile' });
