@@ -190,7 +190,6 @@ describe('queueBookingForm', () => {
       gender: 'female',
       cell: '09121234567',
       selected_user_id: 7,
-      is_foreigner: 'false',
       national_code: '0012345678',
       insurance_id: 3,
     });
@@ -204,5 +203,22 @@ describe('queueBookingForm', () => {
     expect(form.is_foreigner).toBe('true');
     expect(form.is_webview).toBe(1);
     expect(form.national_code).toBeUndefined();
+  });
+
+  it('a patient from the list: its cell keeps one 0 and its «0» stays «0» (not foreign)', () => {
+    const relative = {
+      id: 9,
+      name: 'محمود',
+      family: 'نوری',
+      cell: '09352223344',
+      national_code: '0033445566',
+      is_foreigner: '0',
+      gender: 'male',
+    };
+    const form = queueBookingForm(relative, { isWebView: false });
+    expect(form.cell).toBe('09352223344');
+    expect(form.is_foreigner).toBe('0');
+    expect(form.selected_user_id).toBe(9);
+    expect(queueBookingForm({ ...relative, is_foreigner: '1' }, { isWebView: false }).is_foreigner).toBe('1');
   });
 });

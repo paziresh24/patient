@@ -197,10 +197,12 @@ export const queueBookingForm = (user: Record<string, any>, { isWebView }: { isW
     father_name: user.father_name,
     birth_date: user.birth_date,
     gender: user.gender,
-    cell: user.cell ? `0${user.cell}` : user.cell,
+    // the account's own cell comes without its 0 (booking.ts adds it); a patient from the list may carry it already
+    cell: user.cell ? (String(user.cell).startsWith('0') ? String(user.cell) : `0${user.cell}`) : user.cell,
     selected_user_id: user.id,
-    // FormData sends a boolean as its word: the clinic gets «true»/«false» from the page, so the same here
-    is_foreigner: user.is_foreigner ? 'true' : 'false',
+    // as booking.ts: only when set, and as it came: «true» for the account, «0»/«1» for a patient from the list
+    // (a «0» there is a string, so it is sent, and it means not foreign)
+    is_foreigner: user.is_foreigner ? (typeof user.is_foreigner === 'boolean' ? 'true' : user.is_foreigner) : undefined,
     national_code: user.national_code,
     ...(!user.cell && { cell_country_prefix: 1 }),
   };
