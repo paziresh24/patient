@@ -16,7 +16,7 @@ let storeCity: Record<string, unknown> = { id: '-1', en_slug: 'ir', name: 'هم�
 let geoLocation: unknown;
 const rowsProps: any[] = [];
 
-jest.mock('next/config', () => () => ({ publicRuntimeConfig: { SEARCH_LANDING_V0_PERCENT: '100' } }));
+jest.mock('next/config', () => () => ({ publicRuntimeConfig: { SEARCH_LANDING_V0_PERCENT: '100', SEARCH_LANDING_V0M_SHARE: '0' } }));
 jest.mock('@/common/hooks/useCustomize', () => ({
   __esModule: true,
   default: (pick: (s: unknown) => unknown) => pick({ customize: { partnerKey: '' } }),

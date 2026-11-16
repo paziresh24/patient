@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 const sendEvent = jest.fn();
 let cookie: string | undefined = 'terminal-1';
 let percent = '100';
+let ownShare: string | undefined = '0';
 let query: Record<string, unknown> = { params: ['tehran'] };
 let landing = { isLanding: true, isLoading: false };
 
@@ -10,6 +11,9 @@ jest.mock('next/config', () => () => ({
   publicRuntimeConfig: {
     get SEARCH_LANDING_V0_PERCENT() {
       return percent;
+    },
+    get SEARCH_LANDING_V0M_SHARE() {
+      return ownShare;
     },
   },
 }));
@@ -81,8 +85,59 @@ beforeEach(() => {
   cookie = 'terminal-1';
   previewCookie = undefined;
   percent = '100';
+  ownShare = '0';
   query = { params: ['tehran'] };
   landing = { isLanding: true, isLoading: false };
+});
+
+describe('DR-56 — Mohammad\'s design as its own arm (owner 2026-11-16)', () => {
+  const live = () => require('@/modules/search/components/productCard/doctorCardV2/config');
+  afterEach(() => {
+    window.localStorage.clear();
+    live().__resetDoctorCardLiveFlag();
+    require('./landingDesign').__resetLandingOwnArm();
+    cleanup();
+  });
+
+  it('draws v0m into his design with no browser flag, counted as v0m', async () => {
+    window.localStorage.clear();
+    live().__resetDoctorCardLiveFlag();
+    ownShare = '100';
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    // his design: «ویزیت آنلاین چطور انجام میشود» is in it, Mr. Ghane's has none
+    expect(await screen.findByTestId('landing-online-how')).toBeTruthy();
+    await waitFor(() => expect(sendEvent).toHaveBeenCalled());
+    const view = sendEvent.mock.calls.find(c => c[0].type === 'landing_view')![0];
+    expect(view.event.variant).toBe('v0m');
+    // the search result cards and the card experiment read this key: the arm never writes it
+    expect(window.localStorage.getItem('doctor_card_live')).toBeNull();
+  });
+
+  it('keeps Mr. Ghane\'s design for v0 (share 0), counted as v0', async () => {
+    window.localStorage.clear();
+    live().__resetDoctorCardLiveFlag();
+    ownShare = '0';
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    expect(screen.queryByTestId('landing-online-how')).toBeNull();
+    await waitFor(() => expect(sendEvent).toHaveBeenCalled());
+    expect(sendEvent.mock.calls.find(c => c[0].type === 'landing_view')![0].event.variant).toBe('v0');
+  });
+
+  it('counts a browser with our preview link in no arm, whatever it drew', async () => {
+    window.localStorage.clear();
+    window.localStorage.setItem('doctor_card_live', 'stack');
+    live().__resetDoctorCardLiveFlag();
+    ownShare = '0';
+    const { LandingV0Top } = load();
+    render(<LandingV0Top />);
+    await screen.findByTestId('landing-v0');
+    await waitFor(() => expect(sendEvent).toHaveBeenCalled());
+    expect(sendEvent.mock.calls.every(c => c[0].event.variant === 'preview')).toBe(true);
+  });
 });
 
 describe('DR-56 landing v0 on the page', () => {

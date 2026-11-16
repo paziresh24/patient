@@ -53,7 +53,8 @@ import {
   SYMPTOM_TITLE,
 } from './landingContent';
 import { LandingRows, TrustLine } from './landingRows';
-import { useDoctorCardLiveFlag } from '@/modules/search/components/productCard/doctorCardV2/config';
+import { useDoctorCardLiveFlag, useDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
+import { setLandingOwnArm } from './landingDesign';
 import { BLEED, BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
 import { TriageSheet } from './landingTriage';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
@@ -68,7 +69,9 @@ import {
   LandingArm,
   landingTemplate,
   landingUrl,
+  landingShown,
   landingVariant,
+  parseOwnShare,
   parseLandingPercent,
 } from './landingVariant';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
@@ -164,8 +167,12 @@ const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | 
   const [arm, setArm] = useState<LandingArm | null | undefined>(undefined);
   useEffect(() => {
     if (!eligiblePage) {
-      // Not a landing we serve (a partner site, all-Iran, a list): never leave the pre-paint room open.
-      if (!isLoading) document.documentElement.removeAttribute(LANDING_HTML_ATTR);
+      // Not a landing we serve (a partner site, all-Iran, a list): never leave the pre-paint room open, nor Mohammad's
+      // design on a page outside the test (the SEO box reads it).
+      if (!isLoading) {
+        document.documentElement.removeAttribute(LANDING_HTML_ATTR);
+        setLandingOwnArm(false);
+      }
       return;
     }
     // A shared link with ?dr56=1 (or 0) turns the preview on (off) for this browser, also on a client-side visit.
@@ -175,10 +182,13 @@ const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | 
       percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
       isApp: isPWA() || isNativeWebView(),
       preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
+      ownShare: parseOwnShare(publicRuntimeConfig?.SEARCH_LANDING_V0M_SHARE),
     });
+    // Mohammad's design for the whole page (rows, tiles, SEO box) before the blocks mount
+    setLandingOwnArm(decided === 'v0m');
     // The pre-paint script opened the slot already; this keeps it right after a client-side visit or
     // if the two ever disagree (a hidden slot is better than empty room).
-    document.documentElement.toggleAttribute(LANDING_HTML_ATTR, decided === 'v0' || decided === 'preview');
+    document.documentElement.toggleAttribute(LANDING_HTML_ATTR, landingShown(decided));
     setArm(decided);
   }, [eligiblePage, isLoading]);
   return eligiblePage ? arm : undefined;
@@ -187,6 +197,14 @@ const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | 
 /** A coarse (touch) pointer; unknown (no matchMedia) counts as yes, so nothing is hidden on a guess. */
 export const hasTouchLocation = () =>
   typeof window === 'undefined' || typeof window.matchMedia !== 'function' || window.matchMedia('(pointer: coarse)').matches;
+
+/**
+ * The arm an event is counted in: the drawn one, except in a browser that opened a card preview link (`?doctor_card_live=`,
+ * `?doctor_card_v2=`),
+ * which is a tester and counts in no arm (`preview`) — it sees Mohammad's design whatever its terminal drew.
+ */
+export const reportedArm = (arm: LandingArm | null | undefined, liveLink: boolean): LandingArm | null | undefined =>
+  arm && liveLink ? 'preview' : arm;
 
 /** The visitor's card-button style (landingVariant `ctaStyle`): the look link's cookie, else the terminal's half. */
 const currentCtaStyle = (arm?: LandingArm | null) =>
@@ -238,8 +256,10 @@ const LandingLink = ({
 export const LandingV0Top = () => {
   const { eligiblePage, isLoading, isConsult, national, citySlug, template, cityName, categories, cityId } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
-  // our own link only (landingRows useLandingMobilePreview); everyone else keeps the page as it is
-  const preview = !!useDoctorCardLiveFlag();
+  // Mohammad's design: his arm (`v0m`) or our preview link; Mr. Ghane's arm (`v0`) keeps his page exactly as it is
+  const liveLink = !!useDoctorCardLiveFlag();
+  const v2Link = !!useDoctorCardV2Flag();
+  const preview = liveLink || arm === 'v0m';
   // Our link only: the visitor's own last searches, kept by the search box in this browser (localStorage `history`, the
   // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
   const [serviceTab, setServiceTab] = useState(0);
@@ -294,26 +314,29 @@ export const LandingV0Top = () => {
     : presenceQuickActions;
   const symptoms = isConsult ? consultSymptoms : presenceSymptoms;
   const blocks = landingBlocks(isConsult, national);
-  const viewKey = arm ? `${arm}:${template}:${citySlug}` : null;
+  // A browser with our preview link is a tester: counted in no arm, whatever its terminal drew (it may see the other design)
+  const variant = reportedArm(arm, liveLink || v2Link);
+  const viewKey = variant ? `${variant}:${template}:${citySlug}` : null;
   const cta = currentCtaStyle(arm);
 
   useEffect(() => {
     if (!viewKey || sent.current === viewKey) return;
     sent.current = viewKey;
     track('landing_view', {
-      variant: arm,
+      variant,
       template,
       city: citySlug,
       turn_type: isConsult ? 'consult' : null,
-      blocks: arm === 'control' ? [] : blocks,
-      ...(arm === 'control' ? {} : { cta }),
+      // what was on screen: the drawn arm decides it (a tester in control saw today's list)
+      blocks: landingShown(arm) ? blocks : [],
+      ...(landingShown(arm) ? { cta } : {}),
     });
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useBackReport(arm === 'v0' || arm === 'preview');
+  useBackReport(landingShown(arm));
 
-  if (arm !== 'v0' && arm !== 'preview') return null;
-  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta };
+  if (!landingShown(arm) || !variant) return null;
+  const ctx: LandingCtx = { variant, template, city: citySlug, cta };
 
   // All Iran: links to its root go to /s/ (the server sends /s/ir/ there with a redirect); a specialty page is
   // /s/ir/exp-<slug>/ (live 2026-10-31: «ارتوپد» 3,747 doctors in person, 143 online).
@@ -972,8 +995,11 @@ const NationalCities = ({ ctx, box, openSignal, position }: { ctx: LandingCtx; b
 export const LandingV0Bottom = () => {
   const { eligiblePage, isLoading, citySlug, template } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
-  if (arm !== 'v0' && arm !== 'preview') return null;
-  const ctx: LandingCtx = { variant: arm, template, city: citySlug, cta: currentCtaStyle(arm) };
+  const liveLink = !!useDoctorCardLiveFlag();
+  const v2Link = !!useDoctorCardV2Flag();
+  const variant = reportedArm(arm, liveLink || v2Link);
+  if (!landingShown(arm) || !variant) return null;
+  const ctx: LandingCtx = { variant, template, city: citySlug, cta: currentCtaStyle(arm) };
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);
   return (
     <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>
