@@ -32,6 +32,11 @@ interface InvoiceProps {
   payment_description_html?: string;
   /** Small print under the total, inside the same «جزئیات پرداخت» (folded on mobile) — prepaid test doctor only. */
   notes?: string[];
+  /**
+   * The wallet always comes off the total (prepaid test doctor): Katibe's checkout takes the balance first and pays
+   * fully from it, with no gateway, when it covers the total — so a covering wallet means nothing to pay here.
+   */
+  walletAlwaysFirst?: boolean;
   onPayableAmountChange?: (amount?: number) => void;
 }
 export const Invoice = (props: InvoiceProps) => {
@@ -54,6 +59,7 @@ export const Invoice = (props: InvoiceProps) => {
     loading = false,
     payment_description_html,
     notes = [],
+    walletAlwaysFirst = false,
     onPayableAmountChange,
   } = props;
   const rialFromField = (value?: string) => {
@@ -74,7 +80,9 @@ export const Invoice = (props: InvoiceProps) => {
   const extraRial = Math.max(0, Math.floor(Number(extraWalletTopupRial) || 0));
   // While extra box is open, payable = invoice + extra (live); don't fall back to partial-wallet subtract
   const payableRial = Number.isFinite(totalPriceRial)
-    ? extraWalletTopupEnabled || extraRial > 0
+    ? walletAlwaysFirst
+      ? Math.max(0, totalPriceRial - Math.max(0, walletRial))
+      : extraWalletTopupEnabled || extraRial > 0
       ? Math.max(0, totalPriceRial) + extraRial
       : walletRial > 0 && walletRial < totalPriceRial
       ? Math.max(0, totalPriceRial - walletRial)

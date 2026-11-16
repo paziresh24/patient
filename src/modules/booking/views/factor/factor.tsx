@@ -3,6 +3,7 @@ import Text from '@/common/components/atom/text';
 import WarningIcon from '@/common/components/icons/warning';
 import { CENTERS } from '@/common/types/centers';
 import clsx from 'clsx';
+import { addCommas } from '@persian-tools/persian-tools';
 import isEmpty from 'lodash/isEmpty';
 import { useState, useEffect } from 'react';
 import Discount from '../../components/factor/discount';
@@ -98,6 +99,10 @@ export const Factor = (props: FactorProps) => {
   // amount, as for the office deposit), the visit fee, the share, and the refund lines as its small print
   const v2Breakdown = useFactorPreviewBreakdown(previewSlug, rules);
   const v2Invoice = onlyBankMethods && visitPricePreview && v2Breakdown ? v2Breakdown : null;
+  // the pay bar must not keep an old after-wallet amount once this card is gone
+  useEffect(() => {
+    if (!v2Invoice) onPreviewPayableChange?.(undefined);
+  }, [!!v2Invoice, onPreviewPayableChange]);
   const isExtraWalletTopupFeatureOn = useFeatureIsOn(FACTOR_EXTRA_WALLET_TOPUP_FEATURE);
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userInfo = useUserInfoStore(state => state.info);
@@ -123,14 +128,15 @@ export const Factor = (props: FactorProps) => {
 
   const { data: paymentMethodsData, isFetching: paymentMethodsFetching } = useGetPaymentMethods(
     {
-      amount: totalPrice,
+      // prepaid test doctor: no legacy invoice by design — Katibe is asked with this booking's own amount
+      amount: v2Invoice ? String(v2Invoice.shareToman * 10) : totalPrice,
       timezone,
       countryCode: userInfo?.country_code_id,
       center_id: centerId,
       ...(balanceForPaymentMethods !== undefined ? { balance: balanceForPaymentMethods } : {}),
     },
     {
-      enabled: !!totalPrice && !loading,
+      enabled: v2Invoice ? true : !!totalPrice && !loading,
       keepPreviousData: true,
     },
   );
@@ -236,15 +242,23 @@ export const Factor = (props: FactorProps) => {
         <div className="flex flex-col justify-center px-5 py-5 space-y-3 bg-white md:rounded-lg shadow-card" data-testid="visit-fee-v2-invoice">
           <Invoice
             serviceFeeText="مالیات و کارمزد خدمات آنلاین"
-            serviceFee="رایگان"
+            serviceFee={
+              v2Invoice.shareToman > v2Invoice.priceToman ? `${addCommas(v2Invoice.shareToman - v2Invoice.priceToman)} تومان` : 'رایگان'
+            }
             priceText="حق ویزیت"
             price={String(v2Invoice.priceToman * 10)}
             totalPrice={String(v2Invoice.shareToman * 10)}
             creditRows={
               v2Invoice.priceToman > v2Invoice.shareToman
-                ? [{ label: `سهم ${v2Invoice.used.join(' و ') || 'بیمه'}`, amountRial: (v2Invoice.priceToman - v2Invoice.shareToman) * 10 }]
+                ? [
+                    {
+                      label: v2Invoice.used.length ? `سهم ${v2Invoice.used.join(' و ')}` : 'کسر از حق ویزیت',
+                      amountRial: (v2Invoice.priceToman - v2Invoice.shareToman) * 10,
+                    },
+                  ]
                 : undefined
             }
+            walletAlwaysFirst
             walletAmount={balance?.data?.data?.balance}
             notes={v2Invoice.lines}
             loading={isLogin && balanceLoading}
