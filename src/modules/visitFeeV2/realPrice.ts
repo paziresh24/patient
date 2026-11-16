@@ -16,6 +16,11 @@ export const VISIT_FEE_V2_DOCTORS: Record<string, { owner_server: string; user_c
     user_center_id: '3c7bfc72-a09a-4882-af1e-594e7961ae10',
     center_id: 'ab1c52ce-3812-43d0-b261-96ef05a50ba5',
   },
+  ebrahimghane: {
+    owner_server: 'e727f905-7998-11ea-8314-005056b09c11_1',
+    user_center_id: '5cd6fc45-799a-11ea-8314-005056b09c11',
+    center_id: '5a446c87-799a-11ea-8314-005056b09c11',
+  },
 };
 
 /** کلیدِ بیمهٔ پایهٔ پیش‌نمایش ⇒ payerِ لوتولی (کاتالوگِ Biko). تکمیلی‌ها همان کلیدند. */
