@@ -178,9 +178,17 @@ export const ringInBrowser = (userId: string | number, given?: BrowserGb | null)
  * The arm GrowthBook gives this user now, evaluated in the browser like `ringInBrowser` (the browser's own copy of the
  * rollout feature, the very attributes the server sets in `gbCardArm`): the same answer as the server. Used only for a
  * search reached inside the app by a visitor `dcard_gb` already holds, so a changed split reaches them at once instead of
- * at their next page load. Not loaded, no rules, or no arm ⇒ null (the cookie stands). Never throws.
+ * at their next page load. `'out'` = the live rules put this user in no arm (they win over the cookie too); null = no
+ * answer (not loaded, no rules, an error): the cookie stands. Never throws.
+ *
+ * Known limit (independent review 2026-11-16, unchanged by this function): the browser may start a page load from its
+ * saved copy of the rules (SDK 0.28 allows a stale cache and refreshes it in the background), so a stop made between two
+ * visits reaches a visitor whose first search is inside the app one page load later. Bounded: the fresh copy is saved and
+ * the next page load reads it.
  */
-export const armInBrowser = (userId: string | number, given?: BrowserGb | null): CardArm | null => {
+export type LiveArm = CardArm | 'out';
+export const armInBrowser = (userId: string | number, given?: BrowserGb | null): LiveArm | null => {
+  let own: GrowthBook | null = null;
   try {
     // eslint-disable-next-line @typescript-eslint/no-var-requires, global-require
     const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
@@ -189,15 +197,22 @@ export const armInBrowser = (userId: string | number, given?: BrowserGb | null):
     if (!feature || !Array.isArray(feature.rules) || feature.rules.length === 0) return null;
     const id = String(userId);
     if (!id) return null;
-    const own = new GrowthBook({
+    // the server's attributes exactly (`gbCardArm` + the page's `url`)
+    const url = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}${window.location.search}` : undefined;
+    own = new GrowthBook({
       features: { [CARD_ROLLOUT_FEATURE]: feature } as never,
-      attributes: { id, user_id: Number.isFinite(Number(id)) ? Number(id) : id, logged_in: true, is_doctor: false, device: 'mobile' },
+      attributes: { ...(url && { url }), id, user_id: Number.isFinite(Number(id)) ? Number(id) : id, logged_in: true, is_doctor: false, device: 'mobile' },
     });
     const value = own.getFeatureValue<unknown>(CARD_ROLLOUT_FEATURE, 'off');
-    own.destroy();
-    return value === 'control' || value === 'design1' || value === 'design2' ? value : null;
+    return value === 'control' || value === 'design1' || value === 'design2' ? value : 'out';
   } catch {
     return null;
+  } finally {
+    try {
+      own?.destroy();
+    } catch {
+      // nothing to clean
+    }
   }
 };
 

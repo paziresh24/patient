@@ -443,11 +443,11 @@ export const readCardView = (
      */
     gbRing?: (userId: string | number) => CardRing | null;
     /**
-     * The arm the browser's own GrowthBook gives that user now (same rules, seed and attributes as the server), or null
-     * (not loaded, no rules, or no arm). Asked only for a visitor `dcard_gb` already holds (the server checked them: logged
+     * The arm the browser's own GrowthBook gives that user now (same rules, seed and attributes as the server), `'out'`
+     * when the live rules give them no arm, null when there is no answer (not loaded, no rules, an error). Asked only for a visitor `dcard_gb` already holds (the server checked them: logged
      * in, phone, not a doctor); it wins over the cookie, so a changed split reaches a search inside the app at once.
      */
-    gbArm?: (userId: string | number) => CardArm | null;
+    gbArm?: (userId: string | number) => CardArm | 'out' | null;
     /** a phone browser by its user agent and not an old app web view: the server's own test for a GrowthBook arm */
     phoneUa?: boolean;
     /** the browser's own GrowthBook is loaded and still has rules for the rollout (a stop = production off = no rules) */
@@ -470,14 +470,20 @@ export const readCardView = (
       const gbKept = qa ? null : gbCookieArm(e.gbCookie, e.userId);
       if (e.gbCookie && (e.doctorDevice || e.preview)) dropGbCookie();
       const gbOk = !!gbKept && e.gbLive === true && !e.doctorDevice && !e.preview && !!e.phoneUa;
-      // the live rules win over the cookie (a split changed since it was written); no live answer ⇒ the cookie, as before
+      // the live rules win over the cookie (a split changed since it was written): another arm, or out of the rollout
+      // (the cookie is dropped, as a search page the server draws outside an arm does); no live answer ⇒ the cookie
       const gbLiveArm = gbOk && e.userId !== undefined && e.userId !== null ? e.gbArm?.(e.userId) ?? null : null;
-      const gbArm = gbOk ? (isArm(gbLiveArm) ? gbLiveArm : gbKept) : null;
+      if (gbLiveArm === 'out') dropGbCookie();
+      const gbArm = gbOk && gbLiveArm !== 'out' ? (isArm(gbLiveArm) ? gbLiveArm : gbKept) : null;
       const arm = qa ?? gbArm ?? cardArmFor({ ...e, now, host: window.location.hostname });
       if (qa) root.setAttribute(CARD_QA_ATTR, '');
       else if (gbArm) {
         docGbPrint = idPrint(e.userId);
-        if (gbArm !== gbKept) writeGbCookie(gbArm, docGbPrint);
+        if (gbArm !== gbKept) {
+          writeGbCookie(gbArm, docGbPrint);
+          // moved to control: no ring kept (a later move back must take the live ring, never this old one)
+          if (gbArm === 'control') dropRingCookie();
+        }
         root.setAttribute(CARD_SSR_GB_ATTR, '');
         root.setAttribute(CARD_GB_STICKY_ATTR, '');
         // the ring GrowthBook gives this user now (the browser's own copy of the live rules) wins over `dcard_ring`, which
@@ -610,6 +616,16 @@ const writeRingCookie = (ring: CardRing, print: string | null) => {
     if (!print) return;
     const secure = window.location.protocol === 'https:' ? '; secure' : '';
     document.cookie = `${CARD_RING_COOKIE}=${ring}.${print}; path=/; max-age=${ttl}; samesite=lax${secure}`;
+  } catch {
+    // never breaks the page
+  }
+};
+
+/** Removes `dcard_ring` alone (the arm moved to control). */
+const dropRingCookie = () => {
+  try {
+    const secure = window.location.protocol === 'https:' ? '; secure' : '';
+    document.cookie = `${CARD_RING_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
   } catch {
     // never breaks the page
   }

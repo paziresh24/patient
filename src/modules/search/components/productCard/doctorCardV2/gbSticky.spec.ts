@@ -296,7 +296,24 @@ describe('a search reached inside the app on a page load that was not a search (
     gb.forEach(w => expect(w).toMatch(new RegExp(`^${CARD_GB_COOKIE}=design1\\.${idPrint(USER)}; path=/; max-age=${TO_END}; samesite=lax`)));
   });
 
-  it('no live answer (not loaded, no arm): the cookie stands, nothing rewritten', () => {
+  it('the live rules put the user out (a block closed, coverage lowered): today’s card, dcard_gb and dcard_ring dropped', () => {
+    document.cookie = `${CARD_GB_COOKIE}=${gbValue('design2')}; path=/`;
+    document.cookie = `dcard_ring=blue.${idPrint(USER)}; path=/`;
+    expect(readCardView(() => ({ ...env()(), gbArm: () => 'out' as const }), true).arm).toBeNull();
+    expect(document.cookie).not.toContain(`${CARD_GB_COOKIE}=`);
+    expect(document.cookie).not.toContain('dcard_ring=');
+    expect(root.hasAttribute(CARD_GB_STICKY_ATTR)).toBe(false);
+  });
+
+  it('moved from a design to control by the live rules: control, and the old ring is dropped', () => {
+    document.cookie = `dcard_ring=blue.${idPrint(USER)}; path=/`;
+    expect(readCardView(() => ({ ...env()(), gbArm: () => 'control' as const }), true).arm).toBe('control');
+    expect(document.cookie).toContain(`${CARD_GB_COOKIE}=control.${idPrint(USER)}`);
+    expect(document.cookie).not.toContain('dcard_ring=');
+    document.cookie = 'dcard_ring=; path=/; max-age=0';
+  });
+
+  it('no live answer (not loaded, no rules, an error): the cookie stands, nothing rewritten', () => {
     const writes: string[] = [];
     const desc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie')!;
     jest.spyOn(document, 'cookie', 'set').mockImplementation(v => {
