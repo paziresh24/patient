@@ -275,6 +275,8 @@ const FactorWrapper = (props: FactorWrapperProps) => {
     }
   }, [disabled, isLogin, invoice.price, centerId, bookId, userCenterId, earlyUserCenterId, userInfo?.id, doctorName]);
   const [payableAmount, setPayableAmount] = useState<number>();
+  // prepaid test doctor: what goes to the gateway after the wallet (rial), from its own invoice card
+  const [v2Payable, setV2Payable] = useState<number>();
   const [postLoginPaymentPending, setPostLoginPaymentPending] = useState(false);
   const [paymentActionPending, setPaymentActionPending] = useState(false);
   // Back from the gateway without paying: the reserved book is still held — continue on it.
@@ -762,6 +764,7 @@ const FactorWrapper = (props: FactorWrapperProps) => {
         rules={getRules()?.filter(Boolean) as string[]}
         previewSlug={previewSlug}
         onlyBankMethods={visitFeeV2.active}
+        onPreviewPayableChange={setV2Payable}
       />
       </fieldset>
       {topupReturning && topupResume === 'idle' && (
@@ -828,7 +831,9 @@ const FactorWrapper = (props: FactorWrapperProps) => {
           <span className="text-xs text-slate-500">{previewOffice ? 'پرداخت در مطب' : 'مبلغ قابل پرداخت'}</span>
           {previewAmount !== null ? (
             <span className="inline-flex items-center gap-1 text-slate-900">
-              <strong className="text-base sm:text-lg font-bold tabular-nums">{addCommas(previewAmount)}</strong>
+              <strong className="text-base sm:text-lg font-bold tabular-nums">
+                {addCommas(visitFeeV2.active && v2Payable !== undefined ? Math.round(v2Payable / 10) : previewAmount)}
+              </strong>
               <Toman className="text-xs" />
             </span>
           ) : isLoading || discount.discountLoading || payableAmount === undefined ? (

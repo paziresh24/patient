@@ -319,12 +319,17 @@ export const startVisitFeeV2 = async (input: StartVisitFeeV2Input): Promise<Star
 };
 
 /** درگاهِ بانکی (همان گروهِ «پرداخت آنلاین با کارت بانکی» در فاکتور). */
-export const isBankGatewayMethod = (method?: string | null) =>
-  /^(saman|mellat|parsian|pasargad|saderat|sep|sadad|zarinpal)$/i.test(String(method ?? ''));
+/**
+ * روش‌هایی که صفحهٔ topupsِ کتیبه (نشانیِ پرداختِ جلسه) با payment_method می‌پذیرد — همان مسیرِ فاکتورِ امروز:
+ * درگاه‌های بانکی و بلو بانک (blue؛ آزموده روی پروداکشن ۲۰۲۶-۱۱-۱۶: به درگاهِ سِپ با ترمینالِ بلو می‌رود).
+ * اسنپ‌پی، اعتبارِ سازمانی و کیفِ پول مسیرِ دیگری دارند و این‌جا نیستند.
+ */
+export const isCheckoutPaymentMethod = (method?: string | null) =>
+  /^(saman|mellat|parsian|pasargad|saderat|sep|sadad|zarinpal|blue)$/i.test(String(method ?? ''));
 
 /** درگاهِ انتخاب‌شده روی نشانیِ پرداختِ کتیبه (topups همان payment_method مسیرِ قدیم را می‌پذیرد). */
 export const withPaymentMethod = (url: string, method?: string | null) => {
-  if (!isBankGatewayMethod(method)) return url;
+  if (!isCheckoutPaymentMethod(method)) return url;
   // بقیهٔ نشانی دست نمی‌خورد (returnlink و امضا همان بایت‌ها بمانند)؛ مثلِ appendPaymentMethodToUrlِ مسیرِ قدیم
   const [base, hash] = url.split('#');
   const clean = base.replace(/([?&])payment_method=[^&]*(&?)/, (_m, p1, p2) => (p2 ? p1 : '')).replace(/[?&]$/, '');
