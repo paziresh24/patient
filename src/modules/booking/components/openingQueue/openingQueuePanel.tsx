@@ -65,7 +65,7 @@ const Note = ({ children }: { children: React.ReactNode }) => (
  * The patient sees the opening's three times and what to do now, never a place or a count: the row of people on
  * the waiting screen is a picture (queueMarch.tsx), it follows no number.
  *
- * Wording: the texts speak about the turns (limited, given in order of entry, finished), never about the patient
+ * Wording: the texts speak about the turns (limited, finished) and never tell how they are shared out, never about the patient
  * being slower than someone else. An entry without a turn is told plainly that it got none this time, then shown
  * where to go next: the next opening and other doctors. A time in a sentence is said the short way («ساعت ۸»);
  * the two ends of the entry window keep their minutes («بین ۸:۰۰ و ۸:۰۱»).
@@ -129,7 +129,8 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
               {/* how short entry is comes first: it is the one thing on this page a patient must not miss */}
               <Text fontSize="sm" className="leading-6 text-slate-700">
                 <b>{`فقط ${formatEntryLength(closesAt - opensAt)} وقت دارید:`}</b>
-                {` بین ${opens} و ${closes} دکمهٔ «ورود به صف» را بزنید. نوبت‌ها به ترتیب ورود داده می‌شود.`}
+                {/* how the turns are shared out is not told (Erfan 2026-11-16: «نگیم بهشون چطوری کار میکنیم») */}
+                {` بین ${opens} و ${closes} دکمهٔ «ورود به صف» را بزنید.`}
               </Text>
               <Text fontSize="xs" className="leading-6 text-slate-500">
                 {`اگر نوبتی بماند، از ساعت ${result} مثل همیشه می‌توانید نوبت بگیرید.`}
@@ -157,9 +158,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         <div className="flex flex-col gap-1 scroll-mt-20" id="opening-queue-patients">
           <Text fontWeight="bold">نوبت برای چه کسی است؟</Text>
           <Text fontSize="sm" className="leading-6 text-slate-500">
-            {phase === 'before'
-              ? `از همین حالا انتخاب کنید تا ساعت ${opensShort} معطل نشوید.`
-              : 'یک بار زدن دکمه کافی است؛ با چند بار زدن جلوتر نمی‌افتید.'}
+            {phase === 'before' ? `از همین حالا انتخاب کنید تا ساعت ${opensShort} معطل نشوید.` : 'یک بار زدن دکمه کافی است.'}
           </Text>
         </div>
         <SelectUserWrapper
@@ -246,7 +245,7 @@ export const OpeningQueuePanel = ({ queue, slug, recommend }: OpeningQueuePanelP
         </div>
         <ul className="flex flex-col gap-1">
           {/* «جای‌تان در صف محفوظ است» read as a turn kept: a tester closed the page and went to class */}
-          <Note>نوبت‌ها محدود است و به ترتیب ورود داده می‌شود؛ ممکن است به همه نرسد.</Note>
+          <Note>نوبت‌ها محدود است و ممکن است به همه نرسد.</Note>
           <Note>این صفحه را باز نگه دارید. اگر بسته شد، دوباره بازش کنید تا نتیجه را همین‌جا ببینید.</Note>
         </ul>
       </div>
