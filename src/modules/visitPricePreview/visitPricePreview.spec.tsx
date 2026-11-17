@@ -825,6 +825,203 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
   it('other doctors keep their sample', () => {
     expect(realOrSample('دکتر-نمونه')).not.toBeNull();
   });
+  describe('patient step: a chosen service that accepts no insurance at all', () => {
+    const inquiryCalls = () => (global.fetch as jest.Mock).mock.calls.filter(([u]) => String(u).includes('/insurance-inquiries'));
+    const bookAt = async (serviceId: string) => {
+      window.history.pushState({}, '', '/booking/x/');
+      setRealService(slug, serviceId, UC);
+      realOrSample(slug);
+      await flush();
+    };
+    it('no insurance line, chips, pencil or «بیمه آزاد», and no insurance inquiry — selected or not', async () => {
+      await bookAt('visit'); // pricing_rules: [] ⇒ base [] and supp []
+      expect(realOrSample(slug)).toMatchObject({ base: [], supp: [], real: { serviceId: 'visit' } });
+      const { container } = render(
+        <>
+          <PatientInsuranceLine slug={slug} userId="u-none-sel" nationalCode="0012345678" selected />
+          <PatientInsuranceLine slug={slug} userId="u-none-other" nationalCode="0087654321" />
+        </>,
+      );
+      await act(async () => {});
+      await act(flush);
+      expect(container.querySelector('[data-testid="patient-insurance"]')).toBeNull();
+      expect(screen.queryByLabelText('تغییر بیمه')).toBeNull();
+      expect(container.textContent).not.toMatch(/بیمه آزاد|ثبت بیمه|ندارد/);
+      expect(inquiryCalls()).toHaveLength(0);
+      // the amount next to «ادامه» stays the list price
+      const { SelectStepPayable } = require('./visitPricePreview');
+      setSelectedPatient('u-none-sel', slug);
+      render(<SelectStepPayable slug={slug} />);
+      await act(async () => {});
+      expect(screen.getByTestId('select-step-payable').textContent).toMatch(/۱۰٬۰۰۱/);
+    });
+    it('switching to it after an insurance was entered: the line goes, and the amount by «ادامه» says nothing about insurance', async () => {
+      const { SelectStepPayable } = require('./visitPricePreview');
+      await bookAt('office'); // tamin
+      render(<PatientInsuranceLine slug={slug} userId="u-switch" selected />);
+      await act(async () => {});
+      fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+      fireEvent.click(screen.getByText('تامین اجتماعی'));
+      fireEvent.click(screen.getByText('تأیید'));
+      await act(async () => {
+        setSelectedPatient('u-switch', slug);
+        setRealService(slug, 'visit', UC);
+      });
+      await act(flush);
+      expect(screen.queryByTestId('patient-insurance')).toBeNull();
+      render(<SelectStepPayable slug={slug} />);
+      await act(async () => {});
+      const payable = screen.getByTestId('select-step-payable');
+      expect(payable.textContent).toMatch(/۱۰٬۰۰۱/);
+      expect(within(payable).queryByLabelText('توضیح مبلغ ویزیت')).toBeNull();
+    });
+    it('a service with an insurer keeps the line and inquires the selected person', async () => {
+      await bookAt('office'); // tamin only
+      const { container } = render(<PatientInsuranceLine slug={slug} userId="u-ins-sel" nationalCode="0011223344" selected />);
+      await act(async () => {});
+      expect(container.querySelector('[data-testid="patient-insurance"]')).not.toBeNull();
+      expect(screen.getByLabelText('تغییر بیمه')).toBeTruthy();
+      expect(inquiryCalls()).toHaveLength(1);
+    });
+    it('only «any supplementary» accepted: still an insurance service, the line stays', async () => {
+      const base = (global.fetch as jest.Mock).getMockImplementation()!;
+      (global.fetch as jest.Mock).mockImplementation((url: any, init: any) =>
+        String(url).includes('/price-list')
+          ? Promise.resolve({
+              ok: true,
+              json: () =>
+                Promise.resolve({
+                  centers: [
+                    {
+                      user_center_id: UC,
+                      rollout: true,
+                      services: [
+                        {
+                          service_id: 'anysupp',
+                          list_price: { amount: 200000 },
+                          category: 'in_person_visit',
+                          payment_method: 'online',
+                          pricing_rules: [{ status: 'active', conditions: [{ attribute: 'secondary_coverage', operator: 'exists', value: true }] }],
+                        },
+                      ],
+                    },
+                  ],
+                }),
+            })
+          : base(url, init),
+      );
+      __resetRealPrice();
+      registerVisitFeeV2Doctor(slug, '330782db-15c6-11eb-9a32-005056b09c11', 1);
+      await bookAt('anysupp');
+      const { container } = render(<PatientInsuranceLine slug={slug} userId="u-any-sel" nationalCode="0055667788" selected />);
+      await act(async () => {});
+      expect(container.querySelector('[data-testid="patient-insurance"]')).not.toBeNull();
+      expect(inquiryCalls()).toHaveLength(1);
+    });
+    it('price list not known yet (preview on): the line is unchanged — hidden only on certainty', async () => {
+      localStorage.setItem('visit_price_preview', 'on');
+      (global.fetch as jest.Mock).mockImplementation(() => new Promise(() => {})); // Luthuli never answers
+      __resetRealPrice();
+      registerVisitFeeV2Doctor(slug, '330782db-15c6-11eb-9a32-005056b09c11', 1);
+      window.history.pushState({}, '', '/booking/x/');
+      setRealService(slug, 'visit', UC);
+      const { container } = render(<PatientInsuranceLine slug={slug} userId="u-unknown" nationalCode="0012345678" />);
+      await act(async () => {});
+      expect(container.querySelector('[data-testid="patient-insurance"]')).not.toBeNull();
+    });
+  });
+  describe('«ثبت نوبت»: Luthuli’s quote prices with the insurance on the selected person’s card (owner 2026-11-17)', () => {
+    const { insToCoverage } = require('@/modules/visitFeeV2/realPrice');
+    const vpp = require('./visitPricePreview');
+    const quoteIns = (id: unknown) => (typeof vpp.bookingInsurance === 'function' ? vpp.bookingInsurance(slug, id) : 'no shared helper');
+    const estimateCalls = () => (global.fetch as jest.Mock).mock.calls.map(([u]) => String(u)).filter(u => u.includes('/price-estimates'));
+    const withInquiry = (insurance: string) => {
+      const base = (global.fetch as jest.Mock).getMockImplementation()!;
+      (global.fetch as jest.Mock).mockImplementation((url: any, init: any) =>
+        String(url).includes('/insurance-inquiries') ? Promise.resolve({ ok: true, json: () => Promise.resolve({ Insurance: insurance }) }) : base(url, init),
+      );
+    };
+    const bookAt = async (serviceId: string) => {
+      window.history.pushState({}, '', '/booking/x/');
+      setRealService(slug, serviceId, UC);
+      realOrSample(slug);
+      await flush();
+    };
+    const pick = (label: string) => {
+      fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+      const picker = within(screen.getByTestId('insurance-picker'));
+      fireEvent.click(picker.getByText(label));
+      fireEvent.click(screen.getByText('تأیید'));
+    };
+
+    it('the patient corrected the inquired insurance with the pencil: the quote carries the correction, not the inquiry', async () => {
+      withInquiry('تامین اجتماعی');
+      await bookAt('office');
+      render(<PatientInsuranceLine slug={slug} userId="u-q-fix" nationalCode="0011112222" selected />);
+      await act(async () => {});
+      await act(flush);
+      expect(quoteIns('u-q-fix')).toEqual({ base: 'tamin', supp: 'none' }); // the inquiry, until the patient says otherwise
+      pick(BASE_LABEL.salamat);
+      expect(quoteIns('u-q-fix')).toEqual({ base: 'salamat', supp: 'none' });
+      expect(insToCoverage(quoteIns('u-q-fix'))).toEqual({ primary_coverage: { payer: 'salamat' } });
+    });
+
+    it('the amount next to «ادامه» and the quote come from the same insurance (inquiry found nothing, the patient picked one)', async () => {
+      withInquiry('');
+      await bookAt('office'); // tamin: list 500,000, estimate 350,000
+      render(<PatientInsuranceLine slug={slug} userId="u-q-same" nationalCode="0033334444" selected />);
+      await act(async () => {});
+      await act(flush);
+      pick(BASE_LABEL.tamin);
+      await act(async () => setSelectedPatient('u-q-same', slug));
+      render(<SelectStepPayable slug={slug} />);
+      await act(async () => {});
+      await act(flush);
+      expect(screen.getByTestId('select-step-payable').textContent).toMatch(/۳۵۰٬۰۰۰/);
+      expect(estimateCalls().some(u => u.includes('patient.primary_coverage.payer=tamin'))).toBe(true);
+      expect(insToCoverage(quoteIns('u-q-same'))).toEqual({ primary_coverage: { payer: 'tamin' } });
+    });
+
+    it('a service that accepts no insurance: the quote carries no coverage, like the amount shown', async () => {
+      withInquiry('تامین اجتماعی');
+      await bookAt('office');
+      render(<PatientInsuranceLine slug={slug} userId="u-q-none" nationalCode="0055556666" selected />);
+      await act(async () => {});
+      await act(flush);
+      await act(async () => setRealService(slug, 'visit', UC)); // pricing_rules: [] ⇒ no insurance
+      await act(flush);
+      expect(quoteIns('u-q-none')).toBeUndefined();
+      expect(insToCoverage(quoteIns('u-q-none'))).toEqual({});
+    });
+
+    it('the account holder: their own insurance (also the search choice) is copied to their card and carried by the quote', async () => {
+      await bookAt('office');
+      render(<PatientInsuranceLine slug={slug} userId="u-q-holder-a" isHolder selected />);
+      await act(async () => {});
+      pick(BASE_LABEL.tamin); // the holder's pick is also their search-page insurance
+      // the same holder seen under another card id (e.g. the list reloaded): selecting copies it, the quote reads it
+      await act(async () => setSelectedPatient('u-q-holder-b', slug, true));
+      expect(quoteIns('u-q-holder-b')).toMatchObject({ base: 'tamin' });
+      expect(quoteIns('u-q-holder-b')).toEqual(quoteIns('u-q-holder-a'));
+      // a family member selected after the holder keeps their own (empty) card: no coverage from the holder
+      expect(insToCoverage(quoteIns('u-q-holder-family'))).toEqual({});
+    });
+
+    it('nothing on the card and the price list no longer real: no made-up (sample) insurance is sent', () => {
+      const id = ['u-s1', 'u-s2', 'u-s3', 'u-s4', 'u-s5', 'u-s6'].find(i => inquiredIns(i).base !== 'none')!;
+      expect(typeof vpp.bookingInsurance).toBe('function');
+      expect(insToCoverage(vpp.bookingInsurance('دکتر-نمونه', id))).toEqual({});
+    });
+
+    it('the booking page builds the quote from that helper, for the selected person (sub-user id), never the inquiry alone', () => {
+      const src = fs.readFileSync(path.join(__dirname, '../booking/views/index.tsx'), 'utf8');
+      expect(src).toMatch(/coverage:\s*insToCoverage\(bookingInsurance\(slug,\s*user\?\.id\)\)/);
+      expect(src).not.toMatch(/verifiedIns/);
+      const vppSrc = fs.readFileSync(path.join(__dirname, 'visitPricePreview.tsx'), 'utf8');
+      const payable = vppSrc.slice(vppSrc.indexOf('export function SelectStepPayable'), vppSrc.indexOf('/* ---------- floating switch'));
+      expect(payable).toMatch(/bookingIns/);
+    });
+  });
   it('factor in today’s look: the visit fee, the amount paid and the refund rule first (owner 2026-11-16)', async () => {
     const { useFactorPreviewBreakdown } = require('./visitPricePreview');
     const { rememberVisitFeeV2Book } = require('@/modules/visitFeeV2/realPrice');
