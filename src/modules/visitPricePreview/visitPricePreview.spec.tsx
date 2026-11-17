@@ -949,7 +949,8 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
     };
     const pick = (label: string) => {
       fireEvent.click(screen.getByLabelText('تغییر بیمه'));
-      fireEvent.click(screen.getByText(label));
+      const picker = within(screen.getByTestId('insurance-picker'));
+      fireEvent.click(picker.getByText(label));
       fireEvent.click(screen.getByText('تأیید'));
     };
 
@@ -991,6 +992,25 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       await act(flush);
       expect(quoteIns('u-q-none')).toBeUndefined();
       expect(insToCoverage(quoteIns('u-q-none'))).toEqual({});
+    });
+
+    it('the account holder: their own insurance (also the search choice) is copied to their card and carried by the quote', async () => {
+      await bookAt('office');
+      render(<PatientInsuranceLine slug={slug} userId="u-q-holder-a" isHolder selected />);
+      await act(async () => {});
+      pick(BASE_LABEL.tamin); // the holder's pick is also their search-page insurance
+      // the same holder seen under another card id (e.g. the list reloaded): selecting copies it, the quote reads it
+      await act(async () => setSelectedPatient('u-q-holder-b', slug, true));
+      expect(quoteIns('u-q-holder-b')).toMatchObject({ base: 'tamin' });
+      expect(quoteIns('u-q-holder-b')).toEqual(quoteIns('u-q-holder-a'));
+      // a family member selected after the holder keeps their own (empty) card: no coverage from the holder
+      expect(insToCoverage(quoteIns('u-q-holder-family'))).toEqual({});
+    });
+
+    it('nothing on the card and the price list no longer real: no made-up (sample) insurance is sent', () => {
+      const id = ['u-s1', 'u-s2', 'u-s3', 'u-s4', 'u-s5', 'u-s6'].find(i => inquiredIns(i).base !== 'none')!;
+      expect(typeof vpp.bookingInsurance).toBe('function');
+      expect(insToCoverage(vpp.bookingInsurance('دکتر-نمونه', id))).toEqual({});
     });
 
     it('the booking page builds the quote from that helper, for the selected person (sub-user id), never the inquiry alone', () => {

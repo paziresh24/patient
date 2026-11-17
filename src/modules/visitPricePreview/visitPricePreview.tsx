@@ -998,22 +998,29 @@ function personInsFallback(slug: string, personId: unknown): PersonIns {
 /**
  * The insurance a booking is priced with: the one on the selected person's card — Luthuli's inquiry, or the patient's
  * own correction with the pencil, which wins (owner 2026-11-17: self-declared insurance counts for the price, for now).
- * The amount next to «ادامه» and Luthuli's quote at «ثبت نوبت» both read this, so they cannot disagree. A service that
- * accepts no insurance at all prices with none (its card shows no insurance and runs no inquiry). To stop
- * self-declared insurance counting, change only this function.
+ * The amount next to «ادامه» and Luthuli's quote at «ثبت نوبت» both read this one rule. A service that accepts no
+ * insurance at all prices with none (its card shows no insurance and runs no inquiry). To stop self-declared insurance
+ * counting, change only this function.
  */
-function bookingInsOf(ins: Store['ins'], p: VisitPrice | null, slug: unknown, personId: unknown): PersonIns | undefined {
+function bookingInsOf(
+  ins: Store['ins'],
+  p: VisitPrice | null,
+  slug: unknown,
+  personId: unknown,
+  realBooking = false,
+): PersonIns | undefined {
   if (personId == null || (p && acceptsNoInsurance(p))) return undefined;
-  return ins[String(personId)] ?? personInsFallback(normaliseSlug(slug), personId);
+  // nothing on the card yet: a real booking never takes the preview's sample inquiry, whatever the price list says now
+  return ins[String(personId)] ?? (realBooking ? { base: 'none', supp: 'none' } : personInsFallback(normaliseSlug(slug), personId));
 }
 
-/** {@link bookingInsOf} for one person at this doctor, read at «ثبت نوبت» for Luthuli's quote. */
+/** {@link bookingInsOf} for the selected person at this doctor, read at «ثبت نوبت» for Luthuli's quote. */
 export function bookingInsurance(slug: unknown, personId: unknown): PersonIns | undefined {
   if (!loaded) {
     load();
     loaded = true;
   }
-  return bookingInsOf(store.ins, sampleVisitPrice(slug), slug, personId);
+  return bookingInsOf(store.ins, sampleVisitPrice(slug), slug, personId, true);
 }
 
 /** The sample amount paid online now on the factor page (toman), or null when the preview does not apply. */

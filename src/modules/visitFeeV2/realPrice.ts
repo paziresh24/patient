@@ -377,7 +377,7 @@ export const getRealInquiry = (nationalCode: string | undefined, suppCatalog: [s
   return undefined;
 };
 
-/** نتیجهٔ استعلامِ واقعیِ یک کدِ ملی که قبلاً آمده (بی درخواستِ تازه)؛ نبود ⇒ null */
+/** نتیجهٔ استعلامِ واقعیِ یک کدِ ملی که قبلاً آمده (بی درخواستِ تازه)؛ نبود ⇒ null. برای مبلغ نه: پیش‌فاکتور با بیمهٔ کارت (bookingInsurance) */
 export const verifiedIns = (nationalCode?: string | null): RealIns | null => {
   const v = inquiries.get(String(nationalCode ?? '').trim());
   return v && v !== 'loading' && v !== 'failed' ? v : null;
