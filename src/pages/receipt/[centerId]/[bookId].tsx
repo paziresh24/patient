@@ -53,7 +53,7 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
-import { useReceiptLuthuliRollout } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { isNewPaymentBooking } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
@@ -190,7 +190,6 @@ const Receipt = () => {
     pageSize: 'a4',
     scale: 2,
   });
-  const getCancellationPolicyStatus = useGetCancellationPolicyStatus({ book_id: bookId as string }, { enabled: false });
   const { removeBookApi, centerMap } = useBookAction();
   const shouldShowRateAppModal = useFeatureIsOn('receipt:rate-app-modal');
   const rateAppModalInfo = useFeatureValue<any>('receipt:rate-app-info', {});
@@ -202,6 +201,11 @@ const Receipt = () => {
     () => getReceiptDetails.isSuccess && getReceiptDetails.data?.data?.data,
     [getReceiptDetails.status, getReceiptDetails?.data],
   );
+  // The booking's own id. After the new payment the URL holds the reference code (/receipt/<center>/<reference_code>/),
+  // which the receipt API accepts but the cancellation policy, cancel and share-link services answer «not found» for;
+  // every call that names the booking uses this. For any other receipt it is the URL's id, unchanged.
+  const receiptBookId = receiptBookingId(bookId, bookDetailsData) as string;
+  const getCancellationPolicyStatus = useGetCancellationPolicyStatus({ book_id: receiptBookId }, { enabled: false });
   // current_time: server now (unix seconds) sent with the book by /user/v1/book; no separate time API.
   const possibilityBeingVisited = bookDetailsData?.book_time && bookDetailsData?.current_time != null
     ? !isAfterPastDaysFromTimestamp({
@@ -235,7 +239,7 @@ const Receipt = () => {
   // After payment the receipt opens by reference code (/receipt/<center>/<reference_code>/), and the appointment-doctor
   // lookup answers {} for it: the live receipt rollout asks again with the booking's own id, so it is decided the same
   // way as from «نوبت‌های من». Only the rollout uses this; widgets and the avatar keep the lookup above.
-  const receiptFullBookId = receiptBookingId(bookId, bookDetailsData);
+  const receiptFullBookId = receiptBookId;
   const rolloutLookupBookId = receiptFullBookId && receiptFullBookId !== bookId ? receiptFullBookId : undefined;
   const { data: rolloutAppointmentDoctor } = useQuery(
     ['receiptAppointmentDoctorByBookId', rolloutLookupBookId],
@@ -818,7 +822,7 @@ const Receipt = () => {
         center_id: bookDetailsData.center_id,
         national_code: bookDetailsData.patient?.national_code,
         reference_code: bookDetailsData.reference_code,
-        book_id: bookId as string,
+        book_id: receiptBookId,
         isBookRequest: turnStatus.requestedTurn,
       },
       {
@@ -918,7 +922,7 @@ const Receipt = () => {
         center_id: bookDetailsData.center_id,
         national_code: bookDetailsData.patient?.national_code,
         reference_code: bookDetailsData.reference_code,
-        book_id: bookId as string,
+        book_id: receiptBookId,
         isBookRequest: turnStatus.requestedTurn,
       },
       {
@@ -1006,7 +1010,7 @@ const Receipt = () => {
     setReceiptLink({ status: 'building' });
     try {
       const { data } = await getReceiptShareUrl({
-        book_id: bookId as string,
+        book_id: receiptBookId,
         center_id: centerId as string,
         ...(pincode ? { pincode: pincode as string } : {}),
       });
@@ -1141,21 +1145,18 @@ const Receipt = () => {
   // live rollout on the offices Luthuli turned on for the new payment (receiptLuthuliRollout.ts), real money facts only
   const bookSlugForRollout: string | undefined = bookDetailsData?.doctor?.slug || undefined;
   const rolloutSlugResolved = !bookSlugForRollout || (doctorProfileResolved && doctorProfileResolvedFor === bookSlugForRollout);
-  const receiptRollout = useReceiptLuthuliRollout(
-    bookDetailsData,
-    centerId?.toString(),
-    // the canonical slug only once its resolution belongs to this receipt's booking
-    { done: rolloutSlugResolved, slug: rolloutSlugResolved && bookSlugForRollout ? resolvedDoctorSlug : null },
-    // only receipts that could show the redesign wait for it: in-person, not 5532, not a booking request
-    !!bookDetailsData &&
+  // the new payment already decided the rollout when the booking was made: read its mark, never ask again
+  const receiptRolloutOn = useMemo(
+    () =>
+      !!bookDetailsData &&
       centerId?.toString() !== '5532' &&
       !bookDetailsData?.is_online_visit &&
       !bookDetailsData?.is_book_request &&
       bookDetailsData?.book_status !== 'requested' &&
-      bookDetailsData?.services?.[0]?.service_type_id != 9,
-    bookDetailsData?.book_id ?? bookId?.toString(),
+      bookDetailsData?.services?.[0]?.service_type_id != 9 &&
+      isNewPaymentBooking(bookDetailsData, bookId),
+    [bookDetailsData, centerId, bookId],
   );
-  const receiptRolloutOn = receiptRollout.on;
   // the redesign's doctor photo, the same in the ticket and in its cancel sheet (receiptDoctorAvatar is empty when
   // the URL holds the reference code)
   const redesignDoctorAvatar = !widgetDoctorUserId && rolloutDoctorUserId ? picUserImageUrl(rolloutDoctorUserId) : receiptDoctorAvatar;
