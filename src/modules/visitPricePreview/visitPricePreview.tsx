@@ -995,10 +995,32 @@ function personInsFallback(slug: string, personId: unknown): PersonIns {
   return sampleVisitPrice(slug)?.real ? { base: 'none', supp: 'none' } : inquiredIns(personId);
 }
 
-/** The insurance the patient step holds for one person (the real inquiry or their own choice), for the real quote. */
-export function previewPersonIns(personId: unknown): PersonIns | null {
-  if (personId == null) return null;
-  return store.ins[String(personId)] ?? null;
+/**
+ * The insurance a booking is priced with: the one on the selected person's card — Luthuli's inquiry, or the patient's
+ * own correction with the pencil, which wins (owner 2026-11-17: self-declared insurance counts for the price, for now).
+ * The amount next to «ادامه» and Luthuli's quote at «ثبت نوبت» both read this one rule. A service that accepts no
+ * insurance at all prices with none (its card shows no insurance and runs no inquiry). To stop self-declared insurance
+ * counting, change only this function.
+ */
+function bookingInsOf(
+  ins: Store['ins'],
+  p: VisitPrice | null,
+  slug: unknown,
+  personId: unknown,
+  realBooking = false,
+): PersonIns | undefined {
+  if (personId == null || (p && acceptsNoInsurance(p))) return undefined;
+  // nothing on the card yet: a real booking never takes the preview's sample inquiry, whatever the price list says now
+  return ins[String(personId)] ?? (realBooking ? { base: 'none', supp: 'none' } : personInsFallback(normaliseSlug(slug), personId));
+}
+
+/** {@link bookingInsOf} for the selected person at this doctor, read at «ثبت نوبت» for Luthuli's quote. */
+export function bookingInsurance(slug: unknown, personId: unknown): PersonIns | undefined {
+  if (!loaded) {
+    load();
+    loaded = true;
+  }
+  return bookingInsOf(store.ins, sampleVisitPrice(slug), slug, personId, true);
 }
 
 /** The sample amount paid online now on the factor page (toman), or null when the preview does not apply. */
@@ -1828,8 +1850,8 @@ export function SelectStepPayable({ slug }: { slug?: unknown }) {
   const st = usePreviewStore();
   const p = shownVisitPrice(on, slug);
   if (!p || !st.selected || st.slug !== normaliseSlug(slug)) return null;
-  // a service with no insurance: the list price, with no note about an insurance kept from another doctor
-  const ins = acceptsNoInsurance(p) ? undefined : st.ins[st.selected] ?? personInsFallback(normaliseSlug(slug), st.selected);
+  // the same insurance the quote at «ثبت نوبت» uses; a service with no insurance: the list price, no insurance note
+  const ins = bookingInsOf(st.ins, p, slug, st.selected);
   return (
     <span className="flex flex-col items-start gap-1 shrink-0 text-start" data-testid="select-step-payable">
       <span className="text-xs text-slate-500">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
