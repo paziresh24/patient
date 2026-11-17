@@ -1,7 +1,7 @@
 const mockGet = jest.fn();
 jest.mock('@/common/apis/client', () => ({ apiGatewayClient: { get: (...args: unknown[]) => mockGet(...args) } }));
 
-import { getBookingInvoiceAny, isUnsettledInvoice, katibeInvoiceIds, receiptKatibeInvoiceIds } from './bookingInvoice';
+import { getBookingInvoiceAny, isPaymentSettling, isUnsettledInvoice, settlingRefetchInterval, katibeInvoiceIds, receiptKatibeInvoiceIds } from './bookingInvoice';
 
 // Real shape (2026-11-16, katibe-db tbl_transfer): the booking 930c3abb-… is stored under metadata.book_id
 // = its reference code cfccdd403be6326; asked with the UUID Katibe answers 404.
@@ -79,5 +79,26 @@ describe('isUnsettledInvoice (asked again until Katibe has the amount)', () => {
     expect(isUnsettledInvoice(paid as any)).toBe(false);
     expect(isUnsettledInvoice({ ...paid, state: 'canceled' } as any)).toBe(false);
     expect(isUnsettledInvoice(undefined)).toBe(false);
+  });
+});
+
+describe('isPaymentSettling (what «در حال بررسی» and the refetch follow)', () => {
+  // 2026-11-17 10:00 Tehran = 06:30 UTC
+  const NOW = Date.UTC(2026, 10, 17, 6, 30);
+  const at = (hhmm: string) => ({ ...paid, consistent: false, payment: { method: 'saman', gateway_amount: 0, wallet_amount: 0, rrn: null, paid_at: `2026-11-17 ${hhmm}:00` } });
+  it('only within the hour after the payment; a settled zero is settled', () => {
+    expect(isPaymentSettling(at('09:30') as any, NOW)).toBe(true);
+    expect(isPaymentSettling(at('08:30') as any, NOW)).toBe(false);
+    expect(isPaymentSettling({ ...paid, consistent: false } as any, NOW)).toBe(true); // paid_at unknown
+    expect(isPaymentSettling({ ...paid, paid_amount: 0 } as any, NOW)).toBe(false);
+    expect(isUnsettledInvoice({ ...paid, paid_amount: 0 } as any)).toBe(false);
+  });
+  it('refetch every 30 s while settling, at most 20 times', () => {
+    const settling = { ...paid, consistent: false } as any;
+    expect(settlingRefetchInterval(settling, 0)).toBe(30000);
+    expect(settlingRefetchInterval(settling, 19)).toBe(30000);
+    expect(settlingRefetchInterval(settling, 20)).toBe(false);
+    expect(settlingRefetchInterval(paid as any, 0)).toBe(false);
+    expect(settlingRefetchInterval(undefined, 0)).toBe(false);
   });
 });

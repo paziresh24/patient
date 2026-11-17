@@ -203,6 +203,8 @@ export function statusLine(phase: ReceiptPhase, now: number, visitMs: number, vi
   if (phase === 'passed') return 'زمان این نوبت گذشته است';
   if (phase === 'booked' && own) return 'نوبت شما ثبت شد';
   if (!Number.isFinite(visitMs)) return own ? 'نوبت شما ثبت شده است' : 'این نوبت ثبت شده است';
+  // live keeps a booking open past its approximate time until the backend expires it: then a neutral line, not a countdown
+  if (now - visitMs > HOUR) return own ? 'نوبت شما ثبت شده است' : 'این نوبت ثبت شده است';
   if (phase === 'soon') {
     const min = Math.ceil((visitMs - now) / 60_000);
     if (min <= 1) return own ? 'زمان نوبت شما رسیده است' : 'زمان این نوبت رسیده است';
@@ -656,14 +658,26 @@ function TimeFirstReceipt(d: Data) {
   // live rollout: the whole receipt as today's has it (phone written out, patient in the PDF, the year, calendar, «نوبت های من»)
   const live = !!pay.live;
   const calendarBookId = String(d.bookId ?? t.book_id ?? '');
-  const patientFold = (
-    <Fold title="اطلاعات مراجعه‌کننده" testId="receipt-patient" defaultOpen={live}>
+  const patientRows = (
+    <>
       {d.patient && <Row label="نام مراجعه‌کننده">{d.patient}</Row>}
       {t.patient?.national_code && <Row label="کدملی">{t.patient.national_code}</Row>}
       {t.patient?.cell && <Row label="شماره موبایل">{t.patient.cell}</Row>}
+    </>
+  );
+  // live: always written out inside the ticket (it is in the PDF, so no toggle to collapse it out); preview: today's fold
+  const patientFold = live ? (
+    <div data-testid="receipt-patient">
+      <p className="py-1 text-[13px] font-medium text-slate-800">اطلاعات مراجعه‌کننده</p>
+      <div className="pt-2 space-y-2">{patientRows}</div>
+    </div>
+  ) : (
+    <Fold title="اطلاعات مراجعه‌کننده" testId="receipt-patient">
+      {patientRows}
     </Fold>
   );
-  const rebookSlug = d.doctorSlug || t.doctor?.slug;
+  // like today's «نوبت مجدد» (the booking's own slug first; the resolved one only when the booking has none)
+  const rebookSlug = t.doctor?.slug || d.doctorSlug;
   // the refund deadline: its date while open; «گذشته» only while the visit is still days away
   const showDeadline = !pay.office && !!deadline && (phase === 'booked' || phase === 'upcoming') && (d.freeCancel || phase === 'upcoming');
   const STRIP: Record<ReceiptPhase, string> = {
@@ -803,7 +817,7 @@ function TimeFirstReceipt(d: Data) {
             </p>
           )}
           {(!pay.live || (pay.paidOnline && pay.paid > 0)) && <Row label="حق ویزیت">{d.amount}</Row>}
-          {pay.live && pay.pending && !(pay.paidOnline && pay.paid > 0) && (
+          {pay.live && pay.pending && phase !== 'cancelled' && !(pay.paidOnline && pay.paid > 0) && (
             <Row label="حق ویزیت" testId="receipt-pay-pending">
               <span className="font-normal text-slate-500">وضعیت پرداخت در حال بررسی</span>
             </Row>
@@ -905,7 +919,7 @@ function TimeFirstReceipt(d: Data) {
       )}
 
       {/* live: today's «نوبت های من» (the page's own action) */}
-      {live && d.actions?.onMyTurns && d.ready !== false && (
+      {live && d.actions?.onMyTurns && d.ready !== false && d.viewer !== 'link' && phase !== 'cancelled' && t.book_status !== 'expired' && (
         <button
           type="button"
           className={`${bottomBtn} !h-11 w-full text-slate-700`}

@@ -55,9 +55,30 @@ export const receiptKatibeInvoiceIds = (turnData: any, urlBookId?: unknown): str
     urlBookId,
   );
 
-/** Katibe has the booking as paid but not settled (inconsistent or no amount yet). */
+/** Katibe has the booking as paid but its amount not settled yet (inconsistent, or no amount). A settled 0 is settled. */
 export const isUnsettledInvoice = (inv?: BookingInvoice | null) =>
-  !!inv && inv.state === 'paid' && !(inv.consistent && Number(inv.paid_amount) > 0);
+  !!inv && inv.state === 'paid' && (!inv.consistent || inv.paid_amount == null);
+
+/** How long after the payment «در حال بررسی» may be shown; past it the row is left out (nothing claimed). */
+export const SETTLING_WINDOW_MS = 60 * 60 * 1000;
+
+/** `paid_at` is Tehran local time `YYYY-MM-DD HH:mm:ss`. */
+const tehranMs = (v?: string | null) => {
+  const m = typeof v === 'string' ? v.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/) : null;
+  if (!m) return NaN;
+  return Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0)) - 3.5 * 3600 * 1000;
+};
+
+/** A real payment still settling: unsettled, and paid within the last hour (or its time not known). */
+export const isPaymentSettling = (inv?: BookingInvoice | null, now: number = Date.now()) => {
+  if (!isUnsettledInvoice(inv)) return false;
+  const at = tehranMs(inv!.payment?.paid_at);
+  return !Number.isFinite(at) || now - at <= SETTLING_WINDOW_MS;
+};
+
+/** Ask again every 30 s while settling, at most 20 times (~10 min). */
+export const settlingRefetchInterval = (data: BookingInvoice | undefined, updates: number) =>
+  isPaymentSettling(data) && updates < 20 ? 30 * 1000 : false;
 
 const isNotFound = (error: any) => error?.response?.status === 404;
 
@@ -81,7 +102,7 @@ export const useGetBookingInvoiceAny = (ids: string[], enabled: boolean) =>
   useQuery(['bookingInvoiceAny', ids], () => getBookingInvoiceAny(ids), {
     enabled: enabled && ids.length > 0,
     // paid but not settled yet (right after payment): ask again every 30 s until Katibe has the amount
-    refetchInterval: (data?: BookingInvoice) => (isUnsettledInvoice(data) ? 30 * 1000 : false),
+    refetchInterval: (data?: BookingInvoice, query?: any) => settlingRefetchInterval(data, query?.state?.dataUpdateCount ?? 0),
     retry: 0,
     refetchOnWindowFocus: false,
     staleTime: 5 * 60 * 1000,

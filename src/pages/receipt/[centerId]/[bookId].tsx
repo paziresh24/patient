@@ -73,7 +73,7 @@ import axios from 'axios';
 import WarningIcon from '@/common/components/icons/warning';
 import Loading from '@/common/components/atom/loading/loading';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
-import { receiptKatibeInvoiceIds, useGetBookingInvoiceAny } from '@/modules/receipt/apis/bookingInvoice';
+import { isPaymentSettling, receiptKatibeInvoiceIds, useGetBookingInvoiceAny } from '@/modules/receipt/apis/bookingInvoice';
 import { getReceiptShareUrl } from '@/common/apis/services/booking/getReceiptShareUrl';
 import { apiGatewayClient, drProfileClient, hamdastClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
@@ -1210,7 +1210,7 @@ const Receipt = () => {
       isPaid: policy ? !!policy.is_paid : invPaid ? true : undefined,
       paidToman: invPaid ? Math.round(Number(inv!.paid_amount) / 10) : null,
       // recorded but not confirmed yet; a booking with no online payment (no invoice, or a cancelled one) is not «pending»
-      paymentPending: !invPaid && ((!!inv && inv.state === 'paid') || policy?.is_paid === true),
+      paymentPending: !invPaid && !bookDetailsData?.is_deleted && isPaymentSettling(inv),
     };
   }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data]);
   const statusText = useMemo(() => {

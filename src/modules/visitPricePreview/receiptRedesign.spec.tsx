@@ -515,6 +515,35 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
   });
 
+  it('live, more than an hour past the visit time but not expired: a neutral line, not «رسیده است»', () => {
+    const { statusLine } = jest.requireActual('./receiptRedesign');
+    expect(statusLine('soon', NOW, NOW - 2 * HOUR, 'owner')).toBe('نوبت شما ثبت شده است');
+    expect(statusLine('soon', NOW, NOW - 2 * HOUR, 'link')).toBe('این نوبت ثبت شده است');
+    expect(statusLine('soon', NOW, NOW - 10 * 60_000, 'owner')).toBe('زمان نوبت شما رسیده است');
+  });
+
+  it('live: patient info written out with no toggle; a cancelled booking never says «در حال بررسی»', async () => {
+    const r = render(
+      <ReceiptRedesign design="mine" live={{ paymentPending: true }} turnData={{ ...real(NOW + 30 * HOUR), is_deleted: true }} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
+    );
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-patient').tagName).toBe('DIV');
+    expect(screen.queryByTestId('receipt-pay-pending')).toBeNull();
+    r.unmount();
+  });
+
+  it('live: «نوبت های من» not for a shared-link viewer or a cancelled booking', async () => {
+    const onMyTurns = jest.fn();
+    let r = render(<ReceiptRedesign design="mine" live={{}} viewer="link" turnData={real(NOW + 30 * HOUR)} centerId="1" nowMs={NOW} actions={{ onMyTurns }} />);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-my-turns')).toBeNull();
+    r.unmount();
+    r = render(<ReceiptRedesign design="mine" live={{}} turnData={{ ...real(NOW + 30 * HOUR), is_deleted: true }} centerId="1" nowMs={NOW} actions={{ onMyTurns }} />);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-my-turns')).toBeNull();
+    r.unmount();
+  });
+
   it('payment recorded but not confirmed: «وضعیت پرداخت در حال بررسی»; confirmed: the amount instead; no payment: nothing', async () => {
     let r = live({ paymentPending: true, paidToman: null });
     expect((await screen.findByTestId('receipt-pay-pending')).textContent).toContain('وضعیت پرداخت در حال بررسی');
@@ -649,7 +678,7 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     const ticket = await screen.findByTestId('receipt-ticket');
     const fold = screen.getByTestId('receipt-patient');
     expect(ticket.contains(fold)).toBe(true);
-    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    expect(fold.tagName).toBe('DIV'); // written out, no toggle (it is in the PDF)
     for (const v of ['علی رضایی', '0012345678', '09120000000']) {
       const el = screen.getByText(v);
       expect(ticket.contains(el)).toBe(true);
@@ -670,8 +699,12 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     expect((await screen.findByTestId('receipt-visit-time')).textContent).toBe(`${v.weekday} ${v.day} ${v.year}، ساعت ${v.time}`);
   });
 
-  it('7: «نوبت دوباره» goes to the page\'s full doctor slug, not the booking\'s short one', async () => {
-    live(real(NOW + 30 * HOUR, { book_status: 'expired' }), { doctorSlug: 'dr-full-slug' });
+  it('7: «نوبت دوباره» like today\'s page: the booking\'s own slug; the resolved one only when the booking has none', async () => {
+    const t = real(NOW + 30 * HOUR, { book_status: 'expired' });
+    const r = live(t, { doctorSlug: 'dr-full-slug' });
+    expect((await screen.findByTestId('receipt-rebook')).getAttribute('href')).toBe(`/dr/${t.doctor.slug}/`);
+    r.unmount();
+    live({ ...t, doctor: { ...t.doctor, slug: '' } }, { doctorSlug: 'dr-full-slug' });
     expect((await screen.findByTestId('receipt-rebook')).getAttribute('href')).toBe('/dr/dr-full-slug/');
   });
 
