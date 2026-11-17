@@ -1705,6 +1705,9 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
 
 /* ---------- select-patient step: who the visit is for, and their insurance — nothing else ---------- */
 
+/** The service takes no insurance at all: both lists known and empty (Luthuli's 'any' arrives as a full list). */
+export const acceptsNoInsurance = (p: VisitPrice) => !p.base.length && !p.supp.length;
+
 /**
  * Rows inside the patient's own card (one card, no grey box under it). Every card: national code and insurance
  * name. The selected card only: each insurance with whether this doctor accepts it, the change button with its
@@ -1729,21 +1732,24 @@ export function PatientInsuranceLine({
   // the real doctor: once Luthuli's inquiry answers, it becomes this person's insurance (the factor and the quote read it)
   const shown = shownVisitPrice(on, slug);
   const realDoctorEarly = !!shown?.real;
+  // the chosen service takes no insurance at all (both lists known and empty; 'any' is a full list): nothing to show
+  // or ask Luthuli — hidden only on certainty, an unknown price keeps the line
+  const noInsurance = !!shown && acceptsNoInsurance(shown);
   const inquiredEarly =
-    realDoctorEarly && selected && userId != null && !st.ins[String(userId)]
+    !noInsurance && realDoctorEarly && selected && userId != null && !st.ins[String(userId)]
       ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]))
       : undefined;
   useEffect(() => {
     if (!inquiredEarly || inquiredEarly === 'failed' || userId == null || store.ins[String(userId)]) return;
     emit({ ...store, ins: { ...store.ins, [String(userId)]: inquiredEarly as PersonIns } });
   }, [inquiredEarly, userId]);
-  if (!(on || realDoctorEarly) || userId == null) return null;
+  if (!(on || realDoctorEarly) || userId == null || noInsurance) return null;
   const id = String(userId);
   // no entry yet: «بیمه آزاد»; the holder starts from what they chose on the search page
   // nobody is empty here: the automatic inquiry already ran (sample); the holder starts from the search choice
   // the real doctor (visitFeeV2): Luthuli's real inquiry with the person's national code, kept as their insurance
   const realDoctor = realDoctorEarly;
-  const inquired = realDoctor && selected && !st.ins[id] ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string])) : undefined;
+  const inquired = inquiredEarly;
   const ins = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined) ?? (realDoctor ? (inquired && inquired !== 'failed' ? inquired : { base: 'none', supp: 'none' }) : inquiredIns(id));
   const set = (next: PersonIns) =>
     // the account holder's own insurance also prices search and the profile
@@ -1822,7 +1828,8 @@ export function SelectStepPayable({ slug }: { slug?: unknown }) {
   const st = usePreviewStore();
   const p = shownVisitPrice(on, slug);
   if (!p || !st.selected || st.slug !== normaliseSlug(slug)) return null;
-  const ins = st.ins[st.selected] ?? personInsFallback(normaliseSlug(slug), st.selected);
+  // a service with no insurance: the list price, with no note about an insurance kept from another doctor
+  const ins = acceptsNoInsurance(p) ? undefined : st.ins[st.selected] ?? personInsFallback(normaliseSlug(slug), st.selected);
   return (
     <span className="flex flex-col items-start gap-1 shrink-0 text-start" data-testid="select-step-payable">
       <span className="text-xs text-slate-500">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
