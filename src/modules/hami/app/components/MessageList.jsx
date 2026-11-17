@@ -608,6 +608,9 @@ function FloatingDateChip({ listRef }) {
   );
 }
 
+/** A tap on the quoted block jumps to the quoted message: it must not also open this message's menu (long-press still does) */
+const isOnQuotedJump = (target) => !!target?.closest?.("[data-quoted-jump]");
+
 /** Quoted message block – matches old front QuotedMessage (class="quoted-message") */
 function QuotedMessage({ quotedMessage, onQuoteClick, onSagaLinkClick, depth = 0, className }) {
   if (!quotedMessage) return null;
@@ -638,6 +641,7 @@ function QuotedMessage({ quotedMessage, onQuoteClick, onSagaLinkClick, depth = 0
         className
       )}
       onClick={handleClick}
+      data-quoted-jump={quotedMessage.id && onQuoteClick ? "" : undefined}
     >
       <div className="flex items-center text-[13px] font-semibold leading-[18px] text-primary">
         <span className="truncate font-semibold">
@@ -1776,6 +1780,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
 
   const handleBubbleMenuClick = (e) => {
     if (selectionMode) return;
+    if (isOnQuotedJump(e.target)) return;
     if (suppressClickRef.current) return;
     if (shouldSkipActionsMenuForEventTarget(e.target, "menu")) return;
     if (hasTextSelectionInBubble()) return;
@@ -2023,6 +2028,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             lastTouchTargetRef.current &&
             // لمس پیام ویدیویی، مثل تلگرام، فقط پخش می‌کند
             !lastTouchTargetRef.current.closest?.(".video-note-bubble") &&
+            !isOnQuotedJump(lastTouchTargetRef.current) &&
             !shouldSkipActionsMenuForEventTarget(lastTouchTargetRef.current, "menu")
           ) {
             // کمی بعد از پنجرهٔ کلیک synthetic (~300ms) باز کن
@@ -2047,6 +2053,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       !touchDidSwipeRef.current &&
       Math.abs(dx) < TAP_MOVE_TOLERANCE &&
       Math.abs(dy) < TAP_MOVE_TOLERANCE &&
+      !isOnQuotedJump(e.target) &&
       !shouldSkipActionsMenuForEventTarget(e.target, "menu")
     ) {
       openActionsMenuFromGesture({
@@ -4223,6 +4230,7 @@ const MessageList = forwardRef(function MessageList({
               </button>
             ) : null}
             {betaQuickReplyEnabled &&
+              canUse("quickReplies") &&
               ticket?.to_department?.id &&
               isMessageFromCurrentUser(actionsMenuMsg, effectiveCurrentUserId) &&
               String(actionsMenuMsg?.body ?? actionsMenuMsg?.content ?? "").trim() && (

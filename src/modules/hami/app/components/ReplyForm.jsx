@@ -3094,7 +3094,7 @@ export default function ReplyForm({
                   : undefined
               }
               onQuickReply={
-                ticket?.to_department?.id
+                ticket?.to_department?.id && canUse("quickReplies")
                   ? () => {
                       setAttachSheetOpen(false);
                       window.dispatchEvent(new Event("openQuickReplyPanel"));

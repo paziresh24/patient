@@ -1333,7 +1333,8 @@ export default function TicketsSidebar({
                   <SupportBell />
                   )}
                 </div>
-                {(!isSupportMode() || betaListFilter === "unread" || tickets.some(t => Number(t.unread_count) > 0 || t.marked_unread === true)) && (
+                {/* support: one list, no «همه / خوانده‌نشده» filter */}
+                {!isSupportMode() && (
                 <PillTabs
                   className="mb-2 mt-0.5"
                   label="فیلتر گفت‌وگوها"

@@ -8,6 +8,8 @@ import { uploadFilesToS3, UploadAbortedError, mapAttachmentApiError } from "../a
 import { publishLocalTicketListPatch } from "./ticketListUpdate";
 import { showErrorToast } from "./notifications";
 import { voiceFileName } from "./voiceFileName";
+import { isSupportMode } from "../support/mode";
+import { postTicketMultipart } from "../support/multipartReply";
 import {
   canPersistPendingSends,
   deletePendingSend,
@@ -255,7 +257,10 @@ async function processJob(job) {
   try {
     let uploaded = Array.isArray(job.uploadedAttachments) ? job.uploadedAttachments : null;
 
-    if (!uploaded?.length) {
+    // support has no presigned upload: the voice file travels with the message (multipart, below)
+    const viaMultipart = isSupportMode();
+
+    if (!viaMultipart && !uploaded?.length) {
       const live = await patchJob(job.id, { status: "uploading", progress: 0, errorMessage: null });
       emit({
         type: "status",
@@ -306,17 +311,39 @@ async function processJob(job) {
     const body = { content: job.content || "" };
     if (job.quoted_message_id) body.quoted_message_id = job.quoted_message_id;
     if (job.quoted_content) body.quoted_content = job.quoted_content;
-    body.uploaded_attachments = uploaded;
+    if (!viaMultipart) body.uploaded_attachments = uploaded;
 
     let res;
     try {
-      res = await fetch(getApiUrl(`/tickets/${job.ticketId}`), {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-        signal: ac.signal,
-      });
+      if (viaMultipart) {
+        const file = new File([job.voiceBlob], voiceFileName(job.voiceMimeType || job.voiceBlob.type), {
+          type: job.voiceMimeType || "audio/webm",
+        });
+        res = await postTicketMultipart(
+          getApiUrl(`/tickets/${job.ticketId}`),
+          {
+            content: body.content,
+            quotedMessageId: job.quoted_message_id,
+            quotedContent: job.quoted_content,
+            files: [file],
+          },
+          {
+            signal: ac.signal,
+            onProgress: (percent) => {
+              void patchJob(job.id, { progress: percent, status: "posting" });
+              emit({ type: "progress", id: job.id, ticketId: job.ticketId, progress: percent, status: "posting" });
+            },
+          }
+        );
+      } else {
+        res = await fetch(getApiUrl(`/tickets/${job.ticketId}`), {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: ac.signal,
+        });
+      }
     } catch (err) {
       if (
         err instanceof UploadAbortedError ||
