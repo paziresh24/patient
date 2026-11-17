@@ -448,7 +448,7 @@ describe('DR-56 rows on the in-person landing', () => {
     __resetDoctorCardLiveFlag();
   });
 
-  it('keeps the page as it is for everyone; our link alone moves the neighbourhoods above the doctors (mobile redesign 2026-11-11)', async () => {
+  it('keeps the page as it is for everyone; our design draws the neighbourhoods at the top of the page, not among the rows (2026-11-17)', async () => {
     const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     window.localStorage.clear();
     __resetDoctorCardLiveFlag();
@@ -465,9 +465,20 @@ describe('DR-56 rows on the in-person landing', () => {
     try {
       renderRows();
       const onHospitals = await screen.findByTestId('landing-row-hospitals');
-      await waitFor(() => expect(before(screen.getByTestId('landing-row-areas'), onHospitals)).toBe(true));
-      // our link: neighbourhoods above the first doctor row (review 2026-11-11, second pass)
-      expect(before(screen.getByTestId('landing-row-areas'), screen.getByTestId('landing-rows-first'))).toBe(true);
+      // our design: the neighbourhoods are drawn by the page's top (landingV0), never again among the rows
+      expect(screen.queryByTestId('landing-row-areas')).toBeNull();
+      // hospitals (owner 2026-11-17): no «مشاهده همه» beside the title; on a phone the foot link only after «نمایش … مرکز دیگر»,
+      // never both buttons at once
+      const header = onHospitals.querySelector('h2')!.closest('.items-start') as HTMLElement;
+      expect(within(header).queryByText('مشاهده همه')).toBeNull();
+      const foot = () => within(onHospitals).getByText('مشاهده همه').closest('a')!;
+      const more = screen.queryByTestId('landing-hospitals-more');
+      if (more) {
+        expect(foot().className).toMatch(/(^|\s)hidden(\s|$)/);
+        fireEvent.click(more);
+        expect(screen.queryByTestId('landing-hospitals-more')).toBeNull();
+      }
+      expect(foot().className).not.toMatch(/(^|\s)hidden(\s|$)/);
     } finally {
       window.localStorage.clear();
       __resetDoctorCardLiveFlag();
@@ -687,6 +698,35 @@ describe('DR-56 rows on the in-person landing', () => {
     fireEvent.click(within(box).getByTestId('landing-see-all'));
     expect(within(screen.getByTestId('landing-row-categories-all')).getAllByRole('link')).toHaveLength(15);
     expect(sendEvent.mock.calls.some(c => c[0].type === 'landing_expand' && c[0].event.block_id === 'categories')).toBe(true);
+  });
+
+  it('our design: «گروه‌های تخصصی» → «مشاهده همه» has a search (owner 2026-11-17)', async () => {
+    window.localStorage.setItem('doctor_card_live', 'stack');
+    __resetDoctorCardLiveFlag();
+    try {
+      const many = [
+        { title: 'قلب و عروق تهران', url: '/s/tehran/cardiovascular/', count: 200 },
+        ...Array.from({ length: 14 }, (_, i) => ({ title: `گروه ${i} تهران`, url: `/s/tehran/g${i}/`, count: 100 - i })),
+      ];
+      renderRows({ categories: many });
+      const box = await screen.findByTestId('landing-row-categories');
+      fireEvent.click(within(box).getByTestId('landing-see-all'));
+      const field = await screen.findByTestId('landing-sheet-search');
+      expect(within(screen.getByTestId('landing-row-categories-all')).getAllByRole('link')).toHaveLength(15);
+      fireEvent.change(field.querySelector('input') ?? field, { target: { value: 'قلب' } });
+      await waitFor(() => expect(within(screen.getByTestId('landing-row-categories-all')).getAllByRole('link')).toHaveLength(1));
+    } finally {
+      window.localStorage.clear();
+      __resetDoctorCardLiveFlag();
+    }
+  });
+
+  it('our design: bookmarks show four; four or five are shown whole, more show four and «مشاهده بقیه» (owner 2026-11-17)', () => {
+    const { bookmarksShown } = jest.requireActual('./landingRows');
+    expect([1, 3, 4, 5].map(n => bookmarksShown(n, false))).toEqual([1, 3, 4, 5]);
+    expect(bookmarksShown(6, false)).toBe(4);
+    expect(bookmarksShown(30, false)).toBe(4);
+    expect(bookmarksShown(6, true)).toBe(6);
   });
 
   it('tags every click with the arm and the row', async () => {

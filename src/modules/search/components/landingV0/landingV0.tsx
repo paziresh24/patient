@@ -51,10 +51,11 @@ import {
   SPECIALTIES_VISIBLE,
   SYMPTOM_STRIP,
   SYMPTOM_TITLE,
+  SEE_ALL,
 } from './landingContent';
-import { LandingRows, TrustLine } from './landingRows';
+import { Areas, LandingRows, TrustLine } from './landingRows';
 import { useDoctorCardLiveFlag, useDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
-import { setLandingOwnArm } from './landingDesign';
+import { setLandingOwnArm, useLandingOwnDesign } from './landingDesign';
 import { BLEED, BoxItem, ItemsBox, ItemsSheet } from './landingTiles';
 import { TriageSheet } from './landingTriage';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
@@ -263,6 +264,8 @@ export const LandingV0Top = () => {
   // Our link only: the visitor's own last searches, kept by the search box in this browser (localStorage `history`, the
   // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
   const [serviceTab, setServiceTab] = useState(0);
+  const [serviceAll, setServiceAll] = useState(0);
+  const [symptomAll, setSymptomAll] = useState(0);
   const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
   const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
   useEffect(() => {
@@ -418,75 +421,95 @@ export const LandingV0Top = () => {
       />
     </Impression>
   );
-  // our link (owner 2026-11-15): «تخصص‌های پرتقاضا» apart from «گروه‌های تخصصی» (at the foot), right above the first
-  // doctor row; quiet: plain chips, «مشاهده همه» as the last chip (a sheet of every specialty, searched locally)
-  const specialtiesStrip = (
-    <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
-    <ItemsBox
-      title={SPECIALTIES_TITLE}
-      items={specialtyAll}
-      kind="chips"
-      bare
-      allChip
-      visible={SPECIALTIES_VISIBLE}
-      className={BLEED}
-      chipClass="!bg-white !text-slate-600 border border-slate-200 !font-normal"
-      testId="landing-specialties"
-      onItem={clickOf('specialties', 'specialty')}
-      onOpenAll={expandOf('specialties')}
-    />
-    </Impression>
-  );
   // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
   // 60 chips came before the first doctor).
   const servicesBoxes =
     isConsult || national ? null : preview ? (
-      // Our link (review 2026-11-11, fifth pass): one box, the three groups as tabs, the chosen group's chips and one
-      // «مشاهده همه» under them — a third of the height of three titled strips.
-      <div className="p-4 space-y-3 bg-white rounded-lg shadow-card" data-testid="landing-services">
-        <div role="tablist" className="flex p-1 overflow-x-auto rounded-lg no-scroll bg-slate-100">
-          {serviceGroups.map((group, gi) => (
-            <button
-              key={group.id}
-              type="button"
-              role="tab"
-              aria-selected={serviceTab === gi}
-              onClick={() => {
-                setServiceTab(gi);
-                track('landing_item_click', { ...ctx, block_id: `services_${group.id}`, item_type: 'tab', item_id: group.id });
-              }}
-              className={`flex-auto shrink-0 px-3 py-1.5 text-xs font-semibold rounded-md whitespace-nowrap ${
-                serviceTab === gi ? 'bg-white shadow-sm text-slate-800' : 'text-slate-500'
-              }`}
-              data-testid={`landing-services-tab-${group.id}`}
-            >
-              {/* the tab is short; the group's whole name stays the strip's (hidden) title and the sheet's */}
-              {group.label.replace(/ و پاراکلینیک$/, '')}
-            </button>
-          ))}
+      // Our design (owner 2026-11-17: «سایزش همین بمونه … طراحی بهتر … کپسول‌ها رو با یه چیز بهتر عوض کن»): the same box, the
+      // three groups as plain underlined tabs, the chosen group's first services as a grid of quiet cells (three on a phone,
+      // seven on desktop) instead of a sideways row of capsules; the last cell, «مشاهده همه», opens the group's searched sheet.
+      <div className="p-4 bg-white rounded-lg shadow-card" data-testid="landing-services">
+        <div className="border-b border-slate-100">
+          <div role="tablist" className="flex min-w-0 overflow-x-auto no-scroll gap-x-5 md:gap-x-8">
+            {serviceGroups.map((group, gi) => (
+              <button
+                key={group.id}
+                type="button"
+                role="tab"
+                aria-selected={serviceTab === gi}
+                onClick={() => {
+                  setServiceTab(gi);
+                  track('landing_item_click', { ...ctx, block_id: `services_${group.id}`, item_type: 'tab', item_id: group.id });
+                }}
+                className={`relative shrink-0 pb-2.5 text-sm whitespace-nowrap ${
+                  serviceTab === gi
+                    ? 'font-bold text-slate-900 after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-primary'
+                    : 'font-medium text-slate-500'
+                }`}
+                data-testid={`landing-services-tab-${group.id}`}
+              >
+                {/* the tab is short; the group's whole name stays the grid's (hidden) title and the sheet's */}
+                {group.label.replace(/ و پاراکلینیک$/, '')}
+              </button>
+            ))}
+          </div>
         </div>
         {serviceGroups
           .filter((_, gi) => gi === serviceTab)
-          .map(group => (
-            <Impression key={group.id} ctx={ctx} blockId={`services_${group.id}`} position={pos(`services_${group.id}`)} className="min-w-0">
-              <ItemsBox
-                bare
-                title={group.label}
-                items={group.items.map((service, i) => ({
-                  id: service,
-                  label: service,
-                  href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
-                }))}
-                kind="chips"
-                allChip
-                testId={`landing-services-${group.id}`}
-                // the tab names the group: its title stays for screen readers and the «مشاهده همه» sheet only
-                className={`[&>div:first-child]:sr-only ${BLEED}`}
-                onItem={clickOf(`services_${group.id}`, 'service')}
-                onOpenAll={expandOf(`services_${group.id}`)}
-              />
-            </Impression>
-          ))}
+          .map(group => {
+            const items: BoxItem[] = group.items.map((service, i) => ({
+              id: service,
+              label: service,
+              href: landingUrl(base, { text: service }, `services_${group.id}`, i + 1),
+            }));
+            return (
+              <Impression key={group.id} ctx={ctx} blockId={`services_${group.id}`} position={pos(`services_${group.id}`)} className="min-w-0">
+                <div data-testid={`landing-services-${group.id}`}>
+                  <h3 className="sr-only">{group.label}</h3>
+                  <div className="grid grid-cols-2 gap-2 mt-3 md:grid-cols-4">
+                    {items.slice(0, 7).map((item, i) => (
+                      <Link
+                        key={item.id}
+                        href={item.href}
+                        shallow
+                        scroll
+                        onClick={() => clickOf(`services_${group.id}`, 'service')(item, i + 1, false)}
+                        className={`${
+                          i >= 3 ? 'hidden md:flex' : 'flex'
+                        } items-center justify-between gap-2 min-w-0 px-3 py-2 text-sm font-medium rounded-lg bg-slate-50 text-slate-700 active:bg-slate-100 md:hover:bg-primary/5 md:hover:text-primary`}
+                        data-testid="landing-service-cell"
+                      >
+                        <span className="truncate">{item.label}</span>
+                        <ChevronIcon dir="left" className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+                      </Link>
+                    ))}
+                    {/* the grid's last cell: every service of the group, searched (three cells and this one on a phone) */}
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      className="flex items-center justify-center gap-1 px-3 py-2 text-sm font-medium border rounded-lg border-primary/20 bg-primary/5 text-primary"
+                      onClick={() => {
+                        expandOf(`services_${group.id}`)();
+                        setServiceAll(n => n + 1);
+                      }}
+                      data-testid="landing-see-all"
+                    >
+                      {`${SEE_ALL} (${items.length.toLocaleString('fa-IR')})`}
+                      <ChevronIcon dir="left" className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <ItemsSheet
+                    title={group.label}
+                    items={items}
+                    kind="chips"
+                    testId={`landing-services-${group.id}`}
+                    openSignal={serviceAll}
+                    onItem={clickOf(`services_${group.id}`, 'service')}
+                  />
+                </div>
+              </Impression>
+            );
+          })}
       </div>
     ) : (
       // Mobile: the three groups in one box, each still its own titled strip with «مشاهده همه» (nothing hidden behind a
@@ -608,38 +631,36 @@ export const LandingV0Top = () => {
         className="p-4 border rounded-xl md:p-5 bg-gradient-to-b from-white to-[#F0F7FF] border-[#DBEAFE]"
         data-testid="landing-online-how"
       >
-        <div className="md:flex md:items-center md:justify-between md:gap-6">
-          <div className="space-y-1">
-          <Text as="h2" fontSize="base" fontWeight="bold">
-            ویزیت آنلاین چطور انجام میشود؟
+        {/* Mohammad's own words, exactly (2026-11-17). Phones: every title one line, every text at most two — the icon sits
+            beside the title only, so each text has the card's whole width (checked at 360px). */}
+        <div className="space-y-1">
+          <Text as="h2" fontSize="base" fontWeight="bold" className="whitespace-nowrap">
+            ویزیت آنلاین چطور انجام می‌شود؟
           </Text>
-          <Text as="p" fontSize="xs" className="text-slate-500">
-            ارتباط مستقیم و بدون معطلی با پزشکان متخصص
+          <Text as="p" fontSize="xs" className="leading-5 text-slate-500">
+            بدون معطلی و به‌صورت مستقیم با پزشکان متخصص در ارتباط هستید.
           </Text>
-          </div>
         </div>
-        <ol className="relative flex flex-col gap-3 mt-4 md:flex-row md:gap-0 md:mt-5">
+        <ol className="flex flex-col gap-3.5 mt-4 md:flex-row md:gap-0 md:mt-5">
           {(
             [
-              [SearchIcon, 'انتخاب پزشک', 'بر اساس تخصص و تجربه مراجعین'],
-              [ChatIcon, 'گفتگوی متنی یا تلفنی', 'بیان علائم و ارسال تصویر آزمایش یا مدارک'],
-              [StethoscopeIcon, 'دریافت تشخیص و نسخه', 'ارائه راهکار درمانی و ثبت نسخه الکترونیک'],
+              [SearchIcon, 'پزشک خود را انتخاب می‌کنید', 'بر اساس تخصص پزشک و تجربه سایر مراجعین، مناسب‌ترین گزینه را پیدا می‌کنید.'],
+              [ChatIcon, 'با پزشک گفتگو می‌کنید', 'علائم خود را به‌صورت متنی یا تلفنی توضیح می‌دهید و تصویر آزمایش یا مدارکتان را می‌فرستید.'],
+              [StethoscopeIcon, 'تشخیص و نسخه می‌گیرید', 'راهکار درمانی متناسب با شرایطتان را دریافت می‌کنید و نسخه الکترونیک برایتان ثبت می‌شود.'],
             ] as const
           ).map(([Icon, title, sub], i) => (
-            <li key={title} className="relative flex items-start flex-1 gap-3 md:items-center md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-[#DBEAFE]">
-              {i < 2 && (
-                <span
-                  aria-hidden
-                  className="absolute top-11 bottom-[-0.75rem] start-[1.25rem] w-0.5 bg-[#DBEAFE] md:hidden"
-                />
-              )}
-              <span className="relative flex items-center justify-center w-10 h-10 rounded-xl shrink-0 bg-[#EFF6FF] text-[#2563EB]">
-                <Icon className="w-5 h-5" />
+            <li
+              key={title}
+              className="flex flex-col flex-1 min-w-0 gap-1 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-[#DBEAFE]"
+              data-testid="landing-online-how-step"
+            >
+              <span className="flex items-center min-w-0 gap-2">
+                <span className="flex items-center justify-center w-7 h-7 rounded-lg shrink-0 bg-[#EFF6FF] text-[#2563EB]">
+                  <Icon className="w-4 h-4" />
+                </span>
+                <span className="text-sm font-bold whitespace-nowrap text-slate-800">{`${'۱۲۳'[i]}. ${title}`}</span>
               </span>
-              <span className="flex flex-col min-w-0 gap-0.5">
-                <span className="text-sm font-bold text-slate-800">{`${'۱۲۳'[i]}. ${title}`}</span>
-                <span className="text-xs leading-5 text-slate-500">{sub}</span>
-              </span>
+              <span className="text-xs leading-5 text-slate-500">{sub}</span>
             </li>
           ))}
         </ol>
@@ -654,6 +675,10 @@ export const LandingV0Top = () => {
     // md:px-4: the page container has no side padding from md up, so at a 1280px window the boxes touched both
     // edges and the strips' arrows stuck out 12px into a sideways page scroll (live 2026-10-29).
     <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
+      {/* Our design (owner 2026-11-17): «محله شما» right under the search box, one quiet line; no «اطراف من». */}
+      {preview && !isConsult && !national && (
+        <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />
+      )}
       {actions.length > 0 && (
         <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
           {hero}
@@ -809,9 +834,11 @@ export const LandingV0Top = () => {
       {preview && recent.length > 0 && (
         <Impression ctx={ctx} blockId="recent_searches" position={0}>
           {/* compact, no white box: a strip under the trust line, so it never pushes the specialties below the fold */}
-          <div className="flex flex-col space-y-2 md:hidden" data-testid="landing-recent">
-            <div className="flex items-center justify-between px-1">
-              <Text fontSize="sm" fontWeight="bold" className="text-slate-700">
+          {/* our design (owner 2026-11-17: no capsules at the top): a short list, one quiet line each, like the search box's own
+              history; at most three so the doctors stay near */}
+          <div className="px-4 pt-3 pb-1 bg-white rounded-xl shadow-card md:hidden" data-testid="landing-recent">
+            <div className="flex items-center justify-between">
+              <Text fontSize="sm" fontWeight="bold" className="text-slate-800">
                 جستجوهای اخیر شما
               </Text>
               <button
@@ -822,7 +849,7 @@ export const LandingV0Top = () => {
                   try {
                     window.localStorage.removeItem('history');
                   } catch {
-                    // storage blocked: the strip just goes
+                    // storage blocked: the list just goes
                   }
                   setRecent([]);
                   track('landing_item_click', { ...ctx, block_id: 'recent_searches', item_type: 'clear', item_id: 'clear' });
@@ -831,8 +858,8 @@ export const LandingV0Top = () => {
                 پاک کردن
               </button>
             </div>
-            <div className="flex pb-1 overflow-x-auto no-scroll space-s-2">
-              {recent.map((item, i) => {
+            <div className="flex flex-col mt-1">
+              {recent.slice(0, 3).map((item, i) => {
                 const own = !!item.url && /^\/(?![/\\])/.test(item.url) && !item.absolute_url;
                 const href = own ? String(item.url) : landingUrl(base, { text: item.name, ...consultParams }, 'recent_searches', i + 1);
                 const doctor = own && String(item.url).startsWith('/dr/') && !!item.image;
@@ -843,17 +870,18 @@ export const LandingV0Top = () => {
                     shallow={!doctor}
                     scroll
                     onClick={() => clickOf('recent_searches', doctor ? 'doctor' : 'recent')({ id: item.name, label: item.name, href }, i + 1, false)}
-                    className="inline-flex items-center gap-1.5 py-1.5 bg-white border rounded-full shrink-0 ps-1.5 pe-3 border-slate-200 text-slate-700"
+                    className="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-b-0 min-h-[44px]"
                   >
                     {doctor ? (
-                      <img src={String(item.image)} alt="" width={22} height={22} loading="lazy" className="object-cover rounded-full w-[22px] h-[22px]" />
+                      <img src={String(item.image)} alt="" width={24} height={24} loading="lazy" className="object-cover w-6 h-6 rounded-full shrink-0" />
                     ) : (
-                      <svg viewBox="0 0 24 24" className="w-4 h-4 ms-0.5 text-slate-400" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 shrink-0 text-slate-400" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
                         <circle cx="12" cy="12" r="9" />
                         <path d="M12 7v5l3 2" strokeLinecap="round" />
                       </svg>
                     )}
-                    <span className="text-sm font-medium whitespace-nowrap text-[#334155]">{item.name}</span>
+                    <span className="flex-1 min-w-0 text-sm truncate text-slate-700">{item.name}</span>
+                    <ChevronIcon dir="left" className="w-4 h-4 shrink-0 text-slate-300" />
                   </Link>
                 );
               })}
@@ -864,6 +892,72 @@ export const LandingV0Top = () => {
 
       {/* our link: the specialties first, most visitors know which specialist they want; symptoms for the rest */}
 
+      {preview ? (
+        // Our design (owner 2026-11-17: the top of the page without capsules): the symptoms as a quiet two-column list (four
+        // columns on desktop), a hairline between rows; a tap opens the same «which specialist» sheet; the last cell,
+        // «مشاهده همه», the searched list of every symptom.
+        <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
+          <div className="px-4 pt-4 pb-2 bg-white rounded-xl shadow-card" data-testid="landing-symptoms">
+            <span className="flex items-center min-w-0 gap-1.5">
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-primary shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path d="M6 3v6a4 4 0 0 0 8 0V3" strokeLinecap="round" />
+                <path d="M10 13v3a5 5 0 0 0 10 0v-2" strokeLinecap="round" />
+                <circle cx="20" cy="12" r="2" />
+              </svg>
+              <Text as="h2" fontSize="sm" fontWeight="bold">
+                {SYMPTOM_TITLE}
+              </Text>
+            </span>
+            <div className="grid grid-cols-2 mt-2 gap-x-6 md:grid-cols-4">
+              {symptomItems.slice(0, 7).map((item, i) => (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  shallow
+                  scroll
+                  onClick={event => {
+                    clickOf('symptom', 'symptom')(item, i + 1, false);
+                    event.preventDefault();
+                    setTriage({ symptom: item.label, href: item.href });
+                  }}
+                  className={`${
+                    i >= 5 ? 'hidden md:flex' : 'flex'
+                  } items-center justify-between gap-2 min-w-0 py-3 text-sm border-slate-100 text-slate-700 md:hover:text-primary ${
+                    i >= 4 ? '' : 'border-b'
+                  }`}
+                  data-testid="landing-symptom-row"
+                >
+                  <span className="truncate">{item.label}</span>
+                  <ChevronIcon dir="left" className="w-3.5 h-3.5 shrink-0 text-slate-300" />
+                </Link>
+              ))}
+              {/* the list's last cell (the title keeps the whole width of a phone): every symptom, searched */}
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className="flex items-center gap-1 py-3 text-sm font-medium text-primary"
+                onClick={() => {
+                  expandOf('symptom')();
+                  setSymptomAll(n => n + 1);
+                }}
+                data-testid="landing-see-all"
+              >
+                {`${SEE_ALL} (${symptomItems.length.toLocaleString('fa-IR')})`}
+                <ChevronIcon dir="left" className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <ItemsSheet
+              title={SYMPTOM_TITLE}
+              items={symptomItems}
+              kind="chips"
+              testId="landing-symptoms"
+              openSignal={symptomAll}
+              onItem={clickOf('symptom', 'symptom')}
+              siteSearch={{ cityId, citySlug, placeholder: 'هرآنچه از بیماری خود می‌دانید بنویسید' }}
+            />
+          </div>
+        </Impression>
+      ) : (
       <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
         <ItemsBox
           title={SYMPTOM_TITLE}
@@ -902,6 +996,7 @@ export const LandingV0Top = () => {
           onOpenAll={expandOf('symptom')}
         />
       </Impression>
+      )}
       {preview && triage && (
         <TriageSheet
           symptom={triage.symptom}
@@ -914,7 +1009,8 @@ export const LandingV0Top = () => {
         />
       )}
 
-      {!preview && specialtiesBox}
+      {/* our design (owner 2026-11-17): «تخصص‌های پرتقاضا» with their icons, right under «نمی‌دانید پیش کدام …» */}
+      {specialtiesBox}
 
       {!preview && servicesBoxes}
 
@@ -926,7 +1022,6 @@ export const LandingV0Top = () => {
         categories={categories}
         ctx={ctx}
         afterFirst={preview ? onlineHow : undefined}
-        beforeFirst={preview ? specialtiesStrip : undefined}
         afterHospitals={preview ? servicesBoxes : undefined}
       />
     </div>
@@ -992,12 +1087,16 @@ const NationalCities = ({ ctx, box, openSignal, position }: { ctx: LandingCtx; b
 };
 
 /** The only banner on the page: doctor sign-up, at the very bottom. */
-export const LandingV0Bottom = () => {
+export const LandingV0Bottom = ({ beforeSeo = false }: { beforeSeo?: boolean }) => {
   const { eligiblePage, isLoading, citySlug, template } = useLandingContext();
   const arm = useLandingArm(eligiblePage, isLoading);
   const liveLink = !!useDoctorCardLiveFlag();
   const v2Link = !!useDoctorCardV2Flag();
   const variant = reportedArm(arm, liveLink || v2Link);
+  // Mohammad's design (owner 2026-11-17): the box is drawn above the SEO box (`beforeSeo`), so «درباره …» sits right over
+  // «درباره پذیرش۲۴»; Mr. Ghane's design keeps it at the very bottom
+  const own = useLandingOwnDesign();
+  if (beforeSeo !== own) return null;
   if (!landingShown(arm) || !variant) return null;
   const ctx: LandingCtx = { variant, template, city: citySlug, cta: currentCtaStyle(arm) };
   const href = landingUrl(DOCTOR_SIGNUP.url, {}, 'doctor_signup', 1);

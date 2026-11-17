@@ -440,8 +440,9 @@ export const ItemsSheet = ({
     handleClose();
     window.setTimeout(() => router?.push(item.href, undefined, { shallow: true, scroll: true }), SHEET_CLOSE_MS);
   };
-  if (preview && kind === 'chips') {
-    // our link: a long list (symptoms, …) searched like the site's city picker, one row each
+  if (preview) {
+    // our link: a long list (symptoms, …) searched like the site's city picker, one row each; the specialty lists too
+    // (owner 2026-11-17: «گروه‌های تخصصی»'s «مشاهده همه» had no search), each row with its icon
     const key = faKey(query);
     const shown = items.map((item, i) => ({ item, i })).filter(({ item }) => !key || faKey(item.label).includes(key));
     return (
@@ -473,7 +474,19 @@ export const ItemsSheet = ({
         ) : (
         <div className="flex flex-col" data-testid={`${testId}-all`}>
           {shown.map(({ item, i }) => (
-            <SheetRow key={item.id} label={item.label} href={item.href} onClick={tap(item, i + 1)} />
+            <SheetRow
+              key={item.id}
+              label={item.label}
+              href={item.href}
+              onClick={tap(item, i + 1)}
+              icon={
+                kind === 'chips' ? undefined : item.icon ? (
+                  <img src={item.icon} alt="" width={22} height={22} loading="lazy" decoding="async" className="object-contain w-[22px] h-[22px]" />
+                ) : (
+                  <span className="text-xs font-bold text-primary">{item.label.slice(0, 1)}</span>
+                )
+              }
+            />
           ))}
           {!shown.length && <Text className="py-6 text-sm text-center text-slate-500">چیزی با «{query}» پیدا نشد</Text>}
         </div>

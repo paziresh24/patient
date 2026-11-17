@@ -54,6 +54,8 @@ jest.mock('@/common/components/atom/modal', () => ({
   default: ({ isOpen, children }: any) => (isOpen ? <div data-testid="sheet">{children}</div> : null),
 }));
 jest.mock('./landingRows', () => ({
+  // our design draws the neighbourhoods at the top of the page itself (owner 2026-11-17)
+  Areas: () => <div data-testid="landing-row-areas" />,
   TrustLine: ({ isConsult }: any) => <div data-testid="landing-trust" data-kind={isConsult ? 'online' : 'active'} />,
   // The real one draws the specialties under its first row and the services after the rows.
   LandingRows: ({ specialties, services, beforeFirst, afterFirst, afterHospitals }: any) => (
@@ -200,15 +202,41 @@ describe('DR-56 landing v0 on the page', () => {
       // a protocol-relative address never leaves the site: it becomes a search for the name
       expect(hrefs.some(h => h.startsWith('//'))).toBe(false);
       expect(within(recent).queryByText('مشاهده همه')).toBeNull();
-      // our link (owner 2026-11-15): «تخصص‌های پرتقاضا» above the first doctor row, a quiet strip with «مشاهده همه» last
+      // our design (owner 2026-11-17): the neighbourhoods first, under the search box; the symptoms as rows, not capsules;
+      // «تخصص‌های پرتقاضا» as icon tiles right under them
+      const order = Array.from(document.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'));
+      expect(order.indexOf('landing-row-areas')).toBeLessThan(order.indexOf('landing-symptoms'));
+      const symptoms = screen.getByTestId('landing-symptoms');
+      expect(within(symptoms).queryAllByTestId('landing-chip')).toHaveLength(0);
+      // five on a phone and seven on desktop, then «مشاهده همه» as the last cell
+      const rows = within(symptoms).getAllByRole('link');
+      expect(rows).toHaveLength(7);
+      expect(rows.filter(a => /(^|\s)hidden(\s|$)/.test(a.className))).toHaveLength(2);
+      fireEvent.click(within(symptoms).getByTestId('landing-see-all'));
+      expect(await screen.findByTestId('landing-symptoms-all')).toBeTruthy();
       const specialties = screen.getByTestId('landing-specialties');
+      expect(symptoms.compareDocumentPosition(specialties) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(within(specialties).getByText('تخصص‌های پرتقاضا')).toBeTruthy();
-      expect((await within(specialties).findAllByRole('link')).length).toBeGreaterThan(0);
-      // our link: how an online visit goes, after the first row; the three service groups are tabs, one group's chips at a time
-      expect(screen.getByTestId('landing-online-how')).toBeTruthy();
+      const tiles = await within(specialties).findAllByRole('link');
+      expect(tiles.length).toBeGreaterThan(4);
+      expect(tiles.every(tile => tile.querySelector('img'))).toBe(true);
+      // the three steps in Mohammad's own words, exactly
+      const how = screen.getByTestId('landing-online-how');
+      expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');
+      expect(how.textContent).toContain('بدون معطلی و به‌صورت مستقیم با پزشکان متخصص در ارتباط هستید.');
+      expect(within(how).getAllByTestId('landing-online-how-step').map(step => step.textContent)).toEqual([
+        '۱. پزشک خود را انتخاب می‌کنیدبر اساس تخصص پزشک و تجربه سایر مراجعین، مناسب‌ترین گزینه را پیدا می‌کنید.',
+        '۲. با پزشک گفتگو می‌کنیدعلائم خود را به‌صورت متنی یا تلفنی توضیح می‌دهید و تصویر آزمایش یا مدارکتان را می‌فرستید.',
+        '۳. تشخیص و نسخه می‌گیریدراهکار درمانی متناسب با شرایطتان را دریافت می‌کنید و نسخه الکترونیک برایتان ثبت می‌شود.',
+      ]);
+      // services: tabs, one group at a time as cells (no capsules); every service of the group in «مشاهده همه»
       fireEvent.click(screen.getByTestId('landing-services-tab-diagnostic'));
-      expect(within(screen.getByTestId('landing-services')).getByText('نوار قلب')).toBeTruthy();
+      const services = screen.getByTestId('landing-services');
+      expect(within(services).queryAllByTestId('landing-chip')).toHaveLength(0);
+      expect(within(services).getAllByRole('link').length).toBeGreaterThan(0);
       expect(screen.queryByTestId('landing-services-paraclinic')).toBeNull();
+      fireEvent.click(within(services).getByTestId('landing-see-all'));
+      expect(within(screen.getByTestId('landing-services-diagnostic-all')).getByText('نوار قلب')).toBeTruthy();
       on.unmount();
 
       // a broken stored value: no box, no crash
