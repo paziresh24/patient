@@ -207,9 +207,9 @@ const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean
 
 /** Our design: the neighbourhood line at the top while its sources load (same height, nothing moves when it arrives). */
 const AreasBarSkeleton = () => (
-  <div className="flex items-center h-12 gap-3 bg-white rounded-xl shadow-card ps-4" data-testid="landing-box-pending" aria-busy>
-    <Text as="h2" fontSize="sm" fontWeight="bold" className="shrink-0">
-      {AREAS_TITLE_PREVIEW}
+  <div className="flex items-center gap-3 bg-white h-11 rounded-xl shadow-card ps-4" data-testid="landing-box-pending" aria-busy>
+    <Text as="h2" fontSize="xs" fontWeight="bold" className="shrink-0">
+      {AREAS_LINE_LABEL}
     </Text>
     <span aria-hidden className="w-px h-5 shrink-0 bg-slate-200" />
     {[0, 1, 2, 3].map(i => (
@@ -254,6 +254,8 @@ const endAllSubtitle = (id: string) => END_ALL_SUBTITLES[id] ?? 'همه پزشک
 
 /** our link: the neighbourhoods box title (owner 2026-11-15: «پزشک در محله شما» → «محله شما») */
 const AREAS_TITLE_PREVIEW = 'محله شما';
+/** our design, the line under the banner (owner 2026-11-17, second round: «محله») */
+const AREAS_LINE_LABEL = 'محله';
 
 const DoctorCards = ({
   block,
@@ -1164,21 +1166,21 @@ export const Areas = ({
       <Impression ctx={ctx} blockId="areas" position={position}>
         <nav
           aria-label={AREAS_TITLE_PREVIEW}
-          className="flex items-center h-12 gap-3 bg-white rounded-xl shadow-card ps-4"
+          className="flex items-center gap-3 bg-white h-11 rounded-xl shadow-card ps-4"
           data-testid="landing-row-areas"
         >
-          <h2 className="flex items-center gap-1 text-sm font-bold shrink-0 text-slate-800">
-            <LocationIcon className="w-4 h-4 text-primary" />
-            {AREAS_TITLE_PREVIEW}
+          <h2 className="flex items-center gap-1 text-xs font-bold shrink-0 text-slate-800">
+            <LocationIcon className="w-3.5 h-3.5 text-primary" />
+            {AREAS_LINE_LABEL}
           </h2>
           <span aria-hidden className="w-px h-5 shrink-0 bg-slate-200" />
           <div className="flex-1 min-w-0">
-            <Scroller count={strip.length} inner="flex items-center h-12 overflow-x-auto no-scroll pe-2">
+            <Scroller count={strip.length} inner="flex items-center overflow-x-auto h-11 no-scroll pe-2">
               {strip.map((a, i) => (
                 <button
                   type="button"
                   key={a.value}
-                  className="h-full px-2.5 text-sm whitespace-nowrap shrink-0 text-slate-600 md:hover:text-primary"
+                  className="h-full px-2 text-[13px] whitespace-nowrap shrink-0 text-slate-600 md:hover:text-primary"
                   aria-haspopup="dialog"
                   onClick={() => choose(a, i + 1, false)}
                   data-testid="landing-area"
@@ -1190,7 +1192,7 @@ export const Areas = ({
                 type="button"
                 aria-haspopup="dialog"
                 onClick={openAll}
-                className="flex items-center h-full gap-0.5 px-2.5 text-sm font-medium whitespace-nowrap shrink-0 text-primary"
+                className="flex items-center h-full gap-0.5 px-2 text-[13px] font-medium whitespace-nowrap shrink-0 text-primary"
                 data-testid="landing-areas-see-all"
               >
                 {SEE_ALL}
