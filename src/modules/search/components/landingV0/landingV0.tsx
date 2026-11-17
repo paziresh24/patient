@@ -89,6 +89,10 @@ const StethoscopeIcon = ({ className }: { className?: string }) => (
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
+/** our design: the symptoms' chip (white, with a small blue «‹»), shared with the specialties right under them */
+const SAME_AS_SYMPTOMS_CHIP =
+  "!bg-white !text-slate-700 [&>div]:after:content-[''] [&>div]:after:inline-block [&>div]:after:w-1.5 [&>div]:after:h-1.5 [&>div]:after:ms-2 [&>div]:after:border-b-2 [&>div]:after:border-l-2 [&>div]:after:border-primary [&>div]:after:rotate-45";
+
 /** our design: one small line icon per service group (imaging, tests, care) */
 const SERVICE_ICONS: Record<'paraclinic' | 'diagnostic' | 'treatment', ComponentType<{ className?: string }>> = {
   paraclinic: ({ className }) => (
@@ -281,7 +285,6 @@ export const LandingV0Top = () => {
   // Our link only: the visitor's own last searches, kept by the search box in this browser (localStorage `history`, the
   // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
   const [serviceAll, setServiceAll] = useState([0, 0, 0]);
-  const [specialtySheet, setSpecialtySheet] = useState(0);
   const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
   const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
   useEffect(() => {
@@ -437,62 +440,25 @@ export const LandingV0Top = () => {
       />
     </Impression>
   );
-  // Our design (owner 2026-11-17, fourth round: his pick): the structure he had — title, one sideways row, «مشاهده همه» at
-  // its end (every specialty, searched) — as soft borderless pills, each icon small in a white circle at the pill's start.
+  // Our design (owner 2026-11-17, fifth round): the same family as the symptoms box above it — the same tinted box, white
+  // chips with the blue «‹», «مشاهده همه» as the last chip — each specialty with its tiny icon at the chip's start, and a
+  // medal by the title (not a second stethoscope).
   const specialtiesRow = (
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
-      <div className={`p-4 bg-white rounded-xl shadow-card ${BLEED}`} data-testid="landing-specialties">
-        <span className="flex items-center gap-1.5">
-          <DoctorIcon className="w-4 h-4 text-primary shrink-0" />
-          <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
-            {SPECIALTIES_TITLE}
-          </Text>
-        </span>
-        <div className="mt-3">
-          <Scroller count={SPECIALTIES_VISIBLE + 1} inner="flex items-center gap-2 overflow-x-auto no-scroll">
-            {specialtyAll.slice(0, SPECIALTIES_VISIBLE).map((item, i) => (
-              <Link
-                key={item.id}
-                href={item.href}
-                shallow
-                scroll
-                onClick={() => clickOf('specialties', 'specialty')(item, i + 1, false)}
-                className="flex items-center gap-1.5 h-9 ps-1 pe-3 shrink-0 whitespace-nowrap rounded-full bg-slate-50 text-[13px] text-slate-700 md:hover:bg-primary/5 md:hover:text-primary"
-                data-testid="landing-specialty"
-              >
-                <span className="flex items-center justify-center bg-white rounded-full w-7 h-7 shrink-0">
-                  {item.icon && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.icon} alt="" width={20} height={20} loading="lazy" decoding="async" className="object-contain w-[18px] h-[18px]" />
-                  )}
-                </span>
-                {item.label}
-              </Link>
-            ))}
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              className="flex items-center gap-0.5 px-3 h-9 shrink-0 whitespace-nowrap text-[13px] font-medium text-primary"
-              onClick={() => {
-                expandOf('specialties')();
-                setSpecialtySheet(n => n + 1);
-              }}
-              data-testid="landing-see-all"
-            >
-              {`${SEE_ALL} (${specialtyAll.length.toLocaleString('fa-IR')})`}
-              <ChevronIcon dir="left" className="w-3.5 h-3.5" />
-            </button>
-          </Scroller>
-        </div>
-        <ItemsSheet
-          title={SPECIALTIES_TITLE}
-          items={specialtyAll}
-          kind="tiles"
-          testId="landing-specialties"
-          openSignal={specialtySheet}
-          onItem={clickOf('specialties', 'specialty')}
-        />
-      </div>
+      <ItemsBox
+        title={SPECIALTIES_TITLE}
+        items={specialtyAll}
+        kind="chips"
+        chipIcons
+        visible={SPECIALTIES_VISIBLE}
+        testId="landing-specialties"
+        allChip
+        className={`!bg-primary/5 !shadow-none ${BLEED}`}
+        chipClass={SAME_AS_SYMPTOMS_CHIP}
+        titleIcon={<AwardIcon className="w-4 h-4 text-primary shrink-0" />}
+        onItem={clickOf('specialties', 'specialty')}
+        onOpenAll={expandOf('specialties')}
+      />
     </Impression>
   );
   // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about
@@ -667,22 +633,22 @@ export const LandingV0Top = () => {
         className="p-4 border rounded-xl md:p-5 bg-gradient-to-b from-white to-[#F0F7FF] border-[#DBEAFE]"
         data-testid="landing-online-how"
       >
-        {/* Mohammad's own words, exactly (2026-11-17). Phones: every title one line, every text at most two — the icon sits
+        {/* Mohammad's own words, exactly (2026-11-17, texts again in the fifth round). Phones: every title one line, every text at most two — the icon sits
             beside the title only, so each text has the card's whole width (checked at 360px). */}
         <div className="space-y-1">
           <Text as="h2" fontSize="base" fontWeight="bold" className="whitespace-nowrap">
             ویزیت آنلاین چطور انجام می‌شود؟
           </Text>
           <Text as="p" fontSize="xs" className="leading-5 text-slate-500">
-            بدون معطلی و به‌صورت مستقیم با پزشکان متخصص در ارتباط هستید.
+            ارتباط مستقیم و بدون معطلی با پزشکان متخصص
           </Text>
         </div>
         <ol className="flex flex-col gap-3.5 mt-4 md:flex-row md:gap-0 md:mt-5">
           {(
             [
-              [SearchIcon, 'پزشک خود را انتخاب می‌کنید', 'بر اساس تخصص پزشک و تجربه سایر مراجعین، مناسب‌ترین گزینه را پیدا می‌کنید.'],
-              [ChatIcon, 'با پزشک گفتگو می‌کنید', 'علائم خود را به‌صورت متنی یا تلفنی توضیح می‌دهید و تصویر آزمایش یا مدارکتان را می‌فرستید.'],
-              [StethoscopeIcon, 'تشخیص و نسخه می‌گیرید', 'راهکار درمانی متناسب با شرایطتان را دریافت می‌کنید و نسخه الکترونیک برایتان ثبت می‌شود.'],
+              [SearchIcon, 'پزشک خود را انتخاب می‌کنید', 'بر اساس تخصص و تجربه مراجعین'],
+              [ChatIcon, 'با پزشک گفتگو می‌کنید', 'بیان علائم و ارسال تصویر آزمایش یا مدارک'],
+              [StethoscopeIcon, 'تشخیص و نسخه می‌گیرید', 'دریافت راهکار درمانی و نسخه الکترونیک'],
             ] as const
           ).map(([Icon, title, sub], i) => (
             <li

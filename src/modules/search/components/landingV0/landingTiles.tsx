@@ -298,25 +298,38 @@ const Chip = ({
   item,
   onClick,
   chipClass,
+  withIcon = false,
 }: {
   item: BoxItem;
   onClick: (event: { preventDefault: () => void }) => void;
   chipClass: string;
+  /** our design: the item's own icon, tiny, at the chip's start (the specialties) */
+  withIcon?: boolean;
 }) => (
   <Link href={item.href} shallow scroll onClick={onClick} className="shrink-0" data-testid="landing-chip">
-    <Chips className={`${chipClass} ${CHIP}`}>{item.label}</Chips>
+    <Chips
+      className={`${chipClass} ${CHIP}`}
+      icon={
+        withIcon && item.icon ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={item.icon} alt="" width={16} height={16} loading="lazy" decoding="async" className="object-contain w-4 h-4 shrink-0" />
+        ) : undefined
+      }
+    >
+      {item.label}
+    </Chips>
   </Link>
 );
 
 type Kind = 'tiles' | 'chips' | 'list';
 const DEFAULT_CHIP = '!bg-white !text-slate-700 border border-slate-200';
-const one = (kind: Kind, chipClass: string, item: BoxItem, onClick: (event: { preventDefault: () => void }) => void) =>
+const one = (kind: Kind, chipClass: string, item: BoxItem, onClick: (event: { preventDefault: () => void }) => void, chipIcons = false) =>
   kind === 'tiles' ? (
     <Tile key={item.id} item={item} onClick={onClick} />
   ) : kind === 'list' ? (
     <ListItem key={item.id} item={item} onClick={onClick} />
   ) : (
-    <Chip key={item.id} item={item} chipClass={chipClass} onClick={onClick} />
+    <Chip key={item.id} item={item} chipClass={chipClass} onClick={onClick} withIcon={chipIcons} />
   );
 
 /**
@@ -535,8 +548,11 @@ export const ItemsBox = ({
   onItem,
   onOpenAll,
   siteSearch,
+  chipIcons = false,
 }: {
   siteSearch?: { cityId?: string; citySlug?: string; placeholder: string };
+  /** our design: each chip with its item's tiny icon at the start */
+  chipIcons?: boolean;
   title: string;
   items: BoxItem[];
   kind: Kind;
@@ -623,10 +639,16 @@ export const ItemsBox = ({
           }
         >
           {strip.map((item, i) =>
-            one(kind, chipClass, item, event => {
-              onItem(item, i + 1, false);
-              if (onTap?.(item)) event.preventDefault();
-            }),
+            one(
+              kind,
+              chipClass,
+              item,
+              event => {
+                onItem(item, i + 1, false);
+                if (onTap?.(item)) event.preventDefault();
+              },
+              chipIcons,
+            ),
           )}
           {allChip && hasMore && (
             <button

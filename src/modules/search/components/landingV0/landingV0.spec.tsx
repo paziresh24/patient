@@ -222,14 +222,18 @@ describe('DR-56 landing v0 on the page', () => {
       expect(names.length).toBeGreaterThan(4);
       // every specialty keeps its icon, small (third round: icons present but not loud)
       expect(names.every(a => a.querySelector('img'))).toBe(true);
+      // the same family as the symptoms right above (fifth round): the same tinted box and the same white chip with «‹»
+      expect(specialties.className).toContain('!bg-primary/5');
+      const chipOf = (box: HTMLElement) => box.querySelector('a > div')!.className;
+      expect(chipOf(specialties)).toBe(chipOf(symptoms));
       // the three steps in Mohammad's own words, exactly
       const how = screen.getByTestId('landing-online-how');
       expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');
-      expect(how.textContent).toContain('بدون معطلی و به‌صورت مستقیم با پزشکان متخصص در ارتباط هستید.');
+      expect(how.textContent).toContain('ارتباط مستقیم و بدون معطلی با پزشکان متخصص');
       expect(within(how).getAllByTestId('landing-online-how-step').map(step => step.textContent)).toEqual([
-        '۱. پزشک خود را انتخاب می‌کنیدبر اساس تخصص پزشک و تجربه سایر مراجعین، مناسب‌ترین گزینه را پیدا می‌کنید.',
-        '۲. با پزشک گفتگو می‌کنیدعلائم خود را به‌صورت متنی یا تلفنی توضیح می‌دهید و تصویر آزمایش یا مدارکتان را می‌فرستید.',
-        '۳. تشخیص و نسخه می‌گیریدراهکار درمانی متناسب با شرایطتان را دریافت می‌کنید و نسخه الکترونیک برایتان ثبت می‌شود.',
+        '۱. پزشک خود را انتخاب می‌کنیدبر اساس تخصص و تجربه مراجعین',
+        '۲. با پزشک گفتگو می‌کنیدبیان علائم و ارسال تصویر آزمایش یا مدارک',
+        '۳. تشخیص و نسخه می‌گیریددریافت راهکار درمانی و نسخه الکترونیک',
       ]);
       // services: the three groups as rows (no tabs, no capsules); a row opens its group's whole list
       const services = screen.getByTestId('landing-services');
