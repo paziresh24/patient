@@ -1380,17 +1380,8 @@ const Receipt = () => {
     );
   }
 
-  // in-person receipt: wait (at most RECEIPT_ROLLOUT_WAIT_MS) for which design it is, never show one then the other
-  if (receiptRollout.pending) {
-    return (
-      <>
-        <Seo title="رسید نوبت" noIndex />
-        <div className="flex items-center justify-center w-full min-h-[60vh]" aria-busy="true" data-testid="receipt-rollout-pending">
-          <Loading />
-        </div>
-      </>
-    );
-  }
+  // never wait on Luthuli: today's receipt shows at once for every doctor; only an office in the rollout
+  // switches to the redesign when Luthuli answers (owner 2026-11-17: no loader across the platform)
 
   return (
     <>
