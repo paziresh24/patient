@@ -855,6 +855,26 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       await act(async () => {});
       expect(screen.getByTestId('select-step-payable').textContent).toMatch(/۱۰٬۰۰۱/);
     });
+    it('switching to it after an insurance was entered: the line goes, and the amount by «ادامه» says nothing about insurance', async () => {
+      const { SelectStepPayable } = require('./visitPricePreview');
+      await bookAt('office'); // tamin
+      render(<PatientInsuranceLine slug={slug} userId="u-switch" selected />);
+      await act(async () => {});
+      fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+      fireEvent.click(screen.getByText('تامین اجتماعی'));
+      fireEvent.click(screen.getByText('تأیید'));
+      await act(async () => {
+        setSelectedPatient('u-switch', slug);
+        setRealService(slug, 'visit', UC);
+      });
+      await act(flush);
+      expect(screen.queryByTestId('patient-insurance')).toBeNull();
+      render(<SelectStepPayable slug={slug} />);
+      await act(async () => {});
+      const payable = screen.getByTestId('select-step-payable');
+      expect(payable.textContent).toMatch(/۱۰٬۰۰۱/);
+      expect(within(payable).queryByLabelText('توضیح مبلغ ویزیت')).toBeNull();
+    });
     it('a service with an insurer keeps the line and inquires the selected person', async () => {
       await bookAt('office'); // tamin only
       const { container } = render(<PatientInsuranceLine slug={slug} userId="u-ins-sel" nationalCode="0011223344" selected />);
