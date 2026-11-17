@@ -50,8 +50,8 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
-import { previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
-import { getRealService, insToCoverage, setRealService, useVisitFeeV2On, verifiedIns } from '@/modules/visitFeeV2/realPrice';
+import { bookingInsurance, previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
+import { getRealService, insToCoverage, setRealService, useVisitFeeV2On } from '@/modules/visitFeeV2/realPrice';
 import { markJustBooked } from '@/modules/visitPricePreview/receiptRedesign';
 import {
   fullRefundHours,
@@ -609,9 +609,9 @@ const BookingSteps = (props: BookingStepsProps) => {
             service: { id: service.id, alias_title: service.alias_title, duration: service.duration },
             from: slotFrom!,
             patient: { name: user?.name, family: user?.family, national_code: user?.national_code, cell: user?.cell },
-            // همان بیمه‌ای که کارتِ مراجعه‌کننده نشان داد (استعلامِ واقعی یا انتخابِ خودِ بیمار) ⇒ قاعده‌های بیمهٔ لوتولی
-            // فقط بیمهٔ استعلام‌شده (لوتولی) روی مبلغ اثر دارد؛ انتخابِ دستیِ بیمار تا «self_declared» مبلغ را کم نمی‌کند
-            coverage: insToCoverage(verifiedIns(user?.national_code)),
+            // همان بیمه‌ای که مبلغِ کنارِ «ادامه» با آن حساب شد: بیمهٔ کارتِ همین مراجعه‌کننده (استعلامِ لوتولی، یا اصلاحِ
+            // دستیِ خودِ بیمار که برنده است — owner 2026-11-17)؛ خدمتِ بی‌بیمه ⇒ بی coverage. یک منبع برای هر دو: bookingInsurance
+            coverage: insToCoverage(bookingInsurance(slug, user?.id)),
             doctor: { name: profile.display_name ?? undefined, slug },
             beforeReserve: heldCode
               ? () => unsuspend.mutateAsync({ center_id: center.id, server_id: String(center.server_id ?? 1), request_code: heldCode })
