@@ -1729,15 +1729,18 @@ export function PatientInsuranceLine({
   // the real doctor: once Luthuli's inquiry answers, it becomes this person's insurance (the factor and the quote read it)
   const shown = shownVisitPrice(on, slug);
   const realDoctorEarly = !!shown?.real;
+  // the chosen service takes no insurance at all (both lists known and empty; 'any' is a full list): nothing to show
+  // or ask Luthuli — hidden only on certainty, an unknown price keeps the line
+  const noInsurance = !!shown && !shown.base.length && !shown.supp.length;
   const inquiredEarly =
-    realDoctorEarly && selected && userId != null && !st.ins[String(userId)]
+    !noInsurance && realDoctorEarly && selected && userId != null && !st.ins[String(userId)]
       ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]))
       : undefined;
   useEffect(() => {
     if (!inquiredEarly || inquiredEarly === 'failed' || userId == null || store.ins[String(userId)]) return;
     emit({ ...store, ins: { ...store.ins, [String(userId)]: inquiredEarly as PersonIns } });
   }, [inquiredEarly, userId]);
-  if (!(on || realDoctorEarly) || userId == null) return null;
+  if (!(on || realDoctorEarly) || userId == null || noInsurance) return null;
   const id = String(userId);
   // no entry yet: «بیمه آزاد»; the holder starts from what they chose on the search page
   // nobody is empty here: the automatic inquiry already ran (sample); the holder starts from the search choice
