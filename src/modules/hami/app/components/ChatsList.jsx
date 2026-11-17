@@ -161,10 +161,11 @@ function getOwnerPeopleNames(ticket) {
 /**
  * ردیف عنوان لیست: خط اول عنوان گفت‌وگو؛ خط دوم نام افراد (متن ساده).
  */
-function getTicketListRowParts(ticket, currentUserRemoteId) {
+export function getTicketListRowParts(ticket, currentUserRemoteId) {
   const conversationTitle = getTicketTitle(ticket);
   // support: a request is named by its title, never by the person on the other side
-  if (isSupportMode()) return { conversationTitle, people: [] };
+  // (the title the support backend wrote from what the user asked, when there is one; else the form's title)
+  if (isSupportMode()) return { conversationTitle: ticket.ai_title || conversationTitle, people: [] };
   const people = [];
 
   const isOwner =

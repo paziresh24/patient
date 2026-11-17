@@ -159,3 +159,13 @@ describe("the messenger's fetch on support pages", () => {
     expect(sent).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("support row title", () => {
+  it("prefers the title written from the request's text", () => {
+    window.history.pushState({}, "", "/_/support/chats/");
+    jest.doMock("next/config", () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
+    const { getTicketListRowParts } = require("../components/ChatsList");
+    expect(getTicketListRowParts({ id: 1, title: "درخواست پشتیبانی", ai_title: "بازنگشتن وجه نوبت لغوشده" }).conversationTitle).toBe("بازنگشتن وجه نوبت لغوشده");
+    expect(getTicketListRowParts({ id: 2, title: "درخواست پشتیبانی", ai_title: null }).conversationTitle).toBe("درخواست پشتیبانی");
+  });
+});
