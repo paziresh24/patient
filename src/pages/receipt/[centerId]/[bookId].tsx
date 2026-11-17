@@ -52,7 +52,8 @@ import {
 } from '@/modules/myTurn/constants/deleteTurnReasons';
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
-import { ReceiptCancelSheet, receiptBookingId, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
+import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
+import { useReceiptLuthuliRollout } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
@@ -72,7 +73,7 @@ import axios from 'axios';
 import WarningIcon from '@/common/components/icons/warning';
 import Loading from '@/common/components/atom/loading/loading';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
-import { useGetBookingInvoice } from '@/modules/receipt/apis/bookingInvoice';
+import { isPaymentSettling, receiptKatibeInvoiceIds, useGetBookingInvoiceAny } from '@/modules/receipt/apis/bookingInvoice';
 import { getReceiptShareUrl } from '@/common/apis/services/booking/getReceiptShareUrl';
 import { apiGatewayClient, drProfileClient, hamdastClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
@@ -149,6 +150,8 @@ const Receipt = () => {
   const [doctorUserId, setDoctorUserId] = useState<number | string | null>(null);
   const [resolvedDoctorSlug, setResolvedDoctorSlug] = useState<string | null>(null);
   const [doctorProfileResolved, setDoctorProfileResolved] = useState(false);
+  // which booking slug the resolution above belongs to (it is not reset before the next receipt's first render)
+  const [doctorProfileResolvedFor, setDoctorProfileResolvedFor] = useState<string | null>(null);
   const [doctorFullName, setDoctorFullName] = useState<{ name: string; family: string }>({ name: '', family: '' });
   const [isAccessChatLoading, setIsAccessChatLoading] = useState(true);
   const [isAccessChatReady, setIsAccessChatReady] = useState(false);
@@ -402,6 +405,7 @@ const Receipt = () => {
         }
       } finally {
         setDoctorProfileResolved(true);
+        setDoctorProfileResolvedFor(doctorSlug);
       }
     };
 
@@ -799,25 +803,6 @@ const Receipt = () => {
     enabled: turnStatus.deletedTurn && bookDetailsData?.doctor?.server_id == 1,
     page: 'receipt',
   });
-  const refundChoice = useRefundDestinationChoice({
-    bookId: bookId as string,
-    isOpen: removeModalProps.isOpen,
-    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
-    // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
-    eligible:
-      !turnStatus.requestedTurn &&
-      getCancellationPolicyStatus.isSuccess &&
-      !!cancellationPolicy?.is_paid &&
-      (centerType === CenterType.consult || !!cancellationPolicy?.refundable),
-    context: {
-      page: 'receipt',
-      request_visit: !!turnStatus.requestedTurn,
-      online_visit: centerType === CenterType.consult,
-      policy_status: getCancellationPolicyStatus.status,
-      is_paid: cancellationPolicy?.is_paid ?? null,
-      refundable: cancellationPolicy?.refundable ?? null,
-    },
-  });
 
   /** Saves the refund destination the patient picked; `false` = do not cancel. */
   const commitRefundChoice = async () => {
@@ -1153,14 +1138,58 @@ const Receipt = () => {
   };
 
   // the redesigned receipt carries the doctor and the status itself: opt-in preview (?receipt_design=mine), or the
-  // live rollout on one doctor's receipts (by the appointment's doctor user id), with real money facts only
+  // live rollout on the offices Luthuli turned on for the new payment (receiptLuthuliRollout.ts), real money facts only
+  const bookSlugForRollout: string | undefined = bookDetailsData?.doctor?.slug || undefined;
+  const rolloutSlugResolved = !bookSlugForRollout || (doctorProfileResolved && doctorProfileResolvedFor === bookSlugForRollout);
+  const receiptRollout = useReceiptLuthuliRollout(
+    bookDetailsData,
+    centerId?.toString(),
+    // the canonical slug only once its resolution belongs to this receipt's booking
+    { done: rolloutSlugResolved, slug: rolloutSlugResolved && bookSlugForRollout ? resolvedDoctorSlug : null },
+    // only receipts that could show the redesign wait for it: in-person, not 5532, not a booking request
+    !!bookDetailsData &&
+      centerId?.toString() !== '5532' &&
+      !bookDetailsData?.is_online_visit &&
+      !bookDetailsData?.is_book_request &&
+      bookDetailsData?.book_status !== 'requested' &&
+      bookDetailsData?.services?.[0]?.service_type_id != 9,
+    bookDetailsData?.book_id ?? bookId?.toString(),
+  );
+  const receiptRolloutOn = receiptRollout.on;
+  // the redesign's doctor photo, the same in the ticket and in its cancel sheet (receiptDoctorAvatar is empty when
+  // the URL holds the reference code)
+  const redesignDoctorAvatar = !widgetDoctorUserId && rolloutDoctorUserId ? picUserImageUrl(rolloutDoctorUserId) : receiptDoctorAvatar;
+  // the redesign's «نوبت دوباره»: the canonical slug only once its resolution belongs to this booking
+  const redesignDoctorSlug: string | undefined = (rolloutSlugResolved && bookSlugForRollout ? resolvedDoctorSlug : null) ?? bookDetailsData?.doctor?.slug ?? undefined;
   const receiptRedesign = useReceiptRedesign(
     bookDetailsData,
     centerId?.toString(),
     getReceiptDetails.isLoading,
-    rolloutDoctorUserId,
+    receiptRolloutOn,
   );
   const receiptLive = receiptRedesign === 'live';
+  // declared after receiptLive (the live receipt asks Katibe with the reference code)
+  const refundChoice = useRefundDestinationChoice({
+    // Katibe finds the booking only by the core's reference code (tbl_transfer metadata.book_id; the UUID from «نوبت‌های من»
+    // answers 404 and the choice never shows). The live receipt (server-1 offices only) asks with it; others as before.
+    bookId: (receiptLive && bookDetailsData?.reference_code ? String(bookDetailsData.reference_code) : bookId) as string,
+    isOpen: removeModalProps.isOpen,
+    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
+    // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
+    eligible:
+      !turnStatus.requestedTurn &&
+      getCancellationPolicyStatus.isSuccess &&
+      !!cancellationPolicy?.is_paid &&
+      (centerType === CenterType.consult || !!cancellationPolicy?.refundable),
+    context: {
+      page: 'receipt',
+      request_visit: !!turnStatus.requestedTurn,
+      online_visit: centerType === CenterType.consult,
+      policy_status: getCancellationPolicyStatus.status,
+      is_paid: cancellationPolicy?.is_paid ?? null,
+      refundable: cancellationPolicy?.refundable ?? null,
+    },
+  });
   const ticketReceipt = receiptRedesign === 'mine' || receiptLive;
   const receiptCancelInfo = useReceiptCancelInfo(ticketReceipt ? bookDetailsData : undefined, undefined, receiptLive);
   // live: whether it was paid online and how much, only from the backend and only for the patient's own session
@@ -1171,8 +1200,10 @@ const Receipt = () => {
   useEffect(() => {
     if (livePolicyTrusted && !getCancellationPolicyStatus.isFetched && !getCancellationPolicyStatus.isFetching) getCancellationPolicyStatus.refetch();
   }, [livePolicyTrusted]);
-  // Katibe knows the booking by its own id: a receipt opened by reference code (after payment) asks with that id too
-  const liveInvoice = useGetBookingInvoice(receiptFullBookId as string, liveOwner);
+  // Katibe finds a booking by the core's reference code (tbl_transfer metadata.book_id), not by its UUID (404); a 403
+  // (not logged in) stops: ask with the reference code first, then the booking's own id, then the URL's
+  const liveInvoiceIds = useMemo(() => receiptKatibeInvoiceIds(bookDetailsData, bookId), [bookDetailsData, bookId]);
+  const liveInvoice = useGetBookingInvoiceAny(liveInvoiceIds, liveOwner);
   const receiptLiveMoney = useMemo(() => {
     if (!receiptLive) return undefined;
     const policy = livePolicyTrusted ? getCancellationPolicyStatus.data?.data : undefined;
@@ -1181,6 +1212,8 @@ const Receipt = () => {
     return {
       isPaid: policy ? !!policy.is_paid : invPaid ? true : undefined,
       paidToman: invPaid ? Math.round(Number(inv!.paid_amount) / 10) : null,
+      // recorded but not confirmed yet; a booking with no online payment (no invoice, or a cancelled one) is not «pending»
+      paymentPending: !invPaid && !bookDetailsData?.is_deleted && isPaymentSettling(inv),
     };
   }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data]);
   const statusText = useMemo(() => {
@@ -1347,6 +1380,9 @@ const Receipt = () => {
     );
   }
 
+  // never wait on Luthuli: today's receipt shows at once for every doctor; only an office in the rollout
+  // switches to the redesign when Luthuli answers (owner 2026-11-17: no loader across the platform)
+
   return (
     <>
       <Seo title="رسید نوبت" noIndex />
@@ -1427,12 +1463,13 @@ const Receipt = () => {
               bookId={bookId as string}
               doctorUserId={doctorUserId ?? widgetDoctorUserId}
               doctorProfilePending={!!bookDetailsData?.doctor?.slug && !doctorProfileResolved}
-              redesignDoctor={{ name: doctorName, expertise: bookDetailsData?.doctor?.display_expertise, avatar: !widgetDoctorUserId && rolloutDoctorUserId ? picUserImageUrl(rolloutDoctorUserId) : receiptDoctorAvatar }}
+              redesignDoctor={{ name: doctorName, expertise: bookDetailsData?.doctor?.display_expertise, avatar: redesignDoctorAvatar }}
+              redesignDoctorSlug={redesignDoctorSlug}
               redesignStatusText={statusText}
               redesignActions={{ onCancel: handleRemoveBookClick, onDownload: pdfGenerator, downloading: isPdfGenerating, onMyTurns: handleMyTrunButtonAction }}
               redesignViewer={pincode ? 'link' : 'owner'}
               redesignReady={growthbook.ready && !userPednding}
-              redesignDoctorUserId={rolloutDoctorUserId}
+              redesignRolloutOn={receiptRolloutOn}
               redesignLive={receiptLiveMoney}
             />
             <RefundReceiptCard receipt={refundReceipt} />
@@ -1718,17 +1755,9 @@ const Receipt = () => {
             <Modal name="receipt-1" noHeader {...removeModalProps}>
               <ReceiptCancelSheet
                 info={receiptCancelInfo}
-                avatar={receiptDoctorAvatar}
-                policy={
-                  !needsCancellationPolicy
-                    ? undefined
-                    : policyLoading || !getCancellationPolicyStatus.data?.data
-                    ? 'loading'
-                    : {
-                        isPaid: !!getCancellationPolicyStatus.data.data.is_paid,
-                        refundable: !!getCancellationPolicyStatus.data.data.refundable,
-                      }
-                }
+                avatar={redesignDoctorAvatar}
+                // the money only where today's dialog tells it (server_id ≠ 1)
+                policy={redesignCancelPolicy(bookDetailsData?.doctor?.server_id, !!policyLoading, getCancellationPolicyStatus.data?.data)}
                 hideMoney={refundChoice.showChoice}
                 loading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
                 onConfirm={handleRemoveBookTurn}
