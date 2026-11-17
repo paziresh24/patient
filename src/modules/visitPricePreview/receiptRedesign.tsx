@@ -34,7 +34,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { downloadReceipt } from './receiptShare';
 import { ReceiptShareLink, ReceiptShareSheet } from './receiptShareSheet';
 import Modal from '@/common/components/atom/modal/modal';
-import { GoogleCalendarAddEventButton } from '@/modules/receipt/components/GoogleCalendarAddEvent/GoogleCalendarAddEventButton';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
@@ -655,9 +654,8 @@ function TimeFirstReceipt(d: Data) {
   });
   const { phase } = d;
   const ahead = phase === 'booked' || phase === 'upcoming' || phase === 'soon';
-  // live rollout: the whole receipt as today's has it (phone written out, patient in the PDF, the year, calendar, «نوبت های من»)
+  // live rollout: the whole receipt as today's has it (phone written out, patient in the PDF, the year); no calendar icon or «نوبت های من» (owner 2026-11-17)
   const live = !!pay.live;
-  const calendarBookId = String(d.bookId ?? t.book_id ?? '');
   const patientRows = (
     <>
       {d.patient && <Row label="نام مراجعه‌کننده">{d.patient}</Row>}
@@ -755,12 +753,6 @@ function TimeFirstReceipt(d: Data) {
                 {visit ? `${visit.weekday} ${visit.day}${live ? ` ${visit.year}` : ''}، ساعت ${visit.time}` : t.book_time_string}
               </p>
             </div>
-            {/* today's add-to-calendar (its own GrowthBook switch), while the visit is ahead; not drawn into the PDF */}
-            {live && ahead && calendarBookId && d.centerId && (
-              <span className="shrink-0" data-share-hide="true">
-                <GoogleCalendarAddEventButton bookId={calendarBookId} centerId={d.centerId} />
-              </span>
-            )}
           </div>
           {ahead && (
             <p className="flex items-start gap-1.5 mt-2 text-xs leading-5 text-slate-500">
@@ -918,17 +910,6 @@ function TimeFirstReceipt(d: Data) {
         </a>
       )}
 
-      {/* live: today's «نوبت های من» (the page's own action) */}
-      {live && d.actions?.onMyTurns && d.ready !== false && d.viewer !== 'link' && phase !== 'cancelled' && t.book_status !== 'expired' && (
-        <button
-          type="button"
-          className={`${bottomBtn} !h-11 w-full text-slate-700`}
-          onClick={d.actions.onMyTurns}
-          data-testid="receipt-my-turns"
-        >
-          نوبت های من
-        </button>
-      )}
 
       {/* cancelling: the page's own flow (a logged-out link visitor is asked to log in); the money is told in the cancel sheet */}
       {d.actions?.onCancel && ahead && d.ready !== false && (

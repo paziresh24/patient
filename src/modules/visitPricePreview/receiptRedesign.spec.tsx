@@ -532,16 +532,12 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     r.unmount();
   });
 
-  it('live: «نوبت های من» not for a shared-link viewer or a cancelled booking', async () => {
-    const onMyTurns = jest.fn();
-    let r = render(<ReceiptRedesign design="mine" live={{}} viewer="link" turnData={real(NOW + 30 * HOUR)} centerId="1" nowMs={NOW} actions={{ onMyTurns }} />);
+  it('owner 2026-11-17: no calendar icon and no «نوبت های من» on the live receipt', async () => {
+    live({ isPaid: true, paidToman: 350000 });
     await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('calendar-add')).toBeNull();
     expect(screen.queryByTestId('receipt-my-turns')).toBeNull();
-    r.unmount();
-    r = render(<ReceiptRedesign design="mine" live={{}} turnData={{ ...real(NOW + 30 * HOUR), is_deleted: true }} centerId="1" nowMs={NOW} actions={{ onMyTurns }} />);
-    await screen.findByTestId('receipt-ticket');
-    expect(screen.queryByTestId('receipt-my-turns')).toBeNull();
-    r.unmount();
+    expect(screen.queryByText('نوبت های من')).toBeNull();
   });
 
   it('payment recorded but not confirmed: «وضعیت پرداخت در حال بررسی»; confirmed: the amount instead; no payment: nothing', async () => {
@@ -686,13 +682,6 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     }
   });
 
-  it('5: «نوبت های من» is the page\'s own action, with today\'s text', async () => {
-    const a = actions();
-    live(real(NOW + 30 * HOUR), { actions: a });
-    fireEvent.click(await screen.findByText('نوبت های من'));
-    expect(a.onMyTurns).toHaveBeenCalledTimes(1);
-  });
-
   it('6: the date carries the year', async () => {
     live(real(NOW + 30 * HOUR));
     const v = visitParts(Math.floor((NOW + 30 * HOUR) / 1000))!;
@@ -706,22 +695,6 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     r.unmount();
     live({ ...t, doctor: { ...t.doctor, slug: '' } }, { doctorSlug: 'dr-full-slug' });
     expect((await screen.findByTestId('receipt-rebook')).getAttribute('href')).toBe('/dr/dr-full-slug/');
-  });
-
-  it('9: add-to-calendar (today\'s button) beside the time while the visit is ahead; not once it is over or cancelled', async () => {
-    const { unmount } = live(real(NOW + 30 * HOUR));
-    const cal = await screen.findByTestId('calendar-add');
-    expect(cal.getAttribute('data-book-id')).toBe('b1');
-    expect(cal.getAttribute('data-center-id')).toBe('77');
-    expect(cal.closest('[data-share-hide]')).toBeTruthy();
-    unmount();
-    const r = live(real(NOW + 30 * HOUR, { book_status: 'expired' }));
-    await screen.findByTestId('receipt-ticket');
-    expect(screen.queryByTestId('calendar-add')).toBeNull();
-    r.unmount();
-    live(real(NOW + 30 * HOUR, { is_deleted: true }));
-    await screen.findByTestId('receipt-ticket');
-    expect(screen.queryByTestId('calendar-add')).toBeNull();
   });
 
   it('the preview keeps its own rules: time-based «passed», no phone row, patient folded outside the ticket, no year', async () => {

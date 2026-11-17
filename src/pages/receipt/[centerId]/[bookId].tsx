@@ -803,25 +803,6 @@ const Receipt = () => {
     enabled: turnStatus.deletedTurn && bookDetailsData?.doctor?.server_id == 1,
     page: 'receipt',
   });
-  const refundChoice = useRefundDestinationChoice({
-    bookId: bookId as string,
-    isOpen: removeModalProps.isOpen,
-    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
-    // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
-    eligible:
-      !turnStatus.requestedTurn &&
-      getCancellationPolicyStatus.isSuccess &&
-      !!cancellationPolicy?.is_paid &&
-      (centerType === CenterType.consult || !!cancellationPolicy?.refundable),
-    context: {
-      page: 'receipt',
-      request_visit: !!turnStatus.requestedTurn,
-      online_visit: centerType === CenterType.consult,
-      policy_status: getCancellationPolicyStatus.status,
-      is_paid: cancellationPolicy?.is_paid ?? null,
-      refundable: cancellationPolicy?.refundable ?? null,
-    },
-  });
 
   /** Saves the refund destination the patient picked; `false` = do not cancel. */
   const commitRefundChoice = async () => {
@@ -1187,6 +1168,28 @@ const Receipt = () => {
     receiptRolloutOn,
   );
   const receiptLive = receiptRedesign === 'live';
+  // declared after receiptLive (the live receipt asks Katibe with the reference code)
+  const refundChoice = useRefundDestinationChoice({
+    // Katibe finds the booking only by the core's reference code (tbl_transfer metadata.book_id; the UUID from «نوبت‌های من»
+    // answers 404 and the choice never shows). The live receipt (server-1 offices only) asks with it; others as before.
+    bookId: (receiptLive && bookDetailsData?.reference_code ? String(bookDetailsData.reference_code) : bookId) as string,
+    isOpen: removeModalProps.isOpen,
+    // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
+    // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
+    eligible:
+      !turnStatus.requestedTurn &&
+      getCancellationPolicyStatus.isSuccess &&
+      !!cancellationPolicy?.is_paid &&
+      (centerType === CenterType.consult || !!cancellationPolicy?.refundable),
+    context: {
+      page: 'receipt',
+      request_visit: !!turnStatus.requestedTurn,
+      online_visit: centerType === CenterType.consult,
+      policy_status: getCancellationPolicyStatus.status,
+      is_paid: cancellationPolicy?.is_paid ?? null,
+      refundable: cancellationPolicy?.refundable ?? null,
+    },
+  });
   const ticketReceipt = receiptRedesign === 'mine' || receiptLive;
   const receiptCancelInfo = useReceiptCancelInfo(ticketReceipt ? bookDetailsData : undefined, undefined, receiptLive);
   // live: whether it was paid online and how much, only from the backend and only for the patient's own session
