@@ -211,6 +211,7 @@ export default function TicketsSidebar({
   currentTicketId,
   mode = "overlay", // "overlay" | "fullpage" | "pane"
   onHasAssigneeTicketChange,
+  onServerListLoaded,
 }) {
   const connectionLine = useConnectionLine();
   const isListLayout = mode === "fullpage" || mode === "pane";
@@ -297,6 +298,8 @@ export default function TicketsSidebar({
   }, []);
   const [profileBannerDismissed, setProfileBannerDismissed] = useState(false);
   // فهرست تازه (beta): دکمه‌ی خوانده‌نشده، روی گفت‌وگوهای بارگذاری‌شده
+  const onServerListLoadedRef = useRef(onServerListLoaded);
+  onServerListLoadedRef.current = onServerListLoaded;
   const [betaListFilter, setBetaListFilter] = useState("all");
   // Telegram: a chat opened from the unread tab stays there until the tab is left
   const [readInUnreadTab, setReadInUnreadTab] = useState(() => new Set());
@@ -589,6 +592,7 @@ export default function TicketsSidebar({
       }
       if (isFirstPage) {
         setTickets(firstPageList);
+        if (!inArchive) onServerListLoadedRef.current?.(firstPageList);
         saveList(firstPageList, hasMoreRef.current, keepPages ? pageRef.current : 1);
         cachedTicketsShownRef.current = false;
         serverListShownRef.current = true;

@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { PenSquare } from "lucide-react";
+import { useCallback, useEffect } from "react";
+import { Plus } from "lucide-react";
 import { isSupportMode } from "../support/mode";
 import { useNavigate } from "../router";
 import { useDoctorProfile } from "../context/DoctorProfileContext";
@@ -21,14 +21,18 @@ function NewRequestButton() {
     <button
       type="button"
       onClick={() => navigate("/chats/new")}
-      className="absolute end-4 z-20 flex h-14 cursor-pointer items-center gap-2 rounded-full border-0 bg-primary ps-5 pe-6 text-[15px] font-medium text-white shadow-[0_6px_20px_rgba(56,97,251,0.38)] transition active:scale-[0.97] active:opacity-90"
+      className="absolute left-1/2 z-20 flex h-14 -translate-x-1/2 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border-0 bg-primary ps-5 pe-6 text-[15px] font-medium text-white shadow-[0_6px_20px_rgba(56,97,251,0.38)] transition active:scale-[0.97] active:opacity-90"
       style={{ bottom: "calc(var(--hami-bottom-inset, 0px) + 20px)" }}
     >
-      <PenSquare size={20} strokeWidth={2} aria-hidden />
+      <Plus size={22} strokeWidth={2.2} aria-hidden />
       درخواست جدید
     </button>
   );
 }
+
+// Once per page load: whoever comes to support with no open request goes straight to filing one.
+// Later visits to the list in the same load (back from a request, or from the form) stay on the list.
+let supportEntryDecided = false;
 
 export default function ChatsListPage() {
   const { setHasAssigneeTicket } = useDoctorProfile();
@@ -37,9 +41,21 @@ export default function ChatsListPage() {
     setDocumentTitle(CHATS_LIST_PAGE_TITLE);
   }, []);
 
+  const navigate = useNavigate();
+  const handleServerListLoaded = useCallback(
+    (tickets) => {
+      if (!isSupportMode() || supportEntryDecided) return;
+      supportEntryDecided = true;
+      const hasOpen = Array.isArray(tickets) && tickets.some((t) => Number(t?.ticket_status) !== 5);
+      if (!hasOpen) navigate("/chats/new", { replace: true });
+    },
+    [navigate]
+  );
+
   return (
     <div className={CHAT_PAGE_LIST_CLASS} dir="rtl">
       <TicketsSidebar
+        onServerListLoaded={handleServerListLoaded}
         isOpen
         onClose={null}
         currentTicketId={null}

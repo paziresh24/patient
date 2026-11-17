@@ -1,4 +1,5 @@
 import { useGetMe } from '@/common/apis/services/auth/me';
+import { useSupportLink } from '@/modules/hami/supportLink';
 import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { getCentersByUserId } from '@/common/apis/services/doctor/centersByUserId';
 import Avatar from '@/common/components/atom/avatar';
@@ -72,6 +73,7 @@ export const UserProfile = () => {
   }>('redirect-to-gozargah', {});
   const loginPopup = useFeatureIsOn('gozargah::popup-login');
   const showSupportMenuButton = useFeatureIsOn('show-support-menu-button');
+  const supportLink = useSupportLink();
   const { isMobile } = useResponsive();
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(userInfo, deviceCached);
@@ -129,7 +131,7 @@ export const UserProfile = () => {
     {
       name: 'پشتیبانی',
       icon: <HeadphoneIcon width={22} height={22} />,
-      link: 'https://support.paziresh24.com',
+      link: supportLink,
       shouldShow: showSupportMenuButton,
     },
   ];

@@ -1,4 +1,5 @@
 import Divider from '@/common/components/atom/divider';
+import { useSupportLink } from '@/modules/hami/supportLink';
 import Loading from '@/common/components/atom/loading';
 import Skeleton from '@/common/components/atom/skeleton';
 import Transition from '@/common/components/atom/transition';
@@ -49,6 +50,7 @@ export const SideBar = ({ children, className, fullWidth }: { children: ReactNod
   const { asPath, ...router } = useRouter();
   const shouldShowBazaarMenu = useFeatureIsOn('dashboard:bazaar-menu|enable');
   const showSupportMenuButton = useFeatureIsOn('show-support-menu-button');
+  const supportLink = useSupportLink();
   const showHealthRecord = useFeatureIsOn('health-record:beta');
   const queryClient = useQueryClient();
   const [unreads, setUnreads] = useState({});
@@ -241,7 +243,7 @@ export const SideBar = ({ children, className, fullWidth }: { children: ReactNod
     {
       icon: <HeadphoneIcon />,
       label: 'پشتیبانی',
-      url: 'https://support.paziresh24.com',
+      url: supportLink.replace(/\/$/, ''),
       shouldShowDoctor: true,
       shouldShow: isDoctor && showSupportMenuButton,
     },

@@ -63,7 +63,9 @@ export function HamiLayout({ config, children }: { config?: Record<string, unkno
   // The new app is known from the <html> flag its head script sets, read before the first paint.
   const [newApp, setNewApp] = useState<boolean | null>(null);
   useIsomorphicLayoutEffect(() => setNewApp(isNewAppShell()), []);
-  const force = router.query.legacy === '1' ? false : parseForce(router.query.native, process.env.NEXT_PUBLIC_HAMI_NATIVE_FRONT);
+  // Support has no old iframe: whoever reaches the native support page (the app or the website) gets it native.
+  const force =
+    router.query.legacy === '1' ? false : supportRoute ? true : parseForce(router.query.native, process.env.NEXT_PUBLIC_HAMI_NATIVE_FRONT);
   const front = router.isReady ? decideHamiFront({ force, newApp }) : 'pending';
 
   // Support has no old iframe of its own to fall back to: the website keeps using the support site.
