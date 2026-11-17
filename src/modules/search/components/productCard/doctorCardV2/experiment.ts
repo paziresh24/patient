@@ -788,3 +788,50 @@ export const markCardsReady = () => {
  */
 export const cardRingOf = (view: CardView): CardRing | null =>
   view.arm === 'design1' || view.arm === 'design2' ? docRing : null;
+
+/** A clinic page (`/center/<slug>`): its doctors list draws the same ProductCard as search. */
+export const isCenterPath = (pathname: string) => pathname.startsWith('/center/');
+
+/**
+ * The card a clinic page's doctors list draws (owner 2026-11-17: «آره بسازش، فقط مواظب باش چیزی خراب نشه»). Only the arm
+ * the visitor already holds from search, never a new one: the arm GrowthBook gave this user on a search (`dcard_gb`, bound
+ * to the user), confirmed by the browser's own copy of the live rules (a stop or a changed split wins; no rules loaded ⇒
+ * the cookie), or a QA look (`dcard_arm=qa_<arm>` / `?dcard_qa=1|2|c`). The same visitors as search: a logged-in phone,
+ * known not to be a doctor, no doctor device, no preview. Read-only: writes no cookie, sets no attribute, sends nothing.
+ * Anything unknown ⇒ null (today's card). The clinic page is cached by the CDN for everyone, so only the browser decides.
+ */
+export const centerCardChoice = (e: {
+  pathname: string;
+  search: string;
+  doctorDevice: boolean;
+  preview: boolean;
+  armCookie?: unknown;
+  userId?: string | number | null;
+  userDoctor?: boolean;
+  gbCookie?: unknown;
+  ringCookie?: unknown;
+  gbRing?: (userId: string | number) => CardRing | null;
+  gbArm?: (userId: string | number) => CardArm | 'out' | null;
+  phoneUa?: boolean;
+  gbLive?: boolean;
+}): { arm: CardArm; ring: CardRing | null; qa: boolean } | null => {
+  if (!isCenterPath(e.pathname)) return null;
+  const q = /[?&]dcard_qa=([^&#]*)/.exec(e.search);
+  const qaParam = q ? ARM_OF_QA[q[1]] ?? null : null;
+  const cookie = parseArmCookie(e.armCookie);
+  const qa = qaParam ?? (cookie?.qa ? cookie.arm : null);
+  if (qa) {
+    const r = /[?&]dcard_qa_ring=([^&#]*)/.exec(e.search);
+    return { arm: qa, ring: qa !== 'control' && r && isCardRing(r[1]) ? r[1] : null, qa: true };
+  }
+  if (e.doctorDevice || e.preview || !e.phoneUa || e.gbLive !== true || e.userDoctor !== false) return null;
+  if (e.userId === undefined || e.userId === null || String(e.userId) === '') return null;
+  const kept = gbCookieArm(e.gbCookie, e.userId);
+  if (!kept) return null; // never a first arm on a clinic page
+  const live = e.gbArm?.(e.userId) ?? null;
+  if (live === 'out') return null;
+  const arm = isArm(live) ? live : kept;
+  const design = arm === 'design1' || arm === 'design2';
+  const ring = design ? e.gbRing?.(e.userId) ?? gbCookieRing(e.ringCookie, e.userId) : null;
+  return { arm, ring, qa: false };
+};

@@ -10,7 +10,8 @@ import { flattenCenterSearchDoctors } from '@/modules/profile/utils/sanitizeCent
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { getCookie } from 'cookies-next';
 import { useRouter } from 'next/router';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { CenterCardContext, decideCenterCard, trackCenterCard, type CenterCard } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 import SearchGlobalContextsProvider from '../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import config from 'next/config';
 import { InfiniteData } from '@tanstack/react-query';
@@ -92,6 +93,18 @@ export const ListOfDoctors = (props: ListOfDoctorsProps) => {
     });
   };
   const result = flattenCenterSearchDoctors(doctors?.pages);
+
+  // The new search card on this list (owner 2026-11-17): only for a visitor already in a design arm from search
+  // (`centerCardChoice`), decided once, when the list first has doctors, so a card on screen never switches design.
+  // Unknown at that moment (user or GrowthBook still loading) ⇒ today's card for this page view.
+  const [centerCard, setCenterCard] = useState<CenterCard | null | undefined>(undefined);
+  const hasDoctors = !loading && result.length > 0;
+  if (centerCard === undefined && hasDoctors && typeof window !== 'undefined') setCenterCard(decideCenterCard());
+  useEffect(() => {
+    if (centerCard) trackCenterCard('clinic_card_view', centerCard, { cards: result.length, center_id: center_id ?? null });
+    // once per decision (a page view)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [centerCard]);
 
   return (
     <div className="flex flex-col space-y-3">
@@ -201,6 +214,7 @@ export const ListOfDoctors = (props: ListOfDoctorsProps) => {
           )}
           {(result.length === 0 ? !loading : true) && (
             <ErrorBoundary>
+              <CenterCardContext.Provider value={centerCard ?? null}>
               <SearchGlobalContextsProvider>
                 <Fragment2
                   name="SearchResults"
@@ -224,6 +238,7 @@ export const ListOfDoctors = (props: ListOfDoctorsProps) => {
                   }}
                 />
               </SearchGlobalContextsProvider>
+              </CenterCardContext.Provider>
             </ErrorBoundary>
           )}
         </div>

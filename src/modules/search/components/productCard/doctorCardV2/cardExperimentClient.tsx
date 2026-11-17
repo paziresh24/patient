@@ -37,6 +37,8 @@ import {
   isQaView,
   isServerDrawnSearch,
   isSearchPath,
+  centerCardChoice,
+  noteCardUser,
   markCardsReady,
   readCardView,
   viewOf,
@@ -558,7 +560,7 @@ export const trackCardArmError = (arm: CardArm | null, event: Record<string, unk
 
 /** A new card that throws while drawing falls back to today's card for that doctor, and the error is sent. */
 export class CardErrorBoundary extends React.Component<
-  { arm: CardArm | null; slug?: string; fallback: () => React.ReactElement; children: React.ReactNode },
+  { arm: CardArm | null; slug?: string; fallback: () => React.ReactElement; children: React.ReactNode; center?: CenterCard | null },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -566,9 +568,59 @@ export class CardErrorBoundary extends React.Component<
     return { failed: true };
   }
   componentDidCatch(error: unknown) {
+    // a clinic page's card: its own event, never counted as a search arm's error
+    if (this.props.center) {
+      trackCenterCard('clinic_card_error', this.props.center, { where: 'card_render', slug: this.props.slug, message: String((error as Error)?.message ?? error).slice(0, 300) });
+      return;
+    }
     trackCardArmError(this.props.arm, { where: 'card_render', slug: this.props.slug, message: String((error as Error)?.message ?? error).slice(0, 300) });
   }
   render() {
     return this.state.failed ? this.props.fallback() : this.props.children;
   }
 }
+
+
+/**
+ * Clinic page (`/center/<slug>`, owner 2026-11-17): the arm its doctors list draws, decided once in the browser by the list
+ * (`centerCardChoice`: only an arm the visitor already holds from search). null = today's card. Search pages never read it.
+ */
+export type CenterCard = { arm: CardArm; ring: CardRing | null; qa: boolean };
+export const CenterCardContext = createContext<CenterCard | null>(null);
+export const useCenterCard = () => useContext(CenterCardContext);
+/** Never throws: any failure ⇒ today's card. */
+export const decideCenterCard = (): CenterCard | null => {
+  try {
+    if (typeof window === 'undefined') return null;
+    // the user the site loaded (`/v1/auth/me`), as the search page passes it (noteCardUser); required lazily so a module
+    // that imports this one never loads the login store on its own. Not loaded yet ⇒ unknown ⇒ today's card.
+    try {
+      // eslint-disable-next-line global-require
+      const info = require('@/modules/login/store/userInfo').useUserInfoStore.getState().info;
+      // eslint-disable-next-line global-require
+      const { hasDoctorIdentity } = require('@/common/utils/doctorIdentity');
+      noteCardUser(info?.id, info?.id ? hasDoctorIdentity(info) : undefined);
+    } catch {
+      // store not available: whatever the search page noted stands
+    }
+    const e = cardArmEnv();
+    return centerCardChoice({ ...e, pathname: window.location.pathname, search: window.location.search });
+  } catch {
+    return null;
+  }
+};
+/**
+ * The clinic page's own events, apart from search's (`card_exp_*`, `search_*`): no search report counts them.
+ * `clinic_card_view` once per list drawn in an arm; `clinic_card_error` for a new card that fell back to today's card.
+ */
+export const trackCenterCard = (type: 'clinic_card_view' | 'clinic_card_error', card: CenterCard, event: Record<string, unknown>) => {
+  try {
+    splunkInstance('search').sendEvent({
+      group: 'search_card_experiment',
+      type,
+      event: { experiment: 'doctor_card_v2_live', page: 'center', arm: card.arm, ring: card.ring, qa: card.qa, pathname: window.location.pathname, ...event },
+    });
+  } catch {
+    // measurement never breaks the page
+  }
+};

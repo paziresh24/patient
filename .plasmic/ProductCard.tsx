@@ -18,7 +18,7 @@ import dynamic from "next/dynamic";
 import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag, type DoctorCardV2Variant } from "@/modules/search/components/productCard/doctorCardV2/config";
-import { CardErrorBoundary, CardsReadyMark, useCardRing, useCardSsr, useCardView } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
+import { CardErrorBoundary, CardsReadyMark, useCardRing, useCardSsr, useCardView, useCenterCard } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
 import { CARD_PENDING_ATTR, CARD_READY_ATTR, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
@@ -92,9 +92,14 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // `held`: the list was revealed by the failsafe before the new card could be drawn ⇒ this view keeps today's card.
   const { arm: cardArm, held: cardHeld, entry: cardEntry } = useCardView();
   // an entry page load (the server did not draw it in the arm) keeps today's card throughout: nothing switches on screen
-  const armVariant = cardHeld || cardEntry ? null : variantOfArm(cardArm);
+  // A clinic page's doctors list (owner 2026-11-17): the arm the visitor already holds from search, decided once by the list
+  // (CenterCardContext). Never on a search page (cardArm decides there); no hide, no failsafe: the list loads in the browser.
+  const centerCard = useCenterCard();
+  const center = !cardArm && centerCard ? centerCard : null;
+  const armVariant = cardHeld || cardEntry ? null : variantOfArm(cardArm) ?? (center ? variantOfArm(center.arm) : null);
   // the ring colour split inside the design arms (doctorCardV2/experiment.ts `CardRing`); null = today's card
-  const cardRing = useCardRing();
+  const searchRing = useCardRing();
+  const cardRing = searchRing ?? (center && center.arm !== "control" ? center.ring : null);
   // the server drew this page in the arm: draw with its answers (risman, GrowthBook), so the browser draws the same
   const cardSsr = useCardSsr();
   // only the search the server drew: a later search of the same visit reads fresh answers in the browser
@@ -212,12 +217,12 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
     const Card = ssrDrawn && !liveFlag ? DoctorCardV2Ssr : DoctorCardV2;
     const p = props as unknown as Omit<DoctorCardV2Props, "variant" | "kind" | "rootRef" | "presence" | "inPersonView" | "actionButtons" | "slug">;
     return (
-      <CardErrorBoundary arm={cardArm} slug={v2Slug} fallback={renderCurrentCard}>
+      <CardErrorBoundary arm={cardArm} slug={v2Slug} fallback={renderCurrentCard} center={center}>
       <DoctorCardV2OrCurrent
         slug={v2Slug}
         hasOnlineBox={hasOnlineBox}
         current={renderCurrentCard}
-        waitForValue={!!armVariant && !liveFlag && hasOnlineBox}
+        waitForValue={!!armVariant && !liveFlag && hasOnlineBox && !center}
         known={ssrDrawn && !liveFlag ? cardSsr?.factorModalSlugs : undefined}
       >
       <Card
