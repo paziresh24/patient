@@ -311,14 +311,16 @@ describe('«ثبت نوبت»: راهِ برگشت به مسیرِ امروز (v
     expect(beforeReserve).toHaveBeenCalled();
     expect(r).toMatchObject({ kind: 'error', toTime: true });
   });
-  it('پرداخت در مطب، قطعی، ثبت شد ⇒ فاکتور؛ ثبت نشد (localStorage خراب) ⇒ رسید', async () => {
+  it('پرداخت در مطب، قطعی ⇒ رسید (کدِ پیگیری فاکتور ندارد)، چه علامتِ نوبت ذخیره شود چه نه', async () => {
     mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r9', status: 'confirmed', book_id: 'bk9' })));
-    await expect(run(true).next).resolves.toEqual({ kind: 'go', url: `/factor/${CENTER.id}/bk9`, held: false, bookId: 'bk9' });
+    const want = { kind: 'go', url: `/receipt/${CENTER.id}/bk9`, held: false, bookId: 'bk9' };
+    await expect(run(true).next).resolves.toEqual(want);
+    await expect(run(false).next).resolves.toEqual(want);
     const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota');
     });
     try {
-      await expect(run(true).next).resolves.toEqual({ kind: 'go', url: `/receipt/${CENTER.id}/bk9`, held: false, bookId: 'bk9' });
+      await expect(run(true).next).resolves.toEqual(want);
     } finally {
       spy.mockRestore();
     }

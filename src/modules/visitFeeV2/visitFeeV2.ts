@@ -373,7 +373,7 @@ export type VisitFeeV2Next =
  * - پیش‌فاکتور رد شد (مطب در rollout نیست، قیمت ندارد، ثبت‌نام نشده، لوتولی خطا داد) پیش از آزادسازیِ وقت ⇒ 'legacy':
  *   همان وقتِ معلق با مسیرِ امروز ثبت شود. فقط «دوباره وارد شوید» و نبودِ کدِ ملی پیام می‌مانند.
  * - بعد از آزادسازیِ وقت، نگه‌داشت رد شد (مثلاً commerce خاموش) ⇒ پیام و برگشت به انتخابِ زمان.
- * - قطعی و پرداخت در مطب ⇒ فاکتورِ «پرداخت در مطب» فقط اگر علامتِ نوبت ذخیره شد؛ وگرنه رسید (فاکتور بی علامت قدیمی می‌شد).
+ * - قطعی و پرداخت در مطب ⇒ رسید (کدِ پیگیری فاکتور ندارد؛ /factor «فاکتور پیدا نشد» می‌داد).
  */
 export const visitFeeV2Next = async (
   start: () => Promise<StartVisitFeeV2Result>,
@@ -381,8 +381,9 @@ export const visitFeeV2Next = async (
 ): Promise<VisitFeeV2Next> => {
   try {
     const r = await start();
-    if (r.kind === 'confirmed')
-      return { kind: 'go', url: `/${o.officePaid() && r.remembered ? 'factor' : 'receipt'}/${o.centerId}/${r.bookId}`, held: false, bookId: r.bookId };
+    // قطعی (پرداخت در مطب): شناسهٔ نوبت همان کدِ پیگیری (ref_id) است و برای آن فاکتوری وجود ندارد: صفحهٔ /factor آن را با getBooks
+    // می‌جوید و «فاکتور پیدا نشد» می‌دهد (چون state پرداخت فقط برای «نگه‌داشت» ذخیره می‌شود). رسید با ref_id باز می‌شود.
+    if (r.kind === 'confirmed') return { kind: 'go', url: `/receipt/${o.centerId}/${r.bookId}`, held: false, bookId: r.bookId };
     return { kind: 'go', url: `/factor/${o.centerId}/${r.bookId}`, held: true, bookId: r.bookId };
   } catch (error) {
     const e = error instanceof VisitFeeV2Error ? error : null;
