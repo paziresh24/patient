@@ -3544,7 +3544,7 @@ export default function ChatPage() {
             )}
           </div>
           {isSupportMode() && supportComposeNotice(ticket) ? (
-            <SupportComposeNotice message={supportComposeNotice(ticket)} />
+            <SupportComposeNotice kind={supportComposeNotice(ticket)} />
           ) : (
           ((ticket?.closed_chat_access
             ? ticket.closed_chat_access.can_open !== true

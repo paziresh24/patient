@@ -11,16 +11,16 @@ export const SUPPORT_NOTICE = {
   oldClosed: "این گفتگو قدیمی است و امکان بازگشایی ندارد.",
 };
 
-/** @returns {string|null} the notice to show instead of the message bar, or null to show it */
+/** @returns {"viewer"|"cannotReopen"|"oldClosed"|null} which notice replaces the message bar, or null to show the bar */
 export function supportComposeNotice(ticket, now = Date.now()) {
   if (!ticket) return null;
-  if (ticket.is_viewer) return SUPPORT_NOTICE.viewer;
+  if (ticket.is_viewer) return "viewer";
   const isOwner = ticket.view_reason === "owner";
   if (!isOwner) return null;
-  if (ticket.can_open === false) return SUPPORT_NOTICE.cannotReopen;
+  if (ticket.can_open === false) return "cannotReopen";
   if (ticket.ticket_status === 5 && ticket.status_changed_at) {
     const changed = new Date(ticket.status_changed_at).getTime();
-    if (Number.isFinite(changed) && changed < now - OLD_CLOSED_DAYS * 24 * 60 * 60 * 1000) return SUPPORT_NOTICE.oldClosed;
+    if (Number.isFinite(changed) && changed < now - OLD_CLOSED_DAYS * 24 * 60 * 60 * 1000) return "oldClosed";
   }
   return null;
 }
