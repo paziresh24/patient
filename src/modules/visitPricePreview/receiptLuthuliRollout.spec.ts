@@ -157,4 +157,47 @@ describe('receipt rollout = Luthuli office rollout', () => {
       jest.useRealTimers();
     }
   });
+
+  it("a center that is not one of the doctor's offices: off as soon as the booking's slug answers, without waiting for the canonical slug", async () => {
+    priceFetch(PRICE_LIST);
+    const r = renderHook(() => useReceiptLuthuliRollout(TURN, 'some-hospital', { done: false, slug: null }, true, 'b1'), { wrapper: wrapper() });
+    await waitFor(() => expect(r.result.current).toEqual({ on: false, pending: false }));
+  });
+
+  it('decided once per booking: a later change of inputs does not flip it; another booking starts over', async () => {
+    priceFetch({ centers: [{ user_center_id: 'x', rollout: false }] });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const w = ({ children }: any) => React.createElement(QueryClientProvider, { client }, children);
+    const r = renderHook(({ center, key }) => useReceiptLuthuliRollout(TURN, center, DONE, true, key), {
+      wrapper: w,
+      initialProps: { center: OFFICE_CENTER, key: 'b1' },
+    });
+    await waitFor(() => expect(r.result.current).toEqual({ on: false, pending: false }));
+    // the price list now says the office is in (e.g. switched on meanwhile): the open receipt keeps its design
+    client.setQueryData(['receiptRolloutPriceList', '330782db-15c6-11eb-9a32-005056b09c11_1'], PRICE_LIST);
+    r.rerender({ center: OFFICE_CENTER, key: 'b1' });
+    await act(async () => undefined);
+    expect(r.result.current.on).toBe(false);
+    // another booking opened in place: decided afresh
+    r.rerender({ center: OFFICE_CENTER, key: 'b2' });
+    await waitFor(() => expect(r.result.current).toEqual({ on: true, pending: false }));
+  });
+
+  it('the wait running out on one booking does not settle the next one', async () => {
+    jest.useFakeTimers();
+    try {
+      (global as any).fetch = jest.fn().mockReturnValue(new Promise(() => undefined));
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const w = ({ children }: any) => React.createElement(QueryClientProvider, { client }, children);
+      const r = renderHook(({ key }) => useReceiptLuthuliRollout(TURN, OFFICE_CENTER, DONE, true, key), { wrapper: w, initialProps: { key: 'b1' } });
+      await act(async () => {
+        jest.advanceTimersByTime(RECEIPT_ROLLOUT_WAIT_MS + 10);
+      });
+      expect(r.result.current).toEqual({ on: false, pending: false });
+      r.rerender({ key: 'b2' });
+      expect(r.result.current.pending).toBe(true);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });

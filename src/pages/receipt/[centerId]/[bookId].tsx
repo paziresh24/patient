@@ -150,6 +150,8 @@ const Receipt = () => {
   const [doctorUserId, setDoctorUserId] = useState<number | string | null>(null);
   const [resolvedDoctorSlug, setResolvedDoctorSlug] = useState<string | null>(null);
   const [doctorProfileResolved, setDoctorProfileResolved] = useState(false);
+  // which booking slug the resolution above belongs to (it is not reset before the next receipt's first render)
+  const [doctorProfileResolvedFor, setDoctorProfileResolvedFor] = useState<string | null>(null);
   const [doctorFullName, setDoctorFullName] = useState<{ name: string; family: string }>({ name: '', family: '' });
   const [isAccessChatLoading, setIsAccessChatLoading] = useState(true);
   const [isAccessChatReady, setIsAccessChatReady] = useState(false);
@@ -403,6 +405,7 @@ const Receipt = () => {
         }
       } finally {
         setDoctorProfileResolved(true);
+        setDoctorProfileResolvedFor(doctorSlug);
       }
     };
 
@@ -1155,12 +1158,21 @@ const Receipt = () => {
 
   // the redesigned receipt carries the doctor and the status itself: opt-in preview (?receipt_design=mine), or the
   // live rollout on the offices Luthuli turned on for the new payment (receiptLuthuliRollout.ts), real money facts only
+  const bookSlugForRollout: string | undefined = bookDetailsData?.doctor?.slug || undefined;
+  const rolloutSlugResolved = !bookSlugForRollout || (doctorProfileResolved && doctorProfileResolvedFor === bookSlugForRollout);
   const receiptRollout = useReceiptLuthuliRollout(
     bookDetailsData,
     centerId?.toString(),
-    // the resolved slug only once it belongs to this receipt (it is not cleared when another receipt opens in place)
-    { done: doctorProfileResolved || !bookDetailsData?.doctor?.slug, slug: doctorProfileResolved ? resolvedDoctorSlug : null },
-    !!bookDetailsData && centerId?.toString() !== '5532' && !bookDetailsData?.is_online_visit,
+    // the canonical slug only once its resolution belongs to this receipt's booking
+    { done: rolloutSlugResolved, slug: rolloutSlugResolved && bookSlugForRollout ? resolvedDoctorSlug : null },
+    // only receipts that could show the redesign wait for it: in-person, not 5532, not a booking request
+    !!bookDetailsData &&
+      centerId?.toString() !== '5532' &&
+      !bookDetailsData?.is_online_visit &&
+      !bookDetailsData?.is_book_request &&
+      bookDetailsData?.book_status !== 'requested' &&
+      bookDetailsData?.services?.[0]?.service_type_id != 9,
+    bookDetailsData?.book_id ?? bookId?.toString(),
   );
   const receiptRolloutOn = receiptRollout.on;
   const receiptRedesign = useReceiptRedesign(

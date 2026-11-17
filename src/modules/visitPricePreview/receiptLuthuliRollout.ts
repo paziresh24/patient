@@ -85,6 +85,8 @@ export const useReceiptLuthuliRollout = (
   /** the page's canonical-slug resolution: the slug once done (null when none was found) */
   resolved: { done: boolean; slug: string | null | undefined },
   enabled: boolean,
+  /** the booking this receipt shows: each booking is decided on its own, once */
+  bookingKey?: string | null,
 ): { on: boolean; pending: boolean } => {
   const ownerServer = enabled && centerId ? bookOwnerServer(turnData) : undefined;
   const priceList = useQuery(['receiptRolloutPriceList', ownerServer], () => getRolloutPriceList(ownerServer as string), {
@@ -111,17 +113,25 @@ export const useReceiptLuthuliRollout = (
   let decided: boolean | undefined;
   if (!ownerServer || priceList.isError || (priceList.isSuccess && !needOffice)) decided = false;
   else if (office) decided = isOfficeInRollout(priceList.data, office);
+  // the profile answered for this doctor and the center is not one of its offices: the canonical slug is the same doctor
+  else if (needOffice && first.isSuccess && !!profileBody(first.data)) decided = false;
   else if (needOffice && firstDone && resolved.done && (!fallbackSlug || second.isSuccess || second.isError)) decided = false;
 
-  // a receipt opened in place of another starts over
-  const key = `${ownerServer ?? ''}|${centerId ?? ''}`;
-  const [timedOutFor, setTimedOutFor] = useState<string | null>(null);
-  const timedOut = timedOutFor === key;
-  const undecided = enabled && decided === undefined && !timedOut;
+  // each booking is decided once: the first answer (or the wait running out ⇒ off) stays for this view, so the page
+  // never goes from one design to the loader or to the other; a receipt opened in place of another starts over
+  const key = `${bookingKey ?? ''}|${ownerServer ?? ''}|${centerId ?? ''}`;
+  const [locked, setLocked] = useState<{ key: string; on: boolean } | null>(null);
+  const lockedNow = locked && locked.key === key ? locked : null;
+  useEffect(() => {
+    if (!enabled || lockedNow || decided === undefined) return;
+    setLocked({ key, on: decided });
+  }, [enabled, key, decided, lockedNow]);
+  const undecided = enabled && !lockedNow && decided === undefined;
   useEffect(() => {
     if (!undecided) return;
-    const t = setTimeout(() => setTimedOutFor(key), RECEIPT_ROLLOUT_WAIT_MS);
+    const t = setTimeout(() => setLocked({ key, on: false }), RECEIPT_ROLLOUT_WAIT_MS);
     return () => clearTimeout(t);
   }, [undecided, key]);
-  return { on: enabled && !timedOut && decided === true, pending: undecided };
+  const on = lockedNow ? lockedNow.on : decided === true;
+  return { on: enabled && on, pending: undecided };
 };
