@@ -511,12 +511,12 @@ const BUBBLE_TONE = {
 };
 
 /**
- * support: an internal note (private). The Hami tone draws it with a border whose colour comes out dark on the
- * phone; here it is a soft indigo bubble with the same fine shadow as the others and a coloured edge made with
+ * support: an internal note (private). The support site draws it light yellow with an amber edge; the Hami tone
+ * (indigo, a border that comes out dark on the phone) is not used. Here it is the same soft yellow bubble with the same fine shadow as the others and a coloured edge made with
  * an inset shadow (no border at all), on the end side.
  */
 const SUPPORT_PRIVATE_BUBBLE =
-  "border-0 bg-indigo-50 text-slate-800 shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_-3px_0_0_#818cf8] rtl:shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_3px_0_0_#818cf8]";
+  "border-0 bg-[#fffbeb] text-slate-800 shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_0_0_0_1px_#fde68a,inset_-3px_0_0_#f59e0b] rtl:shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_0_0_0_1px_#fde68a,inset_3px_0_0_#f59e0b]";
 
 /** Telegram service chip (date, «گفت‌وگو بسته شد»): translucent dark on the chat background, white medium text, no border */
 const SERVICE_CHIP = "bg-[rgba(60,70,85,0.42)] text-white";
@@ -2164,7 +2164,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const tsToneClass = isMediaOnlyMessage
     ? "text-white/95"
     : bubbleTone === "private"
-          ? "text-indigo-500 opacity-[0.85]"
+          ? (isSupportMode() ? "text-amber-700 opacity-[0.85]" : "text-indigo-500 opacity-[0.85]")
           : bubbleTone === "owner"
             ? "text-primary/70"
             : "text-slate-400";
@@ -2236,14 +2236,15 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       {isPrivate && (
         <span
           className={classNames(
-            "inline-flex shrink-0 items-center align-middle text-indigo-500 [&_svg]:h-3 [&_svg]:w-3",
+            "inline-flex shrink-0 items-center align-middle [&_svg]:h-3 [&_svg]:w-3",
+            isSupportMode() ? "text-amber-600" : "text-indigo-500",
             isCompactBubble ? "me-1" : "me-1.5"
           )}
           title="پیام محرمانه"
           aria-hidden={!isSupportMode()}
         >
           <LockIcon />
-          {isSupportMode() && <span className="ms-1 text-[11px] font-medium leading-none text-indigo-600">یادداشت داخلی</span>}
+          {isSupportMode() && <span className="ms-1 text-[11px] font-medium leading-none text-amber-700">یادداشت داخلی</span>}
         </span>
       )}
       {message.quoted_message && (
@@ -2586,7 +2587,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
               isCompactBubble && "w-full basis-full",
               (isAttachmentOnlyMessage || hasAttachments) && !isMediaOnlyMessage && "overflow-visible px-0.5",
               isMediaOnlyMessage && "!m-0 box-border max-w-full rounded-t-[18px] bg-white !px-3.5 !pb-1.5 !pt-2",
-              isPrivate && "!font-semibold !text-indigo-600"
+              isPrivate && (isSupportMode() ? "!font-semibold !text-amber-700" : "!font-semibold !text-indigo-600")
             )}
           >
             {senderName}
