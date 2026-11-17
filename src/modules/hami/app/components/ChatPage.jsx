@@ -1,6 +1,7 @@
 import { useParams, useNavigate, useSearchParams } from "../router";
 import { isSupportMode } from "../support/mode";
 import SupportClosedSurvey, { shouldShowClosedSurvey } from "../support/SupportClosedSurvey";
+import SupportActionBar, { shouldShowSupportActions } from "../support/SupportActionBar";
 import { canUse } from "../support/capabilities";
 import "./ChatSettingsPage.css";
 import ChatTipBanner from "./ChatTipBanner";
@@ -3478,6 +3479,7 @@ export default function ChatPage() {
           ref={composeRef}
         >
           {isSupportMode() && shouldShowClosedSurvey(ticket) && <SupportClosedSurvey ticket={ticket} onSaved={refetchTicket} />}
+          {isSupportMode() && !selectionMode && !editingMessage && shouldShowSupportActions(ticket) && <SupportActionBar ticket={ticket} onChanged={refetchTicketAndList} />}
           {selectionMode ? (
             // Telegram: two floating pills at the bottom — reply (one message) and forward
             <div className="chat-page__selection-bar flex items-center gap-2 px-1.5 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-1" dir="rtl">
