@@ -229,6 +229,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         {...p}
         variant={v2Variant}
         kind={shownKind}
+        {...(center ? { flatBoxes: true } : {})}
         boxesLoading={waitingRisman}
         external={risman.data}
         rootRef={setRefs}

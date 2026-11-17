@@ -411,6 +411,8 @@ const FitText = ({ text }: { text: string }) => {
 /* ---------- کارت ---------- */
 
 export interface DoctorCardV2Props {
+  /** Clinic page (owner 2026-11-17: «بک گراند نباشه برای این»): the in-person and info boxes without a background. */
+  flatBoxes?: boolean;
   variant: DoctorCardV2Variant;
   kind: DoctorCardV2Kind;
   rootRef?: React.Ref<HTMLDivElement>;
@@ -589,6 +591,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-09: «اگر پزشک انلاین و اماده مشاوره بود هم فقط همین جمله رو باید بنویسی بدون اخرین بازدید».
   // محمد 2026-11-11 (طرحِ عمودی): «آنلاین و آماده مشاوره» ← «آنلاین و آماده ویزیت».
   const isStack = variant === 'stack';
+  const flat = !!props.flatBoxes;
   const LIVE = isStack ? 'آنلاین و آماده ویزیت' : 'آنلاین و آماده مشاوره';
   // محمد 2026-11-15: «انلاین و اماده مشاوره نمیخوام بزارش روی آماده شروع ویزیت، اگر تا یه ربع بعد بود اولین نوبتش» (کارت‌های خودش؛ DR-56 همان LIVE)
   const READY = 'آماده شروع ویزیت';
@@ -1016,6 +1019,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       className={
         isStack
           ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] hover:border-[#8ec5ff] transition-all cursor-pointer group${vppBox}`
+          : flat
+          ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] hover:border-[#8ec5ff] transition-all cursor-pointer group${vppBox}`
           : `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#8ec5ff] transition-all cursor-pointer group ${SHADOW_2XS}${vppBox}`
       }
     >
@@ -1074,7 +1079,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-testid={liveInfo ? 'card-info-box' : undefined}
       className={
         liveInfo
-          ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] ${isStack ? '' : `bg-white ${SHADOW_2XS} `}hover:border-[#cad5e2] transition-all cursor-pointer group`
+          ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] ${isStack || flat ? '' : `bg-white ${SHADOW_2XS} `}hover:border-[#cad5e2] transition-all cursor-pointer group`
+          : flat
+          ? `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] hover:border-[#cad5e2] transition-all cursor-pointer group`
           : `block rounded-lg px-3 py-2.5 border border-[#e2e8f0e6] bg-[#f8fafcb3] hover:bg-[#f1f5f9b3] hover:border-[#cad5e2] transition-all cursor-pointer group ${SHADOW_2XS}`
       }
     >
