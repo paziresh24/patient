@@ -5,6 +5,8 @@
  */
 import { useState } from "react";
 import classNames from "@/common/utils/classNames";
+import Modal from "@/common/components/atom/modal";
+import Button from "@/common/components/atom/button";
 import { getApiUrl } from "../api/client";
 import { showErrorToast, showSuccessToast } from "../utils/notifications";
 
@@ -124,48 +126,38 @@ export default function SupportActionBar({ ticket, onChanged }) {
           )}
         </button>
       </div>
-      {sheetOpen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/40 p-3" onClick={() => !sending && setSheetOpen(false)} role="dialog" aria-modal="true" aria-label="تغییر پشتیبان">
-          <div className="w-full max-w-[440px] rounded-[14px] bg-white p-2 shadow-[0_18px_42px_rgba(0,0,0,0.25)]" onClick={(e) => e.stopPropagation()} dir="rtl">
-            <div className="mb-1.5 border-b border-slate-400/25 pb-1.5">
-              <h3 className="m-0 text-[14px] font-bold leading-[1.4] text-[#111827]">تغییر پشتیبان</h3>
-            </div>
-            <div className="mb-1.5 text-[13px] leading-[1.8] text-[#1f2937]">
-              در صورتی که از پشتیبانی دریافت شده از «{ticket?.assignee?.full_name || "پشتیبان"}» راضی نیستید، می‌توانید درخواست تغییر پشتیبان ثبت کنید.
-            </div>
-            <div className="flex items-start gap-2 rounded-xl border border-[rgba(245,158,11,0.28)] bg-[rgba(245,158,11,0.12)] px-2 py-[7px]">
-              <div className="shrink-0 leading-none text-[#b45309]">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                  <path d="M12 9V13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M12 17H12.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                  <path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" stroke="currentColor" strokeWidth="1.8" fill="none" />
-                </svg>
-              </div>
-              <div className="text-[12px] leading-[1.8] text-[#92400e]">این اقدام ممکن است باعث طولانی‌تر شدن روند پیگیری مسئله شود.</div>
-            </div>
-            <div className="mt-2">
-              <label htmlFor="support-change-assignee-reason" className="mb-1.5 block text-[12px] font-bold text-[#374151]">
-                دلیل نارضایتی
-              </label>
-              <textarea
-                id="support-change-assignee-reason"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                placeholder="لطفاً دلیل نارضایتی خود را کوتاه و واضح بنویسید..."
-                className="box-border max-h-[220px] min-h-[96px] w-full resize-y rounded-[10px] border border-[#d1d5db] bg-white px-2.5 py-2 text-[13px] leading-[1.8] text-[#111827] outline-none focus:border-[#3861fb] focus:shadow-[0_0_0_3px_rgba(56,97,251,0.14)]"
-              />
-            </div>
-            <div className="mt-4 flex justify-center gap-2 pb-1">
-              <button type="button" onClick={() => setSheetOpen(false)} disabled={sending} className="min-w-[92px] cursor-pointer rounded-[4px] border-0 bg-[#6e7881] px-[1.1em] py-[0.625em] text-[1em] text-white">
-                انصراف
-              </button>
-              <button type="button" onClick={submitChange} disabled={sending} className="min-w-[128px] cursor-pointer rounded-[4px] border-0 bg-[#3861fb] px-[1.1em] py-[0.625em] text-[1em] text-white disabled:opacity-60">
-                {sending ? "در حال ارسال…" : "ثبت درخواست"}
-              </button>
-            </div>
-          </div>
+      <Modal isOpen={sheetOpen} onClose={() => !sending && setSheetOpen(false)} name="support-change-assignee" title="تغییر پشتیبان">
+        <p className="m-0 mb-3 text-sm leading-7 text-slate-700">
+          در صورتی که از پشتیبانی دریافت‌شده از «{ticket?.assignee?.full_name || "پشتیبان"}» راضی نیستید، می‌توانید درخواست تغییر پشتیبان ثبت کنید.
+        </p>
+        <div className="mb-3 flex items-start gap-2.5 rounded-2xl bg-amber-50 px-3 py-2.5 text-amber-800">
+          <svg className="mt-0.5 size-5 shrink-0 text-amber-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 9v4M12 17h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" stroke="currentColor" strokeWidth="1.8" />
+          </svg>
+          <span className="text-[13px] leading-6">این اقدام ممکن است باعث طولانی‌تر شدن روند پیگیری مسئله شود.</span>
         </div>
-      )}
+        <label htmlFor="support-change-assignee-reason" className="mb-1.5 block text-[13px] font-semibold text-slate-700">
+          دلیل نارضایتی
+        </label>
+        <textarea
+          id="support-change-assignee-reason"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          rows={4}
+          maxLength={1000}
+          placeholder="لطفاً دلیل نارضایتی خود را کوتاه و واضح بنویسید..."
+          className="box-border w-full resize-none rounded-2xl border border-slate-200 bg-white p-3 text-[14px] leading-7 text-slate-900 outline-none placeholder:text-slate-400 focus:border-primary"
+        />
+        <div className="mt-4 flex gap-3">
+          <Button className="flex-1" onClick={submitChange} loading={sending} disabled={sending}>
+            ثبت درخواست
+          </Button>
+          <Button variant="secondary" className="flex-1" onClick={() => setSheetOpen(false)} disabled={sending}>
+            انصراف
+          </Button>
+        </div>
+      </Modal>
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { supportComposeNotice, SUPPORT_NOTICE } from "./composeState";
+import { supportComposeNotice } from "./composeState";
 
 const NOW = new Date("2026-11-17T10:00:00Z").getTime();
 const day = 24 * 60 * 60 * 1000;
@@ -11,12 +11,12 @@ describe("what replaces the message bar", () => {
     expect(supportComposeNotice(null, NOW)).toBeNull();
   });
   it("tells a viewer they cannot write", () => {
-    expect(supportComposeNotice({ is_viewer: true, view_reason: "viewer" }, NOW)).toBe(SUPPORT_NOTICE.viewer);
+    expect(supportComposeNotice({ is_viewer: true, view_reason: "viewer" }, NOW)).toBe("viewer");
   });
   it("says a request that cannot be reopened cannot be reopened", () => {
-    expect(supportComposeNotice({ ...owner, can_open: false }, NOW)).toBe(SUPPORT_NOTICE.cannotReopen);
+    expect(supportComposeNotice({ ...owner, can_open: false }, NOW)).toBe("cannotReopen");
   });
   it("calls a request closed more than five days ago old", () => {
-    expect(supportComposeNotice({ ...owner, status_changed_at: new Date(NOW - 6 * day).toISOString() }, NOW)).toBe(SUPPORT_NOTICE.oldClosed);
+    expect(supportComposeNotice({ ...owner, status_changed_at: new Date(NOW - 6 * day).toISOString() }, NOW)).toBe("oldClosed");
   });
 });
