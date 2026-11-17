@@ -11,6 +11,7 @@ import {
   visitFeeV2Book,
   startVisitFeeV2,
   toTehranIso,
+  visitFeeV2CenterName,
   VISIT_FEE_V2_BASES,
   VisitFeeV2Error,
 } from './visitFeeV2';
@@ -107,6 +108,19 @@ describe('startVisitFeeV2', () => {
     const saved = loadVisitFeeV2State('c307cf631c0084c');
     expect(saved).toMatchObject({ book_id: 'c307cf631c0084c', center_id: CENTER.id, quote_token: 'QUOTE.TOKEN.x', hold_token: hold });
     expect(saved?.display?.payable?.amount).toBe(100010);
+  });
+
+  it('نوعِ مرکز (مطبِ شخصی) در نگه‌داشت می‌ماند تا فاکتور نامِ مرکز را مثلِ فاکتورِ قدیم بسازد', async () => {
+    mockFetch(url =>
+      url.includes('/quotes')
+        ? reply(201, quoteOk)
+        : reply(200, { reservation_id: 'r-uuid', status: 'held', hold_token: hold, hold_expires_at: 'x' }),
+    );
+    await startVisitFeeV2(input({ center: { ...CENTER, name: 'مطب دکتر آیدا اردانی', center_type: 1 }, doctor: { name: 'بهرام اردانی', slug: 's' } }));
+    const saved = loadVisitFeeV2State('c307cf631c0084c')!;
+    expect(saved.center).toMatchObject({ name: 'مطب دکتر آیدا اردانی', type: 1 });
+    expect(visitFeeV2CenterName(saved)).toBe('مطب دکتر بهرام اردانی');
+    expect(visitFeeV2CenterName({ ...saved, doctor: { name: 'دکتر بهرام اردانی' } })).toBe('مطب دکتر بهرام اردانی');
   });
 
   it('پرداخت در مطب ⇒ نوبتِ قطعی، بی صفحهٔ پرداخت', async () => {

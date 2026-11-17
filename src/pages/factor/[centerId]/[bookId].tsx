@@ -23,7 +23,7 @@ import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useQuery } from '@tanstack/react-query';
 import { ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { loadVisitFeeV2State, VisitFeeV2State } from '@/modules/visitFeeV2/visitFeeV2';
+import { loadVisitFeeV2State, visitFeeV2CenterName, VisitFeeV2State } from '@/modules/visitFeeV2/visitFeeV2';
 import { growthbook } from 'src/pages/_app';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
@@ -113,13 +113,16 @@ const Factor = () => {
     const s = row.doctor_slug || row.doctor?.slug || row.slug;
     return s && String(s).trim() ? String(s) : undefined;
   }, [bookDetailsData]);
+  // نوبتِ نگه‌داشتهٔ visitFeeV2 ردیفِ جزئیات ندارد: عکس از همان مسیرِ اسلاگ ⇒ user_id، با اسلاگِ خودِ نگه‌داشت
+  const v2Slug = v2Info?.doctor?.slug?.trim() || undefined;
+  const doctorSlugForImage = doctorSlugFromBook ?? v2Slug;
 
 
   const { data: doctorSlugForImageResponse, isFetching: isDoctorSlugForImageFetching } = useQuery(
-    ['factorDoctorSlugForImage', doctorSlugFromBook],
-    () => validateDoctorSlug(doctorSlugFromBook!),
+    ['factorDoctorSlugForImage', doctorSlugForImage],
+    () => validateDoctorSlug(doctorSlugForImage!),
     {
-      enabled: !!doctorSlugFromBook && !doctorUserIdFromBook,
+      enabled: !!doctorSlugForImage && !doctorUserIdFromBook,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
       staleTime: 5 * 60 * 1000,
@@ -128,14 +131,14 @@ const Factor = () => {
   );
 
   const factorDoctorAvatar = useMemo(() => {
-    if (!bookDetailsData || typeof bookDetailsData !== 'object') return undefined;
+    if (!v2Info && (!bookDetailsData || typeof bookDetailsData !== 'object')) return undefined;
     if (doctorUserIdFromBook) return picUserImageUrl(doctorUserIdFromBook);
-    if (!doctorSlugFromBook) return PIC_USER_IMAGE_FALLBACK_URL;
+    if (!doctorSlugForImage) return PIC_USER_IMAGE_FALLBACK_URL;
     const res = doctorSlugForImageResponse;
     if (!res || 'error' in res || 'redirect' in res) return PIC_USER_IMAGE_FALLBACK_URL;
     if (res.user_id == null) return PIC_USER_IMAGE_FALLBACK_URL;
     return picUserImageUrl(res.user_id);
-  }, [bookDetailsData, doctorUserIdFromBook, doctorSlugFromBook, doctorSlugForImageResponse]);
+  }, [bookDetailsData, v2Info, doctorUserIdFromBook, doctorSlugForImage, doctorSlugForImageResponse]);
 
   const isOnlineVisitTurn = !!bookDetailsData?.book_params?.online_channel;
   const convertTime = (time: string) => {
@@ -197,7 +200,7 @@ const Factor = () => {
             isLoading={
               (!bookDetailsData && !v2Info) ||
               (!doctorUserIdFromBook &&
-                !!doctorSlugFromBook &&
+                !!doctorSlugForImage &&
                 isDoctorSlugForImageFetching &&
                 doctorSlugForImageResponse === undefined)
             }
@@ -238,7 +241,7 @@ const Factor = () => {
                 )}
                 {v2Info && (
                   <Text fontSize="sm" fontWeight="medium">
-                    {v2Info.center?.name}
+                    {visitFeeV2CenterName(v2Info)}
                   </Text>
                 )}
                 {bookDetailsData && (

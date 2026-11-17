@@ -605,7 +605,7 @@ const BookingSteps = (props: BookingStepsProps) => {
           startVisitFeeV2({
             ownerId: String(profile.id),
             serverId: String(profile.server_id ?? center.server_id ?? 1),
-            center: { id: center.id, user_center_id: center.user_center_id, name: center.name, address: center.address },
+            center: { id: center.id, user_center_id: center.user_center_id, name: center.name, address: center.address, center_type: center.center_type },
             service: { id: service.id, alias_title: service.alias_title, duration: service.duration },
             from: slotFrom!,
             patient: { name: user?.name, family: user?.family, national_code: user?.national_code, cell: user?.cell },

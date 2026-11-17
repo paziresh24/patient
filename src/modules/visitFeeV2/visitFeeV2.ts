@@ -177,11 +177,23 @@ export type VisitFeeV2State = {
   slot_from: string;
   display?: Json;
   doctor?: { name?: string; slug?: string };
-  center?: { name?: string; address?: string };
+  /** type = center_typeِ پروفایل (۱ = مطبِ شخصی)؛ نگه‌داشت‌های قدیم آن را ندارند */
+  center?: { name?: string; address?: string; type?: number };
   service?: { title?: string };
   checkout?: { id: string; payment_url?: string; amount?: Json; expires_at?: string };
   /** زمانِ رفتن به درگاه؛ صفحهٔ برگشت با آن چند دقیقه وضعیت را دوباره می‌پرسد */
   paying_at?: number;
+};
+
+/**
+ * نامِ مرکز روی فاکتورِ نوبتِ نگه‌داشته، هم‌شکلِ فاکتورِ قدیم (center_nameِ سرویسِ جزئیاتِ نوبت): مطبِ شخصی ⇒
+ * «مطب دکتر <نام پزشک>»، چون نامِ خامِ رکوردِ مطب ممکن است هر چیزی باشد (live: «اتاق دیزاین محصول ۵۴۳-قانع»،
+ * یا مطبِ مشترک به نامِ پزشکِ دیگر)؛ مرکزِ دیگر یا نگه‌داشتِ قدیمیِ بی نوع ⇒ همان نامِ ذخیره‌شده.
+ */
+export const visitFeeV2CenterName = (s: Pick<VisitFeeV2State, 'center' | 'doctor'>): string | undefined => {
+  const doctor = s.doctor?.name?.replace(/^\s*دکتر\s+/, '').trim();
+  if (Number(s.center?.type) === 1 && doctor) return `مطب دکتر ${doctor}`;
+  return s.center?.name;
 };
 
 const KEY = (bookId: string) => `visit_fee_v2:${bookId}`;
@@ -234,7 +246,7 @@ export const isVisitFeeV2Book = (bookId?: string | null) => !!bookId && (!!visit
 export type StartVisitFeeV2Input = {
   ownerId: string;
   serverId: string | number;
-  center: { id: string; user_center_id: string; name?: string; address?: string };
+  center: { id: string; user_center_id: string; name?: string; address?: string; center_type?: number };
   service: { id: string; alias_title?: string; duration?: string | null };
   from: number; // epoch seconds
   patient: VisitFeeV2Patient;
@@ -357,7 +369,7 @@ const runVisitFeeV2 = async (input: StartVisitFeeV2Input, stage: { at: 'input' |
     slot_from: slotFrom,
     display: q.json?.display,
     doctor: input.doctor,
-    center: { name: center.name, address: center.address },
+    center: { name: center.name, address: center.address, ...(center.center_type != null ? { type: Number(center.center_type) } : {}) },
     service: { title: service.alias_title },
   });
   return { kind: 'held', bookId, reservationId, remembered };
