@@ -32,13 +32,13 @@ interface PaymentDetailsProps {
   redesignActions?: { onCancel?: () => void; onDownload?: () => void; downloading?: boolean; onMyTurns?: () => void; onHome?: () => void };
   redesignViewer?: 'owner' | 'link';
   redesignReady?: boolean;
-  /** the appointment's doctor user id (live rollout) and the real money facts the page fetched for it */
-  redesignDoctorUserId?: unknown;
+  /** this booking's office is in Luthuli's rollout (live redesign), and the real money facts the page fetched for it */
+  redesignRolloutOn?: boolean;
   redesignLive?: ReceiptLiveMoney;
 }
 
 export const BookInfo = (props: PaymentDetailsProps) => {
-  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignDoctorUserId, redesignLive } = props;
+  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignRolloutOn, redesignLive } = props;
   const specialDoctorList = useFeatureValue<any[]>('rocketchat_doctor_list', []);
   const specialServiceInfo = specialDoctorList.find((service: any) => service.service_id === turnData?.services?.[0]?.id);
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
@@ -51,8 +51,8 @@ export const BookInfo = (props: PaymentDetailsProps) => {
     bookId ?? turnData?.book_id,
   );
   const { customize } = useCustomize();
-  // a redesigned in-person receipt: opt-in preview (?receipt_design=gemini|mine), or one doctor's live rollout
-  const redesign = useReceiptRedesign(turnData, centerId, loading, redesignDoctorUserId);
+  // a redesigned in-person receipt: opt-in preview (?receipt_design=gemini|mine), or the live rollout (Luthuli's offices)
+  const redesign = useReceiptRedesign(turnData, centerId, loading, redesignRolloutOn);
   const useChatLifecycleDuration = useFeatureIsOn('online-visit-chat-lifecycle-duration');
   // Prefer page-resolved doctor user_id; else bookId → appointment doctor; else slug (may be non-canonical).
   const { days: chatLifecycleDays, isPending: isChatLifecycleDurationPending } = useChatLifecycleAutoCloseHours({

@@ -53,6 +53,7 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import { ReceiptCancelSheet, receiptBookingId, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
+import { useReceiptLuthuliRollout } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
@@ -1153,12 +1154,17 @@ const Receipt = () => {
   };
 
   // the redesigned receipt carries the doctor and the status itself: opt-in preview (?receipt_design=mine), or the
-  // live rollout on one doctor's receipts (by the appointment's doctor user id), with real money facts only
+  // live rollout on the offices Luthuli turned on for the new payment (receiptLuthuliRollout.ts), real money facts only
+  const receiptRolloutOn = useReceiptLuthuliRollout(
+    resolvedDoctorSlug ?? bookDetailsData?.doctor?.slug,
+    centerId?.toString(),
+    !!bookDetailsData && centerId?.toString() !== '5532' && !bookDetailsData?.is_online_visit,
+  );
   const receiptRedesign = useReceiptRedesign(
     bookDetailsData,
     centerId?.toString(),
     getReceiptDetails.isLoading,
-    rolloutDoctorUserId,
+    receiptRolloutOn,
   );
   const receiptLive = receiptRedesign === 'live';
   const ticketReceipt = receiptRedesign === 'mine' || receiptLive;
@@ -1432,7 +1438,7 @@ const Receipt = () => {
               redesignActions={{ onCancel: handleRemoveBookClick, onDownload: pdfGenerator, downloading: isPdfGenerating, onMyTurns: handleMyTrunButtonAction }}
               redesignViewer={pincode ? 'link' : 'owner'}
               redesignReady={growthbook.ready && !userPednding}
-              redesignDoctorUserId={rolloutDoctorUserId}
+              redesignRolloutOn={receiptRolloutOn}
               redesignLive={receiptLiveMoney}
             />
             <RefundReceiptCard receipt={refundReceipt} />

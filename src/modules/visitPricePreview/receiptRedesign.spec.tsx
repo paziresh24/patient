@@ -474,29 +474,22 @@ test('mine: a booking without a time does not crash and says only that it is boo
   expect(await screen.findByTestId('receipt-ticket')).toBeTruthy();
 });
 
-describe('live rollout on one doctor (user 14985374): every visitor, real data only', () => {
+describe("live rollout on Luthuli's offices: every visitor, real data only", () => {
   const { renderHook } = jest.requireActual('@testing-library/react');
-  const { isReceiptRolloutDoctor, useReceiptRedesign } = jest.requireActual('./receiptRedesign');
+  const { useReceiptRedesign } = jest.requireActual('./receiptRedesign');
   const real = (visitMs: number, extra: any = {}) => ({ ...turn('دکتر-واقعی', visitMs), ...extra });
-  const mode = (t: any, uid: unknown, centerId = '123') => renderHook(() => useReceiptRedesign(t, centerId, false, uid)).result.current;
+  const mode = (t: any, on: unknown, centerId = '123') => renderHook(() => useReceiptRedesign(t, centerId, false, on)).result.current;
 
   beforeEach(() => window.localStorage.clear()); // a visitor without the preview
 
-  it('only that doctor user id; nobody else, whatever the id looks like', () => {
-    expect(isReceiptRolloutDoctor('14985374')).toBe(true);
-    expect(isReceiptRolloutDoctor(14985374)).toBe(true);
-    for (const v of [null, undefined, '', '7210449', '149853740', ' 14985374']) expect(isReceiptRolloutDoctor(v)).toBe(false);
-  });
-
-  it("that doctor's in-person receipt is live without any flag; other doctors, online visits and requests keep today's", () => {
-    expect(mode(real(NOW + 30 * HOUR), 14985374)).toBe('live');
-    expect(mode(real(NOW + 30 * HOUR, { is_deleted: true }), 14985374)).toBe('live');
-    expect(mode(real(NOW + 30 * HOUR), 7210449)).toBeNull();
-    expect(mode(real(NOW + 30 * HOUR), null)).toBeNull();
-    expect(mode(real(NOW + 30 * HOUR), 14985374, '5532')).toBeNull();
-    expect(mode(real(NOW + 30 * HOUR, { is_online_visit: true }), 14985374)).toBeNull();
-    expect(mode(real(NOW + 30 * HOUR, { is_book_request: true }), 14985374)).toBeNull();
-    expect(renderHook(() => useReceiptRedesign(real(NOW), '123', true, 14985374)).result.current).toBeNull();
+  it("an in-person receipt of an office in the rollout is live without any flag; otherwise, online visits and requests keep today's", () => {
+    expect(mode(real(NOW + 30 * HOUR), true)).toBe('live');
+    expect(mode(real(NOW + 30 * HOUR, { is_deleted: true }), true)).toBe('live');
+    for (const off of [false, undefined, null, 'true', 1]) expect(mode(real(NOW + 30 * HOUR), off)).toBeNull();
+    expect(mode(real(NOW + 30 * HOUR), true, '5532')).toBeNull();
+    expect(mode(real(NOW + 30 * HOUR, { is_online_visit: true }), true)).toBeNull();
+    expect(mode(real(NOW + 30 * HOUR, { is_book_request: true }), true)).toBeNull();
+    expect(renderHook(() => useReceiptRedesign(real(NOW), '123', true, true)).result.current).toBeNull();
   });
 
   const live = (live: any, visitMs = NOW + 30 * HOUR) =>

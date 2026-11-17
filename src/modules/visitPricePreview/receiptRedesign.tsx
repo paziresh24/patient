@@ -37,14 +37,6 @@ import Modal from '@/common/components/atom/modal/modal';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
- * Live rollout (owner 2026-11-14: «فقط این یوزر رول اوت منو داشته باشه روی مطبش»): every receipt of these doctors
- * (the doctor's user id, from the appointment) shows the redesign to every visitor, with real data only — no sample.
- */
-export const RECEIPT_ROLLOUT_DOCTOR_USER_IDS = ['14985374'];
-export const isReceiptRolloutDoctor = (doctorUserId: unknown) =>
-  doctorUserId != null && doctorUserId !== '' && RECEIPT_ROLLOUT_DOCTOR_USER_IDS.includes(String(doctorUserId));
-
-/**
  * The booking's own id for lookups that know only that id (appointment doctor, Katibe's invoice). After payment the
  * receipt opens by reference code (/receipt/<center>/<reference_code>/); its data still carries the booking id.
  */
@@ -1131,14 +1123,15 @@ export function useReceiptRedesign(
   turnData: any,
   centerId: string | undefined,
   loading?: boolean,
-  doctorUserId?: unknown,
+  /** this booking's office is in Luthuli's rollout (receiptLuthuliRollout.ts); only an explicit true turns it on */
+  rolloutOn?: boolean,
 ): ReceiptRedesignMode | null {
   const design = useReceiptDesign();
   const inPerson = centerId !== '5532' && !turnData?.is_online_visit;
   const pay = useReceiptPayment(inPerson ? turnData?.doctor?.slug : undefined);
   // the preview (flag + ?receipt_design=) wins in its own browser; otherwise this doctor's live rollout
   const mode: ReceiptRedesignMode | null =
-    design !== 'today' && pay ? design : inPerson && isReceiptRolloutDoctor(doctorUserId) ? 'live' : null;
+    design !== 'today' && pay ? design : inPerson && rolloutOn === true ? 'live' : null;
   if (!mode || loading || !turnData) return null;
   // a cancelled booking keeps today's receipt in «gemini» (it has no cancelled state); «mine» shows it
   if (turnData.is_deleted && mode === 'gemini') return null;
