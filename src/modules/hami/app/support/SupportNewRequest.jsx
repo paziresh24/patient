@@ -4,8 +4,8 @@
  * before filing, the support engine reads the text (triage); if a ready answer fully solves it the user
  * sees it first, otherwise the request is filed under the category the engine chose.
  *
- * Other departments (doctors, centers) have the long classic form on the support site; until that is
- * native too, they are sent there.
+ * Doctors (department 4) get their own native form (DoctorNewRequest: which patient, subject, text). Centers (5)
+ * still have the long classic form of the support site and are sent there.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, CheckCircle2, Lightbulb, Video } from "lucide-react";
@@ -14,6 +14,8 @@ import { getApiUrl, apiFetch } from "../api/client";
 import { useNavigate, useSearchParams } from "../router";
 import { showErrorToast } from "../utils/notifications";
 import { SUPPORT_DEFAULT_DEPARTMENT } from "./mode";
+import { getSupportDepartment } from "./supportDepartment";
+import DoctorNewRequest from "./DoctorNewRequest";
 
 const FALLBACK_CATEGORY = 44; // «درخواست دیگری دارم»: when the engine is unsure
 const SERVICE = 1;
@@ -137,7 +139,17 @@ function PrimaryButton({ children, loading, ...props }) {
 export default function SupportNewRequest() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const department = Number(params.get("department")) || SUPPORT_DEFAULT_DEPARTMENT;
+  // the role decides the form: from the link (?department=) or, as the support site does, Hami's department selector
+  const paramDepartment = Number(params.get("department")) || null;
+  const [department, setDepartment] = useState(paramDepartment);
+  useEffect(() => {
+    if (paramDepartment) return undefined;
+    let alive = true;
+    getSupportDepartment().then((d) => alive && setDepartment(d || SUPPORT_DEFAULT_DEPARTMENT));
+    return () => {
+      alive = false;
+    };
+  }, [paramDepartment]);
   const visits = useRecentVisits();
   const [visitId, setVisitId] = useState("");
   const [text, setText] = useState("");
@@ -147,9 +159,9 @@ export default function SupportNewRequest() {
   const [done, setDone] = useState(null); // { id, message, notice }
   const sentRef = useRef(false);
 
-  // doctors and centers: the long classic form is still the support site's
+  // centers: the long classic form is still the support site's
   useEffect(() => {
-    if (department !== SUPPORT_DEFAULT_DEPARTMENT) window.location.replace(`${SUPPORT_SITE_NEW}?department=${department}`);
+    if (department === 5) window.location.replace(`${SUPPORT_SITE_NEW}?department=${department}`);
   }, [department]);
 
   const chosen = useMemo(() => (visits || []).find((v) => String(v.ref_id) === String(visitId)), [visits, visitId]);
@@ -231,6 +243,18 @@ export default function SupportNewRequest() {
       )}
     </div>
   );
+
+  if (department == null || department === 5) {
+    return shell(
+      "درخواست جدید",
+      <div className="space-y-3" aria-busy="true" aria-label="در حال آماده‌سازی">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="h-16 animate-pulse rounded-2xl bg-white" />
+        ))}
+      </div>
+    );
+  }
+  if (department === 4) return <DoctorNewRequest shell={shell} PrimaryButton={PrimaryButton} />;
 
   if (done) {
     return shell(

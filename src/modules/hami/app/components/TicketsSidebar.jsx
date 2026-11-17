@@ -43,6 +43,9 @@ import {
 import { findTopVisibleTicketRow, readTicketsListAnchor, saveTicketsListAnchor } from "../utils/ticketsListScrollMemory";
 import { isBrowserOffline } from "../utils/offline";
 import PillTabs from "./PillTabs";
+import SupportPhoneCard from "../support/SupportPhoneCard";
+import SupportFilterSheet from "../support/SupportFilterSheet";
+import { applySupportFilters, countSupportFilters, EMPTY_SUPPORT_FILTERS } from "../support/supportFilters";
 import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine";
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import { betaDockPlayerEnabled } from "../utils/betaDockPlayer";
@@ -211,6 +214,7 @@ export default function TicketsSidebar({
   currentTicketId,
   mode = "overlay", // "overlay" | "fullpage" | "pane"
   onHasAssigneeTicketChange,
+  onServerListLoaded,
 }) {
   const connectionLine = useConnectionLine();
   const isListLayout = mode === "fullpage" || mode === "pane";
@@ -297,6 +301,13 @@ export default function TicketsSidebar({
   }, []);
   const [profileBannerDismissed, setProfileBannerDismissed] = useState(false);
   // فهرست تازه (beta): دکمه‌ی خوانده‌نشده، روی گفت‌وگوهای بارگذاری‌شده
+  // support: the list's filters (keyword / status / period), kept for this page load only
+  const [supportFilters, setSupportFilters] = useState(EMPTY_SUPPORT_FILTERS);
+  const supportFiltersRef = useRef(supportFilters);
+  supportFiltersRef.current = supportFilters;
+  const supportFiltered = isSupportMode() && countSupportFilters(supportFilters) > 0;
+  const onServerListLoadedRef = useRef(onServerListLoaded);
+  onServerListLoadedRef.current = onServerListLoaded;
   const [betaListFilter, setBetaListFilter] = useState("all");
   // Telegram: a chat opened from the unread tab stays there until the tab is left
   const [readInUnreadTab, setReadInUnreadTab] = useState(() => new Set());
@@ -535,6 +546,8 @@ export default function TicketsSidebar({
       params.set("hostname", window.location.hostname || "");
       const inArchive = betaArchiveEnabled && archiveViewRef.current;
       if (betaArchiveEnabled) params.set("archived", inArchive ? "only" : "exclude");
+      const filtered = isSupportMode() && countSupportFilters(supportFiltersRef.current) > 0;
+      if (filtered) applySupportFilters(params, supportFiltersRef.current);
       const url = getApiUrl(`/tickets?${params.toString()}`);
       const res = await fetch(url, {
         method: "GET",
@@ -589,7 +602,9 @@ export default function TicketsSidebar({
       }
       if (isFirstPage) {
         setTickets(firstPageList);
-        saveList(firstPageList, hasMoreRef.current, keepPages ? pageRef.current : 1);
+        if (!inArchive && !filtered) onServerListLoadedRef.current?.(firstPageList);
+        // a filtered page is not the list: the phone keeps the unfiltered one for the next visit
+        if (!filtered) saveList(firstPageList, hasMoreRef.current, keepPages ? pageRef.current : 1);
         cachedTicketsShownRef.current = false;
         serverListShownRef.current = true;
       } else {
@@ -598,7 +613,7 @@ export default function TicketsSidebar({
         const merged = sortTicketsRef.current([...ticketsRef.current, ...toAdd]);
         setTickets(merged);
         // on the device too, or coming back from a chat starts again from page 1
-        saveList(merged, more, pageNum);
+        if (!filtered) saveList(merged, more, pageNum);
         // the badge adds the server's total to what is loaded beyond `loaded`: appended rows are part of it
         if (!inArchive) setServerUnreadChats((s) => (s ? { ...s, loaded: s.loaded + countUnreadChats(toAdd) } : s));
       }
@@ -1329,10 +1344,21 @@ export default function TicketsSidebar({
                     <SearchIcon className="h-6 w-6" />
                   </button>
                   ) : (
-                  // support has no search: its notifications (with the site's) take the place
-                  <SupportBell />
+                  // support has no search: its filters and notifications (with the site's) take the place
+                  <div className="-me-1.5 flex items-center">
+                    <SupportFilterSheet
+                      value={supportFilters}
+                      onChange={(next) => {
+                        supportFiltersRef.current = next;
+                        setSupportFilters(next);
+                        handleRefresh();
+                      }}
+                    />
+                    <SupportBell />
+                  </div>
                   )}
                 </div>
+                {isSupportMode() && <SupportPhoneCard />}
                 {/* support: one list, no «همه / خوانده‌نشده» filter */}
                 {!isSupportMode() && (
                 <PillTabs
@@ -1557,7 +1583,9 @@ export default function TicketsSidebar({
             emptyText={
               archiveView
                 ? "گفت‌وگوی بایگانی‌شده‌ای ندارید."
-                : betaListFilter !== "all"
+                : supportFiltered
+                  ? "با فیلترهای انتخاب شده، گفتگویی وجود ندارد."
+                  : betaListFilter !== "all"
                   ? "خوانده‌نشده‌ای ندارید."
                   : undefined
             }

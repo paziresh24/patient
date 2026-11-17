@@ -1,4 +1,5 @@
 import PlasmicLauncherBlocksProfile from '.plasmic/plasmic/launcher/PlasmicLauncherBlocksProfile';
+import { useSupportLink } from '@/modules/hami/supportLink';
 import Avatar from '@/common/components/atom/avatar';
 import Loading from '@/common/components/atom/loading';
 import Skeleton from '@/common/components/atom/skeleton';
@@ -46,6 +47,7 @@ export const PatinetProfile = () => {
   const share = useShare();
   const { customize } = useCustomize();
   const isDoctor = useIsDoctor();
+  const supportLink = useSupportLink();
   const { getRatingAppLink } = usePwa();
 
   useEffect(() => {
@@ -168,7 +170,7 @@ export const PatinetProfile = () => {
           <div className="flex flex-col mt-2 bg-white shadow-sm">
             {customize.showSupport && (
               <a
-                href="https://support.paziresh24.com/"
+                href={supportLink}
                 className="flex items-center px-5 py-4 border-b space-s-2 whitespace-nowrap border-slate-100"
               >
                 <HeadphoneIcon />

@@ -13,6 +13,8 @@ jest.mock("../router", () => ({
   useSearchParams: () => [new URLSearchParams("")],
 }));
 jest.mock("../utils/notifications", () => ({ showErrorToast: jest.fn() }));
+jest.mock("./supportDepartment", () => ({ getSupportDepartment: async () => 3 }));
+jest.mock("./DoctorNewRequest", () => () => null);
 
 const visits = [
   { ref_id: "A1", from: Math.floor(Date.now() / 1000) - 3600, book_time_string: "امروز ۱۰:۰۰", center_id: "5532", doctor_info: { name: "دکتر", family: "نمونه" } },

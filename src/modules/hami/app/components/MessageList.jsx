@@ -1,6 +1,7 @@
 import Loading from "@/common/components/atom/loading";
 import { isSupportMode } from "../support/mode";
 import { canUse } from "../support/capabilities";
+import SupportMessageFeedback, { SupportFeedbackBadge, findSupportFeedbackTarget } from "../support/SupportMessageFeedback";
 import { ENV } from "../env";
 import { useEffect, useLayoutEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
 import { betaQuickReplyEnabled } from "../utils/betaQuickReply";
@@ -1625,6 +1626,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const canDoubleTapLike = useMemo(
     () =>
       !!onFeedbackSuccess &&
+      !isSupportMode() &&
       canSubmitMessageFeedback(message, ticket, { isMine }),
     [message, ticket, isMine, onFeedbackSuccess]
   );
@@ -2788,7 +2790,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
                 {message._errorMessage}
               </p>
             ) : null}
-            {message.id && ticket && (() => {
+            {message.id && ticket && !isSupportMode() && (() => {
               const viewerId = Number(ticket.viewer_remote_id);
               const ownerId = ticket.owner?.remote_id != null ? Number(ticket.owner.remote_id) : null;
               const assigneeId = ticket.assignee?.remote_id != null ? Number(ticket.assignee.remote_id) : null;
@@ -3546,6 +3548,11 @@ const MessageList = forwardRef(function MessageList({
     return attributePatientIntakeToOwner(list, ticket);
   }, [messages, ticket]);
   const formerOwnerIds = useMemo(() => collectFormerOwnerIds(messages), [messages]);
+  // support: the one agent answer the owner is asked to rate (the support site's rule)
+  const supportFeedbackTargetId = useMemo(
+    () => (isSupportMode() ? findSupportFeedbackTarget(ticket, sortedMessages) : null),
+    [ticket, sortedMessages]
+  );
   // a message that arrives while the chat is open slides in; the ones loaded with the chat, or older pages, do not
   const arrivalRef = useRef({ seen: null, armedAt: 0, fresh: new Map() });
   {
@@ -3872,6 +3879,9 @@ const MessageList = forwardRef(function MessageList({
         />
       )}
       {sortedMessages.map((msg, index) => {
+        const supportFeedbackHere = supportFeedbackTargetId != null && msg.id === supportFeedbackTargetId;
+        const supportFeedbackBadge =
+          isSupportMode() && !supportFeedbackHere && ticket?.view_reason === "owner" && msg.satisfaction != null && !msg.owner && !msg.system;
         const previous = index > 0 ? sortedMessages[index - 1] : null;
         const isGrouped = shouldGroupMessages(msg, previous, callCallers);
         const next = sortedMessages[index + 1] ?? null;
@@ -3938,6 +3948,8 @@ const MessageList = forwardRef(function MessageList({
               intakeSessionCreatedAt={intakeSessionCreatedAt}
               channel={channel}
             />
+            {supportFeedbackHere && <SupportMessageFeedback message={msg} />}
+            {supportFeedbackBadge && <SupportFeedbackBadge score={msg.satisfaction} />}
           </Fragment>
         );
       })}

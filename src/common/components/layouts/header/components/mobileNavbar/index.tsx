@@ -1,5 +1,6 @@
 /* eslint-disable @next/next/no-html-link-for-pages */
 import { useGetMegaMenu } from '@/common/apis/services/general/getMegaMenu';
+import { useSupportLink } from '@/modules/hami/supportLink';
 import HumbuggerMenu from '@/common/components/icons/humbuggerMenu';
 import useCustomize from '@/common/hooks/useCustomize';
 import SupportButtonBamdad from '@/modules/bamdad/components/suppoortButton';
@@ -25,6 +26,7 @@ interface MobileNavbarProps {
 }
 const MobileNavbar = (props: MobileNavbarProps) => {
   const isLogin = useUserInfoStore(state => state.isLogin);
+  const supportLink = useSupportLink();
   const { shouldShowBrand = true, showSearchSuggestionButton = false } = props;
   const [open, setOpen] = useState(false);
   const [expertiseItems, setExpertiseItems] = useState([]);
@@ -75,7 +77,7 @@ const MobileNavbar = (props: MobileNavbarProps) => {
       sub_menu: [
         {
           title: 'پشتیبانی',
-          link: 'https://support.paziresh24.com',
+          link: supportLink,
         },
       ],
     },
