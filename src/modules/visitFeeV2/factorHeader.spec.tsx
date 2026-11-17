@@ -13,12 +13,13 @@ import { saveVisitFeeV2State, VisitFeeV2State } from './visitFeeV2';
 const SLUG = 'dr-nemoone';
 const USER_ID = 777001;
 var mockValidate = jest.fn();
+var mockRows: any[] = [];
 
 jest.mock('next/router', () => ({ useRouter: () => ({ query: { centerId: 'center-1', bookId: 'book-1' } }) }));
 jest.mock('@/common/apis/services/booking/getBookDetails', () => ({
   getBooksTelemetry: {},
   // نوبتِ نگه‌داشته: سرویسِ جزئیاتِ نوبت هیچ ردیفی ندارد
-  useBookDetailsQuery: () => ({ isSuccess: true, status: 'success', data: { data: { result: [] } } }),
+  useBookDetailsQuery: () => ({ isSuccess: true, status: 'success', data: { data: { result: mockRows } } }),
 }));
 jest.mock('@/common/apis/services/doctor/validateDoctorSlug', () => ({ validateDoctorSlug: (slug: string) => mockValidate(slug) }));
 jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (selector: any) => selector({ isLogin: true, pending: false, info: {} }) }));
@@ -54,6 +55,7 @@ const mount = () =>
 
 beforeEach(() => {
   localStorage.clear();
+  mockRows = [];
   mockValidate.mockReset();
   mockValidate.mockResolvedValue({ owner_id: 'o', slug: SLUG, user_id: USER_ID });
 });
@@ -83,5 +85,34 @@ describe('سرِ فاکتورِ نوبتِ نگه‌داشتهٔ حق ویزیت
     saveVisitFeeV2State(held({ name: 'اتاق دیزاین محصول ۵۴۳-قانع' }));
     mount();
     await screen.findByText('اتاق دیزاین محصول ۵۴۳-قانع');
+  });
+});
+
+describe('مقاومت و اولویت', () => {
+  it('دادهٔ ذخیره‌شدهٔ غیررشته‌ای (اسلاگ/نام) صفحه را نمی‌اندازد', async () => {
+    saveVisitFeeV2State({ ...held({ name: { bad: 1 } as any, type: 1 }), doctor: { name: 42 as any, slug: { x: 1 } as any } });
+    mount();
+    await screen.findByText('مرکز');
+    expect(mockValidate).not.toHaveBeenCalled();
+  });
+
+  it('ردیفِ جزئیاتِ نوبت هست و نگه‌داشت هم هست ⇒ center_name و اسلاگِ خودِ نوبت برنده‌اند', async () => {
+    mockRows = [
+      {
+        doctor_name: 'محمدابراهیم',
+        doctor_family: 'قانع',
+        doctor_slug: 'row-slug',
+        center_name: 'مطب دکتر محمدابراهیم قانع (ردیف)',
+        book_time_string: '1405/08/30 08:00',
+        expertises: [],
+      },
+    ];
+    saveVisitFeeV2State(held({ name: 'اتاق دیزاین محصول ۵۴۳-قانع', type: 1 }));
+    mount();
+    await screen.findByText('مطب دکتر محمدابراهیم قانع (ردیف)');
+    expect(screen.queryByText('مطب دکتر محمدابراهیم قانع')).toBeNull();
+    expect(screen.queryByText('اتاق دیزاین محصول ۵۴۳-قانع')).toBeNull();
+    await waitFor(() => expect(mockValidate).toHaveBeenCalledWith('row-slug'));
+    expect(mockValidate).not.toHaveBeenCalledWith(SLUG);
   });
 });

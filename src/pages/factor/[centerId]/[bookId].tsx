@@ -98,7 +98,9 @@ const Factor = () => {
       // Diagnostics must not break the not-found page.
     }
   }, [isFactorNotFound, bookId, isLogin, centerId, bookDetailsQuery.status]);
-  const doctorName = !bookDetailsData && visitFeeV2?.doctor?.name ? visitFeeV2.doctor.name : `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
+  // دادهٔ نگه‌داشت از localStorage می‌آید: فقط رشته (شیء/عدد صفحه را نیندازد)
+  const v2DoctorName = typeof visitFeeV2?.doctor?.name === 'string' ? visitFeeV2.doctor.name.trim() : '';
+  const doctorName = !bookDetailsData && v2DoctorName ? v2DoctorName : `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
     if (!bookDetailsData || typeof bookDetailsData !== 'object') return undefined;
@@ -114,7 +116,7 @@ const Factor = () => {
     return s && String(s).trim() ? String(s) : undefined;
   }, [bookDetailsData]);
   // نوبتِ نگه‌داشتهٔ visitFeeV2 ردیفِ جزئیات ندارد: عکس از همان مسیرِ اسلاگ ⇒ user_id، با اسلاگِ خودِ نگه‌داشت
-  const v2Slug = v2Info?.doctor?.slug?.trim() || undefined;
+  const v2Slug = typeof v2Info?.doctor?.slug === 'string' ? v2Info.doctor.slug.trim() || undefined : undefined;
   const doctorSlugForImage = doctorSlugFromBook ?? v2Slug;
 
 

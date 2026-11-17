@@ -189,11 +189,15 @@ export type VisitFeeV2State = {
  * نامِ مرکز روی فاکتورِ نوبتِ نگه‌داشته، هم‌شکلِ فاکتورِ قدیم (center_nameِ سرویسِ جزئیاتِ نوبت): مطبِ شخصی ⇒
  * «مطب دکتر <نام پزشک>»، چون نامِ خامِ رکوردِ مطب ممکن است هر چیزی باشد (live: «اتاق دیزاین محصول ۵۴۳-قانع»،
  * یا مطبِ مشترک به نامِ پزشکِ دیگر)؛ مرکزِ دیگر یا نگه‌داشتِ قدیمیِ بی نوع ⇒ همان نامِ ذخیره‌شده.
+ * «دکتر» ثابت است حتی برای غیرپزشک، چون فاکتورِ قدیم هم همین را نشان می‌دهد: live 2026-11-17 برای
+ * «محمدابراهیم قانع» (طراح محصول) و «بهرام اردانی» (کارشناس ارشد) هر دو «مطب دکتر …» (patient/.shots/cmp543/old-06-invoice.png،
+ * .shots/cmp/old-07-invoice.png). داده از localStorage می‌آید: فقط رشته پذیرفته می‌شود.
  */
+const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
 export const visitFeeV2CenterName = (s: Pick<VisitFeeV2State, 'center' | 'doctor'>): string | undefined => {
-  const doctor = s.doctor?.name?.replace(/^\s*دکتر\s+/, '').trim();
-  if (Number(s.center?.type) === 1 && doctor) return `مطب دکتر ${doctor}`;
-  return s.center?.name;
+  const doctor = str(s?.doctor?.name).replace(/^(دکتر(\s+|$))+/, '').trim();
+  if (Number(s?.center?.type) === 1 && doctor) return `مطب دکتر ${doctor}`;
+  return str(s?.center?.name) || undefined;
 };
 
 const KEY = (bookId: string) => `visit_fee_v2:${bookId}`;

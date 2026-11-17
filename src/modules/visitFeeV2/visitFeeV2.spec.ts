@@ -123,6 +123,20 @@ describe('startVisitFeeV2', () => {
     expect(visitFeeV2CenterName({ ...saved, doctor: { name: 'دکتر بهرام اردانی' } })).toBe('مطب دکتر بهرام اردانی');
   });
 
+  it('نامِ مرکز: «دکتر» تکراری و فاصله‌ها یک‌بار؛ دادهٔ غیررشته‌ای نمی‌اندازد', () => {
+    const office = (name: unknown, centerName: unknown = 'رکورد') => ({ center: { type: 1, name: centerName }, doctor: { name } } as any);
+    expect(visitFeeV2CenterName(office('دکتر  دکتر   بهرام   اردانی '))).toBe('مطب دکتر بهرام اردانی');
+    expect(visitFeeV2CenterName(office(' دکتر\u00a0بهرام اردانی'))).toBe('مطب دکتر بهرام اردانی');
+    // نامی که با «دکتر» شروع می‌شود ولی پیشوند نیست
+    expect(visitFeeV2CenterName(office('دکتری‌زاده'))).toBe('مطب دکتر دکتری‌زاده');
+    // فقط پیشوند ⇒ نامی نیست ⇒ نامِ ذخیره‌شده
+    expect(visitFeeV2CenterName(office('دکتر'))).toBe('رکورد');
+    expect(visitFeeV2CenterName(office({ x: 1 }))).toBe('رکورد');
+    expect(visitFeeV2CenterName(office(42, { y: 2 }))).toBeUndefined();
+    expect(visitFeeV2CenterName({ center: { type: 2, name: 7 }, doctor: { name: 'الف' } } as any)).toBeUndefined();
+    expect(visitFeeV2CenterName({} as any)).toBeUndefined();
+  });
+
   it('پرداخت در مطب ⇒ نوبتِ قطعی، بی صفحهٔ پرداخت', async () => {
     mockFetch(url =>
       url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r2', status: 'confirmed', book_id: 'bk2' }),
