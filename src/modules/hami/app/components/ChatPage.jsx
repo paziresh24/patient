@@ -1,4 +1,7 @@
 import { useParams, useNavigate, useSearchParams } from "../router";
+import { isSupportMode } from "../support/mode";
+import SupportClosedSurvey, { shouldShowClosedSurvey } from "../support/SupportClosedSurvey";
+import { canUse } from "../support/capabilities";
 import "./ChatSettingsPage.css";
 import ChatTipBanner from "./ChatTipBanner";
 import ExternalReferralReportModal from "./ExternalReferralReportModal";
@@ -771,6 +774,7 @@ export default function ChatPage() {
     }
   };
   const tipText = useMemo(() => {
+    if (!canUse("tips")) return "";
     if (ticket?.tip && typeof ticket.tip === "string" && ticket.tip.trim()) {
       return ticket.tip.trim();
     }
@@ -780,7 +784,7 @@ export default function ChatPage() {
   // کارت خوش‌آمد پایلوت (tip_card، طرح v3) — جایگزین متن ساده‌ی بالا، فقط وقتی پاکتش معتبر است.
   // اعتبارسنجی عمیق‌تر (طول فیلدها، الگوها) سمت سرور انجام شده؛ اینجا فقط پاکت را چک می‌کنیم.
   const tipCard = useMemo(() => {
-    const raw = ticket?.tip_card;
+    const raw = canUse("tips") ? ticket?.tip_card : null;
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     if (raw.version !== 1 || raw.type !== "ov_welcome") return null;
     return raw;
@@ -949,6 +953,7 @@ export default function ChatPage() {
 
   const [editorText, setEditorText] = useState("");
   const [notificationsBannerDismissed, setNotificationsBannerDismissed] = useState(() => {
+    if (!canUse("banners")) return true;
     try {
       const raw = localStorage.getItem(NOTIFICATIONS_BANNER_STORAGE_KEY);
       if (!raw) return false;
@@ -964,6 +969,7 @@ export default function ChatPage() {
   const [notificationsGuideVariant, setNotificationsGuideVariant] = useState("before-prompt");
   const [notificationsEnabling, setNotificationsEnabling] = useState(false);
   const [smsBannerDismissed, setSmsBannerDismissed] = useState(() => {
+    if (!canUse("banners")) return true;
     try {
       const raw = localStorage.getItem(SMS_BANNER_STORAGE_KEY);
       if (!raw) return false;
@@ -976,7 +982,7 @@ export default function ChatPage() {
     }
   });
   const [showSmsNotificationsBanner, setShowSmsNotificationsBanner] = useState(() => {
-    if (smsBannerDismissed) return false;
+    if (smsBannerDismissed || !canUse("banners")) return false;
     try {
       return localStorage.getItem(SMS_BANNER_ELIGIBLE_KEY) === "1";
     } catch {
@@ -3244,7 +3250,7 @@ export default function ChatPage() {
         />
         )}
         <GlobalAudioPlayerBar />
-        <TransferSuggestionCard ticket={ticket} ticketId={id} />
+        {canUse("ticketTransfer") && <TransferSuggestionCard ticket={ticket} ticketId={id} />}
         {(() => {
           const appt =
             chatInfo.ticketId != null && String(chatInfo.ticketId) === String(ticket?.id) ? chatInfo.todayAppointment : null;
@@ -3471,6 +3477,7 @@ export default function ChatPage() {
           className="chat-page__compose pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-0 pb-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:bottom-0 before:z-0 before:bg-[linear-gradient(to_top,rgba(239,239,244,0.85),rgba(239,239,244,0))] before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]"
           ref={composeRef}
         >
+          {isSupportMode() && shouldShowClosedSurvey(ticket) && <SupportClosedSurvey ticket={ticket} onSaved={refetchTicket} />}
           {selectionMode ? (
             // Telegram: two floating pills at the bottom — reply (one message) and forward
             <div className="chat-page__selection-bar flex items-center gap-2 px-1.5 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-1" dir="rtl">
@@ -3506,6 +3513,7 @@ export default function ChatPage() {
                   onMarhamClick={handleMarhamBadgeClick}
                 />
               )}
+            {canUse("ticketDataTags") && (
             <TicketDataTags
               ticketId={ticket.id}
               ticket={ticket}
@@ -3526,6 +3534,7 @@ export default function ChatPage() {
                 setTagsIslandCollapsed(true);
               }}
             />
+            )}
           </div>
           {((ticket?.closed_chat_access
             ? ticket.closed_chat_access.can_open !== true

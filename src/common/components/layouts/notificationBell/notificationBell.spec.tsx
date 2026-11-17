@@ -18,6 +18,13 @@ jest.mock('@/common/apis/services/notifications/inbox', () => ({
   markAllInboxRead: () => mockMarkAllInboxRead(),
   recordInboxClick: (id: string) => mockRecordInboxClick(id),
 }));
+const mockGetSupportInbox = jest.fn();
+const mockMarkSupportInboxRead = jest.fn();
+jest.mock('@/common/apis/services/notifications/supportInbox', () => ({
+  supportInboxQueryKey: ['support-inbox'],
+  getSupportInbox: () => mockGetSupportInbox(),
+  markSupportInboxRead: () => mockMarkSupportInboxRead(),
+}));
 jest.mock('@/common/hooks/useCustomize', () => ({
   __esModule: true,
   default: (selector: (state: unknown) => unknown) => selector({ customize: { partnerKey: mockPartnerKey } }),
@@ -64,6 +71,8 @@ beforeEach(() => {
   mockRecordInboxClick.mockResolvedValue(undefined);
   mockGetInbox.mockResolvedValue(inbox);
   mockMarkInboxRead.mockResolvedValue(undefined);
+  mockGetSupportInbox.mockResolvedValue([]);
+  mockMarkSupportInboxRead.mockResolvedValue(undefined);
 });
 
 describe('NotificationBell', () => {
@@ -244,5 +253,61 @@ describe('NotificationBell', () => {
       expect(screen.queryByRole('button', { name: 'مشاهده' })).not.toBeInTheDocument();
       expect(screen.getByText('خواندن همه')).toBeInTheDocument();
     });
+  });
+});
+
+describe('NotificationBell — support category', () => {
+  const supportItem = {
+    id: 'support:7',
+    title: 'پشتیبانی',
+    body: 'پاسخ شما ثبت شد',
+    url: '/_/support/chats/55/',
+    created_at: '2026-09-25T10:00:00Z',
+    read: false,
+    category: 'support' as const,
+  };
+
+  it('counts support among the unread ones and lists it with the site\'s notifications', async () => {
+    mockGetSupportInbox.mockResolvedValue([supportItem]);
+    renderBell();
+    expect(await screen.findByText('2')).toBeInTheDocument(); // 1 site + 1 support
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    expect(screen.getByText('نوبت جدید ثبت شد')).toBeInTheDocument();
+    expect(screen.getByText('پاسخ شما ثبت شد')).toBeInTheDocument();
+  });
+
+  it('has a «پشتیبانی» category that shows only support, and says so when it is empty', async () => {
+    mockGetSupportInbox.mockResolvedValue([supportItem]);
+    renderBell();
+    await screen.findByText('2');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByRole('tab', { name: /پشتیبانی/ }));
+    expect(screen.getByText('پاسخ شما ثبت شد')).toBeInTheDocument();
+    expect(screen.queryByText('نوبت جدید ثبت شد')).not.toBeInTheDocument();
+  });
+
+  it('shows the empty support category with its own words', async () => {
+    renderBell();
+    await screen.findByText('1');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'پشتیبانی' }));
+    await waitFor(() => expect(screen.getByText(/وقتی پشتیبانی به درخواست‌هایتان پاسخ بدهد/)).toBeInTheDocument());
+  });
+
+  it('opens the request and marks support\'s notifications read when one is chosen', async () => {
+    mockGetSupportInbox.mockResolvedValue([supportItem]);
+    renderBell();
+    await screen.findByText('2');
+    fireEvent.click(screen.getByRole('button', { name: 'اعلان‌ها' }));
+    fireEvent.click(screen.getByText('پاسخ شما ثبت شد'));
+    await waitFor(() => expect(mockMarkSupportInboxRead).toHaveBeenCalledTimes(1));
+    expect(mockMarkInboxRead).not.toHaveBeenCalled(); // the site's inbox is not touched
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/_/support/chats/55/'));
+  });
+
+  it('keeps the site\'s inbox when support is down', async () => {
+    mockGetSupportInbox.mockRejectedValue(new Error('down'));
+    renderBell();
+    expect(await screen.findByText('1')).toBeInTheDocument();
   });
 });

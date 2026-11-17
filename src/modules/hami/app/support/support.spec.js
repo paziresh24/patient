@@ -107,6 +107,9 @@ describe("what support serves", () => {
     expect(isServedBySupport("GET", "/tickets/12")).toBe(true);
     expect(isServedBySupport("POST", "/tickets/12/")).toBe(true);
     expect(isServedBySupport("PUT", "/messages/7")).toBe(true);
+    // pinning a request in the list is support's own (POST pins, DELETE unpins)
+    expect(isServedBySupport("POST", "/tickets/12/pin")).toBe(true);
+    expect(isServedBySupport("DELETE", "/tickets/12/pin")).toBe(true);
   });
 
   it("does not serve what only Hami has", () => {
@@ -125,6 +128,8 @@ describe("what support serves", () => {
     expect(canUse("tickets")).toBe(true);
     expect(canUse("voiceCalls")).toBe(false);
     expect(canUse("somethingNew")).toBe(false);
+    // the row menu's Hami-only actions and the search are off
+    for (const f of ["search", "markSeen", "archive", "bulkSelect", "ticketClose", "ticketDelete", "assistantDrawer"]) expect(canUse(f)).toBe(false);
     expect(SUPPORT_CAPABILITIES.realtimeSocket).toBe(false);
   });
 });

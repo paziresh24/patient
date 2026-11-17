@@ -663,7 +663,8 @@ export default function ReplyForm({
   }, [uploadedFiles.length, onScrollToBottom]);
 
   // «/» اول خانه‌ی پیام، مثل دستورهای ربات تلگرام: فهرست پاسخ سریع بالای خانه باز می‌شود
-  const canQuickReply = !!ticket?.to_department?.id;
+  // support has no quick replies (a staff tool): no row of them, no «/» panel
+  const canQuickReply = !!ticket?.to_department?.id && canUse("quickReplies");
   const slashMatch = canQuickReply && !editingMessage ? /^\/([^\n]{0,40})$/.exec(text || "") : null;
   const slashQuery = slashMatch ? slashMatch[1] : null;
   const quickReplyOpen = showQuickReplyPanel || slashQuery !== null;

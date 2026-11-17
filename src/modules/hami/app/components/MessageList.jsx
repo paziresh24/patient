@@ -1,4 +1,5 @@
 import Loading from "@/common/components/atom/loading";
+import { isSupportMode } from "../support/mode";
 import { canUse } from "../support/capabilities";
 import { ENV } from "../env";
 import { useEffect, useLayoutEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
@@ -508,6 +509,18 @@ const BUBBLE_TONE = {
   smart: "bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
   p24: "border-none bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
 };
+
+/**
+ * support: an internal note (private). The support site draws it light yellow with an amber edge; the Hami tone
+ * (indigo, a border that comes out dark on the phone) is not used. Here it is the same soft yellow bubble with the same fine shadow as the others and a coloured edge made with
+ * an inset shadow (no border at all), on the end side.
+ */
+const SUPPORT_PRIVATE_BUBBLE =
+  "border-0 bg-[#fffbeb] text-slate-800 shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_0_0_0_1px_#fde68a,inset_-3px_0_0_#f59e0b] rtl:shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_0_0_0_1px_#fde68a,inset_3px_0_0_#f59e0b]";
+
+/** support: the automatic reply, as the support site draws it: light cyan with a fine cyan edge (no dark border) */
+const SUPPORT_AUTO_BUBBLE =
+  "border-0 bg-[#ecfeff] text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_0_0_0_1px_rgba(6,182,212,0.45)]";
 
 /** Telegram service chip (date, «گفت‌وگو بسته شد»): translucent dark on the chat background, white medium text, no border */
 const SERVICE_CHIP = "bg-[rgba(60,70,85,0.42)] text-white";
@@ -2140,7 +2153,13 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     bubbleShapeClass,
     hasBubbleTail && (tailOnStart ? "tg-tail tg-tail--out" : "tg-tail tg-tail--in"),
     isTimeInline && (isMine ? "[--tg-time-w-fallback:58px]" : "[--tg-time-w-fallback:36px]"),
-    bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
+    bubblePlainMedia
+      ? "border-0 bg-transparent"
+      : bubbleTone === "private" && isSupportMode()
+        ? SUPPORT_PRIVATE_BUBBLE
+        : bubbleTone === "auto" && isSupportMode()
+          ? SUPPORT_AUTO_BUBBLE
+          : BUBBLE_TONE[bubbleTone],
     // حباب دور کارت پیشنهاد جایگزینی: بی‌پس‌زمینه تا کارت دوبار قاب نشود
     replacementOffer && "!border-0 !bg-transparent !p-0 !shadow-none",
     isHighlighted && "message-item__bubble--highlighted",
@@ -2151,7 +2170,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
   const tsToneClass = isMediaOnlyMessage
     ? "text-white/95"
     : bubbleTone === "private"
-          ? "text-indigo-500 opacity-[0.85]"
+          ? (isSupportMode() ? "text-amber-700 opacity-[0.85]" : "text-indigo-500 opacity-[0.85]")
           : bubbleTone === "owner"
             ? "text-primary/70"
             : "text-slate-400";
@@ -2223,13 +2242,15 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
       {isPrivate && (
         <span
           className={classNames(
-            "inline-flex shrink-0 items-center align-middle text-indigo-500 [&_svg]:h-3 [&_svg]:w-3",
+            "inline-flex shrink-0 items-center align-middle [&_svg]:h-3 [&_svg]:w-3",
+            isSupportMode() ? "text-amber-600" : "text-indigo-500",
             isCompactBubble ? "me-1" : "me-1.5"
           )}
           title="پیام محرمانه"
-          aria-hidden
+          aria-hidden={!isSupportMode()}
         >
           <LockIcon />
+          {isSupportMode() && <span className="ms-1 text-[11px] font-medium leading-none text-amber-700">یادداشت داخلی</span>}
         </span>
       )}
       {message.quoted_message && (
@@ -2572,7 +2593,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
               isCompactBubble && "w-full basis-full",
               (isAttachmentOnlyMessage || hasAttachments) && !isMediaOnlyMessage && "overflow-visible px-0.5",
               isMediaOnlyMessage && "!m-0 box-border max-w-full rounded-t-[18px] bg-white !px-3.5 !pb-1.5 !pt-2",
-              isPrivate && "!font-semibold !text-indigo-600"
+              isPrivate && (isSupportMode() ? "!font-semibold !text-amber-700" : "!font-semibold !text-indigo-600")
             )}
           >
             {senderName}
@@ -2592,7 +2613,9 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
               "mb-0.5 flex w-fit max-w-full items-center gap-1 text-[12.5px] font-semibold leading-[18px]",
               isSmartIntake
                 ? "message-item__auto-reply-badge--smart-intake text-primary [&_span]:overflow-hidden [&_span]:text-ellipsis [&_span]:whitespace-nowrap"
-                : "text-green-600",
+                : isSupportMode()
+                  ? "w-fit rounded-lg border border-cyan-500/45 bg-cyan-500/15 px-2 py-0.5 text-[11px] font-bold text-cyan-700"
+                  : "text-green-600",
               isMediaOnlyMessage &&
                 `!m-0 box-border w-full max-w-full rounded-t-[18px] rounded-b-none border-none bg-none !px-3.5 !pb-1.5 !pt-2 ${isMine ? "bg-[#ebeffe]" : "bg-white"}`
             )}
@@ -2610,7 +2633,7 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
                 <path d="M20 9V7c0-1.1-.9-2-2-2h-3c0-1.66-1.34-3-3-3S9 3.34 9 5H6c-1.1 0-2 .9-2 2v2c-1.66 0-3 1.34-3 3s1.34 3 3 3v4c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2v-4c1.66 0 3-1.34 3-3s-1.34-3-3-3zM7.5 11.5c0-.83.67-1.5 1.5-1.5s1.5.67 1.5 1.5S9.83 13 9 13s-1.5-.67-1.5-1.5zM16 17H8v-2h8v2zm-.5-4c-.83 0-1.5-.67-1.5-1.5S14.67 10 15.5 10s1.5.67 1.5 1.5S16.33 13 15.5 13z" fill="currentColor"/>
               </svg>
             )}
-            <span>{isSmartIntake ? smartIntakeBadgeLabel : showOwnAutoLabel ? "خودکار" : "پاسخ اتوماتیک"}</span>
+            <span>{isSmartIntake ? smartIntakeBadgeLabel : showOwnAutoLabel ? "خودکار" : isSupportMode() ? "پاسخ خودکار" : "پاسخ اتوماتیک"}</span>
           </div>
         )}
         {hasForwardedBlock && (

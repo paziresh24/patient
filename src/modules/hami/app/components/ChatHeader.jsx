@@ -41,6 +41,7 @@ import { confirmUnblockUser } from "../api/blockUser";
 import { useVardastBridge } from "../hooks/useVardastBridge";
 import VoiceCallButton from "../voiceCall/VoiceCallButton";
 import { canUse } from "../support/capabilities";
+import { isSupportMode } from "../support/mode";
 import { useCurrentUser } from "../context/CurrentUserContext";
 import ThreeDotsIcon from "@/common/components/icons/threeDots";
 import ShareIcon from "@/common/components/icons/share";
@@ -424,7 +425,7 @@ export default function ChatHeader({
       ? otherChatsCountState.count
       : savedOtherChatsCount;
 
-  const showOtherChatsMenuItem = Boolean(otherPerson && otherChatsCount > 0);
+  const showOtherChatsMenuItem = Boolean(!isSupportMode() && otherPerson && otherChatsCount > 0);
   const otherChatsCountLabel =
     otherChatsCount > 99 ? `${toPersianDigits(99)}+` : toPersianDigits(otherChatsCount);
   const otherChatsTitle = `${otherChatsCountLabel} گفت‌وگوی دیگر با این شخص`;
@@ -796,7 +797,7 @@ export default function ChatHeader({
   );
 
   // typing / connection / presence / today's appointment: the muted line under the name
-  const headerSubtitle = otherPerson ? (
+  const hamiHeaderSubtitle = otherPerson ? (
     <>
       {typingStatus && (
         <span
@@ -823,15 +824,34 @@ export default function ChatHeader({
     </>
   ) : undefined;
 
+  // support: the request's title is the header, the line under it names who is answering — no presence,
+  // no appointment, no «other chats with this person»
+  const supportMode = isSupportMode();
+  const supportAgentNames = supportMode
+    ? [ticket?.assignee, ...(Array.isArray(ticket?.assignees) ? ticket.assignees : [])]
+        .map((a) => a?.full_name || a?.name)
+        .filter((name, i, all) => name && all.indexOf(name) === i)
+    : [];
+  const supportSubtitleText = !supportMode
+    ? ""
+    : supportAgentNames.length > 0
+      ? supportAgentNames.join("، ")
+      : Number(ticket?.ticket_status) === 5
+        ? "بسته شده"
+        : "در انتظار پاسخ پشتیبانی";
+  const headerSubtitle = supportMode ? <span title={supportSubtitleText}>{supportSubtitleText}</span> : hamiHeaderSubtitle;
+
   // ticket title leads the line under the name (« · » before the status)
-  const showConversationTitle = Boolean(otherPerson && conversationTitle && !betaCompactTopEnabled);
+  const showConversationTitle = Boolean(!supportMode && otherPerson && conversationTitle && !betaCompactTopEnabled);
   const hasSubtitleStatus = Boolean(
     otherPerson && (typingStatus || connectionLine || otherIsOnline || lastSeenText || compactAppt)
   );
 
   const hasHeaderBadges = !!(showEasybookPaidIndicator || showQuickChatIndicator || showMarhamIndicator);
 
-  const headerTitle = otherPerson
+  const headerTitle = supportMode
+    ? ticket?.title || `درخواست #${ticketId}`
+    : otherPerson
     ? otherName || "کاربر"
     : typeof conversationTitle === "string"
       ? conversationTitle
@@ -876,9 +896,11 @@ export default function ChatHeader({
             role="button"
             tabIndex={0}
             aria-label="اطلاعات گفت‌وگو"
-            onClick={() => openChatInfoSheet({ peerName: otherName || "" })}
+            onClick={() => {
+              if (!supportMode) openChatInfoSheet({ peerName: otherName || "" });
+            }}
             onKeyDown={(e) => {
-              if (e.key === "Enter") openChatInfoSheet({ peerName: otherName || "" });
+              if (e.key === "Enter" && !supportMode) openChatInfoSheet({ peerName: otherName || "" });
             }}
           >
             {/* the name keeps the whole line, as in Telegram */}
@@ -923,7 +945,7 @@ export default function ChatHeader({
               VOICE_CALL_BTN
             )}
           >
-            {vardast.available && !betaCompactTopEnabled && (
+            {canUse("assistantDrawer") && vardast.available && !betaCompactTopEnabled && (
               <button
                 type="button"
                 className="me-1 inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-primary/10 px-3 text-[13px] font-medium text-primary active:bg-primary/20"
@@ -968,7 +990,7 @@ export default function ChatHeader({
                       maxWidth: menuPosition.maxWidth,
                     }}
                   >
-                    {betaCompactTopEnabled && vardast.available ? (
+                    {canUse("assistantDrawer") && betaCompactTopEnabled && vardast.available ? (
                       <button
                         type="button"
                         className={MENU_ITEM}
@@ -1066,7 +1088,7 @@ export default function ChatHeader({
                         <span>{unblocking ? "در حال لغو مسدود کردن..." : "لغو مسدود کردن"}</span>
                       </button>
                     )}
-                    {isOwner && !isClosed && (
+                    {canUse("ticketClose") && isOwner && !isClosed && (
                       <button
                         type="button"
                         className={MENU_ITEM}

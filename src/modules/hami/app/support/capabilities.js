@@ -30,10 +30,20 @@ export const SUPPORT_CAPABILITIES = Object.freeze({
   externalReferral: false,
   clinicalCopilot: false,
   blockUser: false, // a staff tool
-  pinnedMessage: false,
+  pinnedMessage: false, // a message pinned in a chat (not the pinned request in the list: that one works)
   messageForward: false,
   messageReport: false,
   push: false,
+  search: false, // the Hami chat search endpoints are not support's (the bell takes its place in the header)
+  markSeen: false, // «mark as read / unread»: support has no such call
+  archive: false,
+  bulkSelect: false, // multi-select exists for mark-read / archive / delete
+  ticketClose: false, // closing is the agent's, not the owner's
+  banners: false, // «turn on notifications», «SMS is off» and the like
+  tips: false, // the online-visit welcome card / tip under the header
+  ticketDataTags: false, // the strip of tracking code, send-on-Enter, …
+  userProfile: false, // opening a person's Hami profile from an avatar or the header
+  assistantDrawer: false, // the patient-app widgets drawer and the chat-recovery dock
   ticketRename: false,
   ticketDelete: false, // admins only on the support backend
   chatLifecycleSettings: false,
@@ -57,6 +67,8 @@ const SERVED_BY_SUPPORT = [
   ["POST", new RegExp(`^/tickets/${ID}$`)],
   ["PUT", new RegExp(`^/tickets/${ID}$`)],
   ["GET", new RegExp(`^/tickets/${ID}/inputs$`)],
+  ["POST", new RegExp(`^/tickets/${ID}/pin$`)],
+  ["DELETE", new RegExp(`^/tickets/${ID}/pin$`)],
   ["PUT", new RegExp(`^/messages/${ID}$`)],
   ["DELETE", new RegExp(`^/messages/${ID}$`)],
   ["POST", new RegExp(`^/messages/${ID}/feedback$`)],

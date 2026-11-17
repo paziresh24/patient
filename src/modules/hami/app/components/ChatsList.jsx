@@ -6,6 +6,8 @@
  */
 
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
+import { canUse } from "../support/capabilities";
+import { isSupportMode } from "../support/mode";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "../router";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
@@ -161,6 +163,8 @@ function getOwnerPeopleNames(ticket) {
  */
 function getTicketListRowParts(ticket, currentUserRemoteId) {
   const conversationTitle = getTicketTitle(ticket);
+  // support: a request is named by its title, never by the person on the other side
+  if (isSupportMode()) return { conversationTitle, people: [] };
   const people = [];
 
   const isOwner =
@@ -502,7 +506,7 @@ function TicketListActionsMenu({
         onOpenTicket?.();
       },
     },
-    onStartSelection && {
+    onStartSelection && canUse("bulkSelect") && {
       key: "select",
       icon: <IconSelect />,
       label: "انتخاب",
@@ -512,7 +516,7 @@ function TicketListActionsMenu({
         onStartSelection(ticket.id);
       },
     },
-    onSetSeen && {
+    onSetSeen && canUse("markSeen") && {
       key: "seen",
       icon: isUnread ? <IconMarkRead /> : <IconMarkUnread />,
       label: isUnread ? "علامت خوانده‌شده" : "علامت خوانده‌نشده",
@@ -529,21 +533,21 @@ function TicketListActionsMenu({
       onClick: handlePin,
       disabled: isPinning,
     },
-    onArchiveToggle && {
+    onArchiveToggle && canUse("archive") && {
       key: "archive",
       icon: <IconArchive />,
       label: archiveView ? "برگرداندن از بایگانی" : "بایگانی",
       onClick: handleArchive,
     },
     { key: "share", icon: <IconShare />, label: "اشتراک‌گذاری لینک", onClick: handleShare },
-    isOwner && !isClosed && {
+    isOwner && !isClosed && canUse("ticketClose") && {
       key: "close",
       icon: <IconCloseTicket />,
       label: closing ? "در حال بستن..." : "بستن گفت‌وگو",
       onClick: handleClose,
       disabled: closing,
     },
-    isOwner && {
+    isOwner && canUse("ticketDelete") && {
       key: "delete",
       icon: <IconDelete />,
       label: deleting ? "در حال حذف..." : "حذف گفت‌وگو",
@@ -814,6 +818,7 @@ function ChatsListContent({
     });
   }, []);
   const startSelection = useCallback((ticketId) => {
+    if (!canUse("bulkSelect")) return; // support: no multi-select (its actions are Hami's)
     // یک لرزش کوچک تا معلوم شود حالت عوض شد
     try {
       if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15);

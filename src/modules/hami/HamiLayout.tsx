@@ -96,21 +96,30 @@ export function HamiLayout({ config, children }: { config?: Record<string, unkno
         fullBleedUnderBottomNav={showBottomNavigation}
         className="!h-svh !min-h-svh !max-h-svh:"
       >
-        <Seo title={'گفت‌وگو‌ها'} noIndex />
+        <Seo title={supportRoute ? 'پشتیبانی' : 'گفت‌وگو‌ها'} noIndex />
         <div
           className="relative flex md:h-[calc(100vh-80px)] h-full w-full flex-grow flex-col items-center justify-center overflow-hidden"
           style={{ ['--hami-bottom-inset' as string]: `${underNav ? getFloatingNavInset() : 0}px` }}
         >
-          <ChatAssistantDrawer
-            isActive={!!chatId}
-            chatId={chatId}
-            panelContent={({ isOpen, hasChatWidget, isWidgetsLoading }) => (
-              <ChatAssistantPanel isOpen={isOpen} chatId={chatId} hasChatWidget={hasChatWidget} isWidgetsLoading={isWidgetsLoading} />
-            )}
-          >
-            {front === 'native' ? <HamiApp>{children}</HamiApp> : <RouteChatsSkeleton />}
-          </ChatAssistantDrawer>
-          <ChatRecoveryDock chatId={chatId} active={!!chatId} onInteractiveChange={() => undefined} />
+          {supportRoute ? (
+            // support has no patient-app widgets drawer and no chat-recovery dock; same box as the drawer's, so the layout holds
+            <div className="relative h-full w-full overflow-hidden">
+              <div className="h-full w-full">{front === 'native' ? <HamiApp>{children}</HamiApp> : <RouteChatsSkeleton />}</div>
+            </div>
+          ) : (
+            <>
+              <ChatAssistantDrawer
+                isActive={!!chatId}
+                chatId={chatId}
+                panelContent={({ isOpen, hasChatWidget, isWidgetsLoading }) => (
+                  <ChatAssistantPanel isOpen={isOpen} chatId={chatId} hasChatWidget={hasChatWidget} isWidgetsLoading={isWidgetsLoading} />
+                )}
+              >
+                {front === 'native' ? <HamiApp>{children}</HamiApp> : <RouteChatsSkeleton />}
+              </ChatAssistantDrawer>
+              <ChatRecoveryDock chatId={chatId} active={!!chatId} onInteractiveChange={() => undefined} />
+            </>
+          )}
         </div>
       </LayoutWithHeaderAndFooter>
     </>
