@@ -342,7 +342,9 @@ const runVisitFeeV2 = async (input: StartVisitFeeV2Input, stage: { at: 'input' |
   const holdToken: string | undefined = res.hold_token ?? res.order_ref_token;
   const claims = decodeJwtClaims(holdToken);
   const reservationId = String(res.reservation_id ?? res.receipt_id ?? '');
-  const bookIdRaw = claims?.metadata?.book_id ?? res.book_id ?? res.book_info?.id;
+  // پرداخت در مطب (at_site): بوکینگ فوراً تأیید می‌کند و فقط reservation_id برمی‌گرداند (همان request_code / ref_id رسید)
+  const bookIdRaw =
+    claims?.metadata?.book_id ?? res.book_id ?? res.book_info?.id ?? (res.status === 'confirmed' ? res.reservation_id : undefined);
   const bookId = bookIdRaw ? String(bookIdRaw) : '';
 
   // فاکتور و رسیدِ همین نوبت (حتی بعد از برگشت از درگاه) بدانند از مسیرِ تازه رفته و قیمتش از کدام مطب و خدمت است
