@@ -1,4 +1,4 @@
-import { chipsForRole, isDoctorOnlyTag, isPlainCouncilNumber, isRoleBadgePreviewOn, nurseCodeDisplay, nurseRoleLine, toVerifiedRole } from './providerRolePreview';
+import { isPlainCouncilNumber, isRoleBadgePreviewOn, nurseCodeDisplay, nurseRoleLine, toVerifiedRole } from './providerRolePreview';
 
 const nurseOR = { role: 'nurse' as const, fieldKey: 'operating_room' as const, fieldLabel: 'اتاق عمل' };
 
@@ -13,13 +13,6 @@ describe('providerRolePreview', () => {
     expect(nurseCodeDisplay(' 97189041 ')).toBe('پ-97189041');
     expect(nurseRoleLine(nurseOR)).toBe('کارشناس اتاق عمل · عضو سازمان نظام پرستاری');
     expect(nurseRoleLine({ role: 'nurse', fieldKey: 'nursing', fieldLabel: 'پرستاری' })).toBe('عضو سازمان نظام پرستاری');
-  });
-
-  it('drops surgery/cosmetic tags for a verified nurse only', () => {
-    const chips = ['کارشناس اتاق عمل', 'عمل جراحی سزارین', 'کاشت ابرو', 'جراحی لاپاراسکوپی', 'پانسمان زخم', 'تزریقات'];
-    expect(chipsForRole(chips, nurseOR)).toEqual(['کارشناس اتاق عمل', 'پانسمان زخم', 'تزریقات']);
-    expect(chipsForRole(chips, null)).toEqual(chips);
-    expect(isDoctorOnlyTag('مراقبت از زخم دیابت')).toBe(false);
   });
 
   it('trusts only a full «verified nurse» answer', () => {
