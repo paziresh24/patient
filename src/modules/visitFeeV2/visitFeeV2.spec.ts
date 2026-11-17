@@ -185,8 +185,16 @@ describe('نگه‌داشتِ ناقص', () => {
     );
     await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'bad_reservation' });
   });
-  it('confirmed بی شناسهٔ نوبت ⇒ خطا', async () => {
-    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r', status: 'confirmed' })));
+  it('پرداخت در مطب: confirmed فقط با reservation_id ⇒ همان کدِ پیگیری شناسهٔ نوبت است (نه خطای no_book_id)', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'c7e6eac8d4a7292', status: 'confirmed', payment_mode: 'at_site' })));
+    await expect(startVisitFeeV2(input())).resolves.toMatchObject({ kind: 'confirmed', bookId: 'c7e6eac8d4a7292' });
+  });
+  it('confirmed با book_id ⇒ همان book_id می‌ماند، نه reservation_id', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r', status: 'confirmed', book_id: 'bk9' })));
+    await expect(startVisitFeeV2(input())).resolves.toMatchObject({ kind: 'confirmed', bookId: 'bk9' });
+  });
+  it('confirmed بی هیچ شناسه‌ای (نه book_id نه reservation_id) ⇒ همچنان خطای no_book_id', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { status: 'confirmed' })));
     await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'no_book_id' });
   });
 });
