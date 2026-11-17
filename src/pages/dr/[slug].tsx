@@ -70,7 +70,7 @@ import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import { ProviderRoleBadge } from '@/modules/profile/components/providerRoleBadge';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
-import { chipsForRole, NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
+import { NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
 import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
 import { ProfileSectionTabs } from '@/modules/profile/components/ProfileSectionTabs';
@@ -861,12 +861,9 @@ const DoctorProfile = (props: any) => {
                   {...progressiveHeadArgs(
                     {
                       pageViewCount: profileData.history?.count_of_page_view,
-                      serviceList: chipsForRole(
-                        buildDoctorExpertiseChips(profileData.expertises?.expertises, {
-                          keywordTags: profileData.keywordTags,
-                        }),
-                        providerRole,
-                      ),
+                      serviceList: buildDoctorExpertiseChips(profileData.expertises?.expertises, {
+                        keywordTags: profileData.keywordTags,
+                      }),
                       displayName: profileData.information.display_name,
                       title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
                       subTitle: providerRole

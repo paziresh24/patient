@@ -64,18 +64,6 @@ export const nurseCodeDisplay = (code: string): string => `${NURSE_CODE_PREFIX}$
 export const nurseRoleLine = (role: VerifiedProviderRole): string =>
   role.fieldKey === 'nursing' ? 'عضو سازمان نظام پرستاری' : `کارشناس ${role.fieldLabel} · عضو سازمان نظام پرستاری`;
 
-/**
- * Header tags a nurse may not be presented with: surgery and cosmetic procedures read as «this person operates».
- * Conservative on purpose — only phrases that are never nursing work.
- */
-const DOCTOR_ONLY_TAG_RE = /جراح|سزارین|لاپاراسکوپ|کاشت (?:مو|ابرو|ریش|مژه)|بوتاکس|فیلر|لیپوساکشن|اندوسکوپ|آنژیوگراف|آنژیوپلاست/;
-
-export const isDoctorOnlyTag = (tag: string): boolean => DOCTOR_ONLY_TAG_RE.test(tag);
-
-/** Header chips for a verified nurse: the doctor-only procedures are left out; everyone else is unchanged. */
-export const chipsForRole = (chips: string[], role: VerifiedProviderRole | null | undefined): string[] =>
-  role?.role === 'nurse' ? chips.filter(chip => !isDoctorOnlyTag(chip)) : chips;
-
 /** Mohr's answer → a badge only when it is a full «verified nurse» with a field we know; anything else → null. */
 export type ProfileRoleResponse = {
   data?: { verified?: boolean; role?: string | null; field_key?: string | null; field_label?: string | null };
