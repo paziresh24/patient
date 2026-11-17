@@ -8,6 +8,7 @@
  * the price list is keyed by. Only an explicit `rollout: true` turns it on; a missing field, an unknown office or a
  * failed/slow request keeps today's receipt.
  */
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { getProfileData } from '@/common/apis/services/profile/getFullProfile';
 import { VISIT_FEE_V2_BASES } from '@/modules/visitFeeV2/visitFeeV2';
@@ -55,23 +56,72 @@ export const getRolloutPriceList = async (ownerServer: string) => {
   }
 };
 
-/** Whether this booking's office is in Luthuli's rollout (false until both answers are in, and on any failure). */
-export const useReceiptLuthuliRollout = (doctorSlug: string | null | undefined, centerId: string | null | undefined, enabled: boolean) => {
-  const profile = useQuery(['receiptRolloutProfile', doctorSlug], () => getProfileData({ slug: doctorSlug as string }), {
-    enabled: enabled && !!doctorSlug && !!centerId,
-    staleTime: 5 * 60 * 1000,
-    retry: 1,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-  });
-  const userCenterId = receiptUserCenterId(profile.data, centerId);
-  const ownerServer = receiptOwnerServer(profile.data);
+/** How long a receipt waits for the decision before it settles on today's design for this view (never switches later). */
+export const RECEIPT_ROLLOUT_WAIT_MS = 2500;
+
+/** `<owner>_<server>` from the booking itself (`doctor.id` is the owner id the price list is keyed by). */
+export const bookOwnerServer = (turnData: any): string | undefined => {
+  const owner = turnData?.doctor?.id;
+  if (owner == null || owner === '') return undefined;
+  return `${owner}_${turnData?.doctor?.server_id ?? 1}`;
+};
+
+export const anyOfficeInRollout = (priceList: any): boolean => listOf(priceList?.centers).some((c: any) => c?.rollout === true);
+
+const QUERY = { retry: 0, refetchOnWindowFocus: false, refetchOnReconnect: false } as const;
+
+/**
+ * Whether this booking's office is in Luthuli's rollout, and whether that is still being decided.
+ * 1) the doctor's price list, keyed by the booking's own owner/server — at once, no profile needed; a doctor with no
+ *    office in the rollout (almost every doctor) is decided «off» by this one answer;
+ * 2) only then the doctor's full profile (the booking's slug, else the canonical slug the page resolved) maps the
+ *    booking's center to its office.
+ * Still undecided after RECEIPT_ROLLOUT_WAIT_MS ⇒ «off» for this receipt, and it stays off: the page never shows one
+ * design and then the other.
+ */
+export const useReceiptLuthuliRollout = (
+  turnData: any,
+  centerId: string | null | undefined,
+  /** the page's canonical-slug resolution: the slug once done (null when none was found) */
+  resolved: { done: boolean; slug: string | null | undefined },
+  enabled: boolean,
+): { on: boolean; pending: boolean } => {
+  const ownerServer = enabled && centerId ? bookOwnerServer(turnData) : undefined;
   const priceList = useQuery(['receiptRolloutPriceList', ownerServer], () => getRolloutPriceList(ownerServer as string), {
-    enabled: enabled && !!ownerServer && !!userCenterId,
+    ...QUERY,
+    enabled: !!ownerServer,
     staleTime: 60 * 1000, // as long as the CDN keeps it: switching an office off reaches an open tab too
-    retry: 1,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
   });
-  return enabled && isOfficeInRollout(priceList.data, userCenterId);
+  const needOffice = priceList.isSuccess && anyOfficeInRollout(priceList.data);
+  const bookSlug: string | undefined = turnData?.doctor?.slug || undefined;
+  const profileOpts = { ...QUERY, staleTime: 5 * 60 * 1000 };
+  const first = useQuery(['receiptRolloutProfile', bookSlug], () => getProfileData({ slug: bookSlug as string }), {
+    ...profileOpts,
+    enabled: needOffice && !!bookSlug,
+  });
+  const firstDone = !bookSlug || first.isSuccess || first.isError;
+  const firstOffice = receiptUserCenterId(first.data, centerId);
+  const fallbackSlug = resolved.done && resolved.slug && resolved.slug !== bookSlug ? resolved.slug : undefined;
+  const second = useQuery(['receiptRolloutProfile', fallbackSlug], () => getProfileData({ slug: fallbackSlug as string }), {
+    ...profileOpts,
+    enabled: needOffice && firstDone && !firstOffice && !!fallbackSlug,
+  });
+  const office = firstOffice ?? (fallbackSlug ? receiptUserCenterId(second.data, centerId) : undefined);
+
+  let decided: boolean | undefined;
+  if (!ownerServer || priceList.isError || (priceList.isSuccess && !needOffice)) decided = false;
+  else if (office) decided = isOfficeInRollout(priceList.data, office);
+  else if (needOffice && firstDone && resolved.done && (!fallbackSlug || second.isSuccess || second.isError)) decided = false;
+
+  // a receipt opened in place of another starts over
+  const key = `${ownerServer ?? ''}|${centerId ?? ''}`;
+  const [timedOutFor, setTimedOutFor] = useState<string | null>(null);
+  const timedOut = timedOutFor === key;
+  const undecided = enabled && decided === undefined && !timedOut;
+  useEffect(() => {
+    if (!undecided) return;
+    const t = setTimeout(() => setTimedOutFor(key), RECEIPT_ROLLOUT_WAIT_MS);
+    return () => clearTimeout(t);
+  }, [undecided, key]);
+  return { on: enabled && !timedOut && decided === true, pending: undecided };
 };

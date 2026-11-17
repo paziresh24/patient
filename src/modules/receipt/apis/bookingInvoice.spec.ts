@@ -1,0 +1,73 @@
+const mockGet = jest.fn();
+jest.mock('@/common/apis/client', () => ({ apiGatewayClient: { get: (...args: unknown[]) => mockGet(...args) } }));
+
+import { getBookingInvoiceAny, katibeInvoiceIds, receiptKatibeInvoiceIds } from './bookingInvoice';
+
+// Real shape (2026-11-16, katibe-db tbl_transfer): the booking 930c3abb-… is stored under metadata.book_id
+// = its reference code cfccdd403be6326; asked with the UUID Katibe answers 404.
+const UUID = '930c3abb-e1c8-11f1-b1c0-005056978c16';
+const REF = 'cfccdd403be6326';
+const url = (id: string) => `/katibe/v1/receipts/bookings/${id}/invoice`;
+const notFound = () => Object.assign(new Error('Request failed with status code 404'), { response: { status: 404 } });
+const paid = { book_id: REF, state: 'paid', paid_amount: 1100000, consistent: true };
+
+const katibe = (known: Record<string, unknown>) =>
+  mockGet.mockImplementation((path: string) => {
+    const hit = Object.keys(known).find(id => path === url(id));
+    return hit ? Promise.resolve({ data: { data: known[hit] } }) : Promise.reject(notFound());
+  });
+
+beforeEach(() => mockGet.mockReset());
+
+describe('katibeInvoiceIds', () => {
+  it('puts the reference code first, then the booking id, without blanks or repeats', () => {
+    expect(katibeInvoiceIds(REF, UUID, REF)).toEqual([REF, UUID]);
+    expect(katibeInvoiceIds(undefined, UUID, '', null)).toEqual([UUID]);
+    expect(katibeInvoiceIds(3501919585, UUID)).toEqual(['3501919585', UUID]);
+  });
+});
+
+describe('receiptKatibeInvoiceIds (what the receipt page asks Katibe with)', () => {
+  // the receipt data the page gets for this booking (view-receipt-page event, 2026-11-16)
+  const turn = { book_id: UUID, reference_code: REF };
+  it('from «نوبت‌های من» (UUID in the URL): the reference code first', () => {
+    expect(receiptKatibeInvoiceIds(turn, UUID)).toEqual([REF, UUID]);
+  });
+  it('right after payment (reference code in the URL): the reference code first', () => {
+    expect(receiptKatibeInvoiceIds(turn, REF)).toEqual([REF, UUID]);
+  });
+  it('before the receipt data loads: only the URL id', () => {
+    expect(receiptKatibeInvoiceIds(false, UUID)).toEqual([UUID]);
+  });
+  it('end to end: the paid invoice is found from either URL', async () => {
+    katibe({ [REF]: paid });
+    await expect(getBookingInvoiceAny(receiptKatibeInvoiceIds(turn, UUID))).resolves.toEqual(paid);
+    await expect(getBookingInvoiceAny(receiptKatibeInvoiceIds(turn, REF))).resolves.toEqual(paid);
+  });
+});
+
+describe('getBookingInvoiceAny (Katibe knows a booking by its reference code)', () => {
+  it('finds the paid invoice of a receipt opened from «نوبت‌های من» (UUID in the URL)', async () => {
+    katibe({ [REF]: paid });
+    await expect(getBookingInvoiceAny(katibeInvoiceIds(REF, UUID, UUID))).resolves.toEqual(paid);
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet.mock.calls[0][0]).toBe(url(REF));
+  });
+
+  it('asking with the UUID alone gets nothing (the bug: no paid line on the redesigned receipt)', async () => {
+    katibe({ [REF]: paid });
+    await expect(getBookingInvoiceAny([UUID])).rejects.toMatchObject({ response: { status: 404 } });
+  });
+
+  it('falls back to the next id only on 404', async () => {
+    katibe({ [UUID]: paid });
+    await expect(getBookingInvoiceAny([REF, UUID])).resolves.toEqual(paid);
+    expect(mockGet.mock.calls.map(c => c[0])).toEqual([url(REF), url(UUID)]);
+  });
+
+  it('a non-404 error (login, server) is not hidden by trying another id', async () => {
+    mockGet.mockRejectedValue(Object.assign(new Error('403'), { response: { status: 403 } }));
+    await expect(getBookingInvoiceAny([REF, UUID])).rejects.toMatchObject({ response: { status: 403 } });
+    expect(mockGet).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,10 +1,10 @@
 jest.mock('@/common/apis/services/profile/getFullProfile', () => ({ getProfileData: jest.fn() }));
 
 import React from 'react';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { getProfileData } from '@/common/apis/services/profile/getFullProfile';
-import { useReceiptLuthuliRollout, getRolloutPriceList, isOfficeInRollout, receiptOwnerServer, receiptUserCenterId } from './receiptLuthuliRollout';
+import { RECEIPT_ROLLOUT_WAIT_MS, bookOwnerServer, useReceiptLuthuliRollout, getRolloutPriceList, isOfficeInRollout, receiptOwnerServer, receiptUserCenterId } from './receiptLuthuliRollout';
 
 // shapes as served live on 2026-11-17 (drprofile /api/full-profile/<slug>/ and Luthuli's public price list)
 const PROFILE = {
@@ -76,25 +76,85 @@ describe('receipt rollout = Luthuli office rollout', () => {
     return ({ children }: any) => React.createElement(QueryClientProvider, { client }, children);
   };
 
-  it('the hook: on for the office in the rollout, off for another center, off when disabled or when Luthuli fails', async () => {
-    (getProfileData as jest.Mock).mockResolvedValue(PROFILE);
-    (global as any).fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => PRICE_LIST });
-    let r = renderHook(() => useReceiptLuthuliRollout('دکتر-آیدا-اردانی-0', 'ab1c52ce-3812-43d0-b261-96ef05a50ba5', true), { wrapper: wrapper() });
-    await waitFor(() => expect(r.result.current).toBe(true));
-    expect(getProfileData).toHaveBeenCalledWith({ slug: 'دکتر-آیدا-اردانی-0' });
+  const TURN = { doctor: { id: '330782db-15c6-11eb-9a32-005056b09c11', server_id: 1, slug: 'دکتر-آیدا-اردانی-0' } };
+  const DONE = { done: true, slug: 'دکتر-آیدا-اردانی-0' };
+  const OFFICE_CENTER = 'ab1c52ce-3812-43d0-b261-96ef05a50ba5';
+  const priceFetch = (list: any) => ((global as any).fetch = jest.fn().mockResolvedValue({ ok: true, json: async () => list }));
 
-    r = renderHook(() => useReceiptLuthuliRollout('دکتر-آیدا-اردانی-0', '5532', true), { wrapper: wrapper() });
-    await waitFor(() => expect((global as any).fetch).toHaveBeenCalledTimes(2));
-    expect(r.result.current).toBe(false);
+  beforeEach(() => (getProfileData as jest.Mock).mockReset().mockResolvedValue(PROFILE));
 
-    (getProfileData as jest.Mock).mockClear();
-    r = renderHook(() => useReceiptLuthuliRollout('دکتر-آیدا-اردانی-0', 'ab1c52ce-3812-43d0-b261-96ef05a50ba5', false), { wrapper: wrapper() });
-    expect(r.result.current).toBe(false);
+  it('owner/server comes from the booking itself', () => {
+    expect(bookOwnerServer(TURN)).toBe('330782db-15c6-11eb-9a32-005056b09c11_1');
+    expect(bookOwnerServer({ doctor: { id: 'o', server_id: 2 } })).toBe('o_2');
+    for (const t of [undefined, null, {}, { doctor: {} }, { doctor: { id: '' } }]) expect(bookOwnerServer(t)).toBeUndefined();
+  });
+
+  it('a doctor with no office in the rollout: off from the price list alone, no profile asked', async () => {
+    priceFetch({ centers: [{ user_center_id: 'x', rollout: false }] });
+    const r = renderHook(() => useReceiptLuthuliRollout(TURN, OFFICE_CENTER, DONE, true), { wrapper: wrapper() });
+    expect(r.result.current.pending).toBe(true);
+    await waitFor(() => expect(r.result.current).toEqual({ on: false, pending: false }));
     expect(getProfileData).not.toHaveBeenCalled();
+  });
 
+  it('the office in the rollout: on; another center of the same doctor: off', async () => {
+    priceFetch(PRICE_LIST);
+    let r = renderHook(() => useReceiptLuthuliRollout(TURN, OFFICE_CENTER, DONE, true), { wrapper: wrapper() });
+    await waitFor(() => expect(r.result.current).toEqual({ on: true, pending: false }));
+    expect(getProfileData).toHaveBeenCalledWith({ slug: 'دکتر-آیدا-اردانی-0' });
+    r = renderHook(() => useReceiptLuthuliRollout(TURN, '5532', DONE, true), { wrapper: wrapper() });
+    await waitFor(() => expect(r.result.current).toEqual({ on: false, pending: false }));
+  });
+
+  it("the booking's short slug unknown to the profile: the canonical slug once resolved", async () => {
+    priceFetch(PRICE_LIST);
+    (getProfileData as jest.Mock).mockImplementation(async ({ slug }: any) => {
+      if (slug === 'دکتر-کوتاه') throw new Error('404');
+      return PROFILE;
+    });
+    const turn = { doctor: { ...TURN.doctor, slug: 'دکتر-کوتاه' } };
+    const r = renderHook(({ res }) => useReceiptLuthuliRollout(turn, OFFICE_CENTER, res, true), {
+      wrapper: wrapper(),
+      initialProps: { res: { done: false, slug: null } as any },
+    });
+    await waitFor(() => expect(getProfileData).toHaveBeenCalledWith({ slug: 'دکتر-کوتاه' }));
+    expect(r.result.current.pending).toBe(true); // still resolving: not decided «off»
+    r.rerender({ res: DONE });
+    await waitFor(() => expect(r.result.current).toEqual({ on: true, pending: false }));
+  });
+
+  it('Luthuli down or disabled: off, nothing pending', async () => {
     (global as any).fetch = jest.fn().mockRejectedValue(new Error('down'));
-    r = renderHook(() => useReceiptLuthuliRollout('دکتر-آیدا-اردانی-0', 'ab1c52ce-3812-43d0-b261-96ef05a50ba5', true), { wrapper: wrapper() });
-    await waitFor(() => expect((global as any).fetch).toHaveBeenCalled());
-    expect(r.result.current).toBe(false);
+    let r = renderHook(() => useReceiptLuthuliRollout(TURN, OFFICE_CENTER, DONE, true), { wrapper: wrapper() });
+    await waitFor(() => expect(r.result.current).toEqual({ on: false, pending: false }));
+    (global as any).fetch = jest.fn();
+    r = renderHook(() => useReceiptLuthuliRollout(TURN, OFFICE_CENTER, DONE, false), { wrapper: wrapper() });
+    expect(r.result.current).toEqual({ on: false, pending: false });
+    expect((global as any).fetch).not.toHaveBeenCalled();
+  });
+
+  it('too slow: after the wait it settles on today\'s design and never switches, even if the answer comes later', async () => {
+    jest.useFakeTimers();
+    try {
+      let answer: (v: any) => void = () => undefined;
+      (global as any).fetch = jest.fn().mockReturnValue(new Promise(res => (answer = res)));
+      const r = renderHook(() => useReceiptLuthuliRollout(TURN, OFFICE_CENTER, DONE, true), { wrapper: wrapper() });
+      expect(r.result.current).toEqual({ on: false, pending: true });
+      await act(async () => {
+        jest.advanceTimersByTime(RECEIPT_ROLLOUT_WAIT_MS + 10);
+      });
+      expect(r.result.current).toEqual({ on: false, pending: false });
+      await act(async () => {
+        answer({ ok: true, json: async () => PRICE_LIST });
+        jest.runOnlyPendingTimers();
+      });
+      await act(async () => {
+        await Promise.resolve();
+        jest.runOnlyPendingTimers();
+      });
+      expect(r.result.current).toEqual({ on: false, pending: false });
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

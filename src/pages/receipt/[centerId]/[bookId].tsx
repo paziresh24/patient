@@ -73,7 +73,7 @@ import axios from 'axios';
 import WarningIcon from '@/common/components/icons/warning';
 import Loading from '@/common/components/atom/loading/loading';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
-import { useGetBookingInvoice } from '@/modules/receipt/apis/bookingInvoice';
+import { receiptKatibeInvoiceIds, useGetBookingInvoiceAny } from '@/modules/receipt/apis/bookingInvoice';
 import { getReceiptShareUrl } from '@/common/apis/services/booking/getReceiptShareUrl';
 import { apiGatewayClient, drProfileClient, hamdastClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
@@ -1155,12 +1155,14 @@ const Receipt = () => {
 
   // the redesigned receipt carries the doctor and the status itself: opt-in preview (?receipt_design=mine), or the
   // live rollout on the offices Luthuli turned on for the new payment (receiptLuthuliRollout.ts), real money facts only
-  // the resolved slug only once it belongs to this receipt (it is not cleared when another receipt opens in place)
-  const receiptRolloutOn = useReceiptLuthuliRollout(
-    (doctorProfileResolved ? resolvedDoctorSlug : null) ?? bookDetailsData?.doctor?.slug,
+  const receiptRollout = useReceiptLuthuliRollout(
+    bookDetailsData,
     centerId?.toString(),
+    // the resolved slug only once it belongs to this receipt (it is not cleared when another receipt opens in place)
+    { done: doctorProfileResolved || !bookDetailsData?.doctor?.slug, slug: doctorProfileResolved ? resolvedDoctorSlug : null },
     !!bookDetailsData && centerId?.toString() !== '5532' && !bookDetailsData?.is_online_visit,
   );
+  const receiptRolloutOn = receiptRollout.on;
   const receiptRedesign = useReceiptRedesign(
     bookDetailsData,
     centerId?.toString(),
@@ -1178,8 +1180,10 @@ const Receipt = () => {
   useEffect(() => {
     if (livePolicyTrusted && !getCancellationPolicyStatus.isFetched && !getCancellationPolicyStatus.isFetching) getCancellationPolicyStatus.refetch();
   }, [livePolicyTrusted]);
-  // Katibe knows the booking by its own id: a receipt opened by reference code (after payment) asks with that id too
-  const liveInvoice = useGetBookingInvoice(receiptFullBookId as string, liveOwner);
+  // Katibe finds a booking by the core's reference code (tbl_transfer metadata.book_id), not by its UUID (404); a 403
+  // (not logged in) stops: ask with the reference code first, then the booking's own id, then the URL's
+  const liveInvoiceIds = useMemo(() => receiptKatibeInvoiceIds(bookDetailsData, bookId), [bookDetailsData, bookId]);
+  const liveInvoice = useGetBookingInvoiceAny(liveInvoiceIds, liveOwner);
   const receiptLiveMoney = useMemo(() => {
     if (!receiptLive) return undefined;
     const policy = livePolicyTrusted ? getCancellationPolicyStatus.data?.data : undefined;
@@ -1349,6 +1353,18 @@ const Receipt = () => {
               onRetry={handleRetry}
             />
           </div>
+        </div>
+      </>
+    );
+  }
+
+  // in-person receipt: wait (at most RECEIPT_ROLLOUT_WAIT_MS) for which design it is, never show one then the other
+  if (receiptRollout.pending) {
+    return (
+      <>
+        <Seo title="رسید نوبت" noIndex />
+        <div className="flex items-center justify-center w-full min-h-[60vh]" aria-busy="true" data-testid="receipt-rollout-pending">
+          <Loading />
         </div>
       </>
     );
