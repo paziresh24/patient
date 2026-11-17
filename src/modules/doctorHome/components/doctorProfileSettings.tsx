@@ -24,6 +24,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
   CalendarDays,
+  Code2,
   Camera,
   Database,
   ExternalLink,
@@ -172,6 +173,10 @@ const SCREENS = {
   plus: {
     title: 'اشتراک پرو',
     Component: dynamic(() => import('./profileSettings/PlusSubscriptionPanel')) as ComponentType<ScreenProps>,
+  },
+  apiKey: {
+    title: 'کلید API',
+    Component: dynamic(() => import('./profileSettings/ApiKeyPanel')) as ComponentType<ScreenProps>,
   },
   rules: {
     title: 'قوانین پذیرش۲۴ برای پزشکان',
@@ -895,9 +900,10 @@ export const DoctorProfileSettings = () => {
             />
           </SettingsSection>
 
-          {!acting && isApp && (customize.showShareApp || !!getRatingAppLink) && (
+          {/* API keys are a Pro feature: the row is there only for a doctor who has Pro running. */}
+          {!acting && ((isApp && (customize.showShareApp || !!getRatingAppLink)) || hasPro) && (
             <SettingsSection dividers={false}>
-              {customize.showShareApp && (
+              {isApp && customize.showShareApp && (
                 <SettingsRow
                   icon={Users}
                   iconColor="bg-violet-500"
@@ -906,7 +912,16 @@ export const DoctorProfileSettings = () => {
                   onClick={() => share({ url: 'https://www.paziresh24.com/app' })}
                 />
               )}
-              {!!getRatingAppLink && (
+              {hasPro && (
+                <SettingsRow
+                  icon={Code2}
+                  iconColor="bg-slate-600"
+                  title="کلید API"
+                  subtitle="اتصال نرم‌افزار خودتان به پذیرش۲۴"
+                  onClick={() => openScreen('apiKey')}
+                />
+              )}
+              {isApp && !!getRatingAppLink && (
                 <SettingsRow
                   icon={Star}
                   iconColor="bg-amber-500"
