@@ -43,6 +43,7 @@ import {
 import { findTopVisibleTicketRow, readTicketsListAnchor, saveTicketsListAnchor } from "../utils/ticketsListScrollMemory";
 import { isBrowserOffline } from "../utils/offline";
 import PillTabs from "./PillTabs";
+import SupportPhoneCard from "../support/SupportPhoneCard";
 import ConnectionStatusLine, { useConnectionLine } from "./ConnectionStatusLine";
 import GlobalAudioPlayerBar from "./GlobalAudioPlayerBar";
 import { betaDockPlayerEnabled } from "../utils/betaDockPlayer";
@@ -1337,6 +1338,7 @@ export default function TicketsSidebar({
                   <SupportBell />
                   )}
                 </div>
+                {isSupportMode() && <SupportPhoneCard />}
                 {/* support: one list, no «همه / خوانده‌نشده» filter */}
                 {!isSupportMode() && (
                 <PillTabs
