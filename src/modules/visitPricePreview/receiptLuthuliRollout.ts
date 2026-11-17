@@ -12,6 +12,9 @@
  * every other booking's reference code is digits only (10 or 13; Splunk 3 days to 2026-11-17: 124,722 digit codes,
  * 20 `c…` codes, all at the two rolled-out offices). The receipt API already returns `reference_code`, so this needs
  * no request either. Should the core ever change that format, the receipt falls back to today's design (safe).
+ *
+ * When the receipt API itself answers `commerce_v2: true|false` (the book's params.commerce_v2, written by the core for
+ * every new-payment booking), that answer decides and the two signals above are not consulted.
  */
 import { isVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
 
@@ -26,6 +29,9 @@ export const NEW_PAYMENT_REFERENCE_CODE = /^c[0-9a-f]{14}$/;
 /** true only for a booking made through the new payment: its reference code, or this browser's own mark. */
 export const isNewPaymentBooking = (turnData: any, urlBookId?: unknown): boolean => {
   const t = turnData && typeof turnData === 'object' ? turnData : undefined;
+  // the receipt API's own answer, once it says it (doctors BookResource from params.commerce_v2): it wins both ways,
+  // so a later change of the reference-code format needs no change here
+  if (typeof t?.commerce_v2 === 'boolean') return t.commerce_v2;
   const ref = idOf(t?.reference_code);
   if (ref && NEW_PAYMENT_REFERENCE_CODE.test(ref)) return true;
   return [urlBookId, t?.reference_code, t?.book_id]

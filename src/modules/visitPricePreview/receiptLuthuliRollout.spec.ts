@@ -32,6 +32,11 @@ describe('receipt redesign = bookings made through the new payment (no request)'
     for (const rc of ['1010338652', '1794901379343', 1010338652, '488461', 'bmtxg6', 'C' + 'e607f2ae04da9d', 'ce607f2ae04da9', 'ce607f2ae04da9d0', 'cg607f2ae04da9d', ''])
       expect(isNewPaymentBooking({ book_id: 'another-uuid', reference_code: rc }, 'another-uuid')).toBe(false);
   });
+  it('the receipt API\'s own commerce_v2, once sent, decides both ways (reference-code format no longer matters)', () => {
+    expect(isNewPaymentBooking({ book_id: UUID, reference_code: '1010338652', commerce_v2: true }, UUID)).toBe(true);
+    expect(isNewPaymentBooking({ book_id: UUID, reference_code: REF, commerce_v2: false }, REF)).toBe(false);
+    expect(isNewPaymentBooking({ book_id: UUID, reference_code: REF, commerce_v2: null }, REF)).toBe(true); // not a boolean: ignored
+  });
   it('no data / broken storage: off, never throws', () => {
     expect(isNewPaymentBooking(undefined, undefined)).toBe(false);
     expect(isNewPaymentBooking(false, '')).toBe(false);
