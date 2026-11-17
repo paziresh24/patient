@@ -70,6 +70,7 @@ import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import { ProviderRoleBadge } from '@/modules/profile/components/providerRoleBadge';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
+import { useProviderRoleStore } from '@/modules/profile/store/providerRole';
 import { NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
 import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
@@ -657,6 +658,12 @@ const DoctorProfile = (props: any) => {
     firstName: information?.name,
     lastName: information?.family,
   });
+
+  // hand the verified role to the Plasmic service cards (online visit: «تماس با این پرستار»)
+  const setProviderRole = useProviderRoleStore(state => state.setRole);
+  useEffect(() => {
+    setProviderRole(slug, providerRole ?? null);
+  }, [slug, providerRole, setProviderRole]);
 
   const profileData = {
     progressivePending,

@@ -10,7 +10,9 @@ import { CENTERS } from '@/common/types/centers';
 import { useOnlineVisitFirstAvailable } from '@/modules/profile/hooks/useOnlineVisitFirstAvailable';
 import { onlineVisitCtaButtonProps } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 import { replaceOnlineVisitHeading } from '@/modules/profile/utils/replaceOnlineVisitHeading';
-import { isPsychologistProfile, mapSessionWordingInNode, toSessionWording } from '@/modules/profile/utils/psychologistWording';
+import { isPsychologistProfile, mapSessionWordingInNode, mapTextInNode, toSessionWording } from '@/modules/profile/utils/psychologistWording';
+import { useProviderRoleStore } from '@/modules/profile/store/providerRole';
+import { toNurseWording } from '@/modules/profile/utils/providerRolePreview';
 import { onlineVisitAbsentScoreUrl } from '@/common/apis/services/ravi/absentScore';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { useCorporateProfilePrice } from '@/modules/corporate/livePrices';
@@ -34,6 +36,9 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
   });
   // Psychologists hold «جلسه» (sessions), not «ویزیت»: same card, session wording. Doctors are untouched.
   const isPsy = isOnlineVisit && isPsychologistProfile(props.expertises);
+  // Registry-verified nurse (personal preview ?role_badge_navid=1 only): «تماس با این پرستار», nothing else.
+  const verifiedRole = useProviderRoleStore(state => (slug && state.slug === slug ? state.role : null));
+  const isNurse = isOnlineVisit && !isPsy && verifiedRole?.role === 'nurse';
   const baseCtaButton = onlineVisitCtaButtonProps(freeturnMs);
   const displayName = typeof props.information?.display_name === 'string' ? props.information.display_name : '';
   const ctaButton = isPsy
@@ -58,7 +63,9 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
         props: { ref, 'data-new-online-visit-box': 'on' },
         wrapChildren: isPsy
           ? (node: React.ReactNode) => mapSessionWordingInNode(replaceOnlineVisitHeading(node))
-          : replaceOnlineVisitHeading,
+          : isNurse
+            ? (node: React.ReactNode) => mapTextInNode(replaceOnlineVisitHeading(node), toNurseWording)
+            : replaceOnlineVisitHeading,
       }}
       {...props}
       httpRestApiFetcher={onlineAbsentFetcher}

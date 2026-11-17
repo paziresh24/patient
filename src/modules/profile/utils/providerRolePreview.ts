@@ -78,3 +78,7 @@ export const toVerifiedRole = (body: ProfileRoleResponse | null | undefined): Ve
   return { role: 'nurse', fieldKey: d.field_key as NurseFieldKey, fieldLabel: d.field_label };
 };
 
+
+/** Online-visit card line for a verified nurse: «… تماس با این پزشک …» → «… تماس با این پرستار …». Nothing else changes. */
+export const toNurseWording = (text: string): string =>
+  text && text.includes('با این پزشک') ? text.split('با این پزشک').join('با این پرستار') : text;

@@ -1,4 +1,6 @@
-import { isPlainCouncilNumber, isRoleBadgePreviewOn, nurseCodeDisplay, nurseRoleLine, toVerifiedRole } from './providerRolePreview';
+import { isPlainCouncilNumber, isRoleBadgePreviewOn, nurseCodeDisplay, nurseRoleLine, toVerifiedRole, toNurseWording } from './providerRolePreview';
+import * as React from 'react';
+import { mapTextInNode } from './psychologistWording';
 
 const nurseOR = { role: 'nurse' as const, fieldKey: 'operating_room' as const, fieldLabel: 'اتاق عمل' };
 
@@ -34,5 +36,15 @@ describe('providerRolePreview', () => {
     expect(isRoleBadgePreviewOn()).toBe(false);
     window.history.replaceState({}, '', '/dr/z/');
     expect(isRoleBadgePreviewOn()).toBe(false);
+  });
+
+  it('verified nurse: only «تماس با این پزشک» becomes «پرستار»', () => {
+    expect(toNurseWording('امکان برقراری تماس با این پزشک وجود دارد.')).toBe('امکان برقراری تماس با این پرستار وجود دارد.');
+    expect(toNurseWording('تا ۳ روز می‌توانید هر سوالی دارید از پزشک بپرسید')).toBe('تا ۳ روز می‌توانید هر سوالی دارید از پزشک بپرسید');
+    expect(toNurseWording('')).toBe('');
+    const node = React.createElement('div', null, React.createElement('span', null, 'امکان برقراری تماس با این پزشک وجود دارد.'), 'ویزیت آنلاین');
+    const out: any = mapTextInNode(node, toNurseWording);
+    expect(out.props.children[0].props.children).toBe('امکان برقراری تماس با این پرستار وجود دارد.');
+    expect(out.props.children[1]).toBe('ویزیت آنلاین');
   });
 });
