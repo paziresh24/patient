@@ -4,6 +4,8 @@
  */
 
 import Loading from "@/common/components/atom/loading";
+import { Bell } from "lucide-react";
+import NotificationBell from "@/common/components/layouts/notificationBell";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { getSessionCheck } from "../boot";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
@@ -98,7 +100,18 @@ function searchResultsHasMore(sections, scope = "all", perPage = 10) {
   );
 }
 
+/** support: the bell with its «پشتیبانی» category, drawn like the header's other round icon buttons */
+function SupportBell() {
+  return (
+    <NotificationBell
+      icon={<Bell size={24} strokeWidth={1.8} aria-hidden />}
+      className="relative -me-1.5 flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-700 active:bg-slate-100 [&>span]:!end-1 [&>span]:!right-auto [&>span]:!top-1"
+    />
+  );
+}
+
 function SidebarSearchRefreshIsland({ onOpenSearch }) {
+  if (!canUse("search")) return <SupportBell />;
   return (
     <div className="tickets-sidebar__actions-island inline-flex shrink-0 items-center">
       <button
@@ -1305,6 +1318,7 @@ export default function TicketsSidebar({
                       isSupportMode() ? "پشتیبانی" : "گفت‌وگوها"
                     )}
                   </h2>
+                  {canUse("search") ? (
                   <button
                     type="button"
                     onClick={handleOpenSearch}
@@ -1314,6 +1328,10 @@ export default function TicketsSidebar({
                   >
                     <SearchIcon className="h-6 w-6" />
                   </button>
+                  ) : (
+                  // support has no search: its notifications (with the site's) take the place
+                  <SupportBell />
+                  )}
                 </div>
                 {(!isSupportMode() || betaListFilter === "unread" || tickets.some(t => Number(t.unread_count) > 0 || t.marked_unread === true)) && (
                 <PillTabs

@@ -7,6 +7,12 @@ import {
   recordInboxClick,
   type InboxItem,
 } from '@/common/apis/services/notifications/inbox';
+import {
+  getSupportInbox,
+  markSupportInboxRead,
+  supportInboxQueryKey,
+  type BellItem,
+} from '@/common/apis/services/notifications/supportInbox';
 import Modal from '@/common/components/atom/modal';
 import Skeleton from '@/common/components/atom/skeleton';
 import BellIcon from '@/common/components/icons/bell';
@@ -50,7 +56,7 @@ function SectionLabel({ children }: { children: string }) {
   return <h3 className="bg-slate-50 px-5 py-2 text-xs font-semibold text-slate-500">{children}</h3>;
 }
 
-function NotificationRow({ item, onSelect }: { item: InboxItem; onSelect: (item: InboxItem, truncated: boolean) => void }) {
+function NotificationRow({ item, onSelect }: { item: BellItem; onSelect: (item: BellItem, truncated: boolean) => void }) {
   const bodyRef = useRef<HTMLSpanElement>(null);
   return (
     <li>
@@ -99,7 +105,7 @@ function NotificationRow({ item, onSelect }: { item: InboxItem; onSelect: (item:
   );
 }
 
-function NotificationDetail({ item, onBack, onAction }: { item: InboxItem; onBack: () => void; onAction: () => void }) {
+function NotificationDetail({ item, onBack, onAction }: { item: BellItem; onBack: () => void; onAction: () => void }) {
   return (
     <article className="flex flex-col gap-3 px-5 py-4">
       <button
@@ -141,7 +147,9 @@ export default function NotificationBell({ icon, className }: { icon?: ReactNode
   const [open, setOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   // A notification whose text was cut off in the list opens here in full.
-  const [detail, setDetail] = useState<InboxItem | null>(null);
+  const [detail, setDetail] = useState<BellItem | null>(null);
+  // «همه» is the site's inbox with support's notifications among it; «پشتیبانی» is only support's
+  const [category, setCategory] = useState<'all' | 'support'>('all');
 
   const inbox = useQuery(inboxQueryKey, getInbox, {
     enabled: isLogin && !isPartnerSite,
@@ -151,15 +159,37 @@ export default function NotificationBell({ icon, className }: { icon?: ReactNode
     staleTime: 30_000,
   });
 
+  // support's own notifications live in its backend; a failure there never takes the site's inbox down
+  const supportInbox = useQuery(supportInboxQueryKey, getSupportInbox, {
+    enabled: isLogin && !isPartnerSite,
+    refetchOnWindowFocus: true,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
+    retry: false,
+  });
+
   const markRead = useMutation(markInboxRead, {
     onSuccess: () => {
       void queryClient.invalidateQueries(inboxQueryKey);
     },
   });
 
-  const allItems = inbox.data?.items ?? [];
+  const markSupportRead = useMutation(markSupportInboxRead, {
+    onSettled: () => {
+      void queryClient.invalidateQueries(supportInboxQueryKey);
+    },
+  });
+
+  const siteItems: BellItem[] = inbox.data?.items ?? [];
+  const supportItems: BellItem[] = supportInbox.data ?? [];
+  const allItems: BellItem[] =
+    category === 'support'
+      ? supportItems
+      : [...siteItems, ...supportItems].sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   const unreadItems = allItems.filter(item => !item.read);
-  const unreadCount = inbox.data?.unread_count ?? unreadItems.length;
+  const supportUnread = supportItems.filter(item => !item.read).length;
+  const siteUnread = inbox.data?.unread_count ?? siteItems.filter(item => !item.read).length;
+  const unreadCount = siteUnread + supportUnread;
   // Read notifications stay hidden until «مشاهده‌ی اعلان‌های قبلی».
   const readItems = allItems.filter(item => item.read);
 
@@ -179,9 +209,14 @@ export default function NotificationBell({ icon, className }: { icon?: ReactNode
   }, [user?.id, user?.is_doctor]);
 
   const handleItem = useCallback(
-    async (item: InboxItem, truncated: boolean) => {
-      // Wait for both before navigating so a full page load does not cancel them.
-      await Promise.allSettled([recordInboxClick(item.id), item.read ? Promise.resolve() : markRead.mutateAsync(item.id)]);
+    async (item: BellItem, truncated: boolean) => {
+      if (item.category === 'support') {
+        // support marks all its notifications at once, not one
+        if (!item.read) await Promise.allSettled([markSupportRead.mutateAsync()]);
+      } else {
+        // Wait for both before navigating so a full page load does not cancel them.
+        await Promise.allSettled([recordInboxClick(item.id), item.read ? Promise.resolve() : markRead.mutateAsync(item.id)]);
+      }
       if (truncated) {
         setDetail(item);
         return;
@@ -189,14 +224,24 @@ export default function NotificationBell({ icon, className }: { icon?: ReactNode
       setOpen(false);
       if (item.url) openNotificationUrl(item.url, router);
     },
-    [markRead, router],
+    [markRead, markSupportRead, router],
   );
 
-  const markAll = useMutation(markAllInboxRead, {
-    onSettled: () => {
-      void queryClient.invalidateQueries(inboxQueryKey);
+  const markAll = useMutation(
+    async () => {
+      // «خواندن همه» in the support category touches support only; in «همه», everything
+      const jobs: Promise<unknown>[] = [];
+      if (category !== 'support') jobs.push(markAllInboxRead());
+      if (supportUnread > 0) jobs.push(markSupportInboxRead());
+      await Promise.all(jobs);
     },
-  });
+    {
+      onSettled: () => {
+        void queryClient.invalidateQueries(inboxQueryKey);
+        void queryClient.invalidateQueries(supportInboxQueryKey);
+      },
+    },
+  );
 
   if (!isLogin || isPartnerSite) return null;
 
@@ -242,6 +287,44 @@ export default function NotificationBell({ icon, className }: { icon?: ReactNode
             </div>
           </header>
 
+          {!detail ? (
+            <div className="flex gap-2 border-b border-slate-100 px-5 py-2.5" role="tablist" aria-label="دسته‌بندی اعلان‌ها">
+              {(
+                [
+                  { id: 'all', label: 'همه', badge: 0 },
+                  { id: 'support', label: 'پشتیبانی', badge: supportUnread },
+                ] as const
+              ).map(tab => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={category === tab.id}
+                  className={classNames(
+                    'flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors',
+                    category === tab.id ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200',
+                  )}
+                  onClick={() => {
+                    setCategory(tab.id);
+                    setShowHistory(false);
+                  }}
+                >
+                  {tab.label}
+                  {tab.badge > 0 ? (
+                    <span
+                      className={classNames(
+                        'flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] leading-none',
+                        category === tab.id ? 'bg-white text-primary' : 'bg-red-500 text-white',
+                      )}
+                    >
+                      {badgeLabel(tab.badge)}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           <div className="min-h-0 flex-1 overflow-y-auto pb-[env(safe-area-inset-bottom)]">
             {detail ? (
               <NotificationDetail
@@ -252,7 +335,7 @@ export default function NotificationBell({ icon, className }: { icon?: ReactNode
                   if (detail.url) openNotificationUrl(detail.url, router);
                 }}
               />
-            ) : inbox.isLoading ? (
+            ) : (category === 'support' ? supportInbox.isLoading : inbox.isLoading) ? (
               <ul aria-busy>
                 {[0, 1, 2].map(key => (
                   <li key={key} className="flex gap-3 px-5 py-4">
@@ -283,7 +366,11 @@ export default function NotificationBell({ icon, className }: { icon?: ReactNode
                     </span>
                     <p className="text-sm font-semibold text-slate-800">اعلان جدیدی ندارید</p>
                     <p className="mt-1 text-xs leading-5 text-slate-500">
-                      {readItems.length > 0 ? 'همه‌ی اعلان‌ها را خوانده‌اید.' : 'اعلان‌هایی که برایتان ارسال شود اینجا نمایش داده می‌شود.'}
+                      {readItems.length > 0
+                        ? 'همه‌ی اعلان‌ها را خوانده‌اید.'
+                        : category === 'support'
+                        ? 'وقتی پشتیبانی به درخواست‌هایتان پاسخ بدهد، اینجا نمایش داده می‌شود.'
+                        : 'اعلان‌هایی که برایتان ارسال شود اینجا نمایش داده می‌شود.'}
                     </p>
                   </div>
                 )}

@@ -835,7 +835,7 @@ export default function ChatHeader({
   const supportSubtitleText = !supportMode
     ? ""
     : supportAgentNames.length > 0
-      ? `پشتیبان: ${supportAgentNames.join("، ")}`
+      ? supportAgentNames.join("، ")
       : Number(ticket?.ticket_status) === 5
         ? "بسته شده"
         : "در انتظار پاسخ پشتیبانی";
@@ -945,7 +945,7 @@ export default function ChatHeader({
               VOICE_CALL_BTN
             )}
           >
-            {vardast.available && !betaCompactTopEnabled && (
+            {canUse("assistantDrawer") && vardast.available && !betaCompactTopEnabled && (
               <button
                 type="button"
                 className="me-1 inline-flex h-8 cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border-0 bg-primary/10 px-3 text-[13px] font-medium text-primary active:bg-primary/20"
@@ -990,7 +990,7 @@ export default function ChatHeader({
                       maxWidth: menuPosition.maxWidth,
                     }}
                   >
-                    {betaCompactTopEnabled && vardast.available ? (
+                    {canUse("assistantDrawer") && betaCompactTopEnabled && vardast.available ? (
                       <button
                         type="button"
                         className={MENU_ITEM}
@@ -1088,7 +1088,7 @@ export default function ChatHeader({
                         <span>{unblocking ? "در حال لغو مسدود کردن..." : "لغو مسدود کردن"}</span>
                       </button>
                     )}
-                    {isOwner && !isClosed && (
+                    {canUse("ticketClose") && isOwner && !isClosed && (
                       <button
                         type="button"
                         className={MENU_ITEM}
