@@ -680,8 +680,8 @@ export default function ChatHeader({
     if (navigator.share) {
       try {
         await navigator.share({
-          title: ticket?.title || "درخواست پشتیبانی",
-          text: ticket?.title || "درخواست پشتیبانی",
+          title: ticket?.ai_title || ticket?.title || "درخواست پشتیبانی",
+          text: ticket?.ai_title || ticket?.title || "درخواست پشتیبانی",
           url: shareUrl,
         });
         return;
@@ -850,7 +850,7 @@ export default function ChatHeader({
   const hasHeaderBadges = !!(showEasybookPaidIndicator || showQuickChatIndicator || showMarhamIndicator);
 
   const headerTitle = supportMode
-    ? ticket?.title || `درخواست #${ticketId}`
+    ? ticket?.ai_title || ticket?.title || `درخواست #${ticketId}`
     : otherPerson
     ? otherName || "کاربر"
     : typeof conversationTitle === "string"
