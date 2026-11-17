@@ -33,6 +33,14 @@ describe('receipt rollout = Luthuli office rollout', () => {
     expect(receiptOwnerServer({ data: { id: 'x' } })).toBe('x_1');
   });
 
+  it('only an office on server 1, like the payment pages: a clinic/hospital center or another server has no office', () => {
+    const with_ = (c: any) => ({ data: { ...PROFILE.data, centers: [{ id: 'c', user_center_id: 'u', ...c }] } });
+    expect(receiptUserCenterId(with_({ server_id: 1, center_type: 1 }), 'c')).toBe('u');
+    expect(receiptUserCenterId(with_({ server_id: 1 }), 'c')).toBe('u');
+    expect(receiptUserCenterId(with_({ server_id: 2, center_type: 1 }), 'c')).toBeUndefined();
+    expect(receiptUserCenterId(with_({ server_id: 1, center_type: 2 }), 'c')).toBeUndefined();
+  });
+
   it('unknown center or a broken profile: no office, no owner (today’s receipt)', () => {
     for (const c of ['other', '', null, undefined]) expect(receiptUserCenterId(PROFILE, c as any)).toBeUndefined();
     for (const p of [undefined, null, {}, { data: null }, { data: { centers: 'x' } }, { status: false }]) {

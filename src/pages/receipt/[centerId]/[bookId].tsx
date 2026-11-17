@@ -1155,8 +1155,9 @@ const Receipt = () => {
 
   // the redesigned receipt carries the doctor and the status itself: opt-in preview (?receipt_design=mine), or the
   // live rollout on the offices Luthuli turned on for the new payment (receiptLuthuliRollout.ts), real money facts only
+  // the resolved slug only once it belongs to this receipt (it is not cleared when another receipt opens in place)
   const receiptRolloutOn = useReceiptLuthuliRollout(
-    resolvedDoctorSlug ?? bookDetailsData?.doctor?.slug,
+    (doctorProfileResolved ? resolvedDoctorSlug : null) ?? bookDetailsData?.doctor?.slug,
     centerId?.toString(),
     !!bookDetailsData && centerId?.toString() !== '5532' && !bookDetailsData?.is_online_visit,
   );

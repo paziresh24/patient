@@ -22,7 +22,10 @@ const listOf = (v: any): any[] => (Array.isArray(v) ? v : []);
 export const receiptUserCenterId = (profile: any, centerId?: string | null): string | undefined => {
   if (centerId == null || centerId === '') return undefined;
   const center = listOf(profileBody(profile)?.centers).find((c: any) => c && String(c.id) === String(centerId));
-  const ucId = center?.user_center_id;
+  // the same office test as the payment pages (realPrice.ts visitFeeV2Decision): server 1, an office (center_type 1)
+  if (!center || String(center.server_id ?? '1') !== '1') return undefined;
+  if (center.center_type != null && String(center.center_type) !== '1') return undefined;
+  const ucId = center.user_center_id;
   return typeof ucId === 'string' && ucId ? ucId : undefined;
 };
 
