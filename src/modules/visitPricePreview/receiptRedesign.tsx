@@ -34,6 +34,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { downloadReceipt } from './receiptShare';
 import { ReceiptShareLink, ReceiptShareSheet } from './receiptShareSheet';
 import Modal from '@/common/components/atom/modal/modal';
+import { GoogleCalendarAddEventButton } from '@/modules/receipt/components/GoogleCalendarAddEvent/GoogleCalendarAddEventButton';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
@@ -71,6 +72,8 @@ export interface ReceiptRedesignProps {
   onBuildReceiptLink?: (opts?: { silent?: boolean }) => unknown;
   /** design «mine» carries the doctor and the visit status itself (the page hides its own doctor box and status) */
   doctor?: { name?: string; expertise?: string; avatar?: string };
+  /** the page's canonical doctor slug (the booking's own may be a short one): «نوبت دوباره» links to it */
+  doctorSlug?: string;
   statusText?: string;
   /** design «mine»: the page's own actions, drawn inside the receipt (the page then hides its button block) */
   actions?: { onCancel?: () => void; onDownload?: () => void; downloading?: boolean; onMyTurns?: () => void; onHome?: () => void };
@@ -157,10 +160,21 @@ export type ReceiptPhase = 'booked' | 'upcoming' | 'soon' | 'passed' | 'cancelle
  * Where this booking is in its life, which decides what the receipt says:
  * booked (just made) → upcoming (opened later) → soon (the last hour) → passed; cancelled at any time.
  */
-export function receiptPhase(a: { now: number; visitMs: number; justBooked?: boolean; deleted?: boolean; status?: string }): ReceiptPhase {
+export function receiptPhase(a: {
+  now: number;
+  visitMs: number;
+  justBooked?: boolean;
+  deleted?: boolean;
+  status?: string;
+  /**
+   * live rollout: over only when the backend says so (visited / expired), as today's receipt stops offering cancel
+   * only on `expired` — the visit time alone (the office's queue runs late) does not end the booking
+   */
+  live?: boolean;
+}): ReceiptPhase {
   if (a.deleted) return 'cancelled';
   const known = Number.isFinite(a.visitMs);
-  if (['visited', 'expired'].includes(a.status ?? '') || (known && a.now > a.visitMs)) return 'passed';
+  if (['visited', 'expired'].includes(a.status ?? '') || (!a.live && known && a.now > a.visitMs)) return 'passed';
   if (a.justBooked) return 'booked';
   if (known && a.visitMs - a.now <= HOUR) return 'soon';
   return 'upcoming';
@@ -346,6 +360,7 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
     justBooked: justBooked && props.viewer !== 'link',
     deleted: !!t.is_deleted,
     status: t.book_status,
+    live: !!props.live,
   });
   const data = {
     phase,
@@ -544,8 +559,18 @@ const Row = ({ label, children, testId }: { label: string; children: React.React
 );
 
 /** A folded group, like today's «اطلاعات مراجعه‌کننده» and «قوانین». */
-function Fold({ title, children, testId }: { title: string; children: React.ReactNode; testId?: string }) {
-  const [open, setOpen] = useState(false);
+function Fold({
+  title,
+  children,
+  testId,
+  defaultOpen = false,
+}: {
+  title: string;
+  children: React.ReactNode;
+  testId?: string;
+  defaultOpen?: boolean;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   return (
     <div>
       <button
@@ -623,6 +648,17 @@ function TimeFirstReceipt(d: Data) {
   });
   const { phase } = d;
   const ahead = phase === 'booked' || phase === 'upcoming' || phase === 'soon';
+  // live rollout: the whole receipt as today's has it (phone written out, patient in the PDF, the year, calendar, «نوبت های من»)
+  const live = !!pay.live;
+  const calendarBookId = String(d.bookId ?? t.book_id ?? '');
+  const patientFold = (
+    <Fold title="اطلاعات مراجعه‌کننده" testId="receipt-patient" defaultOpen={live}>
+      {d.patient && <Row label="نام مراجعه‌کننده">{d.patient}</Row>}
+      {t.patient?.national_code && <Row label="کدملی">{t.patient.national_code}</Row>}
+      {t.patient?.cell && <Row label="شماره موبایل">{t.patient.cell}</Row>}
+    </Fold>
+  );
+  const rebookSlug = d.doctorSlug || t.doctor?.slug;
   // the refund deadline: its date while open; «گذشته» only while the visit is still days away
   const showDeadline = !pay.office && !!deadline && (phase === 'booked' || phase === 'upcoming') && (d.freeCancel || phase === 'upcoming');
   const STRIP: Record<ReceiptPhase, string> = {
@@ -697,9 +733,15 @@ function TimeFirstReceipt(d: Data) {
                 }`}
                 data-testid="receipt-visit-time"
               >
-                {visit ? `${visit.weekday} ${visit.day}، ساعت ${visit.time}` : t.book_time_string}
+                {visit ? `${visit.weekday} ${visit.day}${live ? ` ${visit.year}` : ''}، ساعت ${visit.time}` : t.book_time_string}
               </p>
             </div>
+            {/* today's add-to-calendar (its own GrowthBook switch), while the visit is ahead; not drawn into the PDF */}
+            {live && ahead && calendarBookId && d.centerId && (
+              <span className="shrink-0" data-share-hide="true">
+                <GoogleCalendarAddEventButton bookId={calendarBookId} centerId={d.centerId} />
+              </span>
+            )}
           </div>
           {ahead && (
             <p className="flex items-start gap-1.5 mt-2 text-xs leading-5 text-slate-500">
@@ -719,6 +761,12 @@ function TimeFirstReceipt(d: Data) {
                 {address && <span className="block text-xs leading-5 text-slate-500">{address}</span>}
               </div>
             </div>
+          )}
+          {/* the number itself, in every state and in the PDF (today's row «تماس با مرکز درمانی») */}
+          {live && phone && (
+            <Row label="تماس با مرکز درمانی" testId="receipt-phone">
+              <bdi dir="ltr">{phone}</bdi>
+            </Row>
           )}
           {ahead && (phone || mapsHref) && (
             <div className="flex gap-2" data-share-hide="true">
@@ -758,6 +806,9 @@ function TimeFirstReceipt(d: Data) {
           )}
           {ahead && t.center?.waiting_time && <Row label="میانگین زمان انتظار در مرکز">{t.center.waiting_time}</Row>}
         </div>
+
+        {/* live: who the booking is for, open and inside the ticket (downloaded with it), as today's receipt */}
+        {live && <div className="px-4 pb-3">{patientFold}</div>}
 
         <Cut />
 
@@ -811,38 +862,48 @@ function TimeFirstReceipt(d: Data) {
       </Modal>
 
       {/* folded, as today */}
-      <div className="px-4 py-3 space-y-2 bg-white border border-solid rounded-2xl border-slate-200">
-        <Fold title="اطلاعات مراجعه‌کننده" testId="receipt-patient">
-          {d.patient && <Row label="نام مراجعه‌کننده">{d.patient}</Row>}
-          {t.patient?.national_code && <Row label="کدملی">{t.patient.national_code}</Row>}
-          {t.patient?.cell && <Row label="شماره موبایل">{t.patient.cell}</Row>}
-        </Fold>
-        {rules.length > 0 && (
-          <div className="pt-2 border-0 border-t border-solid border-slate-100">
-            <Fold title="قوانین" testId="receipt-rules">
-              <ul className="space-y-2 text-xs leading-6 text-slate-600">
-                {rules.map((r, i) => (
-                  <li key={i} className="flex gap-2">
-                    <span aria-hidden className="mt-2.5 w-1 h-1 rounded-full bg-slate-400 shrink-0" />
-                    <span dangerouslySetInnerHTML={{ __html: r }} />
-                  </li>
-                ))}
-              </ul>
-            </Fold>
-          </div>
-        )}
-      </div>
+      {(!live || rules.length > 0) && (
+        <div className="px-4 py-3 space-y-2 bg-white border border-solid rounded-2xl border-slate-200">
+          {!live && patientFold}
+          {rules.length > 0 && (
+            <div className={live ? undefined : 'pt-2 border-0 border-t border-solid border-slate-100'}>
+              <Fold title="قوانین" testId="receipt-rules">
+                <ul className="space-y-2 text-xs leading-6 text-slate-600">
+                  {rules.map((r, i) => (
+                    <li key={i} className="flex gap-2">
+                      <span aria-hidden className="mt-2.5 w-1 h-1 rounded-full bg-slate-400 shrink-0" />
+                      <span dangerouslySetInnerHTML={{ __html: r }} />
+                    </li>
+                  ))}
+                </ul>
+              </Fold>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* a visit that is over or cancelled is not a dead end: the way on is the same doctor again */}
-      {(phase === 'passed' || phase === 'cancelled') && t.doctor?.slug && (
+      {(phase === 'passed' || phase === 'cancelled') && rebookSlug && (
         <a
-          href={`/dr/${t.doctor.slug}/`}
+          href={`/dr/${rebookSlug}/`}
           className="flex items-center justify-center w-full gap-1.5 h-11 rounded-xl border border-solid border-primary/30 bg-white text-sm font-medium text-primary"
           data-testid="receipt-rebook"
         >
           <CalendarPlus {...IC} size={18} />
           {`نوبت دوباره از ${oneDoctorTitle(d.doctor?.name || t.doctor?.display_name) || 'همین پزشک'}`}
         </a>
+      )}
+
+      {/* live: today's «نوبت های من» (the page's own action) */}
+      {live && d.actions?.onMyTurns && d.ready !== false && (
+        <button
+          type="button"
+          className={`${bottomBtn} !h-11 w-full text-slate-700`}
+          onClick={d.actions.onMyTurns}
+          data-testid="receipt-my-turns"
+        >
+          نوبت های من
+        </button>
       )}
 
       {/* cancelling: the page's own flow (a logged-out link visitor is asked to log in); the money is told in the cancel sheet */}
@@ -883,7 +944,7 @@ function PayLine({ d }: { d: Data }) {
   if (phase === 'cancelled') return null;
   // live: after the visit (and within the 90 days the backend accepts) the question links to /visit-fee-report;
   // only for the booking's own patient (a shared-link viewer is not the owner)
-  if (pay.live && phase === 'passed') {
+  if (pay.live && (phase === 'passed' || d.now > d.visitMs)) {
     const href = feeReportHref(d);
     if (!href) return null;
     return (
@@ -979,6 +1040,20 @@ export function useReceiptCancelInfo(turnData: any, nowMs?: number, live?: boole
  * `refundable` from the page's cancellation policy wins over the preview's deadline when the page has it.
  */
 export type ReceiptCancelPolicy = { isPaid: boolean; refundable: boolean } | 'loading';
+
+/**
+ * What the page hands the cancel sheet as the backend policy: exactly where today's dialog speaks about the money
+ * (server_id ≠ 1); for server_id 1 nothing (today's dialog says nothing about a refund there).
+ */
+export function redesignCancelPolicy(
+  serverId: unknown,
+  loading: boolean,
+  data?: { is_paid?: unknown; refundable?: unknown } | null,
+): ReceiptCancelPolicy | undefined {
+  if (serverId == 1) return undefined;
+  if (loading || !data) return 'loading';
+  return { isPaid: !!data.is_paid, refundable: !!data.refundable };
+}
 
 /**
  * The money sentence, one only. The backend's cancellation policy wins when the page has it (no sample amount:

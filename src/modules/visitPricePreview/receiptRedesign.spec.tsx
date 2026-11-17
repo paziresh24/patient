@@ -1,7 +1,16 @@
 /** @jest-environment jsdom */
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { oneDoctorTitle, receiptBookingId, ReceiptCancelSheet, ReceiptRedesign, receiptShareText, useReceiptCancelInfo } from './receiptRedesign';
+import {
+  oneDoctorTitle,
+  receiptBookingId,
+  ReceiptCancelSheet,
+  ReceiptRedesign,
+  receiptShareText,
+  redesignCancelPolicy,
+  useReceiptCancelInfo,
+  visitParts,
+} from './receiptRedesign';
 import { readReceiptDesign, sampleVisitPrice } from './visitPricePreview';
 
 // jsdom has no matchMedia (useShare → useWebView asks it)
@@ -19,7 +28,9 @@ jest.mock('html2canvas', () => ({
   default: jest.fn(async () => ({ toBlob: (cb: (b: Blob | null) => void) => cb(null) })),
 }));
 jest.mock('@/modules/receipt/components/GoogleCalendarAddEvent/GoogleCalendarAddEventButton', () => ({
-  GoogleCalendarAddEventButton: () => null,
+  // today's add-to-calendar button (GrowthBook-gated in the app): here a marker that carries what it was given
+  GoogleCalendarAddEventButton: (p: any) =>
+    require('react').createElement('span', { 'data-testid': 'calendar-add', 'data-book-id': p.bookId, 'data-center-id': p.centerId }),
 }));
 
 const pick = (place: string) => {
@@ -556,6 +567,126 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     unmount();
     render(<Sheet policy={{ isPaid: true, refundable: true }} />);
     expect((await screen.findByTestId('receipt-cancel-money')).textContent).toBe('مبلغ پرداختی به حساب شما برمی‌گردد');
+  });
+});
+
+describe('live rollout: complete and correct in every state (audit 2026-11-17)', () => {
+  const real = (visitMs: number, extra: any = {}) => ({
+    ...turn('دکتر-واقعی', visitMs),
+    patient: { name: 'علی', family: 'رضایی', national_code: '0012345678', cell: '09120000000' },
+    ...extra,
+  });
+  const actions = () => ({ onCancel: jest.fn(), onMyTurns: jest.fn() });
+  const live = (t: any, extra: any = {}) =>
+    render(
+      <ReceiptRedesign
+        design="mine"
+        live={{ isPaid: true, paidToman: 350000 }}
+        turnData={t}
+        centerId="77"
+        bookId="b1"
+        nowMs={NOW}
+        statusText="x"
+        actions={actions()}
+        {...extra}
+      />,
+    );
+  beforeEach(() => window.localStorage.clear());
+
+  it('1: the cancel sheet gets the backend policy only where today\'s dialog speaks of money (server_id ≠ 1)', () => {
+    expect(redesignCancelPolicy(1, false, { is_paid: true, refundable: false })).toBeUndefined();
+    expect(redesignCancelPolicy('1', true, undefined)).toBeUndefined();
+    expect(redesignCancelPolicy(2, true, undefined)).toBe('loading');
+    expect(redesignCancelPolicy(2, false, undefined)).toBe('loading');
+    expect(redesignCancelPolicy(2, false, { is_paid: 1, refundable: 0 })).toEqual({ isPaid: true, refundable: false });
+    expect(redesignCancelPolicy(undefined, false, { is_paid: true, refundable: true })).toEqual({ isPaid: true, refundable: true });
+  });
+
+  it('2: past the visit time but not expired: still active (phone, map, cancel), like today; expired → passed', async () => {
+    const { unmount } = live(real(NOW - 2 * HOUR));
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-status').textContent).not.toBe('زمان این نوبت گذشته است');
+    expect(screen.getByTestId('receipt-cancel')).toBeTruthy();
+    expect(screen.getByText('تماس با مطب')).toBeTruthy();
+    expect(screen.getByText('مسیریابی')).toBeTruthy();
+    // the fee report still opens after the visit time (its own rule)
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    unmount();
+    live(real(NOW + 30 * HOUR, { book_status: 'expired' }));
+    expect((await screen.findByTestId('receipt-status')).textContent).toBe('زمان این نوبت گذشته است');
+    expect(screen.queryByTestId('receipt-cancel')).toBeNull();
+  });
+
+  it('3: the office phone is written in the ticket in every state, with today\'s label, and kept in the PDF', async () => {
+    for (const t of [real(NOW + 30 * HOUR), real(NOW + 30 * HOUR, { book_status: 'expired' }), real(NOW + 30 * HOUR, { is_deleted: true })]) {
+      const { unmount } = live(t);
+      const row = await screen.findByTestId('receipt-phone');
+      expect(row.textContent).toBe('تماس با مرکز درمانی0869');
+      expect(screen.getByTestId('receipt-ticket').contains(row)).toBe(true);
+      expect(row.closest('[data-share-hide]')).toBeNull();
+      unmount();
+    }
+    live(real(NOW + 30 * HOUR));
+    expect((await screen.findByText('تماس با مطب')).closest('a')?.getAttribute('href')).toBe('tel:0869');
+  });
+
+  it('4: patient name, national code and mobile are open inside the ticket (the PDF)', async () => {
+    live(real(NOW + 30 * HOUR));
+    const ticket = await screen.findByTestId('receipt-ticket');
+    const fold = screen.getByTestId('receipt-patient');
+    expect(ticket.contains(fold)).toBe(true);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    for (const v of ['علی رضایی', '0012345678', '09120000000']) {
+      const el = screen.getByText(v);
+      expect(ticket.contains(el)).toBe(true);
+      expect(el.closest('[data-share-hide]')).toBeNull();
+    }
+  });
+
+  it('5: «نوبت های من» is the page\'s own action, with today\'s text', async () => {
+    const a = actions();
+    live(real(NOW + 30 * HOUR), { actions: a });
+    fireEvent.click(await screen.findByText('نوبت های من'));
+    expect(a.onMyTurns).toHaveBeenCalledTimes(1);
+  });
+
+  it('6: the date carries the year', async () => {
+    live(real(NOW + 30 * HOUR));
+    const v = visitParts(Math.floor((NOW + 30 * HOUR) / 1000))!;
+    expect((await screen.findByTestId('receipt-visit-time')).textContent).toBe(`${v.weekday} ${v.day} ${v.year}، ساعت ${v.time}`);
+  });
+
+  it('7: «نوبت دوباره» goes to the page\'s full doctor slug, not the booking\'s short one', async () => {
+    live(real(NOW + 30 * HOUR, { book_status: 'expired' }), { doctorSlug: 'dr-full-slug' });
+    expect((await screen.findByTestId('receipt-rebook')).getAttribute('href')).toBe('/dr/dr-full-slug/');
+  });
+
+  it('9: add-to-calendar (today\'s button) beside the time while the visit is ahead; not once it is over or cancelled', async () => {
+    const { unmount } = live(real(NOW + 30 * HOUR));
+    const cal = await screen.findByTestId('calendar-add');
+    expect(cal.getAttribute('data-book-id')).toBe('b1');
+    expect(cal.getAttribute('data-center-id')).toBe('77');
+    expect(cal.closest('[data-share-hide]')).toBeTruthy();
+    unmount();
+    const r = live(real(NOW + 30 * HOUR, { book_status: 'expired' }));
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('calendar-add')).toBeNull();
+    r.unmount();
+    live(real(NOW + 30 * HOUR, { is_deleted: true }));
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('calendar-add')).toBeNull();
+  });
+
+  it('the preview keeps its own rules: time-based «passed», no phone row, patient folded outside the ticket, no year', async () => {
+    window.localStorage.setItem('visit_price_preview', 'on');
+    const { unmount } = render(
+      <ReceiptRedesign design="mine" turnData={turn(pick('online'), NOW - 2 * HOUR)} centerId="1" nowMs={NOW} statusText="x" />,
+    );
+    expect((await screen.findByTestId('receipt-status')).textContent).toBe('زمان این نوبت گذشته است');
+    expect(screen.queryByTestId('receipt-phone')).toBeNull();
+    expect(screen.getByTestId('receipt-ticket').contains(screen.getByTestId('receipt-patient'))).toBe(false);
+    expect(screen.queryByTestId('calendar-add')).toBeNull();
+    unmount();
   });
 });
 

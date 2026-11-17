@@ -52,7 +52,7 @@ import {
 } from '@/modules/myTurn/constants/deleteTurnReasons';
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
-import { ReceiptCancelSheet, receiptBookingId, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
+import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
 import { useReceiptLuthuliRollout } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
@@ -1175,6 +1175,11 @@ const Receipt = () => {
     bookDetailsData?.book_id ?? bookId?.toString(),
   );
   const receiptRolloutOn = receiptRollout.on;
+  // the redesign's doctor photo, the same in the ticket and in its cancel sheet (receiptDoctorAvatar is empty when
+  // the URL holds the reference code)
+  const redesignDoctorAvatar = !widgetDoctorUserId && rolloutDoctorUserId ? picUserImageUrl(rolloutDoctorUserId) : receiptDoctorAvatar;
+  // the redesign's «نوبت دوباره»: the canonical slug only once its resolution belongs to this booking
+  const redesignDoctorSlug: string | undefined = (rolloutSlugResolved && bookSlugForRollout ? resolvedDoctorSlug : null) ?? bookDetailsData?.doctor?.slug ?? undefined;
   const receiptRedesign = useReceiptRedesign(
     bookDetailsData,
     centerId?.toString(),
@@ -1462,7 +1467,8 @@ const Receipt = () => {
               bookId={bookId as string}
               doctorUserId={doctorUserId ?? widgetDoctorUserId}
               doctorProfilePending={!!bookDetailsData?.doctor?.slug && !doctorProfileResolved}
-              redesignDoctor={{ name: doctorName, expertise: bookDetailsData?.doctor?.display_expertise, avatar: !widgetDoctorUserId && rolloutDoctorUserId ? picUserImageUrl(rolloutDoctorUserId) : receiptDoctorAvatar }}
+              redesignDoctor={{ name: doctorName, expertise: bookDetailsData?.doctor?.display_expertise, avatar: redesignDoctorAvatar }}
+              redesignDoctorSlug={redesignDoctorSlug}
               redesignStatusText={statusText}
               redesignActions={{ onCancel: handleRemoveBookClick, onDownload: pdfGenerator, downloading: isPdfGenerating, onMyTurns: handleMyTrunButtonAction }}
               redesignViewer={pincode ? 'link' : 'owner'}
@@ -1753,17 +1759,9 @@ const Receipt = () => {
             <Modal name="receipt-1" noHeader {...removeModalProps}>
               <ReceiptCancelSheet
                 info={receiptCancelInfo}
-                avatar={receiptDoctorAvatar}
-                policy={
-                  !needsCancellationPolicy
-                    ? undefined
-                    : policyLoading || !getCancellationPolicyStatus.data?.data
-                    ? 'loading'
-                    : {
-                        isPaid: !!getCancellationPolicyStatus.data.data.is_paid,
-                        refundable: !!getCancellationPolicyStatus.data.data.refundable,
-                      }
-                }
+                avatar={redesignDoctorAvatar}
+                // the money only where today's dialog tells it (server_id ≠ 1)
+                policy={redesignCancelPolicy(bookDetailsData?.doctor?.server_id, !!policyLoading, getCancellationPolicyStatus.data?.data)}
                 hideMoney={refundChoice.showChoice}
                 loading={removeBookApi.isLoading || refundChoice.isLoading || policyLoading}
                 onConfirm={handleRemoveBookTurn}

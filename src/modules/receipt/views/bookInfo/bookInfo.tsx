@@ -28,6 +28,8 @@ interface PaymentDetailsProps {
   onBuildReceiptLink?: (opts?: { silent?: boolean }) => unknown;
   /** preview receipt design «mine» only: the doctor and status it shows inside its card */
   redesignDoctor?: { name?: string; expertise?: string; avatar?: string };
+  /** the page's canonical doctor slug, for the redesign's «نوبت دوباره» */
+  redesignDoctorSlug?: string;
   redesignStatusText?: string;
   redesignActions?: { onCancel?: () => void; onDownload?: () => void; downloading?: boolean; onMyTurns?: () => void; onHome?: () => void };
   redesignViewer?: 'owner' | 'link';
@@ -38,7 +40,7 @@ interface PaymentDetailsProps {
 }
 
 export const BookInfo = (props: PaymentDetailsProps) => {
-  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignRolloutOn, redesignLive } = props;
+  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignDoctorSlug, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignRolloutOn, redesignLive } = props;
   const specialDoctorList = useFeatureValue<any[]>('rocketchat_doctor_list', []);
   const specialServiceInfo = specialDoctorList.find((service: any) => service.service_id === turnData?.services?.[0]?.id);
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
@@ -78,6 +80,7 @@ export const BookInfo = (props: PaymentDetailsProps) => {
         receiptLink={receiptLinkData}
         onBuildReceiptLink={onBuildReceiptLink}
         doctor={redesignDoctor}
+        doctorSlug={redesignDoctorSlug}
         statusText={redesignStatusText}
         actions={redesignActions}
         viewer={redesignViewer}
