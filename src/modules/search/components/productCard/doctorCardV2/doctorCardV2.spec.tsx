@@ -387,6 +387,14 @@ describe('DoctorCardV2 states', () => {
     expect(screen.getByText('۶۱۸٬۰۰۰')).toBeInTheDocument();
   });
 
+  it('clinic page (flatBoxes): the in-person box has no background, search keeps it (owner 2026-11-17)', () => {
+    const { unmount } = render(<DoctorCardV2 {...baseProps} variant="side" kind="clinic" actionButtons={[office]} flatBoxes />);
+    expect(screen.getByText('ویزیت حضوری').closest('a')!.className).not.toMatch(/bg-\[#f8fafcb3\]/);
+    unmount();
+    render(<DoctorCardV2 {...baseProps} variant="side" kind="clinic" actionButtons={[office]} />);
+    expect(screen.getByText('ویزیت حضوری').closest('a')!.className).toMatch(/bg-\[#f8fafcb3\]/);
+  });
+
   it('state 3 (clinic): in-person box with first turn and address; no price without data', () => {
     render(<DoctorCardV2 {...baseProps} kind="clinic" actionButtons={[office]} />);
     expect(screen.getByText('ویزیت حضوری')).toBeInTheDocument();
