@@ -1027,7 +1027,7 @@ export const LandingV0Top = () => {
                     className={
                       symOption === 'B'
                         ? // B: two rows of quiet outlined pills, more symptoms in view at once
-                          'flex items-center h-9 px-3.5 shrink-0 whitespace-nowrap rounded-full border border-slate-200 text-[13px] text-slate-700 md:hover:border-primary/40 md:hover:text-primary'
+                          'flex items-center justify-center h-9 px-3.5 shrink-0 whitespace-nowrap rounded-full border border-slate-200 text-[13px] text-slate-700 md:hover:border-primary/40 md:hover:text-primary'
                         : symOption === 'C'
                         ? // C: no box around the section; each symptom a small white card on the page with a «‹»
                           'flex items-center gap-2 h-11 ps-4 pe-3 shrink-0 whitespace-nowrap rounded-xl bg-white shadow-card text-sm text-slate-700 md:hover:text-primary'
