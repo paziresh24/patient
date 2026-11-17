@@ -4166,7 +4166,7 @@ const MessageList = forwardRef(function MessageList({
                 <span>{item.label}</span>
               </button>
             ))}
-            {!channel && !isMessageFromCurrentUser(actionsMenuMsg, effectiveCurrentUserId) && (
+            {canUse("messageReport") && !channel && !isMessageFromCurrentUser(actionsMenuMsg, effectiveCurrentUserId) && (
               <button
                 type="button"
                 data-action="report"

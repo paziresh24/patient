@@ -1,6 +1,8 @@
 import { useParams, useNavigate, useSearchParams } from "../router";
 import { isSupportMode } from "../support/mode";
 import SupportClosedSurvey, { shouldShowClosedSurvey } from "../support/SupportClosedSurvey";
+import SupportComposeNotice from "../support/SupportComposeNotice";
+import { supportComposeNotice } from "../support/composeState";
 import SupportActionBar, { shouldShowSupportActions } from "../support/SupportActionBar";
 import { canUse } from "../support/capabilities";
 import "./ChatSettingsPage.css";
@@ -1988,6 +1990,8 @@ export default function ChatPage() {
 
   // Handoff: smart-intake complete/paused must NOT lock the owner's compose box.
   // Blocking is only for closed tickets (status 5) without reopen access — never intake status.
+  // support: the strip with «مشکلم حل شد» / «تغییر پشتیبان» sits over the top of the list; the list leaves room for it
+  const supportBarShown = isSupportMode() && !selectionMode && shouldShowSupportActions(ticket);
   const composeBlockedForOwner = useMemo(
     () =>
       Boolean(
@@ -3388,6 +3392,7 @@ export default function ChatPage() {
           <div
             className={classNames(
               "chat-page__list scrollbar-auto-hide flex h-full min-h-0 flex-col overflow-y-auto overflow-x-hidden bg-transparent px-0 pb-[calc(var(--compose-height,120px)_+_16px)] pt-[calc(var(--top-overlay-height,72px)_+_4px)] [-webkit-overflow-scrolling:touch] [scroll-behavior:auto]",
+              supportBarShown && "!pt-[calc(var(--top-overlay-height,72px)_+_64px)]",
               { "chat-page__list--pre-reveal invisible opacity-0": !messagesRevealed && mergedMessages.length > 0 }
             )}
             ref={listRef}
@@ -3474,12 +3479,12 @@ export default function ChatPage() {
           {showSmartIntakeTyping && <SmartIntakeTypingIndicator />}
             </div>
           </div>
+          {isSupportMode() && !selectionMode && shouldShowSupportActions(ticket) && <SupportActionBar ticket={ticket} onChanged={refetchTicketAndList} />}
           <div
           className="chat-page__compose pointer-events-none absolute inset-x-0 bottom-0 z-20 flex flex-col gap-1.5 px-0 pb-0 before:pointer-events-none before:absolute before:inset-x-0 before:-top-6 before:bottom-0 before:z-0 before:bg-[linear-gradient(to_top,rgba(239,239,244,0.85),rgba(239,239,244,0))] before:content-[''] [&>*]:pointer-events-auto [&>*]:relative [&>*]:z-[1]"
           ref={composeRef}
         >
           {isSupportMode() && shouldShowClosedSurvey(ticket) && <SupportClosedSurvey ticket={ticket} onSaved={refetchTicket} />}
-          {isSupportMode() && !selectionMode && !editingMessage && shouldShowSupportActions(ticket) && <SupportActionBar ticket={ticket} onChanged={refetchTicketAndList} />}
           {selectionMode ? (
             // Telegram: two floating pills at the bottom — reply (one message) and forward
             <div className="chat-page__selection-bar flex items-center gap-2 px-1.5 pb-[calc(14px+env(safe-area-inset-bottom,0px))] pt-1" dir="rtl">
@@ -3538,7 +3543,10 @@ export default function ChatPage() {
             />
             )}
           </div>
-          {((ticket?.closed_chat_access
+          {isSupportMode() && supportComposeNotice(ticket) ? (
+            <SupportComposeNotice message={supportComposeNotice(ticket)} />
+          ) : (
+          ((ticket?.closed_chat_access
             ? ticket.closed_chat_access.can_open !== true
             : ticket?.can_open === false) ||
             ticket?.reopen_permanently_denied) &&
@@ -3623,7 +3631,7 @@ export default function ChatPage() {
             null
             )}
             </>
-          )}
+          ))}
           </>
           )}
           </div>
