@@ -1209,6 +1209,8 @@ const Receipt = () => {
     return {
       isPaid: policy ? !!policy.is_paid : invPaid ? true : undefined,
       paidToman: invPaid ? Math.round(Number(inv!.paid_amount) / 10) : null,
+      // recorded but not confirmed yet; a booking with no online payment (no invoice, or a cancelled one) is not «pending»
+      paymentPending: !invPaid && ((!!inv && inv.state === 'paid') || policy?.is_paid === true),
     };
   }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data]);
   const statusText = useMemo(() => {

@@ -515,6 +515,20 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
   });
 
+  it('payment recorded but not confirmed: «وضعیت پرداخت در حال بررسی»; confirmed: the amount instead; no payment: nothing', async () => {
+    let r = live({ paymentPending: true, paidToman: null });
+    expect((await screen.findByTestId('receipt-pay-pending')).textContent).toContain('وضعیت پرداخت در حال بررسی');
+    r.unmount();
+    r = live({ isPaid: true, paidToman: 350000, paymentPending: false });
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-pay-pending')).toBeNull();
+    expect(screen.getByTestId('receipt-money').textContent).toMatch(/۳۵۰٬۰۰۰/);
+    r.unmount();
+    live({ isPaid: false, paidToman: null, paymentPending: false });
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-pay-pending')).toBeNull();
+  });
+
   it('not paid online, or not known yet: no money line at all (nothing claimed)', async () => {
     const { unmount } = live({ isPaid: false, paidToman: null });
     await screen.findByTestId('receipt-ticket');

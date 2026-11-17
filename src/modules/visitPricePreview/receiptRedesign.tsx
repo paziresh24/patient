@@ -53,6 +53,11 @@ export interface ReceiptLiveMoney {
   isPaid?: boolean;
   /** the paid amount in Toman, from the invoice; null when unknown */
   paidToman?: number | null;
+  /**
+   * a payment is recorded for this booking but not confirmed yet (Katibe has it as paid but not consistent, or the
+   * policy says paid and the amount is not in): «وضعیت پرداخت در حال بررسی» instead of nothing (owner 2026-11-17)
+   */
+  paymentPending?: boolean;
 }
 
 export type ReceiptRedesignMode = Exclude<ReceiptDesign, 'today'> | 'live';
@@ -332,7 +337,7 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   const sample = useReceiptPayment(props.live ? undefined : t?.doctor?.slug);
   // live: only what the backend says (paid online or not, the invoice amount); never a refund deadline or a report
   const pay: Pay | null = props.live
-    ? { paid: props.live.paidToman ?? 0, office: false, hours: NaN, live: true, paidOnline: props.live.isPaid }
+    ? { paid: props.live.paidToman ?? 0, office: false, hours: NaN, live: true, paidOnline: props.live.isPaid, pending: !!props.live.paymentPending }
     : sample;
   const report = useSecondPaymentReport({
     paid: pay?.paid ?? 0,
@@ -386,7 +391,7 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   );
 }
 
-type Pay = { paid: number; office: boolean; hours: number; live?: boolean; paidOnline?: boolean };
+type Pay = { paid: number; office: boolean; hours: number; live?: boolean; paidOnline?: boolean; pending?: boolean };
 
 type Data = ReceiptRedesignProps & {
   phase: ReceiptPhase;
@@ -798,6 +803,11 @@ function TimeFirstReceipt(d: Data) {
             </p>
           )}
           {(!pay.live || (pay.paidOnline && pay.paid > 0)) && <Row label="حق ویزیت">{d.amount}</Row>}
+          {pay.live && pay.pending && !(pay.paidOnline && pay.paid > 0) && (
+            <Row label="حق ویزیت" testId="receipt-pay-pending">
+              <span className="font-normal text-slate-500">وضعیت پرداخت در حال بررسی</span>
+            </Row>
+          )}
           <PayLine d={d} />
           {showDeadline && (
             <Row label="مهلت لغو با بازگشت کامل وجه" testId="receipt-free-cancel">

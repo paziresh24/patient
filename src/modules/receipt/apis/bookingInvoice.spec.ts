@@ -1,7 +1,7 @@
 const mockGet = jest.fn();
 jest.mock('@/common/apis/client', () => ({ apiGatewayClient: { get: (...args: unknown[]) => mockGet(...args) } }));
 
-import { getBookingInvoiceAny, katibeInvoiceIds, receiptKatibeInvoiceIds } from './bookingInvoice';
+import { getBookingInvoiceAny, isUnsettledInvoice, katibeInvoiceIds, receiptKatibeInvoiceIds } from './bookingInvoice';
 
 // Real shape (2026-11-16, katibe-db tbl_transfer): the booking 930c3abb-… is stored under metadata.book_id
 // = its reference code cfccdd403be6326; asked with the UUID Katibe answers 404.
@@ -69,5 +69,15 @@ describe('getBookingInvoiceAny (Katibe knows a booking by its reference code)', 
     mockGet.mockRejectedValue(Object.assign(new Error('403'), { response: { status: 403 } }));
     await expect(getBookingInvoiceAny([REF, UUID])).rejects.toMatchObject({ response: { status: 403 } });
     expect(mockGet).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('isUnsettledInvoice (asked again until Katibe has the amount)', () => {
+  it('paid but inconsistent or without an amount: unsettled; settled, cancelled or none: not', () => {
+    expect(isUnsettledInvoice({ ...paid, consistent: false } as any)).toBe(true);
+    expect(isUnsettledInvoice({ ...paid, paid_amount: null } as any)).toBe(true);
+    expect(isUnsettledInvoice(paid as any)).toBe(false);
+    expect(isUnsettledInvoice({ ...paid, state: 'canceled' } as any)).toBe(false);
+    expect(isUnsettledInvoice(undefined)).toBe(false);
   });
 });

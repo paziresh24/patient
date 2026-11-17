@@ -55,6 +55,10 @@ export const receiptKatibeInvoiceIds = (turnData: any, urlBookId?: unknown): str
     urlBookId,
   );
 
+/** Katibe has the booking as paid but not settled (inconsistent or no amount yet). */
+export const isUnsettledInvoice = (inv?: BookingInvoice | null) =>
+  !!inv && inv.state === 'paid' && !(inv.consistent && Number(inv.paid_amount) > 0);
+
 const isNotFound = (error: any) => error?.response?.status === 404;
 
 /**
@@ -76,6 +80,8 @@ export const getBookingInvoiceAny = async (ids: string[]): Promise<BookingInvoic
 export const useGetBookingInvoiceAny = (ids: string[], enabled: boolean) =>
   useQuery(['bookingInvoiceAny', ids], () => getBookingInvoiceAny(ids), {
     enabled: enabled && ids.length > 0,
+    // paid but not settled yet (right after payment): ask again every 30 s until Katibe has the amount
+    refetchInterval: (data?: BookingInvoice) => (isUnsettledInvoice(data) ? 30 * 1000 : false),
     retry: 0,
     refetchOnWindowFocus: false,
     staleTime: 5 * 60 * 1000,
