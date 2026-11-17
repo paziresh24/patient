@@ -1208,10 +1208,11 @@ export function useReceiptRedesign(
 ): ReceiptRedesignMode | null {
   const design = useReceiptDesign();
   const inPerson = centerId !== '5532' && !turnData?.is_online_visit;
-  const pay = useReceiptPayment(inPerson ? turnData?.doctor?.slug : undefined);
-  // the preview (flag + ?receipt_design=) wins in its own browser; otherwise this doctor's live rollout
-  const mode: ReceiptRedesignMode | null =
-    design !== 'today' && pay ? design : inPerson && rolloutOn === true ? 'live' : null;
+  const live = inPerson && rolloutOn === true;
+  // a rolled-out office is always real data, even in a browser with the sample preview on (owner 2026-11-17:
+  // «همه چیز باید واقعی و درست باشه»); the sample preview only for offices outside the rollout
+  const pay = useReceiptPayment(inPerson && !live ? turnData?.doctor?.slug : undefined);
+  const mode: ReceiptRedesignMode | null = live ? 'live' : design !== 'today' && pay ? design : null;
   if (!mode || loading || !turnData) return null;
   // a cancelled booking keeps today's receipt in «gemini» (it has no cancelled state); «mine» shows it
   if (turnData.is_deleted && mode === 'gemini') return null;

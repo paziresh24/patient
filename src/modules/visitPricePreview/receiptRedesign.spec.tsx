@@ -503,6 +503,13 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(renderHook(() => useReceiptRedesign(real(NOW), '123', true, true)).result.current).toBeNull();
   });
 
+  it('a browser with the sample preview on still gets the real receipt on a rolled-out office', () => {
+    window.localStorage.setItem('visit_price_preview', 'on');
+    window.localStorage.setItem('receipt_design', 'mine');
+    expect(mode(real(NOW + 30 * HOUR), true)).toBe('live');
+    expect(mode(real(NOW + 30 * HOUR, { is_deleted: true }), true)).toBe('live');
+  });
+
   const live = (live: any, visitMs = NOW + 30 * HOUR) =>
     render(
       <ReceiptRedesign design="mine" live={live} turnData={real(visitMs)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
