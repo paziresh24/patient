@@ -7,8 +7,11 @@
  * مطب»). The receipt only reads that mark: no request, nothing to wait for, so it never shows today's receipt first
  * and then switches (owner 2026-11-17: «قبلش ما فهمیدیم یارو تو رول اوته یا نه پس اصلا نیازی نیست درخواست بزنی»).
  *
- * A booking this browser did not make through the new payment (another phone, an SMS link, a booking from before the
- * rollout) keeps today's receipt.
+ * On any device the booking itself says so too: the core gives every new-payment booking its own reference code,
+ * `'c' + 14 hex` (p24core Booking::newCommerceRequestCode, used for both «پرداخت آنلاین» and «پرداخت در مطب»), while
+ * every other booking's reference code is digits only (10 or 13; Splunk 3 days to 2026-11-17: 124,722 digit codes,
+ * 20 `c…` codes, all at the two rolled-out offices). The receipt API already returns `reference_code`, so this needs
+ * no request either. Should the core ever change that format, the receipt falls back to today's design (safe).
  */
 import { isVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
 
@@ -17,9 +20,14 @@ const idOf = (v: unknown): string | undefined => {
   return s || undefined;
 };
 
-/** true only when this browser booked it through the new payment, under any id the receipt knows it by. */
+/** The core's reference code for a new-payment booking (p24core Booking::newCommerceRequestCode). */
+export const NEW_PAYMENT_REFERENCE_CODE = /^c[0-9a-f]{14}$/;
+
+/** true only for a booking made through the new payment: its reference code, or this browser's own mark. */
 export const isNewPaymentBooking = (turnData: any, urlBookId?: unknown): boolean => {
   const t = turnData && typeof turnData === 'object' ? turnData : undefined;
+  const ref = idOf(t?.reference_code);
+  if (ref && NEW_PAYMENT_REFERENCE_CODE.test(ref)) return true;
   return [urlBookId, t?.reference_code, t?.book_id]
     .map(idOf)
     .some(id => !!id && isVisitFeeV2Book(id));
