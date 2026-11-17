@@ -1203,7 +1203,7 @@ export function useReceiptRedesign(
   turnData: any,
   centerId: string | undefined,
   loading?: boolean,
-  /** this booking's office is in Luthuli's rollout (receiptLuthuliRollout.ts); only an explicit true turns it on */
+  /** this booking was made through the new payment in this browser (receiptLuthuliRollout.ts isNewPaymentBooking) */
   rolloutOn?: boolean,
 ): ReceiptRedesignMode | null {
   const design = useReceiptDesign();
