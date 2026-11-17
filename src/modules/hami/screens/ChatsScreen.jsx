@@ -10,7 +10,9 @@ import SiteSettingsRedirect from "../app/components/SiteSettingsRedirect";
 import { matchPath, Navigate, useLocation } from "../app/router";
 import { useDesktopSplitLayout } from "../app/hooks/useMediaQuery";
 import { CHATS_LIST_PAGE_TITLE, setDocumentTitle } from "../app/utils/pageTitle";
+import { isSupportMode } from "../app/support/mode";
 
+const SupportNewRequest = dynamic(() => import("../app/support/SupportNewRequest"), { ssr: false });
 const SmartIntakePlaygroundPage = dynamic(() => import("../app/components/SmartIntakePlaygroundPage"), { ssr: false });
 const OwnerTrustAdminPage = dynamic(() => import("../app/components/OwnerTrustAdminPage"), { ssr: false });
 const AnnouncementsPage = dynamic(() => import("../app/components/AnnouncementsPage"), { ssr: false });
@@ -48,9 +50,15 @@ export default function ChatsScreen() {
   const isDesktopSplit = useDesktopSplitLayout();
   const settings = matchPath("/chats/settings/*", pathname);
   const announcements = settings ? null : matchPath("/chats/announcements/*", pathname) || matchPath("/chats/announcements", pathname);
-  const chat = settings || announcements ? null : matchPath("/chats/:id", pathname);
+  // support: /chats/new is the new-request form, not a chat with the id «new»
+  const newRequest = isSupportMode() && !settings && !announcements ? matchPath("/chats/new", pathname) : null;
+  const chat = settings || announcements || newRequest ? null : matchPath("/chats/:id", pathname);
 
-  const detail = settings ? (
+  const detail = newRequest ? (
+    <div className={isDesktopSplit ? "absolute inset-0 overflow-hidden" : "fixed inset-0 z-10 overflow-hidden"}>
+      <SupportNewRequest />
+    </div>
+  ) : settings ? (
     <SettingsScreen screen={settings.params["*"]} />
   ) : announcements ? (
     <AnnouncementsScreen screen={announcements.params?.["*"] || ""} split={isDesktopSplit} />

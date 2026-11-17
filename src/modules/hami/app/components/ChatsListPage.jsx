@@ -1,4 +1,7 @@
 import { useEffect } from "react";
+import { PenSquare } from "lucide-react";
+import { isSupportMode } from "../support/mode";
+import { useNavigate } from "../router";
 import { useDoctorProfile } from "../context/DoctorProfileContext";
 import { CHATS_LIST_PAGE_TITLE, setDocumentTitle } from "../utils/pageTitle";
 import TicketsSidebar from "./TicketsSidebar";
@@ -11,6 +14,22 @@ const CHAT_PAGE_LIST_CLASS = cn(
 );
 
 // صفحه تمام‌صفحه‌ی لیست گفت‌وگوها برای مسیرهای / و /chats
+/** support: the way to a new request, always in reach: a labelled floating button, above the bottom bar */
+function NewRequestButton() {
+  const navigate = useNavigate();
+  return (
+    <button
+      type="button"
+      onClick={() => navigate("/chats/new")}
+      className="absolute end-4 z-20 flex h-14 cursor-pointer items-center gap-2 rounded-full border-0 bg-primary ps-5 pe-6 text-[15px] font-medium text-white shadow-[0_6px_20px_rgba(56,97,251,0.38)] transition active:scale-[0.97] active:opacity-90"
+      style={{ bottom: "calc(var(--hami-bottom-inset, 0px) + 20px)" }}
+    >
+      <PenSquare size={20} strokeWidth={2} aria-hidden />
+      درخواست جدید
+    </button>
+  );
+}
+
 export default function ChatsListPage() {
   const { setHasAssigneeTicket } = useDoctorProfile();
 
@@ -27,6 +46,7 @@ export default function ChatsListPage() {
         mode="fullpage"
         onHasAssigneeTicketChange={setHasAssigneeTicket}
       />
+      {isSupportMode() && <NewRequestButton />}
     </div>
   );
 }

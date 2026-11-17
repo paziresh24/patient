@@ -34,6 +34,11 @@ export const SUPPORT_CAPABILITIES = Object.freeze({
   messageForward: false,
   messageReport: false,
   push: false,
+  banners: false, // «turn on notifications», «SMS is off» and the like
+  tips: false, // the online-visit welcome card / tip under the header
+  ticketDataTags: false, // the strip of tracking code, send-on-Enter, …
+  userProfile: false, // opening a person's Hami profile from an avatar or the header
+  assistantDrawer: false, // the patient-app widgets drawer and the chat-recovery dock
   ticketRename: false,
   ticketDelete: false, // admins only on the support backend
   chatLifecycleSettings: false,

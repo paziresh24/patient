@@ -4,6 +4,7 @@
  */
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
+import { canUse } from "../support/capabilities";
 import { createPortal } from "react-dom";
 import Modal from "@/common/components/atom/modal";
 import useResponsive from "@/common/hooks/useResponsive";
@@ -70,6 +71,7 @@ export function UserProfileModalProvider({ children }) {
   const closeTimerRef = useRef(null);
 
   const openProfile = useCallback((userId, options = null) => {
+    if (!canUse("userProfile")) return; // support: a person is not a Hami profile
     if (userId == null) return;
     const numericId = Number(userId);
     if (!Number.isFinite(numericId) || numericId <= 0) return;

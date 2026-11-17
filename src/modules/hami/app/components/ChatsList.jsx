@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from "react";
+import { isSupportMode } from "../support/mode";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "../router";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
@@ -161,6 +162,8 @@ function getOwnerPeopleNames(ticket) {
  */
 function getTicketListRowParts(ticket, currentUserRemoteId) {
   const conversationTitle = getTicketTitle(ticket);
+  // support: a request is named by its title, never by the person on the other side
+  if (isSupportMode()) return { conversationTitle, people: [] };
   const people = [];
 
   const isOwner =

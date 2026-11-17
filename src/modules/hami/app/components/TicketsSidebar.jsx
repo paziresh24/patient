@@ -25,6 +25,7 @@ import ShareTargetBanner from "./ShareTargetBanner";
 import { useTicketsListRealtime } from "../hooks/useTicketsListRealtime";
 import { isSupportMode, scopedKey } from "../support/mode";
 import { canUse } from "../support/capabilities";
+import { normalizeSupportTicket } from "../support/normalizeTicket";
 import { useSupportPolling } from "../support/useSupportPolling";
 import { publishLocalMessagesRead, subscribeToAnnouncements, subscribeToConnectionRestored } from "../api/wsShared";
 import { ANNOUNCEMENTS_READ_EVENT, applyAnnouncementEvent, fetchAnnouncements } from "../api/announcements";
@@ -541,7 +542,7 @@ export default function TicketsSidebar({
         return;
       }
       const data = JSON.parse(text);
-      const list = data.status === "OK" && Array.isArray(data.data) ? data.data : [];
+      const list = data.status === "OK" && Array.isArray(data.data) ? data.data.map(normalizeSupportTicket) : [];
       const totalPages = data.totalPages ?? (list.length >= PER_PAGE ? 999 : 1);
       const more = pageNum < totalPages;
       // return, reconnect, unknown chat while scrolled deep: the pages already loaded stay
@@ -1301,7 +1302,7 @@ export default function TicketsSidebar({
                     {connectionLine ? (
                       <ConnectionStatusLine line={connectionLine} />
                     ) : (
-                      "گفت‌وگوها"
+                      isSupportMode() ? "پشتیبانی" : "گفت‌وگوها"
                     )}
                   </h2>
                   <button
@@ -1314,6 +1315,7 @@ export default function TicketsSidebar({
                     <SearchIcon className="h-6 w-6" />
                   </button>
                 </div>
+                {(!isSupportMode() || betaListFilter === "unread" || tickets.some(t => Number(t.unread_count) > 0 || t.marked_unread === true)) && (
                 <PillTabs
                   className="mb-2 mt-0.5"
                   label="فیلتر گفت‌وگوها"
@@ -1324,6 +1326,7 @@ export default function TicketsSidebar({
                     { id: "unread", label: "خوانده‌نشده", badge: formatUnreadBadge(tickets, announcementUnread, serverUnreadChats) },
                   ]}
                 />
+                )}
               </div>
             ) : (
               <>
