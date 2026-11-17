@@ -1,3 +1,4 @@
+import { NURSE_NUMBER_LABEL, nurseCodeDisplay, type VerifiedProviderRole } from '@/modules/profile/utils/providerRolePreview';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text/text';
 import AddIcon from '@/common/components/icons/add';
@@ -106,8 +107,11 @@ export const sections = (data: any) => {
     'user_id',
   ]);
 
-  const councilMedicalCode = resolveCouncilMedicalCode(information?.councilMedicalCode, information?.employee_id);
-  const medicalCodeLabel = isPsychologist(expertises) ? MEMBERSHIP_NUMBER_LABEL : undefined;
+  const rawCouncilMedicalCode = resolveCouncilMedicalCode(information?.councilMedicalCode, information?.employee_id);
+  // registry-verified nurse (personal preview only): «شماره نظام پرستاری: پ-…» instead of «کدنظام پزشکی»
+  const providerRole = data.providerRole as VerifiedProviderRole | null | undefined;
+  const councilMedicalCode = providerRole && rawCouncilMedicalCode ? nurseCodeDisplay(rawCouncilMedicalCode) : rawCouncilMedicalCode;
+  const medicalCodeLabel = providerRole ? NURSE_NUMBER_LABEL : isPsychologist(expertises) ? MEMBERSHIP_NUMBER_LABEL : undefined;
   const aboutBiography = stripCouncilMedicalCodeFromBiography(information?.biography);
   const hasAboutContent = Boolean(councilMedicalCode || aboutBiography);
 

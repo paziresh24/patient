@@ -16,6 +16,8 @@ import { buildLocalSpecialistsEvent } from '@/modules/samanBooking/localPrivateS
 import { splunkInstance } from '@/common/services/splunk';
 import Link from 'next/link';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
+import { ProviderRoleBadge } from '@/modules/profile/components/providerRoleBadge';
+import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import { isPsychologistProfile, sessionWordingFor } from '@/modules/profile/utils/psychologistWording';
 import { useAbsentScore } from '@/common/apis/services/ravi/absentScore';
@@ -49,6 +51,14 @@ const Booking = () => {
   }, [profileData?.user_id]);
 
   const { data: absentScoreData } = useAbsentScore(slug, !!router.isReady);
+
+  // Personal preview only (?role_badge_navid=1): registry-verified nurse badge under the doctor card.
+  const { role: providerRole } = useVerifiedProviderRole({
+    slug: router.query?.slug?.toString(),
+    firstName: profileData?.name,
+    lastName: profileData?.family,
+  });
+  const roleBadge = providerRole ? <ProviderRoleBadge role={providerRole} align="start" /> : undefined;
 
   const doctorName = useMemo(() => {
     const fromProfile = `${profileData?.name ?? ''} ${profileData?.family ?? ''}`.trim();
@@ -214,13 +224,14 @@ const Booking = () => {
                 )
               }
             >
-              <DoctorInfo className="p-4 rounded-lg bg-slate-100" slug={slug} avatar={doctorAvatarFromPic} />
+              <DoctorInfo className="p-4 rounded-lg bg-slate-100" slug={slug} avatar={doctorAvatarFromPic} extra={roleBadge} />
             </Link>
           ) : (
             <DoctorInfo
               className="p-4 rounded-lg bg-slate-100"
               slug={router.query?.slug?.toString()}
               avatar={doctorAvatarFromPic}
+              extra={roleBadge}
             />
           )}
 

@@ -68,6 +68,10 @@ import Head from 'next/head';
 import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
+import { ProviderRoleBadge } from '@/modules/profile/components/providerRoleBadge';
+import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
+import { chipsForRole, NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
+import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
 import { ProfileSectionTabs } from '@/modules/profile/components/ProfileSectionTabs';
 import PlasmicRateAndCommentCount from '.plasmic/plasmic/ravi_r_r/PlasmicRateAndCommentCount';
@@ -647,6 +651,13 @@ const DoctorProfile = (props: any) => {
         ? undefined
         : headFeedbacks?.details);
 
+  // Personal preview only (?role_badge_navid=1): the Nursing Council registry confirms number + exact name.
+  const { role: providerRole } = useVerifiedProviderRole({
+    medicalCode: resolveCouncilMedicalCode(information?.councilMedicalCode, information?.employee_id),
+    firstName: information?.name,
+    lastName: information?.family,
+  });
+
   const profileData = {
     progressivePending,
     information: {
@@ -676,6 +687,7 @@ const DoctorProfile = (props: any) => {
     user_id,
     useSamanAvailabilityStatus: ssrUseSamanAvailabilityStatus,
     profile_backend,
+    providerRole,
   };
 
   if (isSsrErrorPage && !shouldFetchOnClient) {
@@ -849,12 +861,17 @@ const DoctorProfile = (props: any) => {
                   {...progressiveHeadArgs(
                     {
                       pageViewCount: profileData.history?.count_of_page_view,
-                      serviceList: buildDoctorExpertiseChips(profileData.expertises?.expertises, {
-                        keywordTags: profileData.keywordTags,
-                      }),
+                      serviceList: chipsForRole(
+                        buildDoctorExpertiseChips(profileData.expertises?.expertises, {
+                          keywordTags: profileData.keywordTags,
+                        }),
+                        providerRole,
+                      ),
                       displayName: profileData.information.display_name,
                       title: information?.experience ? `${profileData.information?.experience} سال تجربه` : undefined,
-                      subTitle: `${isPsychologist(profileData.expertises) ? MEMBERSHIP_NUMBER_LABEL : 'شماره نظام پزشکی'}: ${profileData.information?.employee_id}`,
+                      subTitle: providerRole
+                        ? `${NURSE_NUMBER_LABEL}: ${nurseCodeDisplay(String(profileData.information?.employee_id ?? ''))}`
+                        : `${isPsychologist(profileData.expertises) ? MEMBERSHIP_NUMBER_LABEL : 'شماره نظام پزشکی'}: ${profileData.information?.employee_id}`,
                       imageUrl: isClientShell ? headImageUrl ?? TRANSPARENT_PIXEL : doctorProfileLcpImageUrl,
                       slug: slug,
                     },
@@ -891,6 +908,7 @@ const DoctorProfile = (props: any) => {
                   }
                   rateArgs={profileData}
                   reserveRateHeight={isClientShell}
+                  roleBadge={providerRole ? <ProviderRoleBadge role={providerRole} /> : undefined}
                 />
               )}
             </div>
