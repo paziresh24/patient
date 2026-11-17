@@ -1,7 +1,6 @@
 import axios from 'axios';
 import Skeleton from '@/common/components/atom/skeleton';
 import {
-  SettingsActionBar,
   SettingsButton,
   SettingsInput,
   SettingsRow,
@@ -9,7 +8,7 @@ import {
 } from '@/common/components/settings/settingsList';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Check, Code2, Copy, KeyRound, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
+import { BookOpen, Check, Copy, KeyRound, Plus, RefreshCw, ShieldAlert, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { activatePlus } from '../../../../lib/plus/plusClient';
@@ -32,7 +31,7 @@ export const fetchPlusApiKeys = async (): Promise<PlusApiKeys> =>
 /** The start and end of a key, enough to tell keys apart without putting a whole key on screen. */
 export const maskApiKey = (key: string | null | undefined) => {
   const k = String(key ?? '');
-  return k.length > 16 ? `${k.slice(0, 6)}••••${k.slice(-4)}` : '••••';
+  return k.length > 16 ? `${k.slice(0, 6)}••••${k.slice(-6)}` : '••••';
 };
 
 /** PocketBase dates ("2026-11-17 10:00:00.000Z") in the Persian calendar. */
@@ -61,25 +60,11 @@ const failureText = (error: unknown) => {
   return 'الان انجام نشد؛ چند دقیقهٔ دیگر دوباره تلاش کنید';
 };
 
-/** Big round icon over the empty page, the same flat colour as the menu row that opens it. */
-const Hero = () => (
-  <section className="flex flex-col items-center px-6 pb-2 pt-6 text-center">
-    <span className="flex h-[76px] w-[76px] items-center justify-center rounded-full bg-slate-600 text-white">
-      <Code2 size={38} strokeWidth={2} aria-hidden />
-    </span>
-    <h1 className="mt-4 text-[22px] font-black leading-8 text-[#1c1c1e]">API پذیرش۲۴</h1>
-    <p className="mt-1 max-w-[300px] text-[14px] leading-6 text-[#6e6e73]">
-      نوبت‌ها، نظرها و پیامک‌های مطب را به نرم‌افزار یا سایت خودتان وصل کنید.
-    </p>
-  </section>
-);
-
-const DocsRow = ({ subtitle }: { subtitle?: string }) => (
+const DocsRow = () => (
   <SettingsRow
     icon={BookOpen}
     iconColor="bg-sky-500"
     title="مستندات APIها"
-    subtitle={subtitle}
     onClick={() => window.open(API_DOCS_URL, '_blank', 'noopener')}
   />
 );
@@ -87,7 +72,7 @@ const DocsRow = ({ subtitle }: { subtitle?: string }) => (
 /** A dark, left-to-right code box with its own copy button. */
 const CodeBox = ({ code, onCopy, label }: { code: string; onCopy: () => void; label: string }) => (
   <div dir="ltr" className="relative mx-4 mb-4 mt-1 rounded-[12px] bg-[#1c1c1e] p-3 pe-11">
-    <pre className="whitespace-pre-wrap break-all font-mono text-[12px] leading-5 text-[#e5e5ea]">{code}</pre>
+    <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] font-mono text-[12px] leading-5 text-[#e5e5ea]">{code}</pre>
     <button
       type="button"
       onClick={onCopy}
@@ -199,27 +184,9 @@ export const ApiKeyPanel = () => {
 
   if (query.isLoading && query.fetchStatus !== 'idle') {
     return (
-      <div className="flex flex-col gap-3 pt-6">
-        <Skeleton w="4.75rem" h="4.75rem" rounded="full" className="mx-auto" />
-        <Skeleton w="60%" h="1.25rem" rounded="md" className="mx-auto" />
-        <Skeleton w="100%" h="8rem" rounded="lg" />
-      </div>
-    );
-  }
-
-  // No key yet: what it is for, and one clear action.
-  if (keys.length === 0) {
-    return (
-      <div className="flex flex-1 flex-col gap-4">
-        <Hero />
-        <SettingsSection dividers={false}>
-          <DocsRow subtitle="برای برنامه‌نویس شما" />
-        </SettingsSection>
-        {errorLine}
-        <SettingsActionBar>
-          <SettingsButton onClick={startCreate}>{hasPro ? 'ساخت کلید API' : 'فعال‌سازی پرو و ساخت کلید'}</SettingsButton>
-        </SettingsActionBar>
-        {sheets}
+      <div className="flex flex-col gap-4">
+        <Skeleton w="100%" h="7rem" rounded="lg" />
+        <Skeleton w="100%" h="10rem" rounded="lg" />
       </div>
     );
   }
@@ -291,7 +258,7 @@ const NameSheet = ({
   return (
     <DsDrawer open={open} onOpenChange={next => !next && close()} title="کلید برای کجاست؟">
       <form
-        className="flex flex-col gap-3 pb-[env(safe-area-inset-bottom)]"
+        className="flex flex-col gap-3 px-4 pb-[env(safe-area-inset-bottom)] md:px-0"
         onSubmit={event => (event.preventDefault(), submit())}
       >
         <h2 className="text-[18px] font-bold text-[#1c1c1e]">کلید برای کجاست؟</h2>
@@ -325,15 +292,16 @@ export const KeySheet = ({ apiKey, onClose }: { apiKey: PlusApiKey | null; onClo
   };
   return (
     <DsDrawer open={!!apiKey} onOpenChange={next => !next && close()} title="کلید API آماده است">
-      <div className="flex flex-col gap-4 pb-[env(safe-area-inset-bottom)]">
+      <div className="flex flex-col gap-4 px-4 pb-[env(safe-area-inset-bottom)] md:px-0">
         <div className="text-center">
           <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-green-100 text-green-600">
             <Check size={26} strokeWidth={2.6} aria-hidden />
           </span>
           <h2 className="mt-2 text-[18px] font-bold text-[#1c1c1e]">کلید «{apiKey?.name}» آماده است</h2>
         </div>
-        <div dir="ltr" className="rounded-[12px] bg-[#1c1c1e] p-3">
-          <p className="break-all font-mono text-[12px] leading-5 text-[#e5e5ea]">{apiKey?.api_key}</p>
+        {/* The key is long (its permissions travel inside it): one line, start and end visible, copied whole. */}
+        <div dir="ltr" className="rounded-[12px] bg-[#f2f2f7] px-3 py-3 text-center font-mono text-[14px] tracking-wide text-[#3a3a3c]">
+          {maskApiKey(apiKey?.api_key)}
         </div>
         <div className="flex gap-2 rounded-[12px] bg-amber-50 p-3 text-[13px] leading-6 text-amber-800">
           <ShieldAlert size={18} className="mt-0.5 shrink-0" aria-hidden />
@@ -419,7 +387,7 @@ const ConfirmSheet = ({
   const title = remove ? `حذف کلید «${confirm?.key.name}»` : `عوض کردن کلید «${confirm?.key.name}»`;
   return (
     <DsDrawer open={!!confirm} onOpenChange={next => !next && onCancel()} title={title}>
-      <div className="flex flex-col gap-3 pb-[env(safe-area-inset-bottom)]">
+      <div className="flex flex-col gap-3 px-4 pb-[env(safe-area-inset-bottom)] md:px-0">
         <h2 className="text-[18px] font-bold text-[#1c1c1e]">{title}</h2>
         <p className="text-[14px] leading-6 text-[#3a3a3c]">
           {remove
