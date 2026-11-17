@@ -1,4 +1,5 @@
 import Loading from "@/common/components/atom/loading";
+import { isSupportMode } from "../support/mode";
 import { canUse } from "../support/capabilities";
 import { ENV } from "../env";
 import { useEffect, useLayoutEffect, useRef, Fragment, useMemo, useState, useCallback, memo, forwardRef, useImperativeHandle } from "react";
@@ -508,6 +509,14 @@ const BUBBLE_TONE = {
   smart: "bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
   p24: "border-none bg-white text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]",
 };
+
+/**
+ * support: an internal note (private). The Hami tone draws it with a border whose colour comes out dark on the
+ * phone; here it is a soft indigo bubble with the same fine shadow as the others and a coloured edge made with
+ * an inset shadow (no border at all), on the end side.
+ */
+const SUPPORT_PRIVATE_BUBBLE =
+  "border-0 bg-indigo-50 text-slate-800 shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_-3px_0_0_#818cf8] rtl:shadow-[0_0.5px_1px_rgba(0,0,0,0.18),inset_3px_0_0_#818cf8]";
 
 /** Telegram service chip (date, «گفت‌وگو بسته شد»): translucent dark on the chat background, white medium text, no border */
 const SERVICE_CHIP = "bg-[rgba(60,70,85,0.42)] text-white";
@@ -2140,7 +2149,11 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
     bubbleShapeClass,
     hasBubbleTail && (tailOnStart ? "tg-tail tg-tail--out" : "tg-tail tg-tail--in"),
     isTimeInline && (isMine ? "[--tg-time-w-fallback:58px]" : "[--tg-time-w-fallback:36px]"),
-    bubblePlainMedia ? "border-0 bg-transparent" : BUBBLE_TONE[bubbleTone],
+    bubblePlainMedia
+      ? "border-0 bg-transparent"
+      : bubbleTone === "private" && isSupportMode()
+        ? SUPPORT_PRIVATE_BUBBLE
+        : BUBBLE_TONE[bubbleTone],
     // حباب دور کارت پیشنهاد جایگزینی: بی‌پس‌زمینه تا کارت دوبار قاب نشود
     replacementOffer && "!border-0 !bg-transparent !p-0 !shadow-none",
     isHighlighted && "message-item__bubble--highlighted",
@@ -2227,9 +2240,10 @@ const MessageItem = memo(function MessageItem({ message, isMine, isGrouped, hasN
             isCompactBubble ? "me-1" : "me-1.5"
           )}
           title="پیام محرمانه"
-          aria-hidden
+          aria-hidden={!isSupportMode()}
         >
           <LockIcon />
+          {isSupportMode() && <span className="ms-1 text-[11px] font-medium leading-none text-indigo-600">یادداشت داخلی</span>}
         </span>
       )}
       {message.quoted_message && (
