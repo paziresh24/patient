@@ -282,6 +282,16 @@ export const LandingV0Top = () => {
   // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
   const [serviceAll, setServiceAll] = useState([0, 0, 0]);
   const [specialtySheet, setSpecialtySheet] = useState(0);
+  // development only: `?dr56sym=B|C` and `?dr56spec=B|C` draw the other looks for Mohammad to choose; A everywhere else
+  const [symOption, setSymOption] = useState<'A' | 'B' | 'C'>('A');
+  const [specOption, setSpecOption] = useState<'A' | 'B' | 'C'>('A');
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'development') return;
+    const params = new URLSearchParams(window.location.search);
+    const pick = (v: string | null) => (v === 'B' || v === 'C' ? v : 'A');
+    setSymOption(pick(params.get('dr56sym')));
+    setSpecOption(pick(params.get('dr56spec')));
+  }, []);
   const [symptomAll, setSymptomAll] = useState(0);
   const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
   const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
@@ -438,50 +448,92 @@ export const LandingV0Top = () => {
       />
     </Impression>
   );
-  // Our design (owner 2026-11-17, second round: icons, but not the big colourful ones — «too much emoji»): two sideways
-  // rows of names, each with its icon small and grey; «مشاهده همه» opens every specialty, searched.
-  const specialtiesQuiet = (
+  // Our design (owner 2026-11-17, third round): the structure he had (title, one sideways row, «مشاهده همه» at its end),
+  // drawn calmer, each specialty with its icon kept small. Three looks to choose from in development (`?dr56spec=B|C`);
+  // A is the only one outside development.
+  const specialtiesRow = (
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
-      <div className={`p-4 bg-white rounded-xl shadow-card ${BLEED}`} data-testid="landing-specialties">
-        <div className="flex items-center justify-between gap-3">
-          <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
-            {SPECIALTIES_TITLE}
-          </Text>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className="flex items-center gap-0.5 text-xs font-medium shrink-0 text-primary"
-            onClick={() => {
-              expandOf('specialties')();
-              setSpecialtySheet(n => n + 1);
-            }}
-            data-testid="landing-see-all"
+      <div className={`p-4 bg-white rounded-xl shadow-card ${BLEED}`} data-testid="landing-specialties" data-option={specOption}>
+        <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
+          {SPECIALTIES_TITLE}
+        </Text>
+        <div className="mt-3">
+          <Scroller
+            count={SPECIALTIES_VISIBLE + 1}
+            inner={
+              specOption === 'B'
+                ? 'flex items-start overflow-x-auto no-scroll gap-x-1'
+                : specOption === 'C'
+                ? 'flex items-center overflow-x-auto no-scroll divide-x divide-x-reverse divide-slate-100'
+                : 'flex items-center overflow-x-auto no-scroll gap-2'
+            }
           >
-            {`${SEE_ALL} (${specialtyAll.length.toLocaleString('fa-IR')})`}
-            <ChevronIcon dir="left" className="w-3.5 h-3.5" />
-          </button>
-        </div>
-        <div className="mt-2">
-          <Scroller count={SPECIALTIES_VISIBLE} inner="grid grid-flow-col grid-rows-2 auto-cols-max gap-x-6 overflow-x-auto no-scroll">
-            {specialtyAll
-              .slice(0, SPECIALTIES_VISIBLE)
-              .map((item, i) => (
+            {specialtyAll.slice(0, SPECIALTIES_VISIBLE).map((item, i) => {
+              const icon = item.icon ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={item.icon}
+                  alt=""
+                  width={20}
+                  height={20}
+                  loading="lazy"
+                  decoding="async"
+                  className={specOption === 'B' ? 'object-contain w-6 h-6' : 'object-contain w-[18px] h-[18px]'}
+                />
+              ) : null;
+              return (
                 <Link
                   key={item.id}
                   href={item.href}
                   shallow
                   scroll
                   onClick={() => clickOf('specialties', 'specialty')(item, i + 1, false)}
-                  className="flex items-center gap-2 text-sm h-10 whitespace-nowrap text-slate-700 md:hover:text-primary"
+                  className={
+                    specOption === 'B'
+                      ? // B: a small soft square with the icon, the name under it on one line
+                        'flex flex-col items-center gap-1.5 w-[4.5rem] shrink-0 text-center'
+                      : specOption === 'C'
+                      ? // C: no shape at all — icon and name, a hairline between them, like the «محله» line
+                        'flex items-center gap-1.5 px-3 first:ps-0 h-9 shrink-0 whitespace-nowrap text-[13px] text-slate-700 md:hover:text-primary'
+                      : // A: a soft borderless pill, the icon in a small white circle at its start
+                        'flex items-center gap-1.5 h-9 ps-1 pe-3 shrink-0 whitespace-nowrap rounded-full bg-slate-50 text-[13px] text-slate-700 md:hover:bg-primary/5 md:hover:text-primary'
+                  }
                   data-testid="landing-specialty"
                 >
-                  {item.icon && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.icon} alt="" width={18} height={18} loading="lazy" decoding="async" className="object-contain w-[18px] h-[18px] grayscale opacity-60" />
+                  {specOption === 'B' ? (
+                    <>
+                      <span className="flex items-center justify-center w-11 h-11 rounded-xl bg-slate-50">{icon}</span>
+                      <span className="w-full text-xs truncate text-slate-700">{item.label}</span>
+                    </>
+                  ) : specOption === 'C' ? (
+                    <>
+                      {icon}
+                      {item.label}
+                    </>
+                  ) : (
+                    <>
+                      <span className="flex items-center justify-center bg-white rounded-full w-7 h-7 shrink-0">{icon}</span>
+                      {item.label}
+                    </>
                   )}
-                  {item.label}
                 </Link>
-              ))}
+              );
+            })}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className={`flex items-center gap-0.5 shrink-0 whitespace-nowrap text-[13px] font-medium text-primary ${
+                specOption === 'B' ? 'self-center px-3 h-11' : 'px-3 h-9'
+              }`}
+              onClick={() => {
+                expandOf('specialties')();
+                setSpecialtySheet(n => n + 1);
+              }}
+              data-testid="landing-see-all"
+            >
+              {`${SEE_ALL} (${specialtyAll.length.toLocaleString('fa-IR')})`}
+              <ChevronIcon dir="left" className="w-3.5 h-3.5" />
+            </button>
           </Scroller>
         </div>
         <ItemsSheet
@@ -931,48 +983,79 @@ export const LandingV0Top = () => {
       {/* our link: the specialties first, most visitors know which specialist they want; symptoms for the rest */}
 
       {preview ? (
-        // Our design (owner 2026-11-17, second round: no capsules, no divider list): one question and one field. The field
-        // opens the searched list of every symptom (typing there searches the site); under it, one line of the most searched
-        // symptoms as plain words — a tap opens the same «which specialist» sheet.
+        // Our design (owner 2026-11-17, third round: «why two search boxes in one place»): the structure he had — the
+        // question, one sideways row of symptoms, «مشاهده همه» at its end (the searched list) — drawn calmer. Three looks in
+        // development (`?dr56sym=B|C`); A is the only one outside development. A tap opens the «which specialist» sheet.
         <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
-          <div className="p-4 bg-white rounded-xl shadow-card" data-testid="landing-symptoms">
-            <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
-              {SYMPTOM_TITLE}
-            </Text>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              className="flex items-center w-full gap-2 px-3 mt-3 text-sm text-right border h-11 rounded-xl border-slate-200 bg-slate-50 text-slate-400 md:max-w-xl"
-              onClick={() => {
-                expandOf('symptom')();
-                setSymptomAll(n => n + 1);
-              }}
-              data-testid="landing-see-all"
-            >
-              <SearchIcon className="w-4 h-4 shrink-0 text-slate-400" />
-              <span className="truncate">هرآنچه از بیماری خود می‌دانید بنویسید</span>
-            </button>
-            {/* one line only: words that do not fit wrap onto a hidden second line, never cut in half */}
-            <div className="flex flex-wrap items-center h-8 mt-1 overflow-hidden text-[13px] leading-8">
-              {symptomItems.slice(0, 12).map((item, i) => (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  shallow
-                  scroll
-                  onClick={event => {
-                    clickOf('symptom', 'symptom')(item, i + 1, false);
-                    event.preventDefault();
-                    setTriage({ symptom: item.label, href: item.href });
+          <div
+            className={symOption === 'C' ? 'py-1' : `p-4 bg-white rounded-xl shadow-card ${BLEED}`}
+            data-testid="landing-symptoms"
+            data-option={symOption}
+          >
+            <span className={`flex items-center gap-1.5 ${symOption === 'C' ? 'px-1' : ''}`}>
+              <svg viewBox="0 0 24 24" className="w-4 h-4 text-primary shrink-0" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <path d="M6 3v6a4 4 0 0 0 8 0V3" strokeLinecap="round" />
+                <path d="M10 13v3a5 5 0 0 0 10 0v-2" strokeLinecap="round" />
+                <circle cx="20" cy="12" r="2" />
+              </svg>
+              <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
+                {SYMPTOM_TITLE}
+              </Text>
+            </span>
+            <div className="mt-3">
+              <Scroller
+                count={SYMPTOM_STRIP + 1}
+                inner={
+                  symOption === 'B'
+                    ? 'grid grid-flow-col grid-rows-2 auto-cols-max gap-2 overflow-x-auto no-scroll'
+                    : symOption === 'C'
+                    ? 'flex items-stretch gap-2 overflow-x-auto no-scroll pb-1'
+                    : 'flex items-center gap-2 overflow-x-auto no-scroll'
+                }
+              >
+                {symptomItems.slice(0, SYMPTOM_STRIP).map((item, i) => (
+                  <Link
+                    key={item.id}
+                    href={item.href}
+                    shallow
+                    scroll
+                    onClick={event => {
+                      clickOf('symptom', 'symptom')(item, i + 1, false);
+                      event.preventDefault();
+                      setTriage({ symptom: item.label, href: item.href });
+                    }}
+                    className={
+                      symOption === 'B'
+                        ? // B: two rows of quiet outlined pills, more symptoms in view at once
+                          'flex items-center h-9 px-3.5 shrink-0 whitespace-nowrap rounded-full border border-slate-200 text-[13px] text-slate-700 md:hover:border-primary/40 md:hover:text-primary'
+                        : symOption === 'C'
+                        ? // C: no box around the section; each symptom a small white card on the page with a «‹»
+                          'flex items-center gap-2 h-11 ps-4 pe-3 shrink-0 whitespace-nowrap rounded-xl bg-white shadow-card text-sm text-slate-700 md:hover:text-primary'
+                        : // A: soft borderless pills on the white card
+                          'flex items-center h-9 px-3.5 shrink-0 whitespace-nowrap rounded-full bg-slate-50 text-[13px] text-slate-700 md:hover:bg-primary/5 md:hover:text-primary'
+                    }
+                    data-testid="landing-symptom-row"
+                  >
+                    {item.label}
+                    {symOption === 'C' && <ChevronIcon dir="left" className="w-3 h-3 text-slate-300" />}
+                  </Link>
+                ))}
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  className={`flex items-center gap-0.5 px-3 shrink-0 whitespace-nowrap text-[13px] font-medium text-primary ${
+                    symOption === 'C' ? 'h-11' : 'h-9'
+                  } ${symOption === 'B' ? 'row-span-2 self-center' : ''}`}
+                  onClick={() => {
+                    expandOf('symptom')();
+                    setSymptomAll(n => n + 1);
                   }}
-                  className={`whitespace-nowrap text-slate-600 md:hover:text-primary ${
-                    i > 0 ? "before:content-['·'] before:mx-2 before:text-slate-300" : ''
-                  }`}
-                  data-testid="landing-symptom-row"
+                  data-testid="landing-see-all"
                 >
-                  {item.label}
-                </Link>
-              ))}
+                  {`${SEE_ALL} (${symptomItems.length.toLocaleString('fa-IR')})`}
+                  <ChevronIcon dir="left" className="w-3.5 h-3.5" />
+                </button>
+              </Scroller>
             </div>
             <ItemsSheet
               title={SYMPTOM_TITLE}
@@ -1038,7 +1121,7 @@ export const LandingV0Top = () => {
       )}
 
       {/* our design (owner 2026-11-17): «تخصص‌های پرتقاضا» right under «نمی‌دانید پیش کدام …», quiet icons (second round) */}
-      {preview ? specialtiesQuiet : specialtiesBox}
+      {preview ? specialtiesRow : specialtiesBox}
 
       {!preview && servicesBoxes}
 

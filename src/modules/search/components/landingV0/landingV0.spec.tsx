@@ -202,14 +202,17 @@ describe('DR-56 landing v0 on the page', () => {
       // a protocol-relative address never leaves the site: it becomes a search for the name
       expect(hrefs.some(h => h.startsWith('//'))).toBe(false);
       expect(within(recent).queryByText('مشاهده همه')).toBeNull();
-      // our design (owner 2026-11-17, second round): the neighbourhoods under the blue banner, above the symptoms; the
-      // symptoms as one field and one line of words (no capsules); «تخصص‌های پرتقاضا» right under them with small grey icons
+      // our design (owner 2026-11-17): the neighbourhoods under the blue banner, above the symptoms; the symptoms as one
+      // sideways row with «مشاهده همه» at its end (no extra search field); «تخصص‌های پرتقاضا» right under them, small icons
       const order = Array.from(document.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'));
       expect(order.indexOf('landing-online-hero')).toBeLessThan(order.indexOf('landing-row-areas'));
       expect(order.indexOf('landing-row-areas')).toBeLessThan(order.indexOf('landing-symptoms'));
       const symptoms = screen.getByTestId('landing-symptoms');
       expect(within(symptoms).queryAllByTestId('landing-chip')).toHaveLength(0);
       expect(within(symptoms).getAllByRole('link').length).toBeGreaterThan(3);
+      // one search on the page, the header's: the symptoms have no field of their own (third round)
+      expect(within(symptoms).queryByRole('textbox')).toBeNull();
+      expect(symptoms.textContent).not.toContain('هرآنچه از بیماری خود می‌دانید بنویسید');
       fireEvent.click(within(symptoms).getByTestId('landing-see-all'));
       expect(await screen.findByTestId('landing-symptoms-all')).toBeTruthy();
       const specialties = screen.getByTestId('landing-specialties');
@@ -217,7 +220,8 @@ describe('DR-56 landing v0 on the page', () => {
       expect(within(specialties).getByText('تخصص‌های پرتقاضا')).toBeTruthy();
       const names = within(specialties).getAllByRole('link');
       expect(names.length).toBeGreaterThan(4);
-      expect(names.every(a => a.querySelector('img')?.className.includes('grayscale'))).toBe(true);
+      // every specialty keeps its icon, small (third round: icons present but not loud)
+      expect(names.every(a => a.querySelector('img'))).toBe(true);
       // the three steps in Mohammad's own words, exactly
       const how = screen.getByTestId('landing-online-how');
       expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');
