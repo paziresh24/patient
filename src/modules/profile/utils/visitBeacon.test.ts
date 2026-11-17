@@ -99,4 +99,14 @@ describe('browserVisitDeps', () => {
     expect(d.baseUrl).toBe(BASE);
     expect(typeof d.fetchFn === 'function' || d.fetchFn === undefined).toBe(true);
   });
+
+  it("gateway 'app' is sent as app; anything else falls back to web", () => {
+    const body = (g: unknown) =>
+      Object.fromEntries(new URLSearchParams(buildVisitBody({ ownerId: OWNER, serverId: 132, type: 'doctor', gateway: g as never })!));
+    expect(body('app').gateway).toBe('app');
+    expect(body('web').gateway).toBe('web');
+    expect(body(undefined).gateway).toBe('web');
+    expect(body('tell').gateway).toBe('web');
+    expect(body('fake').gateway).toBe('web');
+  });
 });
