@@ -1744,16 +1744,17 @@ function selectedPersonIns(
   userId: unknown,
   nationalCode: string | undefined,
   isHolder?: boolean,
-): { ins?: PersonIns; pending: boolean; inquired?: PersonIns } {
+): { ins?: PersonIns; pending: boolean; persist?: PersonIns } {
   if (!p || userId == null || userId === '' || acceptsNoInsurance(p)) return { pending: false };
   const id = String(userId);
-  const own = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined);
-  if (own) return { ins: own, pending: false };
+  if (st.ins[id]) return { ins: st.ins[id], pending: false };
+  // the holder's search-page insurance: shown, and kept on their own card so the quote at «ثبت نوبت» carries it too
+  if (isHolder && st.ins[SELF]) return { ins: st.ins[SELF], pending: false, persist: st.ins[SELF] };
   if (!p.real) return { ins: inquiredIns(id), pending: false }; // the preview's sample inquiry
   const q = getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]));
   if (q === undefined) return { pending: true };
   if (q === 'failed') return { pending: false };
-  return { ins: q as PersonIns, pending: false, inquired: q as PersonIns };
+  return { ins: q as PersonIns, pending: false, persist: q as PersonIns };
 }
 
 const insLine = (p: VisitPrice, ins: PersonIns) => {
@@ -1784,12 +1785,13 @@ export function PatientInsuranceLine({
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
   const p = shownVisitPrice(on, slug);
-  const { ins, pending, inquired } = selectedPersonIns(st, p, userId, nationalCode, isHolder);
-  // the real inquiry becomes this person's insurance (the quote at «ثبت نوبت» reads it from the store)
+  const { ins, pending, persist } = selectedPersonIns(st, p, userId, nationalCode, isHolder);
+  // what the line shows becomes this person's insurance (the quote at «ثبت نوبت» reads it from the store): the real
+  // inquiry, or the holder's search-page insurance
   useEffect(() => {
-    if (!inquired || userId == null || store.ins[String(userId)]) return;
-    emit({ ...store, ins: { ...store.ins, [String(userId)]: inquired } });
-  }, [inquired, userId]);
+    if (!persist || userId == null || store.ins[String(userId)]) return;
+    emit({ ...store, ins: { ...store.ins, [String(userId)]: persist } });
+  }, [persist, userId]);
   if (!p || userId == null || userId === '' || acceptsNoInsurance(p)) return null;
   const id = String(userId);
   const set = (next: PersonIns) =>

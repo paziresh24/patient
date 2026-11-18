@@ -357,6 +357,8 @@ export const inquiryToIns = (res: any, suppCatalog: [string, string][]): RealIns
   return { base, supp: supp ? supp[0] : 'none' };
 };
 
+const INQUIRY_TIMEOUT_MS = 8000;
+
 /** استعلامِ واقعیِ بیمهٔ یک مراجعه‌کننده با کدِ ملی؛ تا نیامده undefined، شکست ⇒ 'failed'. */
 export const getRealInquiry = (nationalCode: string | undefined, suppCatalog: [string, string][]): RealIns | 'failed' | undefined => {
   const nc = String(nationalCode ?? '').trim();
@@ -365,11 +367,15 @@ export const getRealInquiry = (nationalCode: string | undefined, suppCatalog: [s
   if (v && v !== 'loading') return v;
   if (v === undefined && typeof window !== 'undefined') {
     inquiries.set(nc, 'loading');
-    getJson(`${VISIT_FEE_V2_BASES.luthuli.replace(/\/v1\/luthuli$/, '')}/v1/luthuli/insurance-inquiries`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ national_code: nc }),
-    })
+    // بی‌جوابی بیش از INQUIRY_TIMEOUT_MS ⇒ 'failed': صفحه «ثبت بیمه» می‌گوید، نه انتظارِ بی‌پایان
+    Promise.race([
+      getJson(`${VISIT_FEE_V2_BASES.luthuli.replace(/\/v1\/luthuli$/, '')}/v1/luthuli/insurance-inquiries`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ national_code: nc }),
+      }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), INQUIRY_TIMEOUT_MS)),
+    ])
       .then(d => inquiries.set(nc, inquiryToIns(d, suppCatalog)))
       .catch(() => inquiries.set(nc, 'failed'))
       .finally(notify);

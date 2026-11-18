@@ -874,6 +874,24 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       expect(within(line).getByRole('button', { name: 'ثبت بیمه' })).toBeTruthy();
       expect(screen.getByTestId('select-step-payable').textContent).toMatch(/۵۰۰٬۰۰۰/);
     });
+    it('inquiry that never answers: after 8 s it is «not entered», not an endless wait (review of !950)', async () => {
+      withInquiry('never');
+      await bookOffice('u-hang');
+      jest.useFakeTimers();
+      try {
+        render(<PatientInsuranceLine slug={slug} userId="u-hang" nationalCode="0099887733" />);
+        await act(async () => {});
+        expect(screen.getByTestId('patient-insurance').textContent).toMatch(/در حال استعلام بیمه/);
+        await act(async () => {
+          jest.advanceTimersByTime(8000);
+        });
+        await act(async () => {});
+        await act(async () => {});
+        expect(within(screen.getByTestId('patient-insurance')).getByRole('button', { name: 'ثبت بیمه' })).toBeTruthy();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
     it('inquiry answered: the insurer by name, whether the doctor takes it, and one text button to change it (no pencil, no ✕)', async () => {
       withInquiry({ Insurance: 'تامین اجتماعی', insurername: 'یافت نشد' });
       await bookOffice('u-ok');
@@ -1071,6 +1089,19 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       expect(quoteIns('u-q-holder-b')).toEqual(quoteIns('u-q-holder-a'));
       // a family member selected after the holder keeps their own (empty) card: no coverage from the holder
       expect(insToCoverage(quoteIns('u-q-holder-family'))).toEqual({});
+    });
+
+    it('the account holder with only a search-page insurance: the quote carries the insurance the line shows (review of !950)', async () => {
+      await bookAt('office');
+      render(<PatientInsuranceLine slug={slug} userId="u-q-self-a" isHolder />);
+      await act(async () => {});
+      pick(BASE_LABEL.tamin); // also the holder's search-page insurance
+      // the holder under another card id, never passed through setSelectedPatient (auto-select ran before the price was known)
+      render(<PatientInsuranceLine slug={slug} userId="u-q-self-b" nationalCode="0011220099" isHolder />);
+      await act(async () => {});
+      await act(flush);
+      expect(screen.getAllByTestId('patient-insurance')[1].textContent).toMatch(/تامین اجتماعی/);
+      expect(quoteIns('u-q-self-b')).toMatchObject({ base: 'tamin' });
     });
 
     it('nothing on the card and the price list no longer real: no made-up (sample) insurance is sent', () => {
