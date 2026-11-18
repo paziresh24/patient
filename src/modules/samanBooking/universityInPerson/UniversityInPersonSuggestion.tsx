@@ -110,6 +110,7 @@ export const useUniversityInPersonSuggestion = ({ context, expertises, ownSlug, 
     })),
   });
   const samanSettled = availability.every(result => result.isSuccess || result.isError);
+  const samanFailed = availability.length > 0 && availability.every(result => result.isError);
   const batchDoctors = useMemo(
     () => (searchSettled && samanSettled ? bookableSuggestions(checked, availability.map(result => result.data)) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -138,7 +139,8 @@ export const useUniversityInPersonSuggestion = ({ context, expertises, ownSlug, 
         ...counts,
       });
     } else {
-      track('empty', { reason: searchFailed ? 'search_error' : candidates.length ? 'no_bookable' : 'no_candidate', ...counts });
+      const reason = searchFailed ? 'search_error' : !candidates.length ? 'no_candidate' : samanFailed ? 'saman_error' : 'no_bookable';
+      track('empty', { reason, ...counts });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);

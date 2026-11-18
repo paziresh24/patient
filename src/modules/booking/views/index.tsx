@@ -23,7 +23,7 @@ import TextField from '@/common/components/atom/textField';
 import InfoIcon from '@/common/components/icons/info';
 import InputMask from 'react-input-mask';
 import UniversityInPersonSuggestion from '@/modules/samanBooking/universityInPerson/UniversityInPersonSuggestion';
-import { universityContext, universityContextOfCenter } from '@/modules/samanBooking/universityInPerson/rank';
+import { universityCity, universityContext, universityContextOfCenter } from '@/modules/samanBooking/universityInPerson/rank';
 import Recommend from '../components/recommend';
 import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
 import {
@@ -257,11 +257,13 @@ const BookingSteps = (props: BookingStepsProps) => {
   const universitySuggestion = (placement: 'booking-full' | 'booking-queue', plain: { title: string; subtitle?: string }) =>
     universityCtx && profile ? (
       <UniversityInPersonSuggestion
+        // a new center (another university or center) is a new list: fresh batches and its own view/empty event
+        key={`${universityCtx.university}:${universityCtx.centerIds.join(',')}`}
         context={universityCtx}
         expertises={{ expertises: profile.expertises }}
         ownSlug={slug}
         ownName={profile.display_name}
-        citySlug={profile.city_en_slug}
+        citySlug={universityCity(enrichedCenters, universityCtx) ?? profile.city_en_slug}
         placement={placement}
         plain={plain}
       />

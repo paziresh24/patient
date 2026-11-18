@@ -1,5 +1,5 @@
 import { splunkInstance } from '@/common/services/splunk';
-import { universityContext } from '@/modules/samanBooking/universityInPerson/rank';
+import { showAsideOnlineRecommend } from '@/modules/samanBooking/universityInPerson/rank';
 import { CENTERS } from '@/common/types/centers';
 import { getCookie } from 'cookies-next';
 import dynamic from 'next/dynamic';
@@ -188,10 +188,9 @@ export const Aside = (data: any) => {
       // «سایر سرویس دهندگان آنلاین … منتخب مراجعین» lists online doctors from anywhere: never on a university
       // doctor's profile (owner 2026-11-18) — his booking card suggests in-person doctors of the university.
       isShow:
-        information?.should_recommend_other_doctors &&
+        showAsideOnlineRecommend(information?.should_recommend_other_doctors, centers, customize?.partnerKey) &&
         centers?.[0] &&
-        expertises?.expertises?.[0] &&
-        !universityContext(centers, customize?.partnerKey),
+        expertises?.expertises?.[0],
       function: () => {
         return {
           doctorId: information.id,

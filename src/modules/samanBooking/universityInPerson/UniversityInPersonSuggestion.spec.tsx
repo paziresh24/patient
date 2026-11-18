@@ -15,7 +15,10 @@ jest.mock('@/common/apis/services/search/search', () => ({
   },
 }));
 jest.mock('@/common/apis/services/booking/samanDoctorAvailabilityStatus', () => ({
-  samanDoctorAvailabilityStatus: async (slug: string) => mockSaman[slug] ?? { centers: [] },
+  samanDoctorAvailabilityStatus: async (slug: string) => {
+    if (mockSaman[slug] === 'down') throw new Error('saman down');
+    return mockSaman[slug] ?? { centers: [] };
+  },
 }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: (...a: any[]) => mockSendEvent(...a) }) }));
 jest.mock('@/modules/booking/components/recommend/card/card', () => ({
@@ -145,4 +148,18 @@ it('checks the next batch with Saman only when nobody in the first one is bookab
     ),
   );
   expect(mockSendEvent.mock.calls.filter(([e]) => e.type.endsWith('-empty'))).toHaveLength(0);
+});
+
+it('Saman down for every candidate → nothing shown, «saman_error» (not «no_bookable»)', async () => {
+  mockRoutes[`center:${FEIZ}`] = [doctor('همکار-الف', [FEIZ])];
+  mockSaman['همکار-الف'] = 'down';
+  const { container } = renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" placement="profile" />);
+  await waitFor(
+    () =>
+      expect(mockSendEvent).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'university_inperson_suggestion-empty', event: expect.objectContaining({ reason: 'saman_error' }) }),
+      ),
+    { timeout: 4000 },
+  );
+  expect(container.textContent).toBe('');
 });

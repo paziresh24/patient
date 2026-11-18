@@ -58,6 +58,38 @@ export const universityContext = (
   };
 };
 
+/** City slug of a center: profile centers carry `city_en_slug`, DrProfile's centers API `city.slug`. */
+export const centerCitySlug = (center: any): string | undefined => center?.city_en_slug || center?.city?.slug || undefined;
+
+/** The city of the doctor's first university center — the university-wide hospital search runs there. */
+export const universityCity = (centers: any[] | null | undefined, context: UniversityContext | null) =>
+  context ? centerCitySlug((centers ?? []).find(center => context.centerIds.includes(String(center?.id)))) : undefined;
+
+/**
+ * What the profile's no-booking card suggests (owner 2026-11-18). `local` = the per-profile same-city list
+ * (config.ts, explicit owner requests, wins); `university` = in-person doctors of the doctor's university only —
+ * no substitute popup, no partner popup, no online-visit banner; otherwise the regular online suggestions, but the
+ * online-visit banner never on a partner (university/hospital) site.
+ */
+export const profileSuggestionMode = ({
+  hasLocalConfig,
+  university,
+  partnerKey,
+}: {
+  hasLocalConfig: boolean;
+  university: UniversityContext | null;
+  partnerKey?: string | null;
+}) => ({
+  local: hasLocalConfig,
+  university: !hasLocalConfig && !!university,
+  substitutePopup: !hasLocalConfig && !university,
+  onlineVisitBanner: !hasLocalConfig && !university && !partnerKey,
+});
+
+/** The aside «سایر سرویس دهندگان آنلاین … منتخب مراجعین» (online doctors from anywhere): never for a university doctor. */
+export const showAsideOnlineRecommend = (shouldRecommend: unknown, centers: any[] | null | undefined, partnerKey?: string | null) =>
+  !!shouldRecommend && !universityContext(centers, partnerKey);
+
 /** The university of one center (the booking page knows the center being booked). */
 export const universityContextOfCenter = (centerId: string | number | null | undefined, partnerKey?: string | null) =>
   universityContext([{ id: centerId ?? '' }], partnerKey);
@@ -153,7 +185,7 @@ export const hitSlug = (hit: any) => {
  * Hospitals list services as doctor records («درمانگاه جنرال چشم», «ام آر آی بیمارستان …», «سی تی اسکن») — not a
  * doctor to suggest on a doctor's page; on a service's own page another service of the same kind is the match.
  */
-const SERVICE_TITLE = /(?:^|[\s،,.-])(?:درمانگاه|کلینیک|پلی\s*کلینیک|لیزر|نوبت|اتاق\s*عمل|واحد|تزریق|ویزیت|بخش|ام\s*آر\s*آی|سی\s*تی|اسکن|ماموگرافی|سونو\s*گرافی|رادیولوژی|تصویربرداری|آزمایشگاه|فیزیوتراپی)(?![؀-ۿ])/;
+const SERVICE_TITLE = /(?:^|[\s،,.-])(?:درمانگاه|کلینیک|پلی\s*کلینیک|لیزر|نوبت|اتاق\s*عمل|تزریق|ویزیت|ام\s*آر\s*آی|سی\s*تی|اسکن|ماموگرافی|سونو\s*گرافی|رادیولوژی|تصویربرداری|آزمایشگاه|فیزیوتراپی)(?![؀-ۿ])/;
 export const isServiceListing = (title: unknown) => {
   const name = norm(title).replace(/\([^)]*\)?/g, ' ').trim();
   return !name || SERVICE_TITLE.test(name);

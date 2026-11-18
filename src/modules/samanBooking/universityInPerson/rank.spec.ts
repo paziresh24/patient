@@ -1,5 +1,9 @@
+import { UNIVERSITY_OF_CENTER } from './universityCenters';
 import {
   bookableSuggestions,
+  profileSuggestionMode,
+  showAsideOnlineRecommend,
+  universityCity,
   expertiseRelation,
   expertisesOf,
   universityCandidates,
@@ -209,5 +213,55 @@ describe('live-check regressions (2026-11-18, 36 real university doctors)', () =
       NOW,
     );
     expect(list.map(c => c.hit.title)).toEqual(['soon', 'late']);
+  });
+});
+
+describe('wiring decisions (profile card, aside, partner sites)', () => {
+  it('university doctor: only the university suggestion — no substitute popup, no online-visit banner', () => {
+    expect(profileSuggestionMode({ hasLocalConfig: false, university: ctx, partnerKey: null })).toEqual({
+      local: false,
+      university: true,
+      substitutePopup: false,
+      onlineVisitBanner: false,
+    });
+  });
+  it('non-university doctor on paziresh24.com keeps the popup and the banner', () => {
+    expect(profileSuggestionMode({ hasLocalConfig: false, university: null, partnerKey: null })).toMatchObject({
+      university: false,
+      substitutePopup: true,
+      onlineVisitBanner: true,
+    });
+  });
+  it('on any partner site the online-visit banner is never shown', () => {
+    expect(profileSuggestionMode({ hasLocalConfig: false, university: null, partnerKey: 'negahhospital' }).onlineVisitBanner).toBe(false);
+  });
+  it('a per-profile local config wins over everything', () => {
+    expect(profileSuggestionMode({ hasLocalConfig: true, university: ctx, partnerKey: 'mui' })).toEqual({
+      local: true,
+      university: false,
+      substitutePopup: false,
+      onlineVisitBanner: false,
+    });
+  });
+  it('the aside online «منتخب مراجعین» list is hidden for a university doctor only', () => {
+    expect(showAsideOnlineRecommend(true, [{ id: FEIZ }], null)).toBe(false);
+    expect(showAsideOnlineRecommend(true, [{ id: OFFICE }], null)).toBe(true);
+    expect(showAsideOnlineRecommend(false, [{ id: OFFICE }], null)).toBe(false);
+  });
+  it('reads the university center city from profile centers (city_en_slug) and DrProfile centers (city.slug)', () => {
+    expect(universityCity([{ id: OFFICE, city_en_slug: 'tehran' }, { id: FEIZ, city: 'اصفهان', city_en_slug: 'isfahan' }], ctx)).toBe('isfahan');
+    expect(universityCity([{ id: FEIZ, city: { slug: 'isfahan' } }], ctx)).toBe('isfahan');
+    expect(universityCity([{ id: FEIZ }], null)).toBeUndefined();
+  });
+  it('the map holds medical universities only — no private partner hospitals', () => {
+    const keys = new Set(Object.values(UNIVERSITY_OF_CENTER));
+    ['apadana', 'negahhospital', 'moheb-kowsar', 'behafarin', 'bahar-hc', 'bahar-clinic', 'tjmedicine'].forEach(key =>
+      expect(keys.has(key)).toBe(false),
+    );
+    ['mui', 'sums', 'hums', 'tums'].forEach(key => expect(keys.has(key)).toBe(true));
+  });
+  it('a doctor whose name contains «بخش» is still a doctor (no service-word false positive)', () => {
+    const list = universityCandidates([hit('الله بخش کریمی', EYE, [FEIZ], { [FEIZ]: FUTURE })], ctx, expertisesOf({ expertises: EYE }), 'self', NOW, 'خودش');
+    expect(list).toHaveLength(1);
   });
 });
