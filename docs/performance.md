@@ -741,6 +741,29 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 ### `classNames` کش جدا لازم نداره (بررسی)
 
 `classNames` همون `twMerge(clsx(...))`ه. خود `tailwind-merge` (نسخه‌ی 1.10) یه کش LRU با ظرفیت ۵۰۰ داره که کلیدش همون رشته‌ی join‌شده‌ست. پس یه memo دیگه روی رشته‌ی ورودی همون کار رو تکرار می‌کنه: هر دو روی سرور ما حدود ۲µs برای هر صدا زدن. هزینه‌ی واقعی cache miss هست (حدود ۱۰۰µs برای یه رشته‌ی جدید). اگه تعداد رشته‌های یکتای یه صفحه از ۵۰۰ بیشتر بشه، ارزش داره `cacheSize` با `extendTailwindMerge` بزرگ‌تر بشه. خروجی عوض نمی‌شه، ولی اول باید تعداد کلیدهای یکتا روی صفحه‌های واقعی شمرده بشه. فعلاً تغییری داده نشد.
+---
+
+## ۳.۲۵ باکس جستجوی بسته‌ی صفحه‌ی اصلی بدون پلاسمیک (facade) (2026-11-18)
+
+**تصمیم مالک:** صفحه‌ی اصلی نباید برای رسم اولش کد پلاسمیکِ باکس جستجو رو لود کنه. تا الان `src/pages/index.tsx` خود `PlasmicSearch` رو مستقیم import می‌کرد و `/apphome` هم همون رو در SSR رسم می‌کرد، پس کل درخت باکس (لیست پیشنهاد، «نتایج» فوری با `SearchRequest`/`SearchResults`/`ProductCard`، انتخاب شهر با `LocationView`/`LocationList`/`ListItem`، `TextInput`) توی لود اول بود، فقط برای اینکه یه باکس بسته نشون بده.
+
+**الان (مرحله‌ی ۱):** باکس **بسته** روی `/` و هر دو نسخه‌ی `/apphome` یه کامپوننت ساده‌ی React‌ه (`searchBoxFacade.tsx`). باکس پلاسمیک فقط با اولین قصد کاربر لود و mount می‌شه و از اون به بعد همه‌چی خود پلاسمیکه. حالت باز دست نخورده (بازنویسی‌ش مرحله‌ی ۲ه).
+
+- **همون ظاهر، همون DOM:** facade همون المان‌ها رو با همون تودرتویی و همون کلاس‌ها رسم می‌کنه و همون فایل‌های `*.module.css` پلاسمیک (`PlasmicSearch`، `PlasmicSearchInput`، `PlasmicSearchTextInput`، `plasmic.module.css`) و همون آیکن‌ها رو import می‌کنه. پس استایل نمی‌تونه از پلاسمیک جدا بشه و selectorهای عمقی صفحه (`[&>div>div>div]…` برای قاب آبی ۲px موبایل) دست نخورده کار می‌کنن. شناسه‌ها (`searchInput`/`searchInput23`)، `name`، placeholder، `autoComplete`، `data-clarity-unmask`، `data-fragment-*` (برای e2e) و انیمیشن hint هم همونه. فقط یه `data-search-facade` اضافه داره که هیچ استایلی نمی‌خونه‌ش.
+- **قصد کاربر:** `pointerdown`/`touchstart` فقط دانلود رو شروع می‌کنه (اسکرولی که روی باکس شروع بشه باکس رو عوض نمی‌کنه). کلیک روی متن/×/آیکن جستجو/شهر، focus با کیبورد، تایپ و Enter باعث جابه‌جایی می‌شن. هر چیزی هم که بدون دست زدن به باکس بازش کنه: `isOpenSuggestion` در store (جستجوهای اخیر، `defaultOpen`)، و کلید `p24_search_recovery_text` در sessionStorage.
+- **جابه‌جایی:** باکس پلاسمیک توی همون جا و به شکل بسته mount می‌شه و کاری که کاربر روی facade کرده **از طریق خود DOM پلاسمیک** دوباره اجرا می‌شه (`replayFacadeIntent.ts`): focus، کلیک روی همون المان، متنِ تایپ‌شده با رویداد `input`، و Enter. پس همون handlerهای امروز اجرا می‌شن، با همون رویدادها: Splunk ‏`suggestion_open` (موبایل)، Clarity ‏`searchBoxOpen` (دسکتاپ)، GrowthBook ‏`search_query`، و همون URLها. اگه کد از قبل توی حافظه باشه، این کار داخل خود gesture کاربر (`flushSync`) انجام می‌شه تا focus (و کیبورد گوشی) مال کاربر بمونه. اگه نه، facade تا رسیدن کد سر جاش می‌مونه و متن تایپ‌شده رو نگه می‌داره.
+- **باز شدن از بیرون** (جستجوی اخیر): باکس پلاسمیک اول بسته mount می‌شه و commit بعدی باز می‌شه، درست مثل باکسی که از قبل mount بوده. متن جستجوی اخیر هم نگه داشته می‌شه، چون wrapper ‏`defaultInputValue` رو به محض باز شدن پاک می‌کنه.
+- **چیزهایی که عوض نشد:** `Suggestion` و hookهاش مثل قبل اجرا می‌شن (از جمله درخواست `seapi/v1/suggestion` و رویداد `suggestionEvents.view`). `SearchGlobalContextsProvider` (و CSSهای سراسری `EmbedCss`) هم سر جاشه. `/s/`، دکمه‌ی جستجوی هدر و تب بیمار خانه‌ی پزشک هم دست نخوردن. فلگ GrowthBook هم نداره.
+
+**چی از لود اول بیرون رفت** (تخمین از روی importها، build گرفته نشد): `PlasmicSearch` (~۱۰۷KB سورس)، `PlasmicSearchInput`، `PlasmicSearchTextInput`، `PlasmicSearchResultQs`، `PlasmicSearchContentSuggestion`، `PlasmicSearchResultSimple` → `SearchContentItem` → `PlasmicSearchRequest` (~۹۴KB) → `PlasmicSearchResults` (~۱۰۱KB) → `PlasmicProductCard` (~۱۴۸KB)، `PlasmicLocationView`، `PlasmicLocationList`، `PlasmicListItem`، `PlasmicTextInput` (factor) و `SideEffect`. روی هم حدود ۶۰۰KB سورس TS. `Dialog`/`Button` و runtime پلاسمیک می‌مونن، چون `LocationSelectionScript`، `RecentSearch` و `HomePageShortcuts` هم ازشون استفاده می‌کنن. عدد دقیق gzip رو باید از build گرفت.
+
+**تست:**
+- `searchBoxFacade.parity.spec.tsx`: هر دو باکس (پلاسمیک و facade) در موبایل و دسکتاپ، با و بدون layout خانه‌ی اپ و در ۷ حالت (خالی، با متن، اطراف من، hint صفحه، hint متحرک و در حال رفتن، overlay) رندر می‌شن و markup باید یکی باشه. CSS moduleها mock شدن تا هر کلاس اسم فایلش رو هم داشته باشه، پس «همون قانون CSS» ثابت می‌شه. HTML سرور (درخت دسکتاپ) حتی با ترتیب کلاس‌ها یکیه. اگه پلاسمیک دوباره generate بشه، این تست می‌گه facade کجا باید عوض بشه.
+- `suggestion.facade.spec.tsx`: هر gesture (تپ، تایپ بلافاصله بعد از تپ، Enter، شهر، آیکن جستجو، جستجوی اخیر، باز شدن از store، focus با کیبورد) یه بار روی باکس امروز و یه بار روی facade اجرا می‌شه، هم وقتی کد از قبل دانلود شده و هم وقتی هنوز در راهه، در موبایل و دسکتاپ. رویدادها (Splunk، Clarity، GrowthBook، ناوبری) و حالت نهایی (باز بودن، focus، متن، دیالوگ شهر) باید یکی باشن. یه تست هم چک می‌کنه ماژول `PlasmicSearch` قبل از اولین قصد لود نشه.
+- مرورگر (dev، Chromium محلی): باکس بسته‌ی facade و باکس پلاسمیک (بعد از جابه‌جایی) در ۳۹۰px@2x و ۱۲۸۰px **۰ پیکسل تفاوت** داشتن. قبل از قصد، chunk ‏`PlasmicSearch` درخواست نشد. تپ و تایپ فوری «قلب»: باکس باز، focus روی `searchInput22` (موبایل) / `searchInput` (دسکتاپ)، متن سالم و درخواست پیشنهاد برای «قلب» رفت.
+- **هنوز روی گوشی واقعی تست نشده.** مهم‌ترین مورد iOS Safari‌ه: اولین تپ قبل از دانلود کد، facade اول focus می‌گیره و بعد focus به input پلاسمیک منتقل می‌شه (بیرون از gesture). باید دید کیبورد باز می‌مونه یا نه.
+
+**تله:** facade باید همیشه با `PlasmicSearchInput`/`PlasmicSearchTextInput` هم‌قدم بمونه. هر تغییری توی پلاسمیک (مثلاً همگام‌سازی جدید) رو تست parity می‌گیره. پس اگه قرمز شد، facade رو درست کن، نه تست رو.
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
