@@ -3,8 +3,9 @@ jest.mock('@/common/apis/client', () => ({ apiGatewayClient: { get: (...args: un
 
 import { getBookingInvoiceAny, isPaymentSettling, isUnsettledInvoice, settlingRefetchInterval, katibeInvoiceIds, receiptKatibeInvoiceIds } from './bookingInvoice';
 
-// Real shape (2026-11-16, katibe-db tbl_transfer): the booking 930c3abb-… is stored under metadata.book_id
-// = its reference code cfccdd403be6326; asked with the UUID Katibe answers 404.
+// Real shapes (katibe-db tbl_transfer): the booking 930c3abb-… (2026-11-16) is stored under metadata.book_id = its
+// reference code cfccdd403be6326 (asked with the UUID Katibe answers 404); from 2026-11-18 the booking service sends the
+// booking's own UUID again (f81fe9a2-… with ref_id 4172613134), so the UUID is asked first.
 const UUID = '930c3abb-e1c8-11f1-b1c0-005056978c16';
 const REF = 'cfccdd403be6326';
 const url = (id: string) => `/katibe/v1/receipts/bookings/${id}/invoice`;
@@ -30,19 +31,25 @@ describe('katibeInvoiceIds', () => {
 describe('receiptKatibeInvoiceIds (what the receipt page asks Katibe with)', () => {
   // the receipt data the page gets for this booking (view-receipt-page event, 2026-11-16)
   const turn = { book_id: UUID, reference_code: REF };
-  it('from «نوبت‌های من» (UUID in the URL): the reference code first', () => {
-    expect(receiptKatibeInvoiceIds(turn, UUID)).toEqual([REF, UUID]);
+  it('from «نوبت‌های من» (UUID in the URL): the booking id first, the reference code only as a fallback', () => {
+    expect(receiptKatibeInvoiceIds(turn, UUID)).toEqual([UUID, REF]);
   });
-  it('right after payment (reference code in the URL): the reference code first', () => {
-    expect(receiptKatibeInvoiceIds(turn, REF)).toEqual([REF, UUID]);
+  it('right after payment (reference code in the URL): still the booking id first', () => {
+    expect(receiptKatibeInvoiceIds(turn, REF)).toEqual([UUID, REF]);
   });
   it('before the receipt data loads: only the URL id', () => {
     expect(receiptKatibeInvoiceIds(false, UUID)).toEqual([UUID]);
   });
-  it('end to end: the paid invoice is found from either URL', async () => {
+  it('end to end: a booking stored under its reference code is still found from either URL (one extra 404)', async () => {
     katibe({ [REF]: paid });
     await expect(getBookingInvoiceAny(receiptKatibeInvoiceIds(turn, UUID))).resolves.toEqual(paid);
     await expect(getBookingInvoiceAny(receiptKatibeInvoiceIds(turn, REF))).resolves.toEqual(paid);
+  });
+  it('end to end: a booking stored under its UUID is found with one request, no 404', async () => {
+    katibe({ [UUID]: paid });
+    await expect(getBookingInvoiceAny(receiptKatibeInvoiceIds(turn, UUID))).resolves.toEqual(paid);
+    expect(mockGet).toHaveBeenCalledTimes(1);
+    expect(mockGet.mock.calls[0][0]).toBe(url(UUID));
   });
 });
 
