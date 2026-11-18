@@ -1,62 +1,109 @@
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { useFeatureIsOn } from '@growthbook/growthbook-react';
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
-import { DsButton, DsCard, ds } from '../designSystem';
+import { DsButton } from '../designSystem/DsButton';
+import { ds } from '../designSystem/tokens';
 import { useNativePushPrompt, type NativePushOutcome } from '../hooks/useNativePushPrompt';
 import { sendDoctorHomeEvent } from '../utils/analytics';
 import { DsDrawer } from './DsDrawer';
 
-export const NATIVE_PUSH_FEATURE = 'doctor-home-native-push';
-
-/** Doctor-specific copy; other places (patient after booking, …) write their own. */
 const COPY = {
-  bannerTitle: 'نوبت تازه و پیام بیمار را از دست ندهید',
-  bannerCaption: 'همان لحظه روی گوشی خبردار شوید',
-  bannerCta: 'روشن کردن',
+  ask: {
+    title: 'پیام‌های تازه را همان لحظه ببینید',
+    body: 'اعلان را روشن کنید تا هر پیام تازه، حتی وقتی اپ بسته است، روی گوشی‌تان بیاید.',
+    cta: 'روشن کردن اعلان',
+    later: 'بعداً',
+  },
   granted: {
     title: 'اعلان‌ها روشن شد',
-    body: 'از این به بعد نوبت تازه، پیام بیمار و نظر جدید را همان لحظه روی گوشی می‌بینید.',
+    body: 'از این به بعد هر پیام تازه همان لحظه روی گوشی‌تان می‌آید.',
     cta: 'متوجه شدم',
   },
   denied: {
     title: 'اعلان‌ها خاموش ماند',
-    body: 'بدون اعلان، نوبت تازه و پیام بیمار را فقط وقتی اپ را باز کنید می‌بینید.',
-    cta: 'روشن کردن اعلان‌ها',
+    body: 'بدون اعلان، پیام تازه را فقط وقتی اپ را باز کنید می‌بینید.',
+    cta: 'روشن کردن اعلان',
     later: 'بعداً',
   },
 } as const;
 
+/** «بعداً» keeps the sheet away for this long; then it asks again on the next visit. */
+export const ASK_AGAIN_MS = 7 * 24 * 60 * 60 * 1000;
+const LATER_KEY = 'p24-chats-push-later';
+
+export const laterIsActive = (now: number, laterAt: string | null) => {
+  const at = Number(laterAt);
+  return Number.isFinite(at) && at > 0 && now - at < ASK_AGAIN_MS;
+};
+
+const readLater = () => {
+  try {
+    return window.localStorage.getItem(LATER_KEY);
+  } catch {
+    return null;
+  }
+};
+const writeLater = () => {
+  try {
+    window.localStorage.setItem(LATER_KEY, String(Date.now()));
+  } catch {
+    // private mode: the sheet simply asks again next time
+  }
+};
+
 /**
- * Doctor home: banner that turns on the Android app's native notifications, then a sheet with
- * the outcome. Shown only inside an app build that supports it, behind a GrowthBook flag.
+ * Chats: in an app build that can turn on native notifications, while they are off, a sheet asks
+ * once on entering the chat list; «بعداً» waits a week. The result sheet follows the app's answer.
  */
-export const EnableNotificationsCard = ({ className }: { className?: string }) => {
-  const isOn = useFeatureIsOn(NATIVE_PUSH_FEATURE);
+export const ChatsNotificationsSheet = ({ active }: { active: boolean }) => {
   const userId = useUserInfoStore(state => state.info?.id);
   const { canAsk, outcome, enable, dismissOutcome } = useNativePushPrompt({
-    onEvent: (name, data) => sendDoctorHomeEvent(userId, name as Parameters<typeof sendDoctorHomeEvent>[1], data),
+    onEvent: (name, data) =>
+      sendDoctorHomeEvent(userId, name as Parameters<typeof sendDoctorHomeEvent>[1], { ...data, place: 'chats' }),
   });
+  const [askOpen, setAskOpen] = useState(false);
+  const [asked, setAsked] = useState(false);
 
-  if (!isOn) return null;
+  useEffect(() => {
+    if (!active || !canAsk || asked || outcome) return;
+    if (laterIsActive(Date.now(), readLater())) return;
+    setAsked(true);
+    setAskOpen(true);
+  }, [active, canAsk, asked, outcome]);
+
+  const later = () => {
+    writeLater();
+    setAskOpen(false);
+  };
+  const turnOn = () => {
+    setAskOpen(false);
+    enable();
+  };
 
   return (
     <>
-      {canAsk && (
-        <DsCard padding="sm" onClick={enable} ariaLabel={COPY.bannerTitle} className={className}>
-          <div className={classNames('flex items-center', ds.layout.listRowGap)}>
-            <span className={classNames(ds.icon.containerCircle, 'h-10 w-10')}>
-              <SolidBell className="h-5 w-5 origin-top animate-p24-bell-nudge motion-reduce:animate-none" />
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className={classNames(ds.type.cardTitle, 'leading-6 [text-wrap:balance]')}>{COPY.bannerTitle}</p>
-              <p className={classNames(ds.type.caption, 'mt-0.5')}>{COPY.bannerCaption}</p>
-            </div>
-            <span className={classNames(ds.type.pillButton, 'shrink-0 whitespace-nowrap')}>{COPY.bannerCta}</span>
+      <DsDrawer
+        open={askOpen}
+        onOpenChange={open => {
+          if (!open) later();
+        }}
+        title={COPY.ask.title}
+      >
+        <div className="flex flex-col items-center px-6 pb-2 pt-6 text-center">
+          <AskBell />
+          <p className="mt-5 text-lg font-bold text-slate-800 [text-wrap:balance]">{COPY.ask.title}</p>
+          <p className={classNames(ds.type.caption, 'mt-2 max-w-[18rem] text-sm leading-6 [text-wrap:balance]')}>{COPY.ask.body}</p>
+          <div className="mt-8 flex w-full flex-col gap-1">
+            <DsButton onClick={turnOn} className="h-12 w-full">
+              {COPY.ask.cta}
+            </DsButton>
+            <DsButton variant="text" onClick={later} className="h-12 w-full">
+              {COPY.ask.later}
+            </DsButton>
           </div>
-        </DsCard>
-      )}
+        </div>
+      </DsDrawer>
       <NotificationsOutcomeSheet
         outcome={outcome}
         onClose={dismissOutcome}
@@ -68,6 +115,13 @@ export const EnableNotificationsCard = ({ className }: { className?: string }) =
     </>
   );
 };
+
+/** The ask: the bell in the brand circle, nudging. */
+const AskBell = () => (
+  <span className="flex h-20 w-20 items-center justify-center rounded-full bg-primary/10 text-primary" aria-hidden>
+    <SolidBell className="h-10 w-10 origin-top animate-p24-bell-nudge motion-reduce:animate-none" />
+  </span>
+);
 
 const NotificationsOutcomeSheet = ({
   outcome,

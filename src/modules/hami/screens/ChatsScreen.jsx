@@ -11,6 +11,7 @@ import { matchPath, Navigate, useLocation } from "../app/router";
 import { useDesktopSplitLayout } from "../app/hooks/useMediaQuery";
 import { CHATS_LIST_PAGE_TITLE, setDocumentTitle } from "../app/utils/pageTitle";
 import { isSupportMode } from "../app/support/mode";
+import { ChatsNotificationsSheet } from "@/modules/doctorHome/components/chatsNotificationsSheet";
 
 const SupportNewRequest = dynamic(() => import("../app/support/SupportNewRequest"), { ssr: false });
 const SmartIntakePlaygroundPage = dynamic(() => import("../app/components/SmartIntakePlaygroundPage"), { ssr: false });
@@ -75,7 +76,13 @@ export default function ChatsScreen() {
   }, [onList]);
 
   // Desktop: the shell shows its own list next to the detail pane.
-  if (isDesktopSplit) return <ChatsShell>{detail}</ChatsShell>;
+  if (isDesktopSplit)
+    return (
+      <ChatsShell>
+        {detail}
+        <ChatsNotificationsSheet active={onList} />
+      </ChatsShell>
+    );
 
   return (
     <ChatsShell>
@@ -84,6 +91,7 @@ export default function ChatsScreen() {
         {list}
       </div>
       {detail}
+      <ChatsNotificationsSheet active={onList} />
     </ChatsShell>
   );
 }
