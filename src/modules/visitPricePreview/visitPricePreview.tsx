@@ -1849,8 +1849,9 @@ export function SelectStepPayable({ slug, nationalCode }: { slug?: unknown; nati
   // the same insurance the quote at «ثبت نوبت» uses; a service with no insurance: the list price, no insurance note
   const ins = bookingInsOf(st.ins, p, slug, st.selected);
   return (
-    <span className="flex flex-col items-start gap-1 shrink-0 text-start" data-testid="select-step-payable">
-      <span className="text-xs text-slate-500">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
+    // one row: what the number is on one side, the number on the other; the insurance line sits right under it
+    <span className="flex items-center justify-between w-full gap-2" data-testid="select-step-payable">
+      <span className="text-sm text-slate-700">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
       <span className="text-base font-bold text-slate-900">
         {pending ? (
           <span role="status" aria-label="در حال استعلام بیمه" className="inline-block w-24 h-6 rounded bg-slate-100 animate-pulse" />

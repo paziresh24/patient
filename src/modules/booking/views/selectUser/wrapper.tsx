@@ -83,32 +83,37 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
         )}
       >
         {footerNote?.(userSelected)}
-        {showTermsAndConditions && (
+        {showTermsAndConditions && !pricePreviewOn && (
           <a className="text-sm font-medium" href="/home/rules/" target="_blank">
             شرایط کلی استفاده از خدمات پذیرش 24 را می پذیرم
           </a>
         )}
         {pricePreviewOn ? (
-          // visit-price preview or rolled-out office: the chosen person's insurance and amount next to the button, as on the
-          // factor — insurance once, where the money is, not on every card (owner 2026-11-18)
-          <div className="flex flex-col w-full gap-2 md:w-auto">
-            <PatientInsuranceLine
-              slug={router?.query?.slug}
-              userId={userSelected?.id}
-              nationalCode={userSelected?.national_code ?? ''}
-              isHolder={!!userSelected?.id && userSelected.id === holderId}
-            />
-            <div className="flex items-center w-full gap-3">
+          // visit-price preview or rolled-out office: one ordered block (owner 2026-11-18, «texts poured at the bottom»):
+          // the amount, its insurance right under it (it explains the number), the button, then the terms, small and quiet
+          <div data-testid="select-step-footer" className="flex flex-col w-full gap-3 md:w-80">
+            <div className="flex flex-col gap-1">
               <SelectStepPayable slug={router?.query?.slug} nationalCode={userSelected?.national_code ?? ''} />
-              <Button
-                loading={loading}
-                disabled={submitDisabled}
-                className={classNames('flex-1 md:flex-none md:w-48', submitButtonClassName)}
-                onClick={() => handleSubmit(userSelected)}
-              >
-                {submitButtonText}
-              </Button>
+              <PatientInsuranceLine
+                slug={router?.query?.slug}
+                userId={userSelected?.id}
+                nationalCode={userSelected?.national_code ?? ''}
+                isHolder={!!userSelected?.id && userSelected.id === holderId}
+              />
             </div>
+            <Button
+              loading={loading}
+              disabled={submitDisabled}
+              className={classNames('w-full', submitButtonClassName)}
+              onClick={() => handleSubmit(userSelected)}
+            >
+              {submitButtonText}
+            </Button>
+            {showTermsAndConditions && (
+              <a className="text-xs text-center text-slate-500" href="/home/rules/" target="_blank">
+                شرایط کلی استفاده از خدمات پذیرش 24 را می پذیرم
+              </a>
+            )}
           </div>
         ) : (
           <Button

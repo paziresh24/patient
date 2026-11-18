@@ -1,6 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { SelectUser } from './selectUser';
+import { SelectUserWrapper } from './wrapper';
 
 /**
  * The «who is the visit for» step on a rolled-out office (or the visit-price preview): each person is one short
@@ -49,7 +50,6 @@ jest.mock('next-translate/useTranslation', () => () => ({ t: (key: string) => ke
 jest.mock('@/modules/visitPricePreview/visitPricePreview', () => ({
   ...jest.requireActual('@/modules/visitPricePreview/visitPricePreview'),
   useVisitPriceOn: () => true,
-  setSelectedPatient: jest.fn(),
 }));
 
 beforeAll(() => {
@@ -95,5 +95,29 @@ describe('select-patient step on a visit-fee office', () => {
     expect(list).not.toBeNull();
     // cards pad p-4 (16px); the list spaces them 20px apart
     expect(list!.className).toMatch(/\bspace-y-5\b/);
+  });
+});
+
+describe('select-patient step: the bottom block reads in one order (owner 2026-11-18: «texts poured at the bottom»)', () => {
+  it('amount, its insurance right under it, the button, then the terms — the terms nowhere above', async () => {
+    window.history.replaceState({}, '', '/booking/dr-test/');
+    const { container } = render(<SelectUserWrapper onSubmit={jest.fn()} submitButtonText="ادامه" shouldShowMessengers={false} />);
+    await act(async () => {});
+    await act(async () => {});
+    const footer = screen.getByTestId('select-step-footer');
+    const order = [
+      screen.getByTestId('select-step-payable'),
+      screen.getByTestId('patient-insurance'),
+      within(footer).getByRole('button', { name: 'ادامه' }),
+      within(footer).getByText(/شرایط کلی استفاده/),
+    ];
+    order.forEach(el => expect(footer.contains(el)).toBe(true));
+    for (let i = 1; i < order.length; i++) {
+      // DOCUMENT_POSITION_FOLLOWING: each part comes after the one before it
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    // the amount and its insurance share one group, apart from the button
+    expect(order[0].parentElement).toBe(order[1].parentElement);
+    expect(container.querySelectorAll('a[href="/home/rules/"]')).toHaveLength(1);
   });
 });
