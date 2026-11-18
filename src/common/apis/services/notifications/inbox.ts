@@ -231,3 +231,8 @@ export type AppInstallReport = {
 export async function reportAppInstall(report: AppInstallReport): Promise<void> {
   await axios.put(`${notificationsApiBase()}/me/app-install`, report, sessionRequest());
 }
+
+/** The user's own home-screen widget in the Android app (kind "main" unless given); unchanged specs cost no push. */
+export async function setHomeWidget(spec: unknown, kind?: string): Promise<void> {
+  await axios.put(`${notificationsApiBase()}/me/widget${kind ? `?kind=${encodeURIComponent(kind)}` : ''}`, { spec }, sessionRequest());
+}
