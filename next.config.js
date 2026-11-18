@@ -58,7 +58,7 @@ const nextConfig = {
       // `import { uniq } from "lodash"` (Plasmic codegen in .plasmic/**) became
       // `__barrel_optimize__?names=uniq!=!lodash`. lodash.js is a UMD bundle, not a barrel, so the
       // barrel loader falls back to re-exporting the WHOLE file (~70KB min). Without it the
-      // `modularizeImports.lodash` rule below rewrites to `lodash/uniq` (docs/performance.md §۳.۲۳).
+      // `modularizeImports.lodash` rule below rewrites to `lodash/uniq` (docs/performance.md §۳.۲۴).
       'lucide-react',
     ],
   },

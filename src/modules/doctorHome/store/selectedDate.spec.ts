@@ -1,6 +1,6 @@
 /** @jest-environment node */
 /**
- * selectedDate.ts dropped jalali-moment (it is reached from _app on every page, docs/performance.md §۳.۲۳).
+ * selectedDate.ts dropped jalali-moment (it is reached from _app on every page, docs/performance.md §۳.۲۴).
  * These cases pin the plain-Date helpers to the exact jalali-moment code they replaced. Run under a few
  * time zones (e.g. TZ=Asia/Tehran / America/Sao_Paulo / Europe/London) to cover DST transitions.
  */

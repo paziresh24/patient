@@ -1,5 +1,5 @@
 /**
- * docs/performance.md §۳.۲۳ — `lodash` was removed from `experimental.optimizePackageImports` so that
+ * docs/performance.md §۳.۲۴ — `lodash` was removed from `experimental.optimizePackageImports` so that
  * `import { x } from 'lodash'` compiles to `lodash/x` (modularizeImports) instead of a barrel re-export of
  * the whole lodash.js. These tests pin the config and prove the per-method modules behave exactly like the
  * full build for every named lodash import that exists in src/ and .plasmic/ (uniq, random, reverse,

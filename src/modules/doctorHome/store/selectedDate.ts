@@ -1,5 +1,5 @@
 // No jalali-moment here: this store is reached from _app (login store → clearDoctorHomeViewSelection) on
-// every page, so it must not pull a date library into the shared bundle (docs/performance.md §۳.۲۳).
+// every page, so it must not pull a date library into the shared bundle (docs/performance.md §۳.۲۴).
 // The helpers below are the exact plain-Date equivalents; selectedDate.spec.ts checks them against
 // jalali-moment for valid/invalid dates, leap years, small years and DST time zones.
 import { create } from 'zustand';
