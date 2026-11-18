@@ -1,5 +1,3 @@
-// Silent link is off (SILENT_LINK_ENABLED, 2026-11-18): its tests are skipped until it is turned back on.
-
 import { renderHook } from '@testing-library/react';
 import { useNativePushAutoLink } from './useNativePushAutoLink';
 import { NATIVE_PUSH_RESULT_EVENT, isNativePushEnabled } from '../utils/nativePush';
@@ -46,7 +44,7 @@ beforeEach(() => {
   sessionStorage.setItem('p24-os-notifications-launch', '1');
 });
 
-test.skip('Android allows notifications and the phone is not linked: linked silently, no question', async () => {
+test('Android allows notifications and the phone is not linked: linked silently, no question', async () => {
   localStorage.setItem('p24-os-notifications', '1');
   renderHook(() => useNativePushAutoLink(true));
   expect(hrefs).toEqual(['p24push://enable?return=%2F_%2Fchats%2F']);
@@ -71,14 +69,14 @@ test('not logged in: nothing', () => {
   expect(hrefs).toEqual([]);
 });
 
-test.skip('once per app session', () => {
+test('once per app session', () => {
   localStorage.setItem('p24-os-notifications', '1');
   renderHook(() => useNativePushAutoLink(true));
   renderHook(() => useNativePushAutoLink(true));
   expect(hrefs).toHaveLength(1);
 });
 
-test.skip('«on» here but the server lost the phone: linked again', async () => {
+test('«on» here but the server lost the phone: linked again', async () => {
   localStorage.setItem('p24-os-notifications', '1');
   localStorage.setItem('p24-native-push-enabled', '1');
   mockPrefs = { android_device: false };
@@ -114,11 +112,21 @@ test('localStorage remembers an older install (or this is Chrome): never sent to
   expect(hrefs).toEqual([]);
 });
 
-test.skip('with a known package the link comes back to this page when the app does not answer (no Google Play)', async () => {
+test('with a known package the link comes back to this page when the app does not answer (no Google Play)', async () => {
   localStorage.setItem('p24-os-notifications', '1');
   localStorage.setItem('p24-app-package', 'com.paziresh24.paziresh24');
   renderHook(() => useNativePushAutoLink(true));
   expect(hrefs[0]).toBe(
     'intent://enable?return=%2F_%2Fchats%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;S.browser_fallback_url=https%3A%2F%2Fwww.paziresh24.com%2F_%2Fchats%2F;end',
   );
+});
+
+test('a new browser session right after a try (the app reopening the page) does not link again: no page/app loop', () => {
+  localStorage.setItem('p24-os-notifications', '1');
+  renderHook(() => useNativePushAutoLink(true));
+  expect(hrefs).toHaveLength(1);
+  sessionStorage.clear(); // the app reopened the launch page in a new session
+  sessionStorage.setItem('p24-os-notifications-launch', '1');
+  renderHook(() => useNativePushAutoLink(true));
+  expect(hrefs).toHaveLength(1);
 });

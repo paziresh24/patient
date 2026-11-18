@@ -23,13 +23,6 @@ import {
  * over the phone's token), so the user sees no question and no sheet. Asking stays for phones where
  * Android has notifications off (the chats sheet, profile settings).
  */
-/**
- * Off (2026-11-18): on a doctor's Xiaomi the app opened for a moment and then Google Play, every launch, from the
- * day the silent link shipped; the cause is not proven yet. Until it is, the phone is linked only when the user
- * asks (the chats sheet, profile settings); the app's answer to such a request is still handled below.
- */
-const SILENT_LINK_ENABLED = false;
-
 export const useNativePushAutoLink = (isLogin: boolean) => {
   useEffect(() => {
     if (!isLogin || typeof window === 'undefined') return undefined;
