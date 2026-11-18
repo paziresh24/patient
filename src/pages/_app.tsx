@@ -45,7 +45,6 @@ import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExterna
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
 import { useNativePushAutoLink } from "@/modules/doctorHome/hooks/useNativePushAutoLink";
 import { useAppInstallReport } from "@/modules/doctorHome/hooks/useAppInstallReport";
-import { useHomeWidgetSync } from "@/modules/doctorHome/hooks/useHomeWidgetSync";
 import { sendWebVital } from "@/common/services/rum/webVitals";
 import { setRumUser } from "@/common/services/rum/elastic/ids";
 import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
@@ -187,7 +186,6 @@ function MyApp(props: AppProps) {
   // Auto-subscribe نوتیفیکشن در صورت login و وجود دسترسی
   useNativePushAutoLink(isLogin);
   useAppInstallReport(isLogin);
-  useHomeWidgetSync(isLogin, user);
   useNotificationPermission({
     autoSubscribe: isLogin // فقط وقتی login است auto-subscribe کند
   });
