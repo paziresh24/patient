@@ -1799,33 +1799,37 @@ export function PatientInsuranceLine({
     emit({ ...store, ins: { ...store.ins, [id]: next, ...(isHolder ? { [SELF]: next } : {}) } });
   const items = ins ? insLine(p, ins) : [];
   return (
-    <div className="flex items-center justify-between w-full gap-2 min-h-[24px] text-xs" data-testid="patient-insurance">
-      {pending ? (
-        <Text fontSize="xs" className="text-slate-500">
-          در حال استعلام بیمه…
-        </Text>
-      ) : (
-        <>
-          <span className="flex flex-wrap items-center gap-x-1 text-slate-700">
-            <span className="text-slate-500">بیمه:</span>
-            {!ins ? (
-              <span>ثبت نشده</span>
-            ) : items.length ? (
-              items.map((it, i) => (
-                <span key={it.label} data-insurer="" data-accepted={it.accepted ? '' : undefined} className={it.accepted ? 'font-medium' : 'text-slate-500'}>
-                  {i > 0 && <span aria-hidden> + </span>}
-                  {it.label}
-                  {!it.accepted && <span> (طرف قرارداد نیست)</span>}
-                </span>
-              ))
-            ) : (
-              <span>ندارد</span>
-            )}
-          </span>
-          <button type="button" className="font-bold shrink-0 text-primary" onClick={() => setOpen(true)}>
-            {ins ? 'تغییر بیمه' : 'ثبت بیمه'}
-          </button>
-        </>
+    <div className="flex items-center justify-between w-full gap-2 min-h-[28px] text-xs" data-testid="patient-insurance">
+      {/* no «بیمه:» label — the insurer names already say «بیمه» (owner 2026-11-18); a shield icon marks the line, each
+          insurer a quiet capsule: noticed, since it changes what the patient pays, never louder than the amount */}
+      <span className="flex flex-wrap items-center gap-1 text-slate-700" aria-label="بیمهٔ مراجعه‌کننده">
+        <ShieldCheck size={16} strokeWidth={1.5} className="shrink-0 text-slate-500" aria-hidden />
+        {pending ? (
+          <span className="text-slate-500">در حال استعلام بیمه…</span>
+        ) : !ins ? (
+          <span className="text-slate-500">بیمه ثبت نشده</span>
+        ) : items.length ? (
+          items.map(it => (
+            <span
+              key={it.label}
+              data-insurer=""
+              data-accepted={it.accepted ? '' : undefined}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${
+                it.accepted ? 'bg-slate-100 text-slate-700' : 'bg-slate-50 text-slate-400 border border-dashed border-slate-200'
+              }`}
+            >
+              {it.label}
+              {!it.accepted && <span className="text-[10px]">· طرف قرارداد نیست</span>}
+            </span>
+          ))
+        ) : (
+          <span className="text-slate-500">بدون بیمه</span>
+        )}
+      </span>
+      {!pending && (
+        <button type="button" className="font-bold shrink-0 text-primary" onClick={() => setOpen(true)}>
+          {ins ? 'تغییر بیمه' : 'ثبت بیمه'}
+        </button>
       )}
       {/* a sheet of its own: one button at a time, never under the step's «ادامه» (owner 2026-11-08) */}
       <Modal name="vpp-patient-insurance" title="بیمهٔ مراجعه‌کننده" isOpen={open} onClose={() => setOpen(false)}>

@@ -242,8 +242,29 @@ describe('booking steps (preview on)', () => {
     await act(async () => {});
     const text = container.textContent ?? '';
     const inq = inquiredIns('u-new');
-    expect(text).toMatch(new RegExp(`^بیمه:${inq.base === 'none' ? 'ندارد' : BASE_LABEL[inq.base]}`));
-    expect(text).not.toMatch(/کد ملی|678|مبلغ|بیمه آزاد/);
+    // no «بیمه:» label before «بیمه سلامت» (owner 2026-11-18: the word twice) — a shield icon says what the line is
+    expect(text).toMatch(new RegExp(`^${inq.base === 'none' ? 'بدون بیمه' : BASE_LABEL[inq.base]}`));
+    expect(text).not.toMatch(/بیمه:|کد ملی|678|مبلغ|بیمه آزاد/);
+    const line = container.querySelector('[data-testid="patient-insurance"]')!;
+    expect(line.querySelector('svg[aria-hidden]')).not.toBeNull();
+  });
+
+  it('insurance line: each insurer is a quiet capsule, noticed but not loud (owner 2026-11-18)', async () => {
+    const { container } = render(<PatientInsuranceLine slug="dr-1" userId="u-cap" nationalCode="0012345678" />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: /بیمه/ }));
+    fireEvent.click(screen.getByText('تامین اجتماعی'));
+    fireEvent.click(screen.getByText('بیمه دی'));
+    fireEvent.click(screen.getByText('تأیید'));
+    const tags = Array.from(container.querySelectorAll('[data-testid="patient-insurance"] [data-insurer]'));
+    expect(tags).toHaveLength(2);
+    tags.forEach(t => {
+      expect(t.className).toMatch(/\brounded-full\b/);
+      expect(t.className).toMatch(/\bbg-/);
+      expect(t.className).not.toMatch(/\bbg-primary\b|\bfont-bold\b/);
+    });
+    // no «+» between capsules, no label word
+    expect(container.textContent).not.toMatch(/ \+ |بیمه:/);
   });
 
   it('patient step: the automatic inquiry already filled most people (sample), the patient choice wins', () => {
@@ -265,7 +286,8 @@ describe('booking steps (preview on)', () => {
     const tags = Array.from(container.querySelectorAll('[data-testid="patient-insurance"] [data-insurer]'));
     expect(tags.map(t => t.hasAttribute('data-accepted'))).toEqual([true, false]);
     expect(tags[0].textContent).toBe('تامین اجتماعی');
-    expect(tags[1].textContent).toMatch(/بیمه دی \(طرف قرارداد نیست\)$/);
+    expect(tags[1].textContent).toMatch(/^بیمه دی/);
+    expect(tags[1].textContent).toMatch(/طرف قرارداد نیست$/);
     expect(text).not.toMatch(/✓|✕/);
     const change = screen.getByRole('button', { name: 'تغییر بیمه' });
     expect(change.querySelector('svg')).toBeNull();
