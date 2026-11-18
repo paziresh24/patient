@@ -5,6 +5,8 @@
 export const PENDING_PAYMENT_TTL_MS = 18 * 60_000;
 
 const KEY = 'factor_pending_payment';
+/** Exposed so `_app` can tell, without loading the sheet, whether this tab has a gateway trip at all. */
+export const PENDING_PAYMENT_STORAGE_KEY = KEY;
 
 export interface PendingPayment {
   bookId: string;

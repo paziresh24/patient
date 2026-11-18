@@ -3,6 +3,8 @@ import { syncClarityForPath } from '@/common/services/clarity/pauseOnPrivatePage
 import dynamic from 'next/dynamic';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
 import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
+// Pending-payment sheet + visit-price preview bar, loaded only when they could show (tiny, no extra commit).
+import DeferredGlobalSheets from "@/common/components/layouts/deferredGlobalSheets";
 import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
 import { ensureBuildManifest } from "@/common/utils/buildManifestRecovery";
 import useApplication from "@/common/hooks/useApplication";
@@ -269,7 +271,7 @@ function MyApp(props: AppProps) {
             <PlasmicRootProvider disableLoadingBoundary>
               <NavigationPerf />
               <BookingUxIssueRum />
-              <PendingPaymentSheet />
+              <DeferredGlobalSheets />
               <SettingsSyncRunner />
               <Hydrate state={pageProps.dehydratedState}>
                 <GlobalAudioHost>
@@ -279,7 +281,6 @@ function MyApp(props: AppProps) {
                   renderPage={() => getLayout(<Component {...pageProps} />, router)}
                 />
                 <FloatingBottomNavigation />
-                <VisitPricePreviewBar />
                 {isNewAppShell && !isAppCallScreen && <AppWaitSheet />}
                 </GlobalAudioHost>
               </Hydrate>
@@ -324,15 +325,6 @@ export function reportWebVitals(metric: NextWebVitalsMetric) {
   sendWebVital(metric);
 }
 const AppWaitSheet = dynamic(() => import('@/modules/doctorWait/components/appWaitSheet'), { ssr: false });
-// Both render nothing on the server and decide only after mount (a pending payment in storage / the
-// visit-price preview switch), so loading them after hydration changes nothing on screen. Statically
-// imported they put the search product card, its Plasmic project and the booking sheet (~200KB) into
-// `_app`, i.e. into the first load of every page. docs/performance.md §۳.۲۳
-const PendingPaymentSheet = dynamic(() => import('@/modules/booking/components/pendingPaymentSheet/pendingPaymentSheet'), { ssr: false });
-const VisitPricePreviewBar = dynamic<{}>(
-  () => import('@/modules/visitPricePreview/visitPricePreview').then(m => m.VisitPricePreviewBar),
-  { ssr: false },
-);
 // A preview build (never production) relies on this module's import-time fetch/XHR rewrite running
 // before the first API call, so there it stays a static import exactly as before. The condition is a
 // build-time constant: production bundles drop this require entirely.

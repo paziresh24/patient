@@ -648,6 +648,39 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 | stats count dc(terminal_id) by user_center_id doctor_name
 ```
 
+## ۳.۲۳ صفحه‌ی اصلی و apphome: کارِ تکراری، نه حجمِ دانلود (2026-11-18)
+
+**شکایت:** صفحه‌ی اصلی بدون کشِ مرورگر و آروان دیر بالا می‌آد و تا مدتی دکمه‌ها کار نمی‌کنن.
+
+**اندازه‌گیری (build production، CPU ×۴، بدون کش):** تا لحظه‌ی `afterHydrate` (پرچمِ خودِ Next)، main thread حدود ۱۰ تا ۱۵ ثانیه مشغوله و ~۹۵٪ش JSه (trace کروم؛ style/layout حدود ۱ ثانیه). HTML فقط ~۲۸۸ المانه ولی React حدود ۲۸۰ fiber رو hydrate می‌کنه و بعدش ۱۳ تا ۱۵ commitِ دیگه میاد.
+
+**روشِ قابل‌اتکا (بخشِ ۵ هم ببین):** زمان روی سرورِ مشترک بینِ ۸ تا ۱۴ ثانیه نوسان داشت، پس مقایسه با شمارشِ قطعی انجام شد:
+- *precise coverage* ی V8 تا `afterHydrate` (کدِ اجراشده و تعدادِ فراخوانی، نگاشت با source map به فایل)؛
+- شمارشِ commitها و fiberهایی که واقعاً کار کردن با hook شبیهِ React DevTools (`fiber.flags & PerformedWork`). **دام:** مقایسه‌ی `memoizedProps` با `alternate` به‌خاطرِ double-buffering، fiberهای commitِ قبلی رو هم می‌شمره و عدد رو بزرگ نشون می‌ده.
+
+**مقصرها و اصلاح (هیچ‌کدوم منطق رو عوض نمی‌کنه):**
+
+| مقصر | قبل | اصلاح |
+|---|---|---|
+| `Fragment`/`Fragment2` در هر رندر همه‌ی فلگ‌های `fragment::` رو از نو ارزیابی می‌کردن (`features.tsx`) | ~۲٬۸۰۰ فراخوانی + ۲٬۱۰۰ `evalFeature` تا hydrate | جواب تا عوض‌شدنِ تعریفِ فلگ‌ها/attributeها/URL/override دوباره استفاده می‌شه (`memoizeByEvaluationState`) |
+| `GrowthbookGlobalContext` با هر `featuresVersion` همه‌ی فلگ‌ها رو ارزیابی می‌کرد | ~۲۳٬۰۰۰ فراخوانیِ GrowthBook | همون کش. همه‌ی فلگ‌ها مثلِ قبل ارزیابی می‌شن (exposureِ آزمایش‌ها دست نخورده)؛ GrowthBook usage و exposure رو برای هر مقدار فقط یک‌بار گزارش می‌کنه، پس تکرارِ حذف‌شده اثری نداشت (تستِ `features.spec.ts`) |
+| `useResponsive` با `react-responsive`: هر hook query و `matchMedia` و listenerِ خودش | ~۹٬۲۰۰ فراخوانی | یک جفت `MediaQueryList` مشترک با `useSyncExternalStore`؛ قراردادِ «تا mount هر دو false» حفظ شده |
+| `_app`: هر stateِ خودش (سوییچِ GTM، storeِ لاگین که فقط effectها می‌خونن، …) کلِ صفحه رو دوباره رندر می‌کرد | ۳ رندرِ کامل بعد از hydrate | درختِ providerها و صفحه روی صفحه/props/وضعیتِ router memo شده |
+| `Header`/`Footer`/`CompactFooter` با هر رندرِ layout (KeepAlivePages صفحه رو از نو می‌سازه) دوباره رندر می‌شدن، با propsِ عوض‌نشده | ~۱۵۰ fiber در اکثرِ commitها | `React.memo` (propsشون فقط flagهای ساده‌ست) |
+| cacheGroupِ `commons` با نامِ ثابت: هر ماژولی که ۴+ chunk (async هم) استفاده می‌کردن یک فایلِ ۱.۱MB روی همه‌ی صفحه‌ها | JSِ initial ‏`/` ۳.۳۵MB، `/apphome` ۳.۰۴MB | بی‌نام؛ هر صفحه فقط chunkهای مشترکِ واقعیِ خودش. `/` ۲.۰MB، `/apphome` ۱.۴MB، `/s` ۱.۹MB، `/dr` ۲.۰MB |
+| شیتِ پرداختِ معلق، نوارِ پیش‌نمایشِ قیمت، قابِ ابزارکِ همدست استاتیک در `_app` (سمتِ سرور هیچ رندری ندارن) | کارتِ محصولِ سرچ و پروژه‌ی Plasmicش در `_app` | `next/dynamic` با `ssr:false`؛ قابِ همدست موقعِ بازشدنِ انتخابگر prefetch می‌شه |
+| صفحه‌ی اصلی از barrelِ `@/modules/doctorHome` import می‌کرد | فیدِ پزشک و منشی برای هر بیمار | import مستقیمِ همون چهار فایل |
+| بوت‌استرپِ پلاس وسطِ hydrate | SDK + سه درخواستِ کاتالوگ | اولین idle یا اولین لمس، هرکدوم زودتر |
+
+**نتیجه (همون build، همون سرور):** _عددهای نهایی بعد از سنجش اضافه می‌شه._
+
+**تله‌ها:**
+- حجمِ کمتر لزوماً CPUِ کمتر نیست: V8 ماژول‌هایی رو که اجرا نمی‌شن فقط سطحی parse می‌کنه. با ۱MB کمتر، زمانِ مشغول‌بودن تقریباً عوض نشد؛ کارِ تکراری مقصر بود.
+- هر `next/dynamic` که بعد از hydrate لود می‌شه یک commit می‌سازه؛ اگه ساختارِ بالای سرش memo نباشه، اون commit بخشِ بزرگی از صفحه رو دوباره رندر می‌کنه.
+- `src/common/fragment/growthbookGlobalContext.spec.tsx` روی main هم hang می‌کنه (mockش هنوز `src/pages/_app` رو mock می‌کنه، ولی کد GrowthBook رو از `@/common/growthbook/client` می‌گیره).
+
+---
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |
