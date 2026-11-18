@@ -237,13 +237,34 @@ describe('visit price preview flag', () => {
 describe('booking steps (preview on)', () => {
   beforeEach(() => setUrl('?visit_price_preview=1'));
 
-  it('patient card, not selected: the inquired insurance name only — no national code, price, acceptance or chips', async () => {
+  it('insurance line (by «ادامه»): the chosen person’s inquired insurance by name — no national code or price', async () => {
     const { container } = render(<PatientInsuranceLine slug="dr-1" userId="u-new" nationalCode="0012345678" />);
     await act(async () => {});
     const text = container.textContent ?? '';
     const inq = inquiredIns('u-new');
-    expect(text).toMatch(new RegExp(`^${BASE_LABEL[inq.base]}`));
-    expect(text).not.toMatch(/کد ملی|678|مبلغ|قرارداد|ثبت بیمه/);
+    // no «بیمه:» label before «بیمه سلامت» (owner 2026-11-18: the word twice) — a shield icon says what the line is
+    expect(text).toMatch(new RegExp(`^${inq.base === 'none' ? 'بدون بیمه' : BASE_LABEL[inq.base]}`));
+    expect(text).not.toMatch(/بیمه:|کد ملی|678|مبلغ|بیمه آزاد/);
+    const line = container.querySelector('[data-testid="patient-insurance"]')!;
+    expect(line.querySelector('svg[aria-hidden]')).not.toBeNull();
+  });
+
+  it('insurance line: each insurer is a quiet capsule, noticed but not loud (owner 2026-11-18)', async () => {
+    const { container } = render(<PatientInsuranceLine slug="dr-1" userId="u-cap" nationalCode="0012345678" />);
+    await act(async () => {});
+    fireEvent.click(screen.getByRole('button', { name: /بیمه/ }));
+    fireEvent.click(screen.getByText('تامین اجتماعی'));
+    fireEvent.click(screen.getByText('بیمه دی'));
+    fireEvent.click(screen.getByText('تأیید'));
+    const tags = Array.from(container.querySelectorAll('[data-testid="patient-insurance"] [data-insurer]'));
+    expect(tags).toHaveLength(2);
+    tags.forEach(t => {
+      expect(t.className).toMatch(/\brounded-full\b/);
+      expect(t.className).toMatch(/\bbg-/);
+      expect(t.className).not.toMatch(/\bbg-primary\b|\bfont-bold\b/);
+    });
+    // no «+» between capsules, no label word
+    expect(container.textContent).not.toMatch(/ \+ |بیمه:/);
   });
 
   it('patient step: the automatic inquiry already filled most people (sample), the patient choice wins', () => {
@@ -251,33 +272,34 @@ describe('booking steps (preview on)', () => {
     expect(people.filter(p => p.base !== 'none').length / people.length).toBeGreaterThan(0.8);
     expect(inquiredIns('same')).toEqual(inquiredIns('same'));
   });
-  it('patient card, selected: ✓/✕ tags (the base accepted, a supplementary one not), a pencil to change, no extra sentence or price', async () => {
+  it('insurance line: each insurer says whether the doctor takes it (in words, no ✓/✕), one text button to change, no price', async () => {
     const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => !sampleVisitPrice(s)!.supp.includes('day'))!;
     // a doctor takes the base insurers (owner 2026-11-08)
     expect(sampleVisitPrice(slug)!.base).toEqual(expect.arrayContaining(['tamin', 'salamat']));
-    const { container } = render(<PatientInsuranceLine slug={slug} userId="u-sel" nationalCode="0012345678" selected />);
+    const { container } = render(<PatientInsuranceLine slug={slug} userId="u-sel" nationalCode="0012345678" />);
     await act(async () => {});
-    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+    fireEvent.click(screen.getByRole('button', { name: 'تغییر بیمه' }));
     fireEvent.click(screen.getByText('تامین اجتماعی'));
     fireEvent.click(screen.getByText('بیمه دی'));
     fireEvent.click(screen.getByText('تأیید'));
     const text = container.textContent ?? '';
-    const tags = Array.from(container.querySelectorAll('[data-testid="patient-insurance"] span.rounded-full'));
+    const tags = Array.from(container.querySelectorAll('[data-testid="patient-insurance"] [data-insurer]'));
     expect(tags.map(t => t.hasAttribute('data-accepted'))).toEqual([true, false]);
-    expect(tags[0].textContent).toMatch(/^✓تامین اجتماعی/);
-    expect(tags[1].textContent).toMatch(/^✕بیمه دی/);
-    const pencil = screen.getByLabelText('تغییر بیمه');
-    expect(pencil.querySelector('svg')).not.toBeNull();
-    expect(pencil.parentElement).toBe(tags[0].parentElement!.parentElement);
+    expect(tags[0].textContent).toBe('تامین اجتماعی');
+    expect(tags[1].textContent).toMatch(/^بیمه دی/);
+    expect(tags[1].textContent).toMatch(/طرف قرارداد نیست$/);
+    expect(text).not.toMatch(/✓|✕/);
+    const change = screen.getByRole('button', { name: 'تغییر بیمه' });
+    expect(change.querySelector('svg')).toBeNull();
     expect(text).not.toMatch(/وضعیت پوشش|مبلغ قابل پرداخت|کد ملی/);
-    fireEvent.click(pencil);
+    fireEvent.click(change);
     expect(screen.getByText('بیمهٔ تکمیلی')).toBeTruthy();
   });
 
   it('insurance picker: the whole supplementary catalog with logos and a search box; the merged base insurer is one tile', async () => {
-    render(<PatientInsuranceLine slug="dr-pick" userId="u-pick" selected />);
+    render(<PatientInsuranceLine slug="dr-pick" userId="u-pick" />);
     await act(async () => {});
-    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+    fireEvent.click(screen.getByRole('button', { name: 'تغییر بیمه' }));
     const picker = screen.getByTestId('insurance-picker');
     const options = within(picker).getAllByRole('option');
     // «ندارم» + 43 insurers
@@ -355,9 +377,9 @@ describe('booking steps (preview on)', () => {
 
   it("factor: with an insurance, the details show its share and the patient's own share", async () => {
     const slug = Array.from({ length: 120 }, (_, i) => `dr-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
-    render(<PatientInsuranceLine slug={slug} userId="k" nationalCode="0012345678" selected />);
+    render(<PatientInsuranceLine slug={slug} userId="k" nationalCode="0012345678" />);
     await act(async () => {});
-    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+    fireEvent.click(screen.getByRole('button', { name: 'تغییر بیمه' }));
     fireEvent.click(screen.getByText('تامین اجتماعی'));
     fireEvent.click(screen.getByText('تأیید'));
     setSelectedPatient('k', slug);
@@ -439,9 +461,9 @@ describe('booking steps (preview on)', () => {
   it("factor: the patient's accepted insurance lowers the amount to pay", async () => {
     const slug = Array.from({ length: 200 }, (_, i) => `dr-cover-${i}`).find(s => sampleVisitPrice(s)!.places[0] === 'online')!;
     const p = sampleVisitPrice(slug)!;
-    const { container } = render(<PatientInsuranceLine slug={slug} userId="u-cover" selected />);
+    const { container } = render(<PatientInsuranceLine slug={slug} userId="u-cover" />);
     await act(async () => {});
-    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+    fireEvent.click(screen.getByRole('button', { name: 'تغییر بیمه' }));
     fireEvent.click(screen.getAllByText('تامین اجتماعی').slice(-1)[0]);
     setSelectedPatient('u-cover', slug);
     container.remove();
@@ -510,9 +532,9 @@ describe('booking steps (preview on)', () => {
       return null;
     };
     render(<Probe />);
-    render(<PatientInsuranceLine slug={slug} userId="u-tip" nationalCode="0012345678" isHolder selected />);
+    render(<PatientInsuranceLine slug={slug} userId="u-tip" nationalCode="0012345678" isHolder />);
     await act(async () => {});
-    fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+    fireEvent.click(screen.getByRole('button', { name: 'تغییر بیمه' }));
     fireEvent.click(screen.getByRole('button', { name: 'تامین اجتماعی' }));
     fireEvent.click(screen.getByText('تأیید'));
     setSelectedPatient('u-tip', slug, true);
@@ -825,6 +847,89 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
   it('other doctors keep their sample', () => {
     expect(realOrSample('دکتر-نمونه')).not.toBeNull();
   });
+  describe('patient step: the chosen person’s insurance sits by the amount, never guessed while the inquiry runs (owner 2026-11-18)', () => {
+    const withInquiry = (answer: 'never' | 'fail' | Record<string, unknown>) => {
+      const base = (global.fetch as jest.Mock).getMockImplementation()!;
+      (global.fetch as jest.Mock).mockImplementation((url: any, init: any) => {
+        if (!String(url).includes('/insurance-inquiries')) return base(url, init);
+        if (answer === 'never') return new Promise(() => {});
+        if (answer === 'fail') return Promise.reject(new Error('down'));
+        return Promise.resolve({ ok: true, json: () => Promise.resolve(answer) });
+      });
+    };
+    const bookOffice = async (person: string) => {
+      window.history.pushState({}, '', '/booking/x/');
+      setRealService(slug, 'office', UC); // tamin only, 500,000 toman
+      realOrSample(slug);
+      await flush();
+      setSelectedPatient(person, slug);
+    };
+    it('inquiry still running: a waiting line instead of «بیمه آزاد», and no amount that would change a moment later', async () => {
+      withInquiry('never');
+      await bookOffice('u-wait');
+      render(
+        <>
+          <PatientInsuranceLine slug={slug} userId="u-wait" nationalCode="0099887766" />
+          <SelectStepPayable slug={slug} nationalCode="0099887766" />
+        </>,
+      );
+      await act(async () => {});
+      await act(flush);
+      expect(screen.getByTestId('patient-insurance').textContent).toMatch(/در حال استعلام بیمه/);
+      expect(document.body.textContent).not.toMatch(/بیمه آزاد/);
+      expect(screen.getByTestId('select-step-payable').textContent).not.toMatch(/[۰-۹]/);
+    });
+    it('inquiry failed: the patient is asked to enter it — never told «بیمه آزاد»; the amount is the list price', async () => {
+      withInquiry('fail');
+      await bookOffice('u-fail');
+      render(
+        <>
+          <PatientInsuranceLine slug={slug} userId="u-fail" nationalCode="0099887755" />
+          <SelectStepPayable slug={slug} nationalCode="0099887755" />
+        </>,
+      );
+      await act(async () => {});
+      await act(flush);
+      await act(flush);
+      const line = screen.getByTestId('patient-insurance');
+      expect(line.textContent).not.toMatch(/بیمه آزاد/);
+      expect(within(line).getByRole('button', { name: 'ثبت بیمه' })).toBeTruthy();
+      expect(screen.getByTestId('select-step-payable').textContent).toMatch(/۵۰۰٬۰۰۰/);
+    });
+    it('inquiry that never answers: after 8 s it is «not entered», not an endless wait (review of !950)', async () => {
+      withInquiry('never');
+      await bookOffice('u-hang');
+      jest.useFakeTimers();
+      try {
+        render(<PatientInsuranceLine slug={slug} userId="u-hang" nationalCode="0099887733" />);
+        await act(async () => {});
+        expect(screen.getByTestId('patient-insurance').textContent).toMatch(/در حال استعلام بیمه/);
+        await act(async () => {
+          jest.advanceTimersByTime(8000);
+        });
+        await act(async () => {});
+        await act(async () => {});
+        expect(within(screen.getByTestId('patient-insurance')).getByRole('button', { name: 'ثبت بیمه' })).toBeTruthy();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+    it('inquiry answered: the insurer by name, whether the doctor takes it, and one text button to change it (no pencil, no ✕)', async () => {
+      withInquiry({ Insurance: 'تامین اجتماعی', insurername: 'یافت نشد' });
+      await bookOffice('u-ok');
+      render(<PatientInsuranceLine slug={slug} userId="u-ok" nationalCode="0099887744" />);
+      await act(async () => {});
+      await act(flush);
+      await act(flush);
+      const line = screen.getByTestId('patient-insurance');
+      expect(line.textContent).toMatch(/تامین اجتماعی/);
+      expect(line.textContent).not.toMatch(/✕|بیمه آزاد/);
+      const buttons = within(line).getAllByRole('button');
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].textContent).toBe('تغییر بیمه');
+      expect(buttons[0].querySelector('svg')).toBeNull();
+    });
+  });
   describe('patient step: a chosen service that accepts no insurance at all', () => {
     const inquiryCalls = () => (global.fetch as jest.Mock).mock.calls.filter(([u]) => String(u).includes('/insurance-inquiries'));
     const bookAt = async (serviceId: string) => {
@@ -838,14 +943,14 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       expect(realOrSample(slug)).toMatchObject({ base: [], supp: [], real: { serviceId: 'visit' } });
       const { container } = render(
         <>
-          <PatientInsuranceLine slug={slug} userId="u-none-sel" nationalCode="0012345678" selected />
+          <PatientInsuranceLine slug={slug} userId="u-none-sel" nationalCode="0012345678" />
           <PatientInsuranceLine slug={slug} userId="u-none-other" nationalCode="0087654321" />
         </>,
       );
       await act(async () => {});
       await act(flush);
       expect(container.querySelector('[data-testid="patient-insurance"]')).toBeNull();
-      expect(screen.queryByLabelText('تغییر بیمه')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'تغییر بیمه' })).toBeNull();
       expect(container.textContent).not.toMatch(/بیمه آزاد|ثبت بیمه|ندارد/);
       expect(inquiryCalls()).toHaveLength(0);
       // the amount next to «ادامه» stays the list price
@@ -858,9 +963,10 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
     it('switching to it after an insurance was entered: the line goes, and the amount by «ادامه» says nothing about insurance', async () => {
       const { SelectStepPayable } = require('./visitPricePreview');
       await bookAt('office'); // tamin
-      render(<PatientInsuranceLine slug={slug} userId="u-switch" selected />);
+      render(<PatientInsuranceLine slug={slug} userId="u-switch" />);
       await act(async () => {});
-      fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+      // no national code ⇒ no inquiry ⇒ «ثبت بیمه», never a guessed «بیمه آزاد»
+      fireEvent.click(screen.getByRole('button', { name: 'ثبت بیمه' }));
       fireEvent.click(screen.getByText('تامین اجتماعی'));
       fireEvent.click(screen.getByText('تأیید'));
       await act(async () => {
@@ -877,10 +983,10 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
     });
     it('a service with an insurer keeps the line and inquires the selected person', async () => {
       await bookAt('office'); // tamin only
-      const { container } = render(<PatientInsuranceLine slug={slug} userId="u-ins-sel" nationalCode="0011223344" selected />);
+      const { container } = render(<PatientInsuranceLine slug={slug} userId="u-ins-sel" nationalCode="0011223344" />);
       await act(async () => {});
       expect(container.querySelector('[data-testid="patient-insurance"]')).not.toBeNull();
-      expect(screen.getByLabelText('تغییر بیمه')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'تغییر بیمه' })).toBeTruthy();
       expect(inquiryCalls()).toHaveLength(1);
     });
     it('only «any supplementary» accepted: still an insurance service, the line stays', async () => {
@@ -913,12 +1019,12 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       __resetRealPrice();
       registerVisitFeeV2Doctor(slug, '330782db-15c6-11eb-9a32-005056b09c11', 1);
       await bookAt('anysupp');
-      const { container } = render(<PatientInsuranceLine slug={slug} userId="u-any-sel" nationalCode="0055667788" selected />);
+      const { container } = render(<PatientInsuranceLine slug={slug} userId="u-any-sel" nationalCode="0055667788" />);
       await act(async () => {});
       expect(container.querySelector('[data-testid="patient-insurance"]')).not.toBeNull();
       expect(inquiryCalls()).toHaveLength(1);
     });
-    it('price list not known yet (preview on): the line is unchanged — hidden only on certainty', async () => {
+    it('price list not known yet (preview on): no line yet — nothing that would flip once the price arrives (owner 2026-11-18)', async () => {
       localStorage.setItem('visit_price_preview', 'on');
       (global.fetch as jest.Mock).mockImplementation(() => new Promise(() => {})); // Luthuli never answers
       __resetRealPrice();
@@ -927,7 +1033,7 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       setRealService(slug, 'visit', UC);
       const { container } = render(<PatientInsuranceLine slug={slug} userId="u-unknown" nationalCode="0012345678" />);
       await act(async () => {});
-      expect(container.querySelector('[data-testid="patient-insurance"]')).not.toBeNull();
+      expect(container.querySelector('[data-testid="patient-insurance"]')).toBeNull();
     });
   });
   describe('«ثبت نوبت»: Luthuli’s quote prices with the insurance on the selected person’s card (owner 2026-11-17)', () => {
@@ -948,7 +1054,7 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       await flush();
     };
     const pick = (label: string) => {
-      fireEvent.click(screen.getByLabelText('تغییر بیمه'));
+      fireEvent.click(screen.getByRole('button', { name: 'تغییر بیمه' }));
       const picker = within(screen.getByTestId('insurance-picker'));
       fireEvent.click(picker.getByText(label));
       fireEvent.click(screen.getByText('تأیید'));
@@ -957,7 +1063,7 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
     it('the patient corrected the inquired insurance with the pencil: the quote carries the correction, not the inquiry', async () => {
       withInquiry('تامین اجتماعی');
       await bookAt('office');
-      render(<PatientInsuranceLine slug={slug} userId="u-q-fix" nationalCode="0011112222" selected />);
+      render(<PatientInsuranceLine slug={slug} userId="u-q-fix" nationalCode="0011112222" />);
       await act(async () => {});
       await act(flush);
       expect(quoteIns('u-q-fix')).toEqual({ base: 'tamin', supp: 'none' }); // the inquiry, until the patient says otherwise
@@ -969,7 +1075,7 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
     it('the amount next to «ادامه» and the quote come from the same insurance (inquiry found nothing, the patient picked one)', async () => {
       withInquiry('');
       await bookAt('office'); // tamin: list 500,000, estimate 350,000
-      render(<PatientInsuranceLine slug={slug} userId="u-q-same" nationalCode="0033334444" selected />);
+      render(<PatientInsuranceLine slug={slug} userId="u-q-same" nationalCode="0033334444" />);
       await act(async () => {});
       await act(flush);
       pick(BASE_LABEL.tamin);
@@ -985,7 +1091,7 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
     it('a service that accepts no insurance: the quote carries no coverage, like the amount shown', async () => {
       withInquiry('تامین اجتماعی');
       await bookAt('office');
-      render(<PatientInsuranceLine slug={slug} userId="u-q-none" nationalCode="0055556666" selected />);
+      render(<PatientInsuranceLine slug={slug} userId="u-q-none" nationalCode="0055556666" />);
       await act(async () => {});
       await act(flush);
       await act(async () => setRealService(slug, 'visit', UC)); // pricing_rules: [] ⇒ no insurance
@@ -996,7 +1102,7 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
 
     it('the account holder: their own insurance (also the search choice) is copied to their card and carried by the quote', async () => {
       await bookAt('office');
-      render(<PatientInsuranceLine slug={slug} userId="u-q-holder-a" isHolder selected />);
+      render(<PatientInsuranceLine slug={slug} userId="u-q-holder-a" isHolder />);
       await act(async () => {});
       pick(BASE_LABEL.tamin); // the holder's pick is also their search-page insurance
       // the same holder seen under another card id (e.g. the list reloaded): selecting copies it, the quote reads it
@@ -1005,6 +1111,19 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       expect(quoteIns('u-q-holder-b')).toEqual(quoteIns('u-q-holder-a'));
       // a family member selected after the holder keeps their own (empty) card: no coverage from the holder
       expect(insToCoverage(quoteIns('u-q-holder-family'))).toEqual({});
+    });
+
+    it('the account holder with only a search-page insurance: the quote carries the insurance the line shows (review of !950)', async () => {
+      await bookAt('office');
+      render(<PatientInsuranceLine slug={slug} userId="u-q-self-a" isHolder />);
+      await act(async () => {});
+      pick(BASE_LABEL.tamin); // also the holder's search-page insurance
+      // the holder under another card id, never passed through setSelectedPatient (auto-select ran before the price was known)
+      render(<PatientInsuranceLine slug={slug} userId="u-q-self-b" nationalCode="0011220099" isHolder />);
+      await act(async () => {});
+      await act(flush);
+      expect(screen.getAllByTestId('patient-insurance')[1].textContent).toMatch(/تامین اجتماعی/);
+      expect(quoteIns('u-q-self-b')).toMatchObject({ base: 'tamin' });
     });
 
     it('nothing on the card and the price list no longer real: no made-up (sample) insurance is sent', () => {

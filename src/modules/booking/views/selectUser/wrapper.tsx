@@ -1,10 +1,10 @@
 import Button from '@/common/components/atom/button';
 import classNames from '@/common/utils/classNames';
-import { UserInfo } from '@/modules/login/store/userInfo';
+import { UserInfo, useUserInfoStore } from '@/modules/login/store/userInfo';
 import { ReactNode, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import SelectUser from './selectUser';
-import { SelectStepPayable, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
+import { PatientInsuranceLine, SelectStepPayable, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
 import { useRouter } from 'next/router';
 
 interface SelectTimeWrapperProps {
@@ -42,6 +42,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
   const router = useRouter();
   // the visit-price preview, or this booking's office is rolled out (Luthuli) — then for every patient
   const pricePreviewOn = useVisitPriceOn(router?.query?.slug);
+  const holderId = useUserInfoStore(state => state.info?.id);
 
   const handleSubmit = (info: UserInfo) => {
     if (!info?.id) {
@@ -82,23 +83,37 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
         )}
       >
         {footerNote?.(userSelected)}
-        {showTermsAndConditions && (
+        {showTermsAndConditions && !pricePreviewOn && (
           <a className="text-sm font-medium" href="/home/rules/" target="_blank">
             شرایط کلی استفاده از خدمات پذیرش 24 را می پذیرم
           </a>
         )}
         {pricePreviewOn ? (
-          // visit-price preview or rolled-out office: the chosen person's amount next to the button, as on the factor
-          <div className="flex items-center w-full gap-3 md:w-auto">
-            <SelectStepPayable slug={router?.query?.slug} />
+          // visit-price preview or rolled-out office: one ordered block (owner 2026-11-18, «texts poured at the bottom»):
+          // the amount, its insurance right under it (it explains the number), the button, then the terms, small and quiet
+          <div data-testid="select-step-footer" className="flex flex-col w-full gap-3 md:w-80">
+            <div className="flex flex-col gap-1">
+              <SelectStepPayable slug={router?.query?.slug} nationalCode={userSelected?.national_code ?? ''} />
+              <PatientInsuranceLine
+                slug={router?.query?.slug}
+                userId={userSelected?.id}
+                nationalCode={userSelected?.national_code ?? ''}
+                isHolder={!!userSelected?.id && userSelected.id === holderId}
+              />
+            </div>
             <Button
               loading={loading}
               disabled={submitDisabled}
-              className={classNames('flex-1 md:flex-none md:w-48', submitButtonClassName)}
+              className={classNames('w-full', submitButtonClassName)}
               onClick={() => handleSubmit(userSelected)}
             >
               {submitButtonText}
             </Button>
+            {showTermsAndConditions && (
+              <a className="text-xs text-center text-slate-500" href="/home/rules/" target="_blank">
+                شرایط کلی استفاده از خدمات پذیرش 24 را می پذیرم
+              </a>
+            )}
           </div>
         ) : (
           <Button
