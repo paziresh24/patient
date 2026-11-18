@@ -1,7 +1,8 @@
 import { isLocalDevHost } from '@/common/utils/isLocalDevHost';
 import { isNewApp } from '@/common/utils/newAppShell';
+import { APP_SW_URL } from '@/common/utils/appSwUrl';
 
-const SW_PATH = '/app-sw.js';
+const SW_PATH = APP_SW_URL;
 const SW_SCOPE = '/';
 const OLD_LAUNCH_SW_SCOPE = '/apphome/';
 const PRECACHE_KEY = 'p24-precache-at';
