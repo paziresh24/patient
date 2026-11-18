@@ -92,6 +92,8 @@ export interface ReceiptRedesignProps {
   ready?: boolean;
   /** dev page only: force «just booked» (the page reads it from the booking flow's mark) */
   justBooked?: boolean;
+  /** shown inside the ticket, under the status strip, only for a cancelled booking (where the refund went) */
+  refund?: React.ReactNode;
 }
 
 const OFFICE_TIME_NOTE = 'زمان نوبت اعلام شده، برای حضور در مرکز درمانی بوده و با زمان ویزیت تفاوت دارد.';
@@ -715,6 +717,9 @@ function TimeFirstReceipt(d: Data) {
             {statusLine(phase, d.now, d.visitMs, d.viewer)}
           </div>
         )}
+
+        {/* cancelled: where the money went, high and in view (inside the ticket, so the downloaded receipt has it) */}
+        {phase === 'cancelled' && d.refund}
 
         {/* doctor */}
         <div className="flex items-center gap-3 px-4 pt-4">

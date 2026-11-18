@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
 import Skeleton from '@/common/components/atom/skeleton';
 import useCustomize from '@/common/hooks/useCustomize';
@@ -37,10 +38,12 @@ interface PaymentDetailsProps {
   /** this booking's office is in Luthuli's rollout (live redesign), and the real money facts the page fetched for it */
   redesignRolloutOn?: boolean;
   redesignLive?: ReceiptLiveMoney;
+  /** the redesigned receipt shows it inside the ticket when the booking is cancelled */
+  redesignRefund?: ReactNode;
 }
 
 export const BookInfo = (props: PaymentDetailsProps) => {
-  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignDoctorSlug, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignRolloutOn, redesignLive } = props;
+  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignDoctorSlug, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignRolloutOn, redesignLive, redesignRefund } = props;
   const specialDoctorList = useFeatureValue<any[]>('rocketchat_doctor_list', []);
   const specialServiceInfo = specialDoctorList.find((service: any) => service.service_id === turnData?.services?.[0]?.id);
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
@@ -86,6 +89,7 @@ export const BookInfo = (props: PaymentDetailsProps) => {
         actions={redesignActions}
         viewer={redesignViewer}
         ready={redesignReady}
+        refund={redesignRefund}
       />
     );
 
