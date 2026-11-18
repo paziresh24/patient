@@ -22,6 +22,8 @@ import Text from '@/common/components/atom/text';
 import TextField from '@/common/components/atom/textField';
 import InfoIcon from '@/common/components/icons/info';
 import InputMask from 'react-input-mask';
+import UniversityInPersonSuggestion from '@/modules/samanBooking/universityInPerson/UniversityInPersonSuggestion';
+import { universityCity, universityContext, universityContextOfCenter } from '@/modules/samanBooking/universityInPerson/rank';
 import Recommend from '../components/recommend';
 import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
 import {
@@ -242,7 +244,32 @@ const BookingSteps = (props: BookingStepsProps) => {
   });
   // Per-profile override (config.ts): the «full» modal lists same-city private specialists instead.
   const localSpecialistsConfig = getLocalPrivateSpecialistsConfig(slug);
-  const shouldShowOnlineVistRecommendModal = !localSpecialistsConfig && onlineVisitDoctorList?.slugs?.includes?.(profile?.slug);
+  // University doctor (owner 2026-11-18): the «نوبت پر شده» modal and the queue's «not booked» end suggest
+  // in-person doctors of the same center, then the same university, bookable now — never online visit or
+  // doctors outside the university; on paziresh24.com and on the university's own site alike.
+  const universityCtx = useMemo(
+    () =>
+      localSpecialistsConfig
+        ? null
+        : universityContextOfCenter(center?.id, customize?.partnerKey) ?? universityContext(enrichedCenters, customize?.partnerKey),
+    [localSpecialistsConfig, center?.id, customize?.partnerKey, enrichedCenters],
+  );
+  const universitySuggestion = (placement: 'booking-full' | 'booking-queue', plain: { title: string; subtitle?: string }) =>
+    universityCtx && profile ? (
+      <UniversityInPersonSuggestion
+        // a new center (another university or center) is a new list: fresh batches and its own view/empty event
+        key={`${universityCtx.university}:${universityCtx.centerIds.join(',')}`}
+        context={universityCtx}
+        expertises={{ expertises: profile.expertises }}
+        ownSlug={slug}
+        ownName={profile.display_name}
+        citySlug={universityCity(enrichedCenters, universityCtx) ?? profile.city_en_slug}
+        placement={placement}
+        plain={plain}
+      />
+    ) : null;
+  const shouldShowOnlineVistRecommendModal =
+    !localSpecialistsConfig && !universityCtx && onlineVisitDoctorList?.slugs?.includes?.(profile?.slug);
 
   const shouldShowMessengers = false;
 
@@ -339,8 +366,13 @@ const BookingSteps = (props: BookingStepsProps) => {
   const queueNextOpening = Date.parse(openingQueue.ticket?.next_opening ?? openingQueue.window?.next_opening ?? '');
   const queueWaitDay = Number.isFinite(queueNextOpening) ? tehranWaitDay(queueNextOpening, serverNow()) : null;
   const queueRecommend =
-    openingQueue.phase === 'not_booked' && profile && !customize?.partnerKey ? (
-      localSpecialistsConfig ? (
+    openingQueue.phase === 'not_booked' && profile && (universityCtx || !customize?.partnerKey) ? (
+      universityCtx ? (
+        universitySuggestion('booking-queue', {
+          title: `نمی‌خواهید تا ${queueWaitDay ?? 'نوبت‌دهی بعدی'} صبر کنید؟`,
+          subtitle: 'این پزشکان همین حالا در همین مرکز یا دانشگاه نوبت حضوری دارند.',
+        })
+      ) : localSpecialistsConfig ? (
         <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
       ) : (
         <div className="flex flex-col gap-3" data-testid="opening-queue-recommend">
@@ -1573,7 +1605,9 @@ const BookingSteps = (props: BookingStepsProps) => {
                 {mmdpClinicSupportLink}
               </>
             )}
-            {!customize?.partnerKey && (
+            {universityCtx ? (
+              universitySuggestion('booking-full', { title: 'نوبت حضوری از پزشکان همین مرکز یا دانشگاه' })
+            ) : !customize?.partnerKey && (
               <div className="flex flex-col space-y-3">
                 {!shouldShowOnlineVistRecommendModal && (
                   <Text fontSize="sm" className="leading-6">

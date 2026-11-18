@@ -23,6 +23,8 @@ import { getClosedTextOverride } from './closedTextOverride';
 import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
 import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
 import { LocalPrivateSpecialistSuggestion } from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
+import UniversityInPersonSuggestion from '@/modules/samanBooking/universityInPerson/UniversityInPersonSuggestion';
+import { profileSuggestionMode, universityCity as universityCityOf, universityContext } from '@/modules/samanBooking/universityInPerson/rank';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequestAvailability';
 import moment from 'jalali-moment';
@@ -210,6 +212,19 @@ export const Services = ({
   // Per-profile override (samanBooking/localPrivateSpecialists/config.ts): same-city private
   // specialists replace the online-visit banner and the substitute popup.
   const localSpecialistsConfig = getLocalPrivateSpecialistsConfig(slug);
+  // University doctor (one of his centers belongs to a university, universityCenters.ts): owner 2026-11-18 —
+  // no doctor outside the university and no online visit is suggested; in-person doctors of the same center,
+  // then the same university, who are bookable now. Same on paziresh24.com and on the university's own site.
+  const universityCtx = useMemo(
+    () => (preview || localSpecialistsConfig ? null : universityContext(centers, customize?.partnerKey)),
+    [preview, localSpecialistsConfig, centers, customize?.partnerKey],
+  );
+  const universityCity = universityCityOf(centers, universityCtx);
+  const suggestionMode = profileSuggestionMode({
+    hasLocalConfig: !!localSpecialistsConfig,
+    university: universityCtx,
+    partnerKey: customize?.partnerKey,
+  });
   const showHamdastGa = useFeatureIsOn('hamdast::ga');
   const { handleOpen: handleOpenAvailabilityModal, modalProps: availabilityModalProps } = useModal();
   const [availabilityMessage, setAvailabilityMessage] = useState<string>('');
@@ -525,7 +540,7 @@ export const Services = ({
           closedCenterName={
             localSpecialistsConfig?.inlineOnBookingError && inPersonReopensFirst ? closedInPersonCenterName : undefined
           }
-          showSubstituteDoctor={!localSpecialistsConfig}
+          showSubstituteDoctor={suggestionMode.substitutePopup}
           closedText={getClosedTextOverride(slug)}
           // the time shown is the earliest of in-person and online: count down only when it is the in-person one
           opening={inPersonReopensFirst && !openingQueueEntry ? openingCountdown : undefined}
@@ -533,9 +548,20 @@ export const Services = ({
         />
         {localSpecialistsConfig ? (
           <LocalPrivateSpecialistSuggestion config={localSpecialistsConfig} ownSlug={slug} />
+        ) : suggestionMode.university && universityCtx ? (
+          <UniversityInPersonSuggestion
+            context={universityCtx}
+            expertises={expertises}
+            ownSlug={slug}
+            ownName={doctor?.display_name}
+            citySlug={universityCity}
+            placement="profile"
+          />
         ) : (
           showOnlineVisitSuggestionBanner &&
-          !dabbehOn && <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
+          !dabbehOn &&
+          // never on a university/partner hospital's own site (owner 2026-11-18): it sends patients outside
+          suggestionMode.onlineVisitBanner && <OnlineVisitSuggestionBanner expertises={expertises} doctorCity={doctor?.city_en_slug} slug={slug} />
         )}
         {renderServicesPlacementWidgets()}
       </div>
