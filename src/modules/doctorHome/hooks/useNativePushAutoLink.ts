@@ -9,6 +9,7 @@ import {
   isNativePushEnabled,
   isOsNotificationsOn,
   launchedByLinkingApp,
+  liveBridge,
   markAutoLinkTried,
   markNativePushEnabled,
   nativePushEnableUrl,
@@ -29,11 +30,14 @@ export const useNativePushAutoLink = (isLogin: boolean) => {
     rememberNativePushCapability();
 
     const handle = () => {
-      if (!isAutoLinkPending()) return;
+      const live = liveBridge();
+      if (!isAutoLinkPending() && !live) return;
       const result = takeNativePushResult();
       if (!result) return;
       setAutoLinkPending(false);
       if (!result.granted || !result.token) return;
+      // the app sends its token on every page load: link only when this phone is not linked yet
+      if (live && isNativePushEnabled() && linkedPhoneId()) return;
       registerAndroidDevice(result.token)
         .then(() => markNativePushEnabled())
         .catch(() => undefined);
@@ -42,6 +46,8 @@ export const useNativePushAutoLink = (isLogin: boolean) => {
     handle();
 
     const link = () => {
+      // this app hands its token over live (handled above): never send the user to the app for it
+      if (liveBridge()) return;
       if (autoLinkTried()) return;
       markAutoLinkTried();
       setAutoLinkPending(true);

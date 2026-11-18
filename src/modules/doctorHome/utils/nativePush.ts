@@ -11,6 +11,8 @@ const RESULT_KEY = 'p24-native-push-result';
 const OS_KEY = 'p24-os-notifications';
 /** sessionStorage: this very app launch reported Android's notification setting (only a new app build does). */
 const LAUNCH_OS_KEY = 'p24-os-notifications-launch';
+/** sessionStorage: the app that opened this page hands its token over live after each page load (launch URL bridge=live). */
+const LIVE_BRIDGE_KEY = 'p24-bridge-live';
 /** sessionStorage: a silent link (no question asked) is waiting for the app's answer. */
 const AUTO_KEY = 'p24-native-push-auto';
 /** Fired on window when the app hands over its answer live (TWA message channel). */
@@ -42,7 +44,7 @@ const storage = {
  * New app builds instead post the answer over the TWA message channel without any navigation;
  * only source-less messages (the app's channel, not frames such as widgets) are accepted.
  */
-export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var n=/[?&]notif=([01])(&|$)/.exec(location.search);if(n){localStorage.setItem('${OS_KEY}',n[1]);sessionStorage.setItem('${LAUNCH_OS_KEY}','1');if(n[1]==='0')localStorage.removeItem('${ENABLED_KEY}')}var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
+export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var n=/[?&]notif=([01])(&|$)/.exec(location.search);if(n){localStorage.setItem('${OS_KEY}',n[1]);sessionStorage.setItem('${LAUNCH_OS_KEY}','1');if(n[1]==='0')localStorage.removeItem('${ENABLED_KEY}')}if(/[?&]bridge=live(&|$)/.test(location.search))sessionStorage.setItem('${LIVE_BRIDGE_KEY}','1');var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
 
 /** Call once per page load: remembers that we run inside a push-capable app build. */
 export const rememberNativePushCapability = () => {
@@ -72,6 +74,19 @@ export const launchedByLinkingApp = () => {
   if (typeof window === 'undefined') return false;
   try {
     return window.sessionStorage.getItem(LAUNCH_OS_KEY) === '1' || /[?&]notif=[01](&|$)/.test(window.location.search);
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * The app hands the phone's token to every page it loads, live over the TWA channel — no p24push:// round trip.
+ * With such an app the silent link only listens; it never sends the user to the app (that round trip looped).
+ */
+export const liveBridge = () => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(LIVE_BRIDGE_KEY) === '1' || /[?&]bridge=live(&|$)/.test(window.location.search);
   } catch {
     return false;
   }

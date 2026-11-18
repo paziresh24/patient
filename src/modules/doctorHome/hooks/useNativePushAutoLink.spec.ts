@@ -130,3 +130,15 @@ test('a new browser session right after a try (the app reopening the page) does 
   renderHook(() => useNativePushAutoLink(true));
   expect(hrefs).toHaveLength(1);
 });
+
+test('an app that hands its token over live: no trip to the app; its message links the phone once', async () => {
+  localStorage.setItem('p24-os-notifications', '1');
+  sessionStorage.setItem('p24-bridge-live', '1');
+  renderHook(() => useNativePushAutoLink(true));
+  expect(hrefs).toEqual([]);
+  sessionStorage.setItem('p24-native-push-result', 'p24push=tok&granted=1&live=1');
+  window.dispatchEvent(new Event(NATIVE_PUSH_RESULT_EVENT));
+  await flush();
+  expect(mockRegister).toHaveBeenCalledWith('tok');
+  expect(isNativePushEnabled()).toBe(true);
+});
