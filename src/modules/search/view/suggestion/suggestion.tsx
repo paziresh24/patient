@@ -8,6 +8,7 @@ import debounce from 'lodash/debounce';
 import dynamic from 'next/dynamic';
 import { useSearchRouter } from '../../hooks/useSearchRouter';
 import { ComponentType, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useClickAway, useDebounce } from 'react-use';
 import SearchBar from '../../components/suggestion/searchBar';
 import suggestionEvents from '../../functions/suggestionEvents';
@@ -25,7 +26,9 @@ const SuggestionContent = dynamic(() => import('../../components/suggestion/sugg
 // lazily and client-only so a search box on a partner/university host (where it is
 // never allowed to render) does not even pay for the bytes.
 import SearchGlobalContextsProvider from '../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
-import { Fragment2 } from '@/common/fragment/fragment2';
+import { Fragment2, fragmentDataAttributes } from '@/common/fragment/fragment2';
+import { FacadeIntent, SearchBoxFacade } from './searchBoxFacade';
+import { mergeFacadeIntent, replayFacadeIntent } from './replayFacadeIntent';
 // Preloadable so a page can load it before its first render: as a plain dynamic() the box rendered
 // nothing in its first commit and appeared a painted frame later, pushing the whole search page down
 // ~58px on home → /s/… (docs/performance.md §۳.۲۱). The header also imports this file, so nothing
@@ -35,6 +38,24 @@ const { Component: PlasmicSearchLazy, preload: preloadSearchBox } = preloadable(
   () => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch').then(m => m.default),
 );
 export { preloadSearchBox };
+
+/** Whether the Plasmic box is in memory, so a new mount renders it in the same commit (tests reset it). */
+export const searchBoxModule = { loaded: false };
+/** Downloads the Plasmic box once. */
+const loadSearchBox = () =>
+  preloadSearchBox().then(() => {
+    searchBoxModule.loaded = true;
+  });
+
+/** PlasmicSearch opens itself on mount when this is set (instant results → back), docs: plasmic-search-spec §5.11. */
+const SEARCH_RECOVERY_KEY = 'p24_search_recovery_text';
+const hasSearchRecovery = () => {
+  try {
+    return !!window.sessionStorage.getItem(SEARCH_RECOVERY_KEY);
+  } catch {
+    return false;
+  }
+};
 
 interface SuggestionProps {
   overlay?: boolean;
@@ -47,6 +68,11 @@ interface SuggestionProps {
   className?: string;
   /** `home` = the web home page (hint experiment); `keep` = leave the page's own hint (app home). Anywhere else: «جستجو در پذیرش۲۴». */
   searchHint?: 'home' | 'keep';
+  /**
+   * Home pages: draw the closed box in plain React and load the Plasmic box on the first intent (pointer,
+   * focus, key, or anything that opens the suggestion). docs/performance.md §۳.۲۳
+   */
+  searchFacade?: boolean;
 }
 
 /** Wait (100ms steps) until `ready()` returns something, or give up after `tries` steps. */
@@ -73,6 +99,7 @@ export const Suggestion = (props: SuggestionProps) => {
     plasmicSearchComponent,
     className,
     searchHint,
+    searchFacade,
   } = props;
   const PlasmicSearch = plasmicSearchComponent ?? PlasmicSearchLazy;
   const router = useSearchRouter();
@@ -299,41 +326,124 @@ export const Suggestion = (props: SuggestionProps) => {
     };
   }, [setCity]);
 
+  // ── Facade (home pages): the closed box without the Plasmic tree, until the visitor reaches for it ──
+  const withFacade = !!searchFacade && !!showPlasmicSuggestion && !plasmicSearchComponent;
+  const [swapped, setSwapped] = useState(false);
+  // Opened from outside (store / recent search): the real box first mounts closed, as it was on the page before,
+  // and opens on the next commit — so it behaves as today's mounted box does when the store opens it.
+  const [holdClosed, setHoldClosed] = useState(false);
+  // The text a recent search put in the box; the wrapper clears `defaultInputValue` as soon as the store opens.
+  const [heldDefaultValue, setHeldDefaultValue] = useState('');
+  const pendingIntent = useRef<FacadeIntent | null>(null);
+  const loading = useRef(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+  const textFromQueryNow = typeof router.query.text === 'string' ? router.query.text : '';
+  // On a search page the URL says what was searched: the store and the previous response (kept while the
+  // next one loads) still hold the last text for a moment.
+  const boxDefaultValue = router.pathname.startsWith('/s')
+    ? textFromQueryNow || defaultInputValue || ''
+    : ((textFromQueryNow || userSearchValue || defaultInputValue || selectedFilters?.text || '') as string);
+
+  const swapToPlasmic = ({ fromEvent, opened }: { fromEvent: boolean; opened: boolean }) => {
+    if (swapped || loading.current) return;
+    if (opened) {
+      setHoldClosed(true);
+      setHeldDefaultValue(boxDefaultValue);
+    }
+    if (searchBoxModule.loaded && fromEvent) {
+      // Inside the visitor's own gesture: mount and replay now, so the focus (and the phone keyboard) stays theirs.
+      flushSync(() => setSwapped(true));
+      replayFacadeIntent(boxRef.current, pendingIntent.current);
+      pendingIntent.current = null;
+      return;
+    }
+    loading.current = true;
+    loadSearchBox().then(
+      () => setSwapped(true),
+      () => {
+        // offline / chunk error: the facade stays, the next gesture tries again
+        loading.current = false;
+      },
+    );
+  };
+
+  const onFacadeIntent = (intent: FacadeIntent) => {
+    pendingIntent.current = mergeFacadeIntent(pendingIntent.current, intent);
+    swapToPlasmic({ fromEvent: true, opened: false });
+  };
+
+  // Anything that opens the suggestion without touching the box: recent search, `defaultOpen`, the store.
+  useEffect(() => {
+    if (!withFacade || swapped) return;
+    if (useSearchStore.getState().isOpenSuggestion) swapToPlasmic({ fromEvent: false, opened: true });
+  }, [withFacade, swapped, isOpenSuggestion]);
+  useEffect(() => {
+    if (withFacade && hasSearchRecovery()) swapToPlasmic({ fromEvent: false, opened: false });
+  }, [withFacade]);
+
+  // The real box has committed (its own mount effects ran first): replay the gesture, then let it open.
+  useEffect(() => {
+    if (!swapped) return;
+    replayFacadeIntent(boxRef.current, pendingIntent.current);
+    pendingIntent.current = null;
+    setHoldClosed(false);
+    setHeldDefaultValue('');
+  }, [swapped]);
+
   if (showPlasmicSuggestion) {
-    const textFromQuery = typeof router.query.text === 'string' ? router.query.text : '';
+    const textFromQuery = textFromQueryNow;
+    const showFacade = withFacade && !swapped;
     return (
-      <div ref={setPlasmicBox} className={classNames('w-full lg:w-[50rem] py-2 px-2 md:px-0', className)}>
+      <div
+        ref={el => {
+          boxRef.current = el;
+          setPlasmicBox(el);
+        }}
+        className={classNames('w-full lg:w-[50rem] py-2 px-2 md:px-0', className)}
+      >
         <SearchGlobalContextsProvider>
           {/* Keyed on the URL's text: the Plasmic box reads `defaultValue` once, so after Back from «دیسک کمر» to a
               page without a text it kept «دیسک کمر», and the next search carried it (owner, 2026-10-29). */}
-          <Fragment2
-            key={textFromQuery}
-            name="SearchInput"
-            Component={PlasmicSearch}
-            args={{
-              onClickCity: (val: any) => {
-                onChangeCity({ ...val });
-              },
-              selectedCity: city,
-              // On a search page the URL says what was searched: the store and the previous response (kept while the
-              // next one loads) still hold the last text for a moment.
-              defaultValue: router.pathname.startsWith('/s')
-                ? textFromQuery || defaultInputValue || ''
-                : textFromQuery || userSearchValue || defaultInputValue || selectedFilters?.text || '',
-              onClickOverlay: handleClickOverlay,
-              onFocusChange: (val: any) => {
-                setIsOpenSuggestion(val);
-              },
-              isAroundMe: city.is_aroundme,
-              searchPlaceholder: hint.placeholder,
-              searchPlaceholderAnimated: hint.animated,
-              searchPlaceholderLeaving: hint.leaving,
-            }}
-            variants={{
-              hasOverlay: overlay,
-              isFocus: isOpenSuggestion,
-            }}
-          />
+          {showFacade ? (
+            <SearchBoxFacade
+              key={textFromQuery}
+              {...fragmentDataAttributes('SearchInput')}
+              selectedCity={city}
+              defaultValue={boxDefaultValue}
+              isAroundMe={city.is_aroundme}
+              searchPlaceholder={hint.placeholder}
+              searchPlaceholderAnimated={hint.animated}
+              searchPlaceholderLeaving={hint.leaving}
+              hasOverlay={overlay}
+              onWarm={() => void loadSearchBox().catch(() => undefined)}
+              onIntent={onFacadeIntent}
+            />
+          ) : (
+            <Fragment2
+              key={textFromQuery}
+              name="SearchInput"
+              Component={PlasmicSearch}
+              args={{
+                onClickCity: (val: any) => {
+                  onChangeCity({ ...val });
+                },
+                selectedCity: city,
+                defaultValue: heldDefaultValue || boxDefaultValue,
+                onClickOverlay: handleClickOverlay,
+                onFocusChange: (val: any) => {
+                  setIsOpenSuggestion(val);
+                },
+                isAroundMe: city.is_aroundme,
+                searchPlaceholder: hint.placeholder,
+                searchPlaceholderAnimated: hint.animated,
+                searchPlaceholderLeaving: hint.leaving,
+              }}
+              variants={{
+                hasOverlay: overlay,
+                isFocus: holdClosed ? false : isOpenSuggestion,
+              }}
+            />
+          )}
         </SearchGlobalContextsProvider>
       </div>
     );

@@ -19,7 +19,6 @@ import { GrowthBook } from '@growthbook/growthbook-react';
 import dynamic from 'next/dynamic';
 import { GetServerSidePropsContext, NextApiRequest } from 'next/types';
 import { ReactElement } from 'react';
-import PlasmicSearch from '.plasmic/plasmic/paziresh_24_search/PlasmicSearch';
 import { useSearchStore } from '@/modules/search/store/search';
 
 const HomePageBody = dynamic(() => import('@/modules/home/views/homePageBody'), {
@@ -56,7 +55,7 @@ const Home = ({ fragmentComponents }: any) => {
           <Loading />
         </div>
       ) : (
-        <HomePageBody fragmentComponents={fragmentComponents} plasmicSearchComponent={PlasmicSearch} />
+        <HomePageBody fragmentComponents={fragmentComponents} />
       )}
     </>
   );

@@ -17,7 +17,7 @@ import { useSearchStore } from '@/modules/search/store/search';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
-import { ComponentType, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import getConfig from 'next/config';
 import { splunkInstance } from '@/common/services/splunk';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -33,13 +33,7 @@ const Promote = dynamic(() => import('@/modules/home/components/promote'));
 // «ویزیت آنلاین سازمانی»: signed-in users only, and it renders for one account (corporate/rollout.ts).
 const CorporateHomeEntry = dynamic<{}>(() => import('@/modules/corporate/live').then(m => m.CorporateHomeEntry), { ssr: false });
 
-const HomePageBody = ({
-  fragmentComponents,
-  plasmicSearchComponent,
-}: {
-  fragmentComponents?: any;
-  plasmicSearchComponent: ComponentType<any>;
-}) => {
+const HomePageBody = ({ fragmentComponents }: { fragmentComponents?: any }) => {
   const { isMobile } = useResponsive();
   const router = useRouter();
   const { recent } = useRecentSearch();
@@ -106,7 +100,8 @@ const HomePageBody = ({
           <Suggestion
             searchHint="home"
             showPlasmicSuggestion={showPlasmicSuggestion}
-            plasmicSearchComponent={plasmicSearchComponent}
+            // the closed box without the Plasmic tree until the visitor reaches for it (docs/performance.md §۳.۲۳)
+            searchFacade
             defaultInputValue={defaultInputValue}
             setDefaultInputValue={setDefaultInputValue}
             className={classNames('!p-0', {

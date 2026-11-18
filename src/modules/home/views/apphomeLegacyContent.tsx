@@ -129,6 +129,7 @@ const ApphomeLegacyContent = () => {
           <Suggestion
             searchHint="keep"
             showPlasmicSuggestion={showPlasmicSuggestion}
+            searchFacade
             defaultInputValue={defaultInputValue}
             setDefaultInputValue={setDefaultInputValue}
             className={classNames('!p-0', {
