@@ -14,7 +14,7 @@
  *
  * اجرا (بعد از `next build`):
  *   node scripts/check-initial-chunks.js            # پیش‌فرض: .next
- *   node scripts/check-initial-chunks.js --dir .next --max-kb 4500
+ *   node scripts/check-initial-chunks.js --dir .next --max-kb 4500   # یک سقفِ واحد به‌جای PAGE_BUDGET_KB
  *
  * مرزِ اعتبار: این گارد فقط «آیا این پکیج در گرافِ initial هست؟» را جواب می‌دهد. اندازه‌ی کلِ
  * bundle و متریک‌های کاربر (LCP/TBT) کارِ گیتِ Lighthouse در `lighthouserc.js` است — این دو مکمل‌اند.
@@ -32,8 +32,23 @@ const DENYLIST = [
   },
 ];
 
-/** صفحاتی که گارد رویشان اعمال می‌شود (پرترافیک‌ترین‌های ورودیِ گوگل + shell مشترک). */
-const WATCHED_PAGES = ['/_app', '/s/[[...params]]'];
+/**
+ * صفحاتی که گارد رویشان اعمال می‌شود (پرترافیک‌ترین‌های ورودیِ گوگل و اپ + shell مشترک) و بودجه‌ی
+ * حجمِ خامِ JSِ initialِ هر کدام (KB، همان عددی که این اسکریپت چاپ می‌کند).
+ *
+ * بودجه = اندازه‌ی واقعی بعد از docs/performance.md §۳.۲۳ + حدود ۵٪ جا. هدف این است که هیچ MRای بی‌صدا
+ * صفحه را سنگین‌تر نکند (همان اتفاقی که commons را به ۱.۱MB و هر صفحه را به ~۳.۳MB رساند).
+ * اگر رشدِ واقعی و لازم است: عدد را در همان MR بالا ببر و دلیلش را در توضیحِ MR بنویس.
+ * اگر صفحه سبک‌تر شد: عدد را پایین بیاور تا جای خالی پر نشود.
+ */
+const PAGE_BUDGET_KB = {
+  '/_app': 1430,
+  '/': 2120,
+  '/apphome': 1480,
+  '/s/[[...params]]': 1970,
+  '/dr/[slug]': 2140,
+};
+const WATCHED_PAGES = Object.keys(PAGE_BUDGET_KB);
 
 function parseArgs(argv) {
   const args = { dir: '.next', maxKb: 0 };
@@ -95,8 +110,9 @@ function main() {
     const totalKb = Math.round(totalBytes / 1024);
     console.log(`${page}: ${files.length} فایلِ initial، مجموعِ خام ${totalKb}KB`);
 
-    if (maxKb && totalKb > maxKb) {
-      console.error(`✗ بودجه شکست: ${totalKb}KB > ${maxKb}KB برای ${page}`);
+    const budgetKb = maxKb || PAGE_BUDGET_KB[page];
+    if (budgetKb && totalKb > budgetKb) {
+      console.error(`✗ بودجه شکست: ${totalKb}KB > ${budgetKb}KB برای ${page}`);
       failed = true;
     }
   }
@@ -115,7 +131,7 @@ function main() {
   }
 
   if (failed) process.exit(1);
-  console.log('\n✓ هیچ پکیجِ denylist در گرافِ initialِ صفحاتِ پایش‌شده نیست.');
+  console.log('\n✓ همه‌ی صفحاتِ پایش‌شده در بودجه‌اند و هیچ پکیجِ denylist در گرافِ initialشان نیست.');
 }
 
 main();
