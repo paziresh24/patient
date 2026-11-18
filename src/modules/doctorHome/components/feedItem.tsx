@@ -1,4 +1,6 @@
 import { useRouter } from 'next/router';
+import { OfflineState } from '@/modules/offline/OfflineState';
+import { useAppOffline } from '@/modules/offline/useAppOffline';
 import Skeleton from '@/common/components/atom/skeleton';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -67,6 +69,7 @@ export const AppointmentsFeedItem = ({
     todayCount: number | null;
     isTodayCountLoading?: boolean;
     isAppointmentsLoading?: boolean;
+    isAppointmentsUnavailable?: boolean;
     isAppointmentsFetching?: boolean;
   };
   scheduleExpanded?: boolean;
@@ -87,7 +90,10 @@ export const AppointmentsFeedItem = ({
   const statuses = getAppointmentTimelineStatuses(data.items, selectedDate);
   const hasItems = data.items.length > 0;
   const expanded = scheduleExpanded || isExpanded;
-  const isAppointmentsInitialLoading = data.isAppointmentsLoading ?? false;
+  const offline = useAppOffline();
+  // offline with nothing loaded: never a skeleton or «نوبتی ثبت نشده» (both are wrong), the calm offline state instead
+  const isOfflineEmpty = offline && !hasItems && (data.isAppointmentsUnavailable || (data.isAppointmentsLoading ?? false));
+  const isAppointmentsInitialLoading = (data.isAppointmentsLoading ?? false) && !isOfflineEmpty;
   const showTimeline = isScheduleHydrated && expanded && hasItems;
   const showTimelineLoading =
     isScheduleHydrated && expanded && !hasItems && isAppointmentsInitialLoading;
@@ -234,9 +240,15 @@ export const AppointmentsFeedItem = ({
 
         <DsCollapsible open={showEmptyState}>
           <FeedContentSwap swapKey={`${appointmentsSwapKey}-empty`} variant="fade">
-            <div className="border-t border-slate-100 px-4 py-6 text-center">
-              <p className={ds.type.caption}>نوبتی ثبت نشده</p>
-            </div>
+            {isOfflineEmpty || data.isAppointmentsUnavailable ? (
+              <div className="border-t border-slate-100">
+                <OfflineState compact {...(isOfflineEmpty ? {} : { title: 'نوبت‌ها بارگذاری نشد', hint: 'کمی بعد دوباره سر بزنید.' })} />
+              </div>
+            ) : (
+              <div className="border-t border-slate-100 px-4 py-6 text-center">
+                <p className={ds.type.caption}>نوبتی ثبت نشده</p>
+              </div>
+            )}
           </FeedContentSwap>
         </DsCollapsible>
     </>

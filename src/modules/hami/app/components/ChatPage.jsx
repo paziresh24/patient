@@ -236,7 +236,8 @@ function buildStagedFromPendingVoiceJob(job, currentUserRemoteId) {
   const blobUrl = voiceBlob ? URL.createObjectURL(voiceBlob) : null;
   const attName = voiceFileName(job.voiceMimeType || voiceBlob?.type, job.createdAt || Date.now());
   const attSize = voiceBlob?.size || job.voiceSize || 0;
-  const attachmentSig = `${attName}:${attSize}`;
+  // a text job (written offline) has no file: same signature as createOptimisticMessage for a text-only send
+  const attachmentSig = voiceBlob || job.voiceSize ? `${attName}:${attSize}` : "";
   const contentHash = simpleHash(`${job.content || ""}\0${attachmentSig}`);
   const created_at = new Date(job.createdAt || Date.now()).toISOString();
   return {
@@ -291,6 +292,7 @@ import { useCurrentUser } from "../context/CurrentUserContext";
 import { buildStarterMessageContent } from "../utils/starterMessage";
 import { useTicket, isPartialTicketCache } from "../hooks/useTicket";
 import { useOnlineStatus } from "../hooks/useOnlineStatus";
+import { isNewApp } from "@/common/utils/newAppShell";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { useSendOnEnter } from "../hooks/useSendOnEnter";
 import { useDrmLiveLayer } from "../hooks/useDrmLiveLayer";
@@ -3579,7 +3581,8 @@ export default function ChatPage() {
               />
             ) : showOwnerTrustRestrictedMessage ? (
               <OwnerTrustRestrictedNotice />
-            ) : online ? (
+            ) : online || isNewApp() ? (
+            // new app: the composer stays offline too — text written now waits on the device and is sent when the connection is back
             // a list stub says nothing about reopen rules, restrictions or payment yet: the composer
             // holds its place but can't be typed in, so text can't be lost when the real data replaces it
             <div className={classNames("w-full", composerOnHold && "!pointer-events-none")} {...(composerOnHold ? { inert: "" } : {})}>
