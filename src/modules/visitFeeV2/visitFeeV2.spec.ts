@@ -137,6 +137,13 @@ describe('startVisitFeeV2', () => {
     expect(visitFeeV2CenterName({} as any)).toBeUndefined();
   });
 
+  it('اگر metadata.ref_id (کد عددی) هست، همان شناسهٔ آدرس/رسید می‌شود، نه uuid', async () => {
+    const h = jwt({ receipt_id: 'r-uuid', metadata: { book_id: '9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f', ref_id: '4815162342' } });
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(200, { reservation_id: 'r-uuid', status: 'held', hold_token: h, hold_expires_at: 'x' })));
+    const r = await startVisitFeeV2(input());
+    expect(r).toMatchObject({ kind: 'held', bookId: '4815162342' });
+  });
+
   it('پرداخت در مطب ⇒ نوبتِ قطعی، بی صفحهٔ پرداخت', async () => {
     mockFetch(url =>
       url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r2', status: 'confirmed', book_id: 'bk2' }),
