@@ -17,7 +17,8 @@
  * قیمتِ واقعیِ همین نوبت برای صفحه‌های پیش‌نمایش (کارتِ مراجعه‌کننده، فاکتور، رسید) — به‌جای دادهٔ نمونه.
  * از خدمتِ انتخاب‌شده، و بعد از پیش‌فاکتور/جلسهٔ کتیبه با مبلغِ قطعی به‌روز می‌شود. sessionStorage: همین تب.
  */
-export type VisitFeeV2Price = { price_toman: number; cancel_hours?: number | null };
+/** price_toman = مبلغ نهایی که بیمار می‌پردازد (با مالیات کتیبه)؛ vat_toman = همان مالیات به‌تنهایی (اگر کتیبه گرفته باشد). */
+export type VisitFeeV2Price = { price_toman: number; vat_toman?: number; cancel_hours?: number | null };
 const PRICE_KEY = (slug: string) => `visit_fee_v2_price:${slug}`;
 const priceListeners = new Set<() => void>();
 

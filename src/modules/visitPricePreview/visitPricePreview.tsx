@@ -189,7 +189,7 @@ export interface VisitPrice {
   baseCover: number; // toman the accepted basic insurance pays
   cancel: { hours: number; self: string };
   /** the prepaid test doctor (visitFeeV2): priced by Luthuli, not by the sample rule above */
-  real?: { slug: string; serviceId: string; paidToman?: number };
+  real?: { slug: string; serviceId: string; paidToman?: number; vatToman?: number };
 }
 
 /** «/dr/<slug>/», an encoded URL or a bare slug → the bare decoded slug. */
@@ -972,8 +972,9 @@ function factorContext(st: Store, slugLike: unknown, on: boolean, bookIdLike?: u
   const any = slug ? sampleVisitPrice(slug) : null;
   const sample = any && (on || (any.real && v2Book)) ? any : null;
   // the real doctor's factor and receipt: the amount of its own quote / Katibe checkout, once there is one
-  const paid = sample?.real ? getVisitFeeV2Price(slug)?.price_toman : undefined;
-  const p = sample?.real && paid !== undefined ? { ...sample, real: { ...sample.real, paidToman: paid } } : sample;
+  const quotedV2 = sample?.real ? getVisitFeeV2Price(slug) : null;
+  const paid = quotedV2?.price_toman;
+  const p = sample?.real && paid !== undefined ? { ...sample, real: { ...sample.real, paidToman: paid, vatToman: quotedV2?.vat_toman } } : sample;
   const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] ?? personInsFallback(slug, st.selected) : undefined;
   return { p, ins, office: !!p && p.places[0] === 'office' };
 }
@@ -1157,14 +1158,16 @@ export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { s
 export function useFactorPreviewBreakdown(
   slugLike: unknown,
   allRules: string[] = [],
-): { priceToman: number; shareToman: number; used: string[]; lines: string[] } | null {
+): { priceToman: number; shareToman: number; vatToman: number; used: string[]; lines: string[] } | null {
   const on = useClientFlag();
   const st = usePreviewStore();
   const { p, ins, office } = factorContext(st, slugLike, on);
   if (!p || office) return null;
   const { share, used } = personShare(p, ins);
+  // the amount quoted at the gateway includes Katibe's tax; the insurer's cut is price − (amount without tax)
+  const vat = p.real?.vatToman && p.real.paidToman !== undefined ? Math.min(p.real.vatToman, share) : 0;
   const rules = allRules.map(r => plainText(r)).filter(r => r && !GENERIC_RULE.test(r));
-  return { priceToman: p.price, shareToman: share, used, lines: [DOCTOR_CANCELS, p.cancel.self, EXTRA_SERVICES, ...rules] };
+  return { priceToman: p.price, shareToman: share - vat, vatToman: vat, used, lines: [DOCTOR_CANCELS, p.cancel.self, EXTRA_SERVICES, ...rules] };
 }
 
 /* ---------- after booking: receipt and «نوبت‌های من» ---------- */
