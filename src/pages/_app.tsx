@@ -43,6 +43,7 @@ import { FloatingBottomNavigation } from "@/common/components/layouts/bottomNavi
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
+import { useNativePushAutoLink } from "@/modules/doctorHome/hooks/useNativePushAutoLink";
 import { sendWebVital } from "@/common/services/rum/webVitals";
 import { setRumUser } from "@/common/services/rum/elastic/ids";
 import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
@@ -182,6 +183,7 @@ function MyApp(props: AppProps) {
   }, [isLogin, isApplication]);
 
   // Auto-subscribe نوتیفیکشن در صورت login و وجود دسترسی
+  useNativePushAutoLink(isLogin);
   useNotificationPermission({
     autoSubscribe: isLogin // فقط وقتی login است auto-subscribe کند
   });
