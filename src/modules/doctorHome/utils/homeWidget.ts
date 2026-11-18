@@ -63,18 +63,24 @@ export const doctorChatsChip = (unread: number) =>
 
 /** Doctor: today's appointments (count, next one) with unread chats as a chip. */
 export const buildDoctorWidget = ({ todayCount, next, unreadChats }: DoctorWidgetInput): WidgetSpec => {
-  const count = todayCount === null ? '—' : fa(todayCount);
-  const nextLine = next ? `بعدی: ${next.time} — ${next.patient}` : todayCount ? 'نوبت دیگری نمانده' : 'امروز نوبتی ندارید';
+  // A zero is written out: «۰» alone reads as a dot.
+  const headline =
+    todayCount === null ? 'نوبت‌های امروز' : todayCount === 0 ? 'امروز نوبتی ندارید' : `امروز ${fa(todayCount)} نوبت`;
+  const nextLine = next ? `بعدی: ${next.time} — ${next.patient}` : todayCount ? 'نوبت دیگری نمانده' : null;
   return {
     v: 1,
     title: 'نوبت‌های امروز',
     url: DOCTOR_HOME,
     views: {
-      small: column(text('نوبت‌های امروز', 12), text(count, 26, { bold: true }), doctorChatsChip(unreadChats)),
+      small: column(
+        text('نوبت‌های امروز', 12),
+        todayCount ? text(fa(todayCount), 26, { bold: true }) : text(todayCount === 0 ? 'نوبتی نیست' : '—', 15, { bold: true }),
+        doctorChatsChip(unreadChats),
+      ),
       medium: column(
-        text(`امروز ${count} نوبت`, 16, { bold: true }),
-        gap(4),
-        text(nextLine, 13, { maxLines: 1 }),
+        text(headline, 16, { bold: true }),
+        nextLine ? gap(4) : null,
+        nextLine ? text(nextLine, 13, { maxLines: 1 }) : null,
         unreadChats > 0 ? gap(8) : null,
         doctorChatsChip(unreadChats),
       ),
@@ -88,7 +94,10 @@ export const buildChatsWidget = (unreadChats: number): WidgetSpec => ({
   title: 'گفتگوها',
   url: CHATS_URL,
   views: {
-    small: column(text('گفتگوها', 12), text(unreadChats > 0 ? fa(unreadChats) : '۰', 26, { bold: true })),
+    small: column(
+      text('گفتگوها', 12),
+      unreadChats > 0 ? text(fa(unreadChats), 26, { bold: true }) : text('پیام تازه‌ای نیست', 14, { bold: true }),
+    ),
     medium: column(
       text('گفتگوها', 16, { bold: true }),
       gap(4),

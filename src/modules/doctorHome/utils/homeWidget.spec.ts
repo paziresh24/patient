@@ -15,7 +15,10 @@ test('doctor: today count, next appointment and an unread-chats chip that opens 
 test('doctor: no unread → no chip; unknown count → a dash, not zero', () => {
   const spec = buildDoctorWidget({ todayCount: null, next: null, unreadChats: 0 });
   expect(texts(spec.views.small)).toEqual(['نوبت‌های امروز', '—']);
-  expect(texts(buildDoctorWidget({ todayCount: 0, next: null, unreadChats: 0 }).views.medium)).toContain('امروز نوبتی ندارید');
+  const none = buildDoctorWidget({ todayCount: 0, next: null, unreadChats: 0 });
+  expect(texts(none.views.medium)).toEqual(['امروز نوبتی ندارید']);
+  expect(texts(none.views.small)).toEqual(['نوبت‌های امروز', 'نوبتی نیست']);
+  expect(texts(buildChatsWidget(0).views.small)).toEqual(['گفتگوها', 'پیام تازه‌ای نیست']);
   expect(texts(buildChatsWidget(5).views.medium)).toEqual(['گفتگوها', '۵ پیام خوانده‌نشده']);
 });
 
