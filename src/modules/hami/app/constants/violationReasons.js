@@ -21,7 +21,7 @@ export const VIOLATION_REASONS = [
     id: "payment_request",
     label: "درخواست پرداخت وجه یا دریافت پول خارج از روال",
     reportCode: "payment_request",
-    blockCode: "illegal_request",
+    blockCode: "payment_request",
   },
   {
     id: "illegal_request",
