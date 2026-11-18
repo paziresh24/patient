@@ -130,7 +130,7 @@ export const Factor = (props: FactorProps) => {
   const { data: paymentMethodsData, isFetching: paymentMethodsFetching } = useGetPaymentMethods(
     {
       // prepaid test doctor: no legacy invoice by design — Katibe is asked with this booking's own amount
-      amount: v2Invoice ? String(v2Invoice.shareToman * 10) : totalPrice,
+      amount: v2Invoice ? String((v2Invoice.shareToman + v2Invoice.vatToman) * 10) : totalPrice,
       timezone,
       countryCode: userInfo?.country_code_id,
       center_id: centerId,
@@ -244,11 +244,15 @@ export const Factor = (props: FactorProps) => {
           <Invoice
             serviceFeeText="مالیات و کارمزد خدمات آنلاین"
             serviceFee={
-              v2Invoice.shareToman > v2Invoice.priceToman ? `${addCommas(v2Invoice.shareToman - v2Invoice.priceToman)} تومان` : 'رایگان'
+              v2Invoice.vatToman > 0
+                ? `${addCommas(v2Invoice.vatToman)} تومان`
+                : v2Invoice.shareToman > v2Invoice.priceToman
+                ? `${addCommas(v2Invoice.shareToman - v2Invoice.priceToman)} تومان`
+                : 'رایگان'
             }
             priceText="حق ویزیت"
             price={String(v2Invoice.priceToman * 10)}
-            totalPrice={String(v2Invoice.shareToman * 10)}
+            totalPrice={String((v2Invoice.shareToman + v2Invoice.vatToman) * 10)}
             creditRows={
               v2Invoice.priceToman > v2Invoice.shareToman
                 ? [

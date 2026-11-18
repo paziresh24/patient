@@ -1037,7 +1037,7 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
     };
     render(<Probe />);
     await act(async () => {});
-    expect(got).toMatchObject({ priceToman: 10001, shareToman: 10001, used: [] });
+    expect(got).toMatchObject({ priceToman: 10001, shareToman: 10001, vatToman: 0, used: [] });
     // the refund rule of this booking first; today’s generic deposit/refund lines are replaced, the doctor’s own rule stays
     // the same lines, in the same order, as the latest preview's «جزئیات»
     expect(got.lines.slice(0, 3)).toEqual([
@@ -1047,6 +1047,25 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
     ]);
     expect(got.lines).toContain('لطفاً ۱۰ دقیقه زودتر حاضر شوید');
     expect(got.lines.join(' ')).not.toMatch(/لغو نوبت تا ۵ ساعت/);
+  });
+  it('factor: Katibe’s tax is its own row and the insurer’s cut stays price − share (no tax folded into the insurer row)', async () => {
+    const { useFactorPreviewBreakdown } = require('./visitPricePreview');
+    const { rememberVisitFeeV2Book } = require('@/modules/visitFeeV2/realPrice');
+    rememberVisitFeeV2Book('bk', { slug, owner_server: '330782db-15c6-11eb-9a32-005056b09c11_1', user_center_id: UC, service_id: 'visit' });
+    window.history.pushState({}, '', '/factor/c/bk/');
+    realOrSample(slug);
+    await flush();
+    // Katibe total 5,100 toman = 5,000 patient share + 100 tax; list price 10,001
+    setVisitFeeV2Price(slug, { price_toman: 5100, vat_toman: 100, cancel_hours: 3 });
+    let got: any;
+    const Probe = () => {
+      got = useFactorPreviewBreakdown(slug, []);
+      return null;
+    };
+    render(<Probe />);
+    await act(async () => {});
+    expect(got).toMatchObject({ priceToman: 10001, shareToman: 5000, vatToman: 100 });
+    expect(got.shareToman + got.vatToman).toBe(5100);
   });
   it('factor in today’s look: the factor file renders today’s invoice card and rules box for this doctor', () => {
     const src = require('fs').readFileSync(require('path').join(__dirname, '../booking/views/factor/factor.tsx'), 'utf8');

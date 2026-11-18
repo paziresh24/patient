@@ -32,10 +32,15 @@ export const useVisitFeeV2Factor = (bookId?: string | null) => {
     if (!s) return;
     const slug = s.doctor?.slug;
     const hours = fullRefundHours(s.display?.cancellation_policy);
-    const seed = (rial?: number) => {
-      if (slug && typeof rial === 'number') setVisitFeeV2Price(slug, { price_toman: Math.round(rial / 10), cancel_hours: hours });
+    const seed = (rial?: number, vatRial?: number) => {
+      if (slug && typeof rial === 'number')
+        setVisitFeeV2Price(slug, {
+          price_toman: Math.round(rial / 10),
+          ...(typeof vatRial === 'number' && vatRial > 0 ? { vat_toman: Math.round(vatRial / 10) } : {}),
+          cancel_hours: hours,
+        });
     };
-    seed(s.checkout?.amount?.total ?? s.display?.payable?.amount);
+    seed(s.checkout?.amount?.total ?? s.display?.payable?.amount, s.checkout?.amount?.platform_vat);
     if (s.checkout?.id) return;
     let alive = true;
     setLoading(true);
@@ -44,7 +49,7 @@ export const useVisitFeeV2Factor = (bookId?: string | null) => {
       .then(checkout => {
         if (!alive) return;
         setState({ ...s, checkout });
-        seed(checkout.amount?.total);
+        seed(checkout.amount?.total, checkout.amount?.platform_vat);
       })
       .catch(e => alive && toast.error(e instanceof VisitFeeV2Error ? e.message : 'جلسهٔ پرداخت ساخته نشد؛ صفحه را دوباره باز کنید.'))
       .finally(() => alive && setLoading(false));
