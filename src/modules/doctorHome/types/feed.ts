@@ -71,6 +71,7 @@ export type DoctorHomeFeedItem =
         todayCount: number | null;
         isTodayCountLoading?: boolean;
         isAppointmentsLoading?: boolean;
+        isAppointmentsUnavailable?: boolean;
         isAppointmentsFetching?: boolean;
       };
     }

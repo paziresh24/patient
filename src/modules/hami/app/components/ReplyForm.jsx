@@ -16,9 +16,12 @@ import { formatMessageBody } from "../utils/formatMessageBody";
 import { stripQuickChatTokensForDisplay } from "../utils/easybookPayment";
 import { showErrorToast, showWarningToast } from "../utils/notifications";
 import { publishLocalTicketListPatch } from "../utils/ticketListUpdate";
+import { isBrowserOffline } from "../utils/offline";
+import { isNewApp } from "@/common/utils/newAppShell";
 import {
   cancelPendingSend,
   enqueueVoiceSend,
+  enqueueTextSend,
   retryPendingSend,
 } from "../utils/pendingSendQueue";
 import { isMobileWebOrNative } from "../utils/mobileWeb";
@@ -1814,6 +1817,10 @@ export default function ReplyForm({
       const clientSendId = `send-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
       const usePersistentVoiceQueue = !!(blobToSend && blobToSend.size > 0);
       const filesSnapshot = hasVoice ? [] : [...uploadedFiles];
+      // offline text: kept on the device (IndexedDB) and sent by the same global queue the moment the connection is back
+      const usePersistentTextQueue =
+        !usePersistentVoiceQueue && isNewApp() && filesSnapshot.length === 0 && isBrowserOffline() && !!String(content || "").trim();
+      const usePersistentQueue = usePersistentVoiceQueue || usePersistentTextQueue;
       const quotedSnapshot = quotedMessage ? { ...quotedMessage } : null;
 
       const quoteData = quotedMessage
@@ -1824,7 +1831,7 @@ export default function ReplyForm({
           }
         : null;
 
-      const retryData = usePersistentVoiceQueue
+      const retryData = usePersistentQueue
         ? { _pendingSendId: clientSendId, _clientSendId: clientSendId }
         : {
             content,
@@ -1878,18 +1885,26 @@ export default function ReplyForm({
       };
 
       // Voice: persist blob to IndexedDB BEFORE clearing compose state.
-      if (usePersistentVoiceQueue) {
+      if (usePersistentQueue) {
         try {
           activePendingSendIdsRef.current.add(clientSendId);
-          const enqueued = await enqueueVoiceSend({
-            id: clientSendId,
-            ticketId,
-            content,
-            quotedMessage: quotedSnapshot,
-            voiceBlob: blobToSend,
-            voiceMimeType: blobToSend.type || mimeType || "audio/webm",
-            senderRemoteId: currentUserRemoteId ?? null,
-          });
+          const enqueued = usePersistentTextQueue
+            ? await enqueueTextSend({
+                id: clientSendId,
+                ticketId,
+                content,
+                quotedMessage: quotedSnapshot,
+                senderRemoteId: currentUserRemoteId ?? null,
+              })
+            : await enqueueVoiceSend({
+                id: clientSendId,
+                ticketId,
+                content,
+                quotedMessage: quotedSnapshot,
+                voiceBlob: blobToSend,
+                voiceMimeType: blobToSend.type || mimeType || "audio/webm",
+                senderRemoteId: currentUserRemoteId ?? null,
+              });
 
           if (isMobileViewport()) {
             requestAnimationFrame(() => {
@@ -1924,7 +1939,7 @@ export default function ReplyForm({
           return;
         } catch (err) {
           activePendingSendIdsRef.current.delete(clientSendId);
-          const errMsg = toUserMessage(err?.message, "ذخیره ویس برای ارسال ناموفق بود.");
+          const errMsg = toUserMessage(err?.message, usePersistentTextQueue ? "ذخیرهٔ پیام برای ارسال ناموفق بود." : "ذخیره ویس برای ارسال ناموفق بود.");
           if (optimisticMessageKey && onUpdateOptimisticMessage) {
             onUpdateOptimisticMessage(optimisticMessageKey, {
               status: "failed",
