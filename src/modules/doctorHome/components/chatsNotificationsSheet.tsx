@@ -28,33 +28,10 @@ const COPY = {
   },
 } as const;
 
-/** «بعداً» keeps the sheet away for this long; then it asks again on the next visit. */
-export const ASK_AGAIN_MS = 7 * 24 * 60 * 60 * 1000;
-const LATER_KEY = 'p24-chats-push-later';
-
-export const laterIsActive = (now: number, laterAt: string | null) => {
-  const at = Number(laterAt);
-  return Number.isFinite(at) && at > 0 && now - at < ASK_AGAIN_MS;
-};
-
-const readLater = () => {
-  try {
-    return window.localStorage.getItem(LATER_KEY);
-  } catch {
-    return null;
-  }
-};
-const writeLater = () => {
-  try {
-    window.localStorage.setItem(LATER_KEY, String(Date.now()));
-  } catch {
-    // private mode: the sheet simply asks again next time
-  }
-};
-
 /**
- * Chats: in an app build that can turn on native notifications, while they are off, a sheet asks
- * once on entering the chat list; «بعداً» waits a week. The result sheet follows the app's answer.
+ * Chats: in an app build that can turn on native notifications, while they are off, a sheet asks on
+ * every visit to the chats page (once per visit: coming back from a chat is the same visit). After
+ * «بعداً» or a refusal it asks again next visit. The result sheet follows the app's answer.
  */
 export const ChatsNotificationsSheet = ({ active }: { active: boolean }) => {
   const userId = useUserInfoStore(state => state.info?.id);
@@ -66,16 +43,14 @@ export const ChatsNotificationsSheet = ({ active }: { active: boolean }) => {
   const [asked, setAsked] = useState(false);
 
   useEffect(() => {
+    // The app's answer counts as this visit's ask: closing its result sheet must not ask again.
+    if (outcome) setAsked(true);
     if (!active || !canAsk || asked || outcome) return;
-    if (laterIsActive(Date.now(), readLater())) return;
     setAsked(true);
     setAskOpen(true);
   }, [active, canAsk, asked, outcome]);
 
-  const later = () => {
-    writeLater();
-    setAskOpen(false);
-  };
+  const later = () => setAskOpen(false);
   const turnOn = () => {
     setAskOpen(false);
     enable();
