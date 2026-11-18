@@ -5,7 +5,7 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { ensureAppServiceWorker } from '@/modules/offline/appServiceWorker';
 
 // The sync itself (appointment, doctor and photo requests) runs only for a signed-in user of the new app, so it
-// is loaded only then instead of with every page. docs/performance.md §۳.۲۳
+// is loaded only then instead of with every page. docs/performance.md §۳.۲۶
 const runSync = (userId: string) =>
   import('./sync').then(({ syncOfflineAppointments }) => syncOfflineAppointments(userId)).catch(() => undefined);
 

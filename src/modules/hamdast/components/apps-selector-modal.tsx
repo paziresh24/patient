@@ -64,7 +64,7 @@ interface HamdastAppsSelectorModalProviderProps {
  * assistant and from Studio pages («Open Modal»). So this provider is cheap and the selector itself
  * (./apps-selector-modal-view: list, Modal, Hamdast runtime) is loaded the first time it is opened.
  * `open` before that is kept and run as soon as the selector is there — the same call, a chunk later.
- * docs/performance.md §۳.۲۳
+ * docs/performance.md §۳.۲۶
  */
 type SelectorView = ComponentType<HamdastAppsSelectorModalProps & React.RefAttributes<HamdastAppsSelectorModalRef>>;
 let selectorView: Promise<SelectorView> | null = null;

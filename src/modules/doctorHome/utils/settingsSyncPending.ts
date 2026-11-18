@@ -1,6 +1,6 @@
 /**
  * The localStorage keys of the two settings queues (settingsSync / smsSync), here so the app root can tell —
- * without loading the queues — whether anything is still waiting to be sent. docs/performance.md §۳.۲۳
+ * without loading the queues — whether anything is still waiting to be sent. docs/performance.md §۳.۲۶
  */
 export const SETTINGS_SYNC_STORAGE_KEY = 'p24-settings-sync';
 export const SMS_SYNC_STORAGE_KEY = 'p24-sms-wanted';

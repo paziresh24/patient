@@ -1,6 +1,6 @@
 /**
  * The Hamdast app selector itself (list, loading, app frame). Loaded by `HamdastAppsSelectorModalProvider`
- * (./apps-selector-modal) the first time it is opened. docs/performance.md §۳.۲۳
+ * (./apps-selector-modal) the first time it is opened. docs/performance.md §۳.۲۶
  */
 import Loading from '@/common/components/atom/loading/loading';
 import Modal from '@/common/components/atom/modal';
@@ -20,7 +20,7 @@ import { useRouter } from 'next/router';
 // when it is first opened (see the provider in ./apps-selector-modal), and before that the provider sat in the
 // Plasmic global contexts of EVERY page: static imports put the whole Hamdast runtime (~100KB: payment,
 // invite, widget, sms…) into `_app`. Loaded on demand instead, and warmed the moment the selector opens
-// (see `open` below), so by the time an app is tapped the chunk is already here. docs/performance.md §۳.۲۳
+// (see `open` below), so by the time an app is tapped the chunk is already here. docs/performance.md §۳.۲۶
 const loadAppFrame = () => import('@/modules/hamdast/appFrame');
 const loadAppModal = () => import('@/modules/hamdast/components/appModal');
 const AppFrame = dynamic<React.ComponentProps<typeof AppFrameComponent>>(() => loadAppFrame().then(m => m.AppFrame), { ssr: false });

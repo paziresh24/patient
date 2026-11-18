@@ -10,7 +10,7 @@ const SettingsSyncRunner = dynamic(() => import('./settingsSyncRunner'), { ssr: 
  * Should the settings queues run on this device? Only someone signed in (or a doctor's device, whose doctor home
  * shows from cache before sign-in is confirmed) can make a settings change, and anything a refresh left behind is
  * in localStorage. For everyone else — a guest on the home page — the runner had nothing to send: it only wrote
- * a «LOAD» line in its debug log (p24-sync-log). docs/performance.md §۳.۲۳
+ * a «LOAD» line in its debug log (p24-sync-log). docs/performance.md §۳.۲۶
  */
 export const shouldRunSettingsSync = ({ isLogin, doctorDevice, pending }: { isLogin: boolean; doctorDevice: boolean; pending: boolean }) =>
   isLogin || doctorDevice || pending;

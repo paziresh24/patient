@@ -49,7 +49,7 @@ import { useNotificationPermission } from "@/common/hooks/useNotificationPermiss
 import useIsNewAppShell from "@/common/hooks/useIsNewAppShell";
 import { useNativePushAutoLink } from "@/modules/doctorHome/hooks/useNativePushAutoLink";
 import { useAppInstallReport } from "@/modules/doctorHome/hooks/useAppInstallReport";
-// Doctor settings queues: mounted only for a signed-in user, a doctor's device, or a change still waiting. §۳.۲۳
+// Doctor settings queues: mounted only for a signed-in user, a doctor's device, or a change still waiting. §۳.۲۶
 import SettingsSyncGate from "@/modules/doctorHome/components/settingsSyncGate";
 import { sendWebVital } from "@/common/services/rum/webVitals";
 import { setRumUser } from "@/common/services/rum/elastic/ids";

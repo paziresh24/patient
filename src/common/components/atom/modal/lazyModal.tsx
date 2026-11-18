@@ -10,7 +10,7 @@ import type { ModalProps } from './modal';
  *
  * Same sequence the real `Modal` always saw: it mounts closed, and opens on the next commit — so the
  * opening animation, the `?sheets=` history entry and the scroll lock run unchanged.
- * docs/performance.md §۳.۲۳
+ * docs/performance.md §۳.۲۶
  */
 type ModalModule = typeof import('./modal');
 
