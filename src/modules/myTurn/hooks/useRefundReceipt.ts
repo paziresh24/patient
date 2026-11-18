@@ -69,8 +69,13 @@ export const getBookingInvoiceByAny = async (ids: string[]): Promise<BookingRefu
   return null;
 };
 
-const uniqueIds = (ids: Array<string | number | null | undefined>) =>
-  Array.from(new Set(ids.map(id => String(id ?? '').trim()).filter(Boolean)));
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Unique ids; a UUID-shaped one (old path book.id) goes first so an old booking never costs an extra 404 (and primary query); the rest keep their order. */
+export const uniqueIds = (ids: Array<string | number | null | undefined>) => {
+  const list = Array.from(new Set(ids.map(id => String(id ?? '').trim()).filter(Boolean)));
+  return [...list.filter(id => UUID_SHAPE.test(id)), ...list.filter(id => !UUID_SHAPE.test(id))];
+};
 
 export interface RefundReceipt {
   /** Full sentence for the receipt page (amount, date, destination) — Katibe `receipt_label`. */
