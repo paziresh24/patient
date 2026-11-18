@@ -49,6 +49,34 @@ export const getBookingInvoice = async (bookId: string): Promise<BookingRefundIn
   return data?.status === true ? data.data : null;
 };
 
+/**
+ * Katibe finds a booking by the id it stored (tbl_transfer metadata.book_id): the booking's own id on the old path, the
+ * reference code (ref_id) on the new visit-fee checkout. Ask the ids in order: a 404 = «not under this id», try the next;
+ * any other error stops. All 404 = not a Katibe-paid booking (the last 404 is thrown, as before).
+ */
+export const getBookingInvoiceByAny = async (ids: string[]): Promise<BookingRefundInvoice | null> => {
+  let notFound: unknown = null;
+  for (const id of ids) {
+    try {
+      const invoice = await getBookingInvoice(id);
+      if (invoice) return invoice;
+    } catch (error) {
+      if ((error as { response?: { status?: number } } | null)?.response?.status !== 404) throw error;
+      notFound = error;
+    }
+  }
+  if (notFound) throw notFound;
+  return null;
+};
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Unique ids; a UUID-shaped one (old path book.id) goes first so an old booking never costs an extra 404 (and primary query); the rest keep their order. */
+export const uniqueIds = (ids: Array<string | number | null | undefined>) => {
+  const list = Array.from(new Set(ids.map(id => String(id ?? '').trim()).filter(Boolean)));
+  return [...list.filter(id => UUID_SHAPE.test(id)), ...list.filter(id => !UUID_SHAPE.test(id))];
+};
+
 export interface RefundReceipt {
   /** Full sentence for the receipt page (amount, date, destination) — Katibe `receipt_label`. */
   label: string;
@@ -105,12 +133,25 @@ const logged = new Set<string>();
  * «پول این نوبت کجا رفت» for a canceled, paid booking. Reads Katibe's invoice (the same source as the cancel SMS),
  * so the card always matches the destination the patient picked. Any failure = no card (today's page).
  */
-export const useRefundReceipt = ({ bookId, enabled, page }: { bookId?: string; enabled: boolean; page: 'receipt' | 'appointments' }) => {
+export const useRefundReceipt = ({
+  bookId,
+  bookIds,
+  enabled,
+  page,
+}: {
+  bookId?: string;
+  /** other ids the booking may be stored under, asked first (e.g. the reference code of a visit-fee booking) */
+  bookIds?: Array<string | number | null | undefined>;
+  enabled: boolean;
+  page: 'receipt' | 'appointments';
+}) => {
+  const ids = uniqueIds([...(bookIds ?? []), bookId]);
+  const primaryId = ids[0];
   const isChoiceOn = useFeatureIsOn(REFUND_DESTINATION_CHOICE_FLAG);
   const isCardOn = useFeatureIsOn(REFUND_RECEIPT_CARD_FLAG);
-  const active = isChoiceOn && isCardOn && enabled && !!bookId;
+  const active = isChoiceOn && isCardOn && enabled && !!primaryId;
 
-  const query = useQuery(['bookingRefundInvoice', bookId], () => getBookingInvoice(bookId as string), {
+  const query = useQuery(['bookingRefundInvoice', primaryId], () => getBookingInvoiceByAny(ids), {
     enabled: active,
     retry: 0,
     refetchOnWindowFocus: false,
@@ -121,7 +162,7 @@ export const useRefundReceipt = ({ bookId, enabled, page }: { bookId?: string; e
   const receipt = active && query.isSuccess ? toRefundReceipt(query.data) : null;
 
   // Polling has ended (or never started) for this booking: the result is what the patient will see.
-  const updates = useQueryClient().getQueryState(['bookingRefundInvoice', bookId])?.dataUpdateCount ?? 0;
+  const updates = useQueryClient().getQueryState(['bookingRefundInvoice', primaryId])?.dataUpdateCount ?? 0;
   const settled = query.isSuccess && refundPollInterval(query.data, updates) === false;
   useEffect(() => {
     if (!active || !bookId) return;

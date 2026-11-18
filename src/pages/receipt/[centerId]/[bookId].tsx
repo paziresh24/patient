@@ -40,7 +40,7 @@ import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { OnlineVisitCancelModal } from '@/modules/myTurn/components/onlineVisitCancelModal';
 import { RefundDestinationChoice } from '@/modules/myTurn/components/refundDestinationChoice';
 import { REFUND_DESTINATION_CHOICE_FLAG, useRefundDestinationChoice } from '@/modules/myTurn/hooks/useRefundDestinationChoice';
-import { RefundReceiptCard } from '@/modules/myTurn/components/refundReceiptCard/refundReceiptCard';
+import { RefundReceiptCard, RefundTicketBlock } from '@/modules/myTurn/components/refundReceiptCard/refundReceiptCard';
 import { useRefundReceipt } from '@/modules/myTurn/hooks/useRefundReceipt';
 import { WrongDoctorCancelSuccessModal } from '@/modules/myTurn/components/wrongDoctorCancelSuccessModal';
 import deleteTurnQuestion from '@/modules/myTurn/constants/deleteTurnQuestion.json';
@@ -804,6 +804,8 @@ const Receipt = () => {
   }, [removeModalProps.isOpen, bookDetailsData?.doctor?.server_id, isRefundChoiceOn]);
   const refundReceipt = useRefundReceipt({
     bookId: bookId as string,
+    // the reference code first (new visit-fee checkout), then the booking id, then the URL's
+    bookIds: receiptKatibeInvoiceIds(bookDetailsData, bookId),
     enabled: turnStatus.deletedTurn && bookDetailsData?.doctor?.server_id == 1,
     page: 'receipt',
   });
@@ -1472,8 +1474,10 @@ const Receipt = () => {
               redesignReady={growthbook.ready && !userPednding}
               redesignRolloutOn={receiptRolloutOn}
               redesignLive={receiptLiveMoney}
+              redesignRefund={<RefundTicketBlock receipt={refundReceipt} />}
             />
-            <RefundReceiptCard receipt={refundReceipt} />
+            {/* the redesigned ticket draws the refund inside itself; today's receipt keeps the card below */}
+            <RefundReceiptCard receipt={ticketReceipt ? null : refundReceipt} />
           </div>
           {bookDetailsData?.services?.[0]?.service_type_id === 9 && !turnStatus?.deletedTurn && (
             <>
