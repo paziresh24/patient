@@ -663,17 +663,18 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     expect(screen.queryByTestId('receipt-cancel')).toBeNull();
   });
 
-  it('3: the office phone is written in the ticket in every state, with today\'s label, and kept in the PDF', async () => {
-    for (const t of [real(NOW + 30 * HOUR), real(NOW + 30 * HOUR, { book_status: 'expired' }), real(NOW + 30 * HOUR, { is_deleted: true })]) {
-      const { unmount } = live(t);
-      const row = await screen.findByTestId('receipt-phone');
-      expect(row.textContent).toBe('تماس با مرکز درمانی0869');
-      expect(screen.getByTestId('receipt-ticket').contains(row)).toBe(true);
-      expect(row.closest('[data-share-hide]')).toBeNull();
-      unmount();
-    }
-    live(real(NOW + 30 * HOUR));
+  it('3: no phone row (owner 2026-11-18); «تماس با مطب» dials, and two numbers open a small list', async () => {
+    const { unmount } = live(real(NOW + 30 * HOUR));
+    expect(screen.queryByTestId('receipt-phone')).toBeNull();
     expect((await screen.findByText('تماس با مطب')).closest('a')?.getAttribute('href')).toBe('tel:0869');
+    unmount();
+    const t = real(NOW + 30 * HOUR);
+    live({ ...t, center: { ...t.center, display_number: '02122334455 - 09121234567' } });
+    const btn = (await screen.findByText('تماس با مطب')).closest('button')!;
+    expect(screen.queryByTestId('receipt-call-list')).toBeNull();
+    fireEvent.click(btn);
+    const links = Array.from(screen.getByTestId('receipt-call-list').querySelectorAll('a')).map(x => x.getAttribute('href'));
+    expect(links).toEqual(['tel:02122334455', 'tel:09121234567']);
   });
 
   it('4: patient name, national code and mobile are open inside the ticket (the PDF)', async () => {
@@ -689,10 +690,10 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     }
   });
 
-  it('6: the date carries the year', async () => {
+  it('6: the date has no year (owner 2026-11-18)', async () => {
     live(real(NOW + 30 * HOUR));
     const v = visitParts(Math.floor((NOW + 30 * HOUR) / 1000))!;
-    expect((await screen.findByTestId('receipt-visit-time')).textContent).toBe(`${v.weekday} ${v.day} ${v.year}، ساعت ${v.time}`);
+    expect((await screen.findByTestId('receipt-visit-time')).textContent).toBe(`${v.weekday} ${v.day}، ساعت ${v.time}`);
   });
 
   it('7: «نوبت دوباره» like today\'s page: the booking\'s own slug; the resolved one only when the booking has none', async () => {

@@ -559,6 +559,73 @@ const Cut = () => (
 );
 
 /** One line of the receipt: label on the right, value on the left. */
+/**
+ * The office's numbers from the center's `display_number` (one field; some offices write two, e.g. «021… - 0912…»).
+ * Split only on list separators — a hyphen inside one number («021-2233…») stays — and keep what can be dialed.
+ */
+export function officePhones(raw: unknown): string[] {
+  if (typeof raw !== 'string') return [];
+  const latin = raw.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const out: string[] = [];
+  for (const part of latin.split(/[,،؛;/|\n]|\s+-\s+|\s{2,}|\s+(?:و|یا)\s+/)) {
+    const dial = part.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+    if (dial.replace('+', '').length >= 3 && !out.includes(dial)) out.push(dial);
+  }
+  return out;
+}
+
+/**
+ * «تماس با مطب»: one number dials at once; two or more open a small list under the button, each a tel: link.
+ */
+function CallOfficeButton({ phones, className }: { phones: string[]; className: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+  const label = (
+    <>
+      <Phone {...IC} className="text-slate-500" />
+      تماس با مطب
+    </>
+  );
+  if (phones.length === 1)
+    return (
+      <a href={`tel:${phones[0]}`} className={className} data-testid="receipt-call">
+        {label}
+      </a>
+    );
+  return (
+    <div ref={ref} className="relative flex flex-1">
+      <button type="button" className={className} aria-expanded={open} onClick={() => setOpen(o => !o)} data-testid="receipt-call">
+        {label}
+      </button>
+      {open && (
+        <div
+          className="absolute inset-x-0 z-10 p-1 bg-white border border-solid shadow-lg top-full mt-1 rounded-xl border-slate-200"
+          data-testid="receipt-call-list"
+        >
+          {phones.map(p => (
+            <a
+              key={p}
+              href={`tel:${p}`}
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-center h-9 rounded-lg text-[13px] font-medium text-slate-700 active:bg-slate-50"
+            >
+              <bdi dir="ltr">{p}</bdi>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const Row = ({ label, children, testId }: { label: string; children: React.ReactNode; testId?: string }) => (
   <div className="flex items-start justify-between gap-4 text-[13px] leading-6" data-testid={testId}>
     <span className="text-slate-500 shrink-0">{label}</span>
@@ -637,7 +704,7 @@ function TimeFirstReceipt(d: Data) {
     }
   };
   const serviceNote = String(t.services?.[0]?.description ?? '').trim();
-  const phone = t.center?.display_number;
+  const phones = officePhones(t.center?.display_number);
   const address = t.center?.address;
   const loc = t.center?.location;
   const mapsHref =
@@ -656,7 +723,7 @@ function TimeFirstReceipt(d: Data) {
   });
   const { phase } = d;
   const ahead = phase === 'booked' || phase === 'upcoming' || phase === 'soon';
-  // live rollout: the whole receipt as today's has it (phone written out, patient in the PDF, the year); no calendar icon or «نوبت های من» (owner 2026-11-17)
+  // live rollout: the patient is written out in the ticket (and the PDF); no year, no phone row (the «تماس با مطب» button dials), no calendar icon or «نوبت های من» (owner 2026-11-18)
   const live = !!pay.live;
   const patientRows = (
     <>
@@ -700,7 +767,7 @@ function TimeFirstReceipt(d: Data) {
   const btn =
     'flex flex-1 items-center justify-center gap-1.5 h-9 rounded-lg border border-solid border-slate-200 bg-white text-[13px] font-medium text-slate-700';
   return (
-    <div className="flex flex-col gap-3" data-testid="receipt-design-mine">
+    <div className="flex flex-col gap-3 pb-8 md:pb-0" data-testid="receipt-design-mine">
       <div
         ref={ticketRef}
         data-testid="receipt-ticket"
@@ -752,7 +819,7 @@ function TimeFirstReceipt(d: Data) {
                 }`}
                 data-testid="receipt-visit-time"
               >
-                {visit ? `${visit.weekday} ${visit.day}${live ? ` ${visit.year}` : ''}، ساعت ${visit.time}` : t.book_time_string}
+                {visit ? `${visit.weekday} ${visit.day}، ساعت ${visit.time}` : t.book_time_string}
               </p>
             </div>
           </div>
@@ -775,20 +842,9 @@ function TimeFirstReceipt(d: Data) {
               </div>
             </div>
           )}
-          {/* the number itself, in every state and in the PDF (today's row «تماس با مرکز درمانی») */}
-          {live && phone && (
-            <Row label="تماس با مرکز درمانی" testId="receipt-phone">
-              <bdi dir="ltr">{phone}</bdi>
-            </Row>
-          )}
-          {ahead && (phone || mapsHref) && (
+          {ahead && (phones.length > 0 || mapsHref) && (
             <div className="flex gap-2" data-share-hide="true">
-              {phone && (
-                <a href={`tel:${phone}`} className={btn}>
-                  <Phone {...IC} className="text-slate-500" />
-                  تماس با مطب
-                </a>
-              )}
+              {phones.length > 0 && <CallOfficeButton phones={phones} className={btn} />}
               {mapsHref && (
                 <a href={mapsHref} target="_blank" rel="noreferrer" className={btn}>
                   <Navigation {...IC} className="text-slate-500" />
@@ -838,7 +894,7 @@ function TimeFirstReceipt(d: Data) {
           <div className="flex items-center justify-between px-4 py-3">
             <span className="text-xs text-slate-500">کد پیگیری</span>
             <Copy value={String(t.reference_code)} className="items-center [&_svg]:!w-4 [&_svg]:!h-4 [&_svg]:text-slate-400">
-              <span className="text-[15px] font-medium tracking-wide text-slate-900">{t.reference_code}</span>
+              <span className="text-[13px] font-medium text-slate-900">{t.reference_code}</span>
             </Copy>
           </div>
         )}
