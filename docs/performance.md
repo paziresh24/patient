@@ -672,11 +672,21 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 | صفحه‌ی اصلی از barrelِ `@/modules/doctorHome` import می‌کرد | فیدِ پزشک و منشی برای هر بیمار | import مستقیمِ همون چهار فایل |
 | بوت‌استرپِ پلاس وسطِ hydrate | SDK + سه درخواستِ کاتالوگ | اولین idle یا اولین لمس، هرکدوم زودتر |
 
-**نتیجه (همون build، همون سرور):** _عددهای نهایی بعد از سنجش اضافه می‌شه._
+**نتیجه (build production، یک سرور، ۳ اجرا برای هر نسخه به‌تناوب، مرورگر با دامنه‌ی `local.paziresh24.com` نگاشت‌شده به سرورِ محلی — با IP خامِ سرور، hydration mismatch می‌خورد و React کلِ root رو دوباره رندر می‌کرد، که روی production نیست):**
+
+| معیار | `/` main | `/` جدید | `/apphome` main | `/apphome` جدید |
+|---|---|---|---|---|
+| فراخوانیِ JS از لود تا ۵ ثانیه بعد از hydrate (میانگین) | ~۴۲۰ هزار | ~۲۸۵ هزار (**−۳۲٪**) | ~۴۴۸ هزار | ~۳۰۴ هزار (**−۳۲٪**) |
+| JSِ parse‌شده در همون بازه | ۳.۷۸MB | ۲.۷۷MB | ۳.۵۴MB | ۲.۷۰MB |
+| JSِ initial در build-manifest | ۳.۳۵MB | ۲.۰۲MB | ۳.۰۴MB | ۱.۴۱MB |
+| commitهای React بعد از hydrate | ۱۴–۱۶ | ۱۶–۱۷ | ۱۸ | ۱۸–۱۹ |
+
+تستِ کلیک (جستجو، تایپ، Enter → `/s/`، Back، دیالوگِ شهر، شیتِ ورود، منو، جستجوی apphome) روی هر دو نسخه سبز؛ اسکرین‌شاتِ `/`، `/apphome` و حالتِ تایپ‌شده بایت‌به‌بایت یکسان. روی همین مسیر main خطای hydration ‏#418 داد و نسخه‌ی جدید هیچ.
 
 **تله‌ها:**
 - حجمِ کمتر لزوماً CPUِ کمتر نیست: V8 ماژول‌هایی رو که اجرا نمی‌شن فقط سطحی parse می‌کنه. با ۱MB کمتر، زمانِ مشغول‌بودن تقریباً عوض نشد؛ کارِ تکراری مقصر بود.
 - هر `next/dynamic` که بعد از hydrate لود می‌شه یک commit می‌سازه؛ اگه ساختارِ بالای سرش memo نباشه، اون commit بخشِ بزرگی از صفحه رو دوباره رندر می‌کنه.
+- **فایلِ فلگ‌های GrowthBook:** هر بازدیدِ سرد ۴۹۲KB gzip (۱.۱۹MB خام، ۳۲۶ فیچر) دانلود می‌کنه؛ دو فیچر نصفشن (`use-katibe-payment-for-earnest-factor` ‏۴۶۶KB و `workhour-office-date-exception` ‏۲۹۸KB، لیستِ آیدی). تصمیمِ owner (2026-11-18): فعلاً دست نخوره.
 - `src/common/fragment/growthbookGlobalContext.spec.tsx` روی main هم hang می‌کنه (mockش هنوز `src/pages/_app` رو mock می‌کنه، ولی کد GrowthBook رو از `@/common/growthbook/client` می‌گیره).
 
 ---
