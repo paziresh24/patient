@@ -102,8 +102,24 @@ export const isAutoLinkPending = () => typeof window !== 'undefined' && session.
 export const setAutoLinkPending = (on: boolean) => session.set(AUTO_KEY, on ? '1' : null);
 /** Once per app session, so a phone that cannot be linked is not sent to the app over and over. */
 const AUTO_TRIED_KEY = 'p24-native-push-auto-tried';
-export const autoLinkTried = () => typeof window !== 'undefined' && session.get(AUTO_TRIED_KEY) === '1';
-export const markAutoLinkTried = () => session.set(AUTO_TRIED_KEY, '1');
+/**
+ * localStorage: when this phone last tried a silent link. The session mark alone is not enough: when the app cannot
+ * hand its answer back over the message channel it reopens the launch page in a NEW browser session, and that session
+ * linked again — an endless page → app → page loop that kept the app from opening (2026-11-18, the owner's phone and a
+ * doctor's Xiaomi). So a silent try happens at most once per AUTO_RETRY_MS on this phone; asking stays available.
+ */
+const AUTO_AT_KEY = 'p24-native-push-auto-at';
+export const AUTO_RETRY_MS = 6 * 60 * 60 * 1000;
+export const autoLinkTried = () => {
+  if (typeof window === 'undefined') return false;
+  if (session.get(AUTO_TRIED_KEY) === '1') return true;
+  const at = Number(storage.get(AUTO_AT_KEY) ?? 0);
+  return Date.now() - at < AUTO_RETRY_MS;
+};
+export const markAutoLinkTried = () => {
+  session.set(AUTO_TRIED_KEY, '1');
+  storage.set(AUTO_AT_KEY, String(Date.now()));
+};
 
 export const clearNativePushEnabled = () => {
   try {

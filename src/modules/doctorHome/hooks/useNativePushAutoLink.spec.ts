@@ -120,3 +120,13 @@ test('with a known package the link comes back to this page when the app does no
     'intent://enable?return=%2F_%2Fchats%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;S.browser_fallback_url=https%3A%2F%2Fwww.paziresh24.com%2F_%2Fchats%2F;end',
   );
 });
+
+test('a new browser session right after a try (the app reopening the page) does not link again: no page/app loop', () => {
+  localStorage.setItem('p24-os-notifications', '1');
+  renderHook(() => useNativePushAutoLink(true));
+  expect(hrefs).toHaveLength(1);
+  sessionStorage.clear(); // the app reopened the launch page in a new session
+  sessionStorage.setItem('p24-os-notifications-launch', '1');
+  renderHook(() => useNativePushAutoLink(true));
+  expect(hrefs).toHaveLength(1);
+});
