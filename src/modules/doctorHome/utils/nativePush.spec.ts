@@ -53,7 +53,9 @@ describe('inline capture before the doctor-home redirect', () => {
     // eslint-disable-next-line no-new-func
     new Function(require('./nativePush').NATIVE_PUSH_INLINE_SCRIPT)();
     expect(isNativePushCapable()).toBe(true);
-    expect(nativePushEnableUrl('/_/')).toBe('intent://enable?return=%2F_%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;end');
+    expect(nativePushEnableUrl('/_/')).toBe(
+      'intent://enable?return=%2F_%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;S.browser_fallback_url=http%3A%2F%2Flocalhost%2Fapphome%2F%3Fapplication%3Dtrue%26push%3D1;end',
+    );
   });
 
   it('moves the app answer out of the URL before the redirect drops it', () => {

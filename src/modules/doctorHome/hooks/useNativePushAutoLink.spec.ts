@@ -37,6 +37,8 @@ beforeEach(() => {
   mockRegister.mockClear();
   mockPrefs = {};
   localStorage.setItem('p24-native-push-capable', '1');
+  // this launch came from a new app build (it reported Android's setting)
+  sessionStorage.setItem('p24-os-notifications-launch', '1');
 });
 
 test('Android allows notifications and the phone is not linked: linked silently, no question', async () => {
@@ -78,4 +80,21 @@ test('«on» here but the server lost the phone: linked again', async () => {
   renderHook(() => useNativePushAutoLink(true));
   await flush();
   expect(hrefs).toHaveLength(1);
+});
+
+test('localStorage remembers an older install (or this is Chrome): never sent to the app, so never to Google Play', async () => {
+  localStorage.setItem('p24-os-notifications', '1');
+  sessionStorage.removeItem('p24-os-notifications-launch');
+  renderHook(() => useNativePushAutoLink(true));
+  await flush();
+  expect(hrefs).toEqual([]);
+});
+
+test('with a known package the link comes back to this page when the app does not answer (no Google Play)', async () => {
+  localStorage.setItem('p24-os-notifications', '1');
+  localStorage.setItem('p24-app-package', 'com.paziresh24.paziresh24');
+  renderHook(() => useNativePushAutoLink(true));
+  expect(hrefs[0]).toBe(
+    'intent://enable?return=%2F_%2Fchats%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;S.browser_fallback_url=https%3A%2F%2Fwww.paziresh24.com%2F_%2Fchats%2F;end',
+  );
 });
