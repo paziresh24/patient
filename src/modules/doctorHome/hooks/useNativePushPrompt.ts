@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   NATIVE_PUSH_RESULT_EVENT,
   clearNativePushEnabled,
+  isAutoLinkPending,
   isNativePushCapable,
+  isOsNotificationsOn,
   isNativePushEnabled,
   markNativePushEnabled,
   nativePushEnableUrl,
@@ -43,6 +45,8 @@ export const useNativePushPrompt = ({
   useEffect(() => {
     rememberNativePushCapability();
     const handle = () => {
+      // a silent link (useNativePushAutoLink) owns this answer: nothing to show
+      if (isAutoLinkPending()) return;
       const result = takeNativePushResult();
       if (!result) return;
       handoffRef.current = null;
@@ -66,7 +70,8 @@ export const useNativePushPrompt = ({
         .catch(() => setOutcome('denied'));
     };
     handle();
-    setCanAsk(isNativePushCapable() && !isNativePushEnabled());
+    // Android already allows notifications: the phone is linked without asking (useNativePushAutoLink)
+    setCanAsk(isNativePushCapable() && !isNativePushEnabled() && !isOsNotificationsOn());
     // The flag lives in the browser and survives a reinstall of the app, while the server revokes the
     // old phone: trust the server, so the card and the switch ask again instead of lying.
     if (isNativePushCapable() && isNativePushEnabled()) {
@@ -74,7 +79,7 @@ export const useNativePushPrompt = ({
         .then(prefs => {
           if (prefs.android_device !== false) return;
           clearNativePushEnabled();
-          setCanAsk(true);
+          setCanAsk(!isOsNotificationsOn());
           setStaleCleared(n => n + 1);
         })
         .catch(() => undefined);

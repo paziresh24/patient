@@ -216,6 +216,23 @@ function sendUnsubscribe(ticketId) {
   }
 }
 
+/**
+ * Tells the server whether this page is on screen. A chat open on a locked phone or in a background tab is
+ * not being read: the server sends its messages as notifications then, and skips only the chat really read.
+ */
+function sendVisibility() {
+  if (!ws || ws.readyState !== WebSocket.OPEN || typeof document === "undefined") return;
+  try {
+    ws.send(JSON.stringify({ type: "visibility", hidden: document.visibilityState === "hidden" }));
+  } catch (_) {}
+}
+let visibilityListening = false;
+function listenVisibility() {
+  if (visibilityListening || typeof document === "undefined") return;
+  visibilityListening = true;
+  document.addEventListener("visibilitychange", sendVisibility);
+}
+
 /** Set while WE close the socket (leaving the messenger), so onclose does not treat it as an error. */
 let closingOnPurpose = false;
 let idleCloseTimer = null;
@@ -278,6 +295,8 @@ function ensureConnected(url) {
   ws = new WebSocket(url);
   ws.onopen = () => {
     startHeartbeat();
+    listenVisibility();
+    sendVisibility();
     setConnectionStatus({
       state: "connected",
       error: false,
