@@ -1,7 +1,8 @@
 import { ReactNode, useEffect, useRef } from 'react';
 import toast from 'react-hot-toast';
-import Modal from '../components/atom/modal';
-import { ModalProps } from '../components/atom/modal/modal';
+// Lazy: this bridge modal opens only when a widget asks for it. docs/performance.md §۳.۲۳
+import Modal from '../components/atom/modal/lazyModal';
+import type { ModalProps } from '../components/atom/modal/modal';
 import { splunkInstance } from '../services/splunk';
 import useModal from './useModal';
 
