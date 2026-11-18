@@ -7,6 +7,9 @@ import {
   markInboxRead,
   recordInboxClick,
   registerAndroidDevice,
+  claimAndroidDeviceHandoff,
+  linkedPhoneId,
+  unlinkThisPhone,
   notificationsApiBase,
   toLegacyInboxBody,
   type InboxResponse,
@@ -33,6 +36,43 @@ const inbox: InboxResponse = {
 beforeEach(() => {
   jest.resetAllMocks();
   window.localStorage.clear();
+});
+
+describe('this phone, for logout', () => {
+  const ID = '11111111-1111-1111-1111-111111111111';
+
+  it('keeps the phone id the service returns when linking, and unlinks exactly that phone on logout', async () => {
+    mockedAxios.put.mockResolvedValue({ status: 200, data: { device_id: ID } });
+    await registerAndroidDevice('tok');
+    expect(linkedPhoneId()).toBe(ID);
+    mockedAxios.delete.mockResolvedValue({ status: 204 });
+    await unlinkThisPhone();
+    expect(mockedAxios.delete).toHaveBeenCalledWith(`https://notifications.test/me/devices/${ID}`, {
+      withCredentials: true,
+      headers: { Authorization: 'Bearer gz-token' },
+    });
+    expect(linkedPhoneId()).toBeNull();
+  });
+
+  it('a hand-off claim keeps the id too', async () => {
+    mockedAxios.post.mockResolvedValue({ data: { granted: true, device_id: ID } });
+    await expect(claimAndroidDeviceHandoff('a'.repeat(32))).resolves.toEqual({ granted: true });
+    expect(linkedPhoneId()).toBe(ID);
+  });
+
+  it('an older service (204, no id) or no linked phone: logout sends nothing and never throws', async () => {
+    mockedAxios.put.mockResolvedValue({ status: 204 });
+    await registerAndroidDevice('tok');
+    expect(linkedPhoneId()).toBeNull();
+    await unlinkThisPhone();
+    expect(mockedAxios.delete).not.toHaveBeenCalled();
+  });
+
+  it('a failed unlink does not break logout', async () => {
+    window.localStorage.setItem('p24-native-push-device', ID);
+    mockedAxios.delete.mockRejectedValue(new Error('offline'));
+    await expect(unlinkThisPhone()).resolves.toBeUndefined();
+  });
 });
 
 describe('notifications inbox api', () => {

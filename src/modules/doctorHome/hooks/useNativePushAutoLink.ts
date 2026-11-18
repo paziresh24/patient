@@ -1,4 +1,4 @@
-import { getNotificationPreferences, registerAndroidDevice } from '@/common/apis/services/notifications/inbox';
+import { getNotificationPreferences, linkedPhoneId, registerAndroidDevice } from '@/common/apis/services/notifications/inbox';
 import { useEffect } from 'react';
 import {
   NATIVE_PUSH_RESULT_EVENT,
@@ -50,7 +50,8 @@ export const useNativePushAutoLink = (isLogin: boolean) => {
 
     // only when the app that opened this page answers the link (never from what localStorage remembers of an older install)
     if (isNativePushCapable() && isOsNotificationsOn() && launchedByLinkingApp()) {
-      if (!isNativePushEnabled()) link();
+      // not linked, or linked before the page kept the phone's id (logout could not unlink it): link again, silently
+      if (!isNativePushEnabled() || !linkedPhoneId()) link();
       else {
         // «on» here but the server has no phone for this account (app reinstalled, token revoked): link again
         getNotificationPreferences()

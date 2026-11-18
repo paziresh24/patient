@@ -112,13 +112,53 @@ export function toLegacyInboxBody(inbox: InboxResponse) {
   };
 }
 
+/** شناسهٔ این گوشی روی سرویس اعلان، تا خروج از حساب همین گوشی را از حساب جدا کند. */
+const LINKED_PHONE_KEY = 'p24-native-push-device';
+
+const rememberLinkedPhone = (id: unknown) => {
+  if (typeof id !== 'string' || !id) return;
+  try {
+    window.localStorage.setItem(LINKED_PHONE_KEY, id);
+  } catch {
+    // storage blocked: logout cannot unlink this phone; the next login moves it anyway
+  }
+};
+
+/** Whether this phone's link is known to the page (older links, made before this was kept, are not). */
+export function linkedPhoneId(): string | null {
+  try {
+    return typeof window === 'undefined' ? null : window.localStorage.getItem(LINKED_PHONE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Logout on this phone: unlink it from the account, so the next person on a shared phone (clinic, secretary)
+ * never gets this user's notifications. Call before the session cookie is removed: the request is built at once.
+ */
+export function unlinkThisPhone(): Promise<void> {
+  const id = linkedPhoneId();
+  try {
+    window.localStorage.removeItem(LINKED_PHONE_KEY);
+  } catch {
+    // nothing to clear
+  }
+  if (!id) return Promise.resolve();
+  return axios
+    .delete(`${notificationsApiBase()}/me/devices/${encodeURIComponent(id)}`, sessionRequest())
+    .then(() => undefined)
+    .catch(() => undefined);
+}
+
 /** Links this phone's native (FCM) push token to the logged-in user; idempotent upsert. */
 export async function registerAndroidDevice(token: string): Promise<void> {
-  await axios.put(
+  const { data } = await axios.put<{ device_id?: string } | ''>(
     `${notificationsApiBase()}/me/devices`,
     { client: 'android', push_subscription: { token, spec_version: 1 } },
     sessionRequest(),
   );
+  rememberLinkedPhone(data && typeof data === 'object' ? data.device_id : undefined);
 }
 
 /**
@@ -127,12 +167,13 @@ export async function registerAndroidDevice(token: string): Promise<void> {
  * app has dropped it.
  */
 export async function claimAndroidDeviceHandoff(code: string): Promise<{ granted: boolean }> {
-  const { data } = await axios.post<{ granted: boolean }>(
+  const { data } = await axios.post<{ granted: boolean; device_id?: string }>(
     `${notificationsApiBase()}/me/device-handoffs/${code}/claim`,
     undefined,
     sessionRequest(),
   );
-  return data;
+  rememberLinkedPhone(data?.device_id);
+  return { granted: data.granted };
 }
 
 /** The user's notification settings (profile «اعلان‌ها»); they gate phone pushes only, never the inbox. */
