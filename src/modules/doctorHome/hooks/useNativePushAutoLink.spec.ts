@@ -4,9 +4,11 @@ import { NATIVE_PUSH_RESULT_EVENT, isNativePushEnabled } from '../utils/nativePu
 
 const mockRegister = jest.fn((_token: string) => Promise.resolve());
 let mockPrefs: { android_device?: boolean } = {};
+let mockLinked: string | null = null;
 jest.mock('@/common/apis/services/notifications/inbox', () => ({
   registerAndroidDevice: (t: string) => mockRegister(t),
   getNotificationPreferences: () => Promise.resolve(mockPrefs),
+  linkedPhoneId: () => mockLinked,
 }));
 
 const hrefs: string[] = [];
@@ -36,6 +38,7 @@ beforeEach(() => {
   hrefs.length = 0;
   mockRegister.mockClear();
   mockPrefs = {};
+  mockLinked = null;
   localStorage.setItem('p24-native-push-capable', '1');
   // this launch came from a new app build (it reported Android's setting)
   sessionStorage.setItem('p24-os-notifications-launch', '1');
@@ -77,6 +80,25 @@ test('«on» here but the server lost the phone: linked again', async () => {
   localStorage.setItem('p24-os-notifications', '1');
   localStorage.setItem('p24-native-push-enabled', '1');
   mockPrefs = { android_device: false };
+  renderHook(() => useNativePushAutoLink(true));
+  await flush();
+  expect(hrefs).toHaveLength(1);
+});
+
+test('linked and the page knows the phone: nothing to do', async () => {
+  localStorage.setItem('p24-os-notifications', '1');
+  localStorage.setItem('p24-native-push-enabled', '1');
+  mockLinked = '11111111-1111-1111-1111-111111111111';
+  mockPrefs = { android_device: true };
+  renderHook(() => useNativePushAutoLink(true));
+  await flush();
+  expect(hrefs).toEqual([]);
+});
+
+test('linked before the page kept the phone id (logout could not unlink it): linked again silently', async () => {
+  localStorage.setItem('p24-os-notifications', '1');
+  localStorage.setItem('p24-native-push-enabled', '1');
+  mockPrefs = { android_device: true };
   renderHook(() => useNativePushAutoLink(true));
   await flush();
   expect(hrefs).toHaveLength(1);

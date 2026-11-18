@@ -1,5 +1,7 @@
 /* eslint-disable no-extra-boolean-cast */
 import { clinicClient } from '@/common/apis/client';
+import { unlinkThisPhone } from '@/common/apis/services/notifications/inbox';
+import { clearNativePushEnabled } from '@/modules/doctorHome/utils/nativePush';
 import { removeCookies } from 'cookies-next';
 import { growthbook } from '@/common/growthbook/client';
 import { create } from 'zustand';
@@ -159,6 +161,9 @@ export const useUserInfoStore = create<UseUserInfoStore>((set, get) => ({
     }));
   },
   logout: () => {
+    // First, while the session is still there: this phone stops getting this account's notifications.
+    void unlinkThisPhone();
+    clearNativePushEnabled();
     clearSecretaryContext(get().info?.id);
     clearAllOfflineData();
     clearDoctorDeviceCache();
