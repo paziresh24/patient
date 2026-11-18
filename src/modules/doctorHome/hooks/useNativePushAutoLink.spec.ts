@@ -2,7 +2,7 @@ import { renderHook } from '@testing-library/react';
 import { useNativePushAutoLink } from './useNativePushAutoLink';
 import { NATIVE_PUSH_RESULT_EVENT, isNativePushEnabled } from '../utils/nativePush';
 
-const mockRegister = jest.fn(() => Promise.resolve());
+const mockRegister = jest.fn((_token: string) => Promise.resolve());
 let mockPrefs: { android_device?: boolean } = {};
 jest.mock('@/common/apis/services/notifications/inbox', () => ({
   registerAndroidDevice: (t: string) => mockRegister(t),
