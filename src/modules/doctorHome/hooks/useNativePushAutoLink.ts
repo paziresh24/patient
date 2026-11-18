@@ -8,6 +8,7 @@ import {
   isNativePushCapable,
   isNativePushEnabled,
   isOsNotificationsOn,
+  launchedByLinkingApp,
   markAutoLinkTried,
   markNativePushEnabled,
   nativePushEnableUrl,
@@ -47,7 +48,8 @@ export const useNativePushAutoLink = (isLogin: boolean) => {
       window.location.href = nativePushEnableUrl(window.location.pathname + window.location.search);
     };
 
-    if (isNativePushCapable() && isOsNotificationsOn()) {
+    // only when the app that opened this page answers the link (never from what localStorage remembers of an older install)
+    if (isNativePushCapable() && isOsNotificationsOn() && launchedByLinkingApp()) {
       if (!isNativePushEnabled()) link();
       else {
         // «on» here but the server has no phone for this account (app reinstalled, token revoked): link again

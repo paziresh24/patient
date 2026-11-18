@@ -9,6 +9,8 @@ export const ENABLED_KEY = 'p24-native-push-enabled';
 const RESULT_KEY = 'p24-native-push-result';
 /** Android's own notification setting as the app reported it on launch: '1' on, '0' off (absent: old app). */
 const OS_KEY = 'p24-os-notifications';
+/** sessionStorage: this very app launch reported Android's notification setting (only a new app build does). */
+const LAUNCH_OS_KEY = 'p24-os-notifications-launch';
 /** sessionStorage: a silent link (no question asked) is waiting for the app's answer. */
 const AUTO_KEY = 'p24-native-push-auto';
 /** Fired on window when the app hands over its answer live (TWA message channel). */
@@ -40,7 +42,7 @@ const storage = {
  * New app builds instead post the answer over the TWA message channel without any navigation;
  * only source-less messages (the app's channel, not frames such as widgets) are accepted.
  */
-export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var n=/[?&]notif=([01])(&|$)/.exec(location.search);if(n){localStorage.setItem('${OS_KEY}',n[1]);if(n[1]==='0')localStorage.removeItem('${ENABLED_KEY}')}var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
+export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var n=/[?&]notif=([01])(&|$)/.exec(location.search);if(n){localStorage.setItem('${OS_KEY}',n[1]);sessionStorage.setItem('${LAUNCH_OS_KEY}','1');if(n[1]==='0')localStorage.removeItem('${ENABLED_KEY}')}var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
 
 /** Call once per page load: remembers that we run inside a push-capable app build. */
 export const rememberNativePushCapability = () => {
@@ -60,6 +62,20 @@ export const isNativePushCapable = () => typeof window !== 'undefined' && storag
 export const isNativePushEnabled = () => typeof window !== 'undefined' && storage.get(ENABLED_KEY) === '1';
 
 export const markNativePushEnabled = () => storage.set(ENABLED_KEY, '1');
+
+/**
+ * The app that opened THIS page is a build that answers p24push:// (it reported Android's setting on this launch).
+ * localStorage alone is not enough: it outlives the app — after the new app is replaced by an older one, or in Chrome
+ * itself — and a p24push link nobody answers sent the user to Google Play (2026-11-18, a doctor could not open the app).
+ */
+export const launchedByLinkingApp = () => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(LAUNCH_OS_KEY) === '1' || /[?&]notif=[01](&|$)/.test(window.location.search);
+  } catch {
+    return false;
+  }
+};
 
 /** The app said Android lets it show notifications (only new app builds say it). */
 export const isOsNotificationsOn = () => typeof window !== 'undefined' && storage.get(OS_KEY) === '1';
@@ -102,7 +118,19 @@ export const nativePushEnableUrl = (returnPath: string, code?: string) => {
   const query = `enable?return=${encodeURIComponent(returnPath)}${code ? `&code=${code}` : ''}`;
   const pkg = storage.get(PACKAGE_KEY);
   // An explicit package avoids a chooser when both the store app and a dev build are installed.
-  return pkg ? `intent://${query}#Intent;scheme=p24push;package=${pkg};end` : `p24push://${query}`;
+  return pkg ? `intent://${query}#Intent;scheme=p24push;package=${pkg};${stayHereFallback()}end` : `p24push://${query}`;
+};
+
+/**
+ * Where Chrome goes when the installed app does not answer the link: back to this page. Without it Chrome opens the
+ * package's Google Play page, which looked like the app throwing the user into Play.
+ */
+const stayHereFallback = () => {
+  try {
+    return `S.browser_fallback_url=${encodeURIComponent(window.location.href.split('#')[0])};`;
+  } catch {
+    return '';
+  }
 };
 
 /** Reads and removes the app's `#p24push=…` answer (stashed by the inline script); null when there is none. */
@@ -139,5 +167,5 @@ export const canOpenNativePushSettings = () => {
 /** Android's notification settings for this app (sound, vibration, each category). */
 export const nativePushSettingsUrl = () => {
   const pkg = storage.get(PACKAGE_KEY);
-  return pkg ? `intent://settings#Intent;scheme=p24push;package=${pkg};end` : 'p24push://settings';
+  return pkg ? `intent://settings#Intent;scheme=p24push;package=${pkg};${stayHereFallback()}end` : 'p24push://settings';
 };
