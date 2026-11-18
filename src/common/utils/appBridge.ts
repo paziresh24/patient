@@ -28,20 +28,21 @@ export const isAppBridgeApp = () => {
   }
 };
 
-/** The app's hello has arrived on this page (channel open). */
-export const appBridgeHello = (): Hello | null => (bridge()?.port ? bridge()?.hello ?? null : null);
+/** The app's channel is open on this page (its hello, if it arrived, lists what it answers). */
+export const appBridgeReady = () => !!bridge()?.port;
+export const appBridgeHello = (): Hello | null => bridge()?.hello ?? null;
 
 /** Resolves true once the app's channel is open on this page, false after `timeoutMs` (old app, or none). */
 export const whenAppBridge = (timeoutMs = 6000): Promise<boolean> =>
   new Promise(resolve => {
     if (typeof window === 'undefined') return resolve(false);
-    if (appBridgeHello()) return resolve(true);
+    if (appBridgeReady()) return resolve(true);
     const done = (ok: boolean) => {
       window.removeEventListener(APP_BRIDGE_EVENT, check);
       clearTimeout(timer);
       resolve(ok);
     };
-    const check = () => appBridgeHello() && done(true);
+    const check = () => appBridgeReady() && done(true);
     window.addEventListener(APP_BRIDGE_EVENT, check);
     const timer = setTimeout(() => done(false), timeoutMs);
   });
