@@ -36,12 +36,15 @@ const storage = {
  * New app builds instead post the answer over the TWA message channel without any navigation;
  * only source-less messages (the app's channel, not frames such as widgets) are accepted.
  */
-export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
+export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');if(/[?&]notif=0(&|$)/.test(location.search))localStorage.removeItem('${ENABLED_KEY}');var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
 
 /** Call once per page load: remembers that we run inside a push-capable app build. */
 export const rememberNativePushCapability = () => {
   if (typeof window === 'undefined') return;
-  if (new URLSearchParams(window.location.search).get('push') === '1') storage.set(CAPABLE_KEY, '1');
+  const query = new URLSearchParams(window.location.search);
+  if (query.get('push') === '1') storage.set(CAPABLE_KEY, '1');
+  // The app reports Android's real setting on launch: turned off there means off here too.
+  if (query.get('notif') === '0') clearNativePushEnabled();
   const app = /^android-app:\/\/([\w.]+)/.exec(document.referrer)?.[1];
   if (app?.startsWith('com.paziresh24.paziresh24')) storage.set(PACKAGE_KEY, app);
 };
