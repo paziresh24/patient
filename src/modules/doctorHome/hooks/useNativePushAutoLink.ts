@@ -1,5 +1,6 @@
 import { getNotificationPreferences, linkedPhoneId, registerAndroidDevice } from '@/common/apis/services/notifications/inbox';
 import { useEffect } from 'react';
+import { askApp, isAppBridgeApp, whenAppBridge } from '@/common/utils/appBridge';
 import {
   NATIVE_PUSH_RESULT_EVENT,
   autoLinkTried,
@@ -9,7 +10,6 @@ import {
   isNativePushEnabled,
   isOsNotificationsOn,
   launchedByLinkingApp,
-  liveBridge,
   markAutoLinkTried,
   markNativePushEnabled,
   nativePushEnableUrl,
@@ -30,14 +30,11 @@ export const useNativePushAutoLink = (isLogin: boolean) => {
     rememberNativePushCapability();
 
     const handle = () => {
-      const live = liveBridge();
-      if (!isAutoLinkPending() && !live) return;
+      if (!isAutoLinkPending()) return;
       const result = takeNativePushResult();
       if (!result) return;
       setAutoLinkPending(false);
       if (!result.granted || !result.token) return;
-      // the app sends its token on every page load: link only when this phone is not linked yet
-      if (live && isNativePushEnabled() && linkedPhoneId()) return;
       registerAndroidDevice(result.token)
         .then(() => markNativePushEnabled())
         .catch(() => undefined);
@@ -45,9 +42,24 @@ export const useNativePushAutoLink = (isLogin: boolean) => {
     window.addEventListener(NATIVE_PUSH_RESULT_EVENT, handle);
     handle();
 
+    // An app that answers over the live channel (bridge=2): ask it for the token right here — no trip to the app.
+    if (isAppBridgeApp()) {
+      let cancelled = false;
+      whenAppBridge()
+        .then(ok => (ok && !cancelled ? askApp<{ token: string | null; granted: boolean }>('pushToken') : null))
+        .then(answer => {
+          if (cancelled || !answer?.granted || !answer.token) return;
+          if (isNativePushEnabled() && linkedPhoneId()) return; // already linked
+          return registerAndroidDevice(answer.token).then(() => markNativePushEnabled());
+        })
+        .catch(() => undefined);
+      return () => {
+        cancelled = true;
+        window.removeEventListener(NATIVE_PUSH_RESULT_EVENT, handle);
+      };
+    }
+
     const link = () => {
-      // this app hands its token over live (handled above): never send the user to the app for it
-      if (liveBridge()) return;
       if (autoLinkTried()) return;
       markAutoLinkTried();
       setAutoLinkPending(true);

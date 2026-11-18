@@ -131,14 +131,21 @@ test('a new browser session right after a try (the app reopening the page) does 
   expect(hrefs).toHaveLength(1);
 });
 
-test('an app that hands its token over live: no trip to the app; its message links the phone once', async () => {
+test('an app that answers over the live channel: asked for the token there, never sent to the app', async () => {
   localStorage.setItem('p24-os-notifications', '1');
-  sessionStorage.setItem('p24-bridge-live', '1');
+  sessionStorage.setItem('p24-bridge-2', '1');
+  const posted: string[] = [];
+  const port = { postMessage: (m: string) => posted.push(m) };
+  (window as any).__p24bridge = { port, hello: { p24bridge: 1, hello: true, methods: ['pushToken'] } };
   renderHook(() => useNativePushAutoLink(true));
+  await flush();
   expect(hrefs).toEqual([]);
-  sessionStorage.setItem('p24-native-push-result', 'p24push=tok&granted=1&live=1');
-  window.dispatchEvent(new Event(NATIVE_PUSH_RESULT_EVENT));
+  const req = JSON.parse(posted[0]);
+  expect(req.method).toBe('pushToken');
+  window.dispatchEvent(new CustomEvent('p24bridge', { detail: { p24bridge: 1, id: req.id, ok: true, result: { granted: true, token: 'tok' } } }));
+  await flush();
   await flush();
   expect(mockRegister).toHaveBeenCalledWith('tok');
   expect(isNativePushEnabled()).toBe(true);
+  delete (window as any).__p24bridge;
 });
