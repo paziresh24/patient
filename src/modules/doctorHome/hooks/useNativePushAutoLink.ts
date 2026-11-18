@@ -1,5 +1,6 @@
 import { getNotificationPreferences, linkedPhoneId, registerAndroidDevice } from '@/common/apis/services/notifications/inbox';
 import { useEffect } from 'react';
+import { askApp, isAppBridgeApp, whenAppBridge } from '@/common/utils/appBridge';
 import {
   NATIVE_PUSH_RESULT_EVENT,
   autoLinkTried,
@@ -40,6 +41,23 @@ export const useNativePushAutoLink = (isLogin: boolean) => {
     };
     window.addEventListener(NATIVE_PUSH_RESULT_EVENT, handle);
     handle();
+
+    // An app that answers over the live channel (bridge=2): ask it for the token right here — no trip to the app.
+    if (isAppBridgeApp()) {
+      let cancelled = false;
+      whenAppBridge()
+        .then(ok => (ok && !cancelled ? askApp<{ token: string | null; granted: boolean }>('pushToken') : null))
+        .then(answer => {
+          if (cancelled || !answer?.granted || !answer.token) return;
+          if (isNativePushEnabled() && linkedPhoneId()) return; // already linked
+          return registerAndroidDevice(answer.token).then(() => markNativePushEnabled());
+        })
+        .catch(() => undefined);
+      return () => {
+        cancelled = true;
+        window.removeEventListener(NATIVE_PUSH_RESULT_EVENT, handle);
+      };
+    }
 
     const link = () => {
       if (autoLinkTried()) return;

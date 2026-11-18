@@ -3,6 +3,7 @@ import { NATIVE_PUSH_INLINE_SCRIPT } from '@/modules/doctorHome/utils/nativePush
 import { APP_LAUNCH_REFERRER_INLINE_SCRIPT } from '@/common/utils/appLaunchShell';
 import { NEW_APP_SHELL_INLINE_SCRIPT } from '@/common/utils/newAppShell';
 import { STALE_PAGE_GUARD_SCRIPT } from '@/modules/offline/stalePageGuard';
+import { APP_BRIDGE_INLINE_SCRIPT } from '@/common/utils/appBridge';
 import {
   APP_SPLASH_ALIGN_JS,
   APP_SPLASH_CSS,
@@ -44,6 +45,7 @@ const CustomDocument: NextComponentType = (props: any) => {
           }}
         />
         {/* Before the doctor-home redirect below, which would drop the app's ?push=1 marker. */}
+        <script dangerouslySetInnerHTML={{ __html: APP_BRIDGE_INLINE_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: NATIVE_PUSH_INLINE_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: STALE_PAGE_GUARD_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: NEW_APP_SHELL_INLINE_SCRIPT }} />
