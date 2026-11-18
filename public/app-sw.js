@@ -82,7 +82,7 @@ const handleDoctorShell = (event, request) =>
       }
       return response;
     });
-    if (cached) {
+    if (cached && (await assetsSavedFor(cached))) {
       event.waitUntil(network.catch(() => undefined));
       return cached;
     }
@@ -92,10 +92,12 @@ const handleDoctorShell = (event, request) =>
       // offline launch never saved under this exact address: the launch page only forwards a doctor home, so go there
       const path = new URL(request.url).pathname.replace(/\/$/, '') || '/';
       const home = new URL('/_/', request.url).href;
-      if (path !== '/_' && ((await cache.match(home)) || (await caches.match(pageKey(home), { cacheName: PAGES_CACHE })))) {
+      const homeCopy = (await cache.match(home)) || (await caches.match(pageKey(home), { cacheName: PAGES_CACHE }));
+      if (path !== '/_' && homeCopy && (await assetsSavedFor(homeCopy))) {
         return Response.redirect(home, 302);
       }
-      return (await caches.match(pageKey(request.url), { cacheName: PAGES_CACHE })) || offlineFallback(request);
+      const page = await caches.match(pageKey(request.url), { cacheName: PAGES_CACHE });
+      return page && (await assetsSavedFor(page)) ? page : offlineFallback(request);
     }
   });
 
@@ -160,6 +162,22 @@ const offlineFallback = async request => {
   return (await shell.match(wanted)) || (await shell.match(OFFLINE_UNAVAILABLE_URL)) || Response.error();
 };
 
+/**
+ * A saved page is only shown when every script and style it names is on the device too. After a deploy an old copy
+ * points at files the server no longer has, and showing it opens a blank page (2026-11-18: a doctor's app and even the
+ * site in Chrome stayed blank after installing the new app).
+ */
+const assetsSavedFor = async response => {
+  try {
+    const urls = assetUrlsOf(await response.clone().text());
+    const cache = await caches.open(STATIC_CACHE);
+    for (const u of urls) if (!(await cache.match(u))) return false;
+    return true;
+  } catch (e) {
+    return false;
+  }
+};
+
 /** Pages: network first, last saved copy when the network is gone or slow. */
 const handleNavigation = (event, request) => {
   const url = new URL(request.url);
@@ -175,7 +193,9 @@ const handleNavigation = (event, request) => {
   return (async () => {
     // Appointments always come from the device copy when offline (their data is client-side, an old HTML would be empty).
     const fallbackFirst = matches(APPOINTMENT_PATHS, path);
-    const saved = storable ? await caches.match(key, { cacheName: PAGES_CACHE }) : undefined;
+    const stored = storable ? await caches.match(key, { cacheName: PAGES_CACHE }) : undefined;
+    // an old copy whose files are gone is never shown: it would open blank (wait for the network instead)
+    const saved = stored && (await assetsSavedFor(stored)) ? stored : undefined;
     try {
       if (saved) {
         // a slow network must not hold the user: after SLOW_NETWORK_MS show the saved copy, keep updating behind it
@@ -326,6 +346,16 @@ self.addEventListener('message', event => {
   }
   if (data.type === 'doctor-device') {
     event.waitUntil(data.on ? caches.open(DOCTOR_SHELL_CACHE) : caches.delete(DOCTOR_SHELL_CACHE));
+  }
+  if (data.type === 'stale-pages') {
+    // a page found its files gone (see _document's stale-page guard): forget every saved page, keep the doctor mark
+    event.waitUntil(
+      (async () => {
+        await caches.delete(PAGES_CACHE);
+        const shell = await caches.open(DOCTOR_SHELL_CACHE);
+        await Promise.all((await shell.keys()).map(k => shell.delete(k)));
+      })(),
+    );
   }
   if (data.type === 'clear-user-data') {
     event.waitUntil(Promise.all([caches.delete(PAGES_CACHE), caches.delete(DATA_CACHE), caches.delete(DOCTOR_SHELL_CACHE)]));
