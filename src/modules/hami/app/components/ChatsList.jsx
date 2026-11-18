@@ -1595,12 +1595,6 @@ function ChatsListContent({
                           )}
                         </div>
                       )}
-                      {showWaitingDot && isActive && ticket.ticket_status != null && !isSelectedRow && !isMarkedUnread && !(displayUnreadCount > 0) && (
-                        // waiting for a reply: a small accent dot in the badge slot instead of tinting the whole row
-                        <span className={STATUS_ICONS} title="منتظر پاسخ" aria-label="منتظر پاسخ">
-                          <span className="inline-block size-2.5 rounded-full bg-primary" />
-                        </span>
-                      )}
                       {isPinned && !hideNames && (
                         <span className={cn(STATUS_ICONS, "text-slate-400 [&_svg]:size-[18px] [&_svg]:rotate-45")} title="سنجاق شده" aria-label="سنجاق شده">
                           <IconPin />
