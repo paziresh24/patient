@@ -45,7 +45,8 @@ const SEARCH_RECOVERY_KEY = 'p24_search_recovery_text';
 export interface SearchBoxProps {
   'onClickCity'?: (value: any) => void;
   'selectedCity'?: any;
-  'defaultValue'?: string;
+  /** what the page passes (a URL `text` can be a string array) */
+  'defaultValue'?: string | string[];
   'onClickOverlay'?: () => void;
   'onFocusChange'?: (value?: boolean) => void;
   'isAroundMe'?: boolean;
@@ -224,8 +225,8 @@ export const SearchBox = (props: SearchBoxProps) => {
 
   // ── SideEffects (spec §5.11)
   const applyDefaultValue = async () => {
-    if ((defaultValue as string)?.length > 0) setInputValue(defaultValue);
-    if ((defaultValue as string)?.length > 0) setTerms(defaultValue);
+    if ((defaultValue as string)?.length > 0) setInputValue(defaultValue as string);
+    if ((defaultValue as string)?.length > 0) setTerms(defaultValue as string);
   };
   const recoverSearch = async () => {
     if (globalThis.sessionStorage.getItem(SEARCH_RECOVERY_KEY)) setIsFocus(true);

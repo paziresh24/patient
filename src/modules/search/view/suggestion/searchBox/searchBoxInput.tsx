@@ -35,7 +35,7 @@ export const SLOT = '__wab_slot ρs';
 const displayCityName = (name: unknown) => (typeof name === 'string' ? name.replace(/ ها(?=\s|$)/g, '‌ها') : name);
 
 /** The classes every Plasmic component root carries. */
-export const plasmicRootClasses = (styleTokens: string) =>
+export const plasmicRootClasses = (styleTokens: string | string[]) =>
   classNames(projectcss.all, projectcss.root_reset, projectcss.plasmic_default_styles, projectcss.plasmic_mixins, styleTokens);
 
 export interface SearchBoxInputProps {

@@ -117,7 +117,9 @@ export const SearchBoxSuggestions = (props: SearchBoxSuggestionsProps) => {
           };
           try {
             const urlParams = new URLSearchParams(window.location.search);
-            for (const [key, value] of urlParams.entries()) url.query[key] = value;
+            urlParams.forEach((value, key) => {
+              url.query[key] = value;
+            });
           } catch (e) {
             // as the Plasmic step: a malformed URL leaves the query empty
           }
@@ -145,13 +147,15 @@ export const SearchBoxSuggestions = (props: SearchBoxSuggestionsProps) => {
         }
         method="GET"
         onSuccess={setData}
-        url={guard(
-          () =>
-            `https://apigw.paziresh24.com/v1/searchia-api/v2/qs/index/slim_clinic_query_su?query=${
-              terms || ''
-            }&inContent=true&spellCheckEnabled=true`,
-          undefined,
-        )}
+        url={
+          guard(
+            () =>
+              `https://apigw.paziresh24.com/v1/searchia-api/v2/qs/index/slim_clinic_query_su?query=${
+                terms || ''
+              }&inContent=true&spellCheckEnabled=true`,
+            undefined,
+          ) as string
+        }
         params={undefined as any}
       >
         <div className={classNames(plasmicRootClasses(styleTokens), rowSty.suggest, '__wab_instance', sty.searchContentSuggestion)}>
