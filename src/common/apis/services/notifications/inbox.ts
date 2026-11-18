@@ -178,3 +178,15 @@ export async function recordSurfaceActivity(surface: string): Promise<SurfaceAct
   const { data } = await axios.post<SurfaceActivity>(`${notificationsApiBase()}/me/activity`, { surface }, sessionRequest());
   return data;
 }
+
+export type AppInstallReport = {
+  platform: 'android';
+  version_code?: number;
+  version_name?: string;
+  os_notifications?: boolean;
+};
+
+/** ثبت اینکه کاربر اپ را دارد (نسخه و وضعیت اعلان اندروید)، حتی پیش از وصل شدن اعلان. */
+export async function reportAppInstall(report: AppInstallReport): Promise<void> {
+  await axios.put(`${notificationsApiBase()}/me/app-install`, report, sessionRequest());
+}
