@@ -71,7 +71,10 @@ const isDoctorShellDocument = pathname => {
 /** Doctor home: the device copy at once (as doctor-shell-sw.js did), refreshed behind it; offline states when there is none. */
 const handleDoctorShell = (event, request) =>
   caches.open(DOCTOR_SHELL_CACHE).then(async cache => {
-    const cached = await cache.match(request, { ignoreSearch: true });
+    // the exact address, as doctor-shell-sw.js did: /apphome with the launch query and without it are different pages
+    // (only the launch one has the splash that takes the doctor home); matching without the query served a page
+    // without a splash and the launch stayed on an empty /apphome
+    const cached = await cache.match(request);
     const network = fetch(request).then(response => {
       if (isHtmlOk(response)) {
         event.waitUntil(cache.put(request, response.clone()).catch(() => undefined));
@@ -86,6 +89,12 @@ const handleDoctorShell = (event, request) =>
     try {
       return await network;
     } catch (error) {
+      // offline launch never saved under this exact address: the launch page only forwards a doctor home, so go there
+      const path = new URL(request.url).pathname.replace(/\/$/, '') || '/';
+      const home = new URL('/_/', request.url).href;
+      if (path !== '/_' && ((await cache.match(home)) || (await caches.match(pageKey(home), { cacheName: PAGES_CACHE })))) {
+        return Response.redirect(home, 302);
+      }
       return (await caches.match(pageKey(request.url), { cacheName: PAGES_CACHE })) || offlineFallback(request);
     }
   });
