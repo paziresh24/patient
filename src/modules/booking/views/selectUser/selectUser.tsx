@@ -17,7 +17,7 @@ import UserCard from '../../components/userCard';
 import { useRouter } from 'next/router';
 import { isSelfCardGuardEnabled } from '../../utils/selfCardGuard';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
-import { PatientInsuranceLine, setSelectedPatient, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
+import { setSelectedPatient, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface SelectUserProps {
   onSelect: (user: any) => void;
@@ -38,7 +38,8 @@ export const SelectUser = (props: SelectUserProps) => {
   const { handleOpen: handleOpenAddUserModal, handleClose: handleCloseAddUserModal, modalProps: addUserModalProps } = useModal();
   const [userSelected, setUserSelected] = useState(userInfo.id);
   const router = useRouter();
-  // visit-price preview (?visit_price_preview=1), or a rolled-out office for every patient: insurance inside each card, pencil-only edit
+  // visit-price preview (?visit_price_preview=1), or a rolled-out office for every patient: short cards with one pencil each;
+  // the chosen person's insurance sits by the amount and «ادامه» (wrapper), not on the cards (owner 2026-11-18)
   const pricePreviewOn = useVisitPriceOn(router.query?.slug);
   const [selfCardGuard, setSelfCardGuard] = useState(false);
   useEffect(() => setSelfCardGuard(isSelfCardGuardEnabled()), []);
@@ -142,7 +143,8 @@ export const SelectUser = (props: SelectUserProps) => {
 
   return (
     <div className={classNames('flex flex-col space-y-6', className)}>
-      <div className="flex flex-col w-full space-y-3">
+      {/* cards pad 16px inside: on the visit-fee step they stand 20px apart, so each card reads as one group (proximity) */}
+      <div data-testid="select-user-list" className={classNames('flex flex-col w-full', pricePreviewOn ? 'space-y-5' : 'space-y-3')}>
         {(isLoading || isIdle) && <SubUserLoading />}
         {isSuccess && (
           <>
@@ -168,11 +170,6 @@ export const SelectUser = (props: SelectUserProps) => {
               onOtherPerson={selfCardGuard ? handleOpenAddSubuserModal : undefined}
               identityNotice={selfCardGuard}
               compactEdit={pricePreviewOn || undefined}
-              footer={
-                pricePreviewOn ? (
-                  <PatientInsuranceLine slug={router.query?.slug} userId={userInfo.id} nationalCode={userInfo.national_code ?? ''} isHolder selected={userInfo.id === userSelected} />
-                ) : undefined
-              }
             />
             </div>
             {orderBy(data?.data?.result, 'created_at', 'desc')?.map((item: any) => (
@@ -195,11 +192,6 @@ export const SelectUser = (props: SelectUserProps) => {
                 editable
                 onTrack={onTrack}
                 compactEdit={pricePreviewOn || undefined}
-                footer={
-                  pricePreviewOn ? (
-                    <PatientInsuranceLine slug={router.query?.slug} userId={item.id} nationalCode={item.national_code} selected={item.id === userSelected} />
-                  ) : undefined
-                }
               />
               </div>
             ))}

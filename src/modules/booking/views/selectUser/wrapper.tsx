@@ -1,10 +1,10 @@
 import Button from '@/common/components/atom/button';
 import classNames from '@/common/utils/classNames';
-import { UserInfo } from '@/modules/login/store/userInfo';
+import { UserInfo, useUserInfoStore } from '@/modules/login/store/userInfo';
 import { ReactNode, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import SelectUser from './selectUser';
-import { SelectStepPayable, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
+import { PatientInsuranceLine, SelectStepPayable, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
 import { useRouter } from 'next/router';
 
 interface SelectTimeWrapperProps {
@@ -42,6 +42,7 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
   const router = useRouter();
   // the visit-price preview, or this booking's office is rolled out (Luthuli) — then for every patient
   const pricePreviewOn = useVisitPriceOn(router?.query?.slug);
+  const holderId = useUserInfoStore(state => state.info?.id);
 
   const handleSubmit = (info: UserInfo) => {
     if (!info?.id) {
@@ -88,17 +89,26 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
           </a>
         )}
         {pricePreviewOn ? (
-          // visit-price preview or rolled-out office: the chosen person's amount next to the button, as on the factor
-          <div className="flex items-center w-full gap-3 md:w-auto">
-            <SelectStepPayable slug={router?.query?.slug} />
-            <Button
-              loading={loading}
-              disabled={submitDisabled}
-              className={classNames('flex-1 md:flex-none md:w-48', submitButtonClassName)}
-              onClick={() => handleSubmit(userSelected)}
-            >
-              {submitButtonText}
-            </Button>
+          // visit-price preview or rolled-out office: the chosen person's insurance and amount next to the button, as on the
+          // factor — insurance once, where the money is, not on every card (owner 2026-11-18)
+          <div className="flex flex-col w-full gap-2 md:w-auto">
+            <PatientInsuranceLine
+              slug={router?.query?.slug}
+              userId={userSelected?.id}
+              nationalCode={userSelected?.national_code ?? ''}
+              isHolder={!!userSelected?.id && userSelected.id === holderId}
+            />
+            <div className="flex items-center w-full gap-3">
+              <SelectStepPayable slug={router?.query?.slug} nationalCode={userSelected?.national_code ?? ''} />
+              <Button
+                loading={loading}
+                disabled={submitDisabled}
+                className={classNames('flex-1 md:flex-none md:w-48', submitButtonClassName)}
+                onClick={() => handleSubmit(userSelected)}
+              >
+                {submitButtonText}
+              </Button>
+            </div>
           </div>
         ) : (
           <Button
