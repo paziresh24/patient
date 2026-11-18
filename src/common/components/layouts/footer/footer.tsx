@@ -1,3 +1,4 @@
+import { memo } from 'react';
 /* eslint-disable @next/next/no-img-element */
 
 import Accordion from '@/common/components/atom/accordion';
@@ -129,4 +130,9 @@ const Footer = () => {
   );
 };
 
-export default Footer;
+// memo: the layout re-renders with every page render (KeepAlivePages builds the page element anew), and
+// this component re-rendered with it each time although its props are plain flags and everything else
+// comes from its own hooks — ~150 components per commit, in most of the ~15 commits right after the home
+// page hydrates. Its own hooks (user, menu query, router, customize…) still re-render it as before.
+// docs/performance.md §۳.۲۳
+export default memo(Footer);

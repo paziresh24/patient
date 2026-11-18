@@ -6,6 +6,27 @@ import { getCookie } from 'cookies-next';
 import getConfig from 'next/config';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { growthbook } from '@/common/growthbook/client';
+import { memoizeByEvaluationState } from './features';
+
+/**
+ * Every flag, evaluated (Plasmic reads them as `$ctx.Growthbook.features`). All of them, as before: the
+ * evaluation is also what reports experiment exposures. Recomputed only when something an evaluation reads
+ * changed — `featuresVersion` is bumped by every GrowthBook notification and user/attribute effect, often
+ * with nothing changed, and each recompute evaluated every flag (~23,000 GrowthBook calls before the home
+ * page hydrated). docs/performance.md §۳.۲۳
+ */
+const evaluateAllFeatures = memoizeByEvaluationState(gb => {
+  // Plain loop, not reduce+spread: spreading the accumulator per feature was O(n²) and showed
+  // up as the hottest JS function of a search → search transition (docs/performance.md §۳.۷).
+  // Same isOn/getFeatureValue calls in the same order — they can fire experiment tracking.
+  const all = gb.getFeatures();
+  const result: Record<string, unknown> = {};
+  for (const name of Object.keys(all)) {
+    const isBoolean = typeof all[name]?.defaultValue === 'boolean';
+    result[name] = isBoolean ? gb.isOn(name) : gb.getFeatureValue(name, undefined);
+  }
+  return result;
+});
 
 const { publicRuntimeConfig } = getConfig();
 const isEnabledGrowthbook =
@@ -102,17 +123,7 @@ export const GrowthbookGlobalContext = ({
 
   const features = useMemo(() => {
     if (!growthbook.ready) return undefined;
-
-    // Plain loop, not reduce+spread: spreading the accumulator per feature was O(n²) and showed
-    // up as the hottest JS function of a search → search transition (docs/performance.md §۳.۷).
-    // Same isOn/getFeatureValue calls in the same order — they can fire experiment tracking.
-    const all = growthbook.getFeatures();
-    const result: Record<string, unknown> = {};
-    for (const name of Object.keys(all)) {
-      const isBoolean = typeof all[name]?.defaultValue === 'boolean';
-      result[name] = isBoolean ? growthbook.isOn(name) : growthbook.getFeatureValue(name, undefined);
-    }
-    return result;
+    return evaluateAllFeatures(growthbook);
   }, [isReady, featuresVersion, user?.id, isDoctor]);
 
   return (

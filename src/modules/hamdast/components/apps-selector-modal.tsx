@@ -2,8 +2,9 @@ import Loading from '@/common/components/atom/loading/loading';
 import Modal from '@/common/components/atom/modal';
 import useModal from '@/common/hooks/useModal';
 import { apiGatewayClient } from '@/common/apis/client';
-import { AppFrame } from '@/modules/hamdast/appFrame';
-import { HamdastAppModal } from '@/modules/hamdast/components/appModal';
+import dynamic from 'next/dynamic';
+import type { AppFrame as AppFrameComponent } from '@/modules/hamdast/appFrame';
+import type { HamdastAppModal as HamdastAppModalComponent } from '@/modules/hamdast/components/appModal';
 import { prefetchOneApp, prefetchOneApps } from '@/modules/hamdast/utils/prefetchOneApp';
 import { forwardRef, useImperativeHandle, useState, useCallback } from 'react';
 import toast from 'react-hot-toast';
@@ -12,6 +13,17 @@ import Image from 'next/image';
 import { useRouter } from 'next/router';
 import { GlobalActionsProvider } from '@plasmicapp/host';
 import { createContext, useContext, useRef, useMemo } from 'react';
+
+// The app frame and its modal render only after the user picks an app, but this provider sits in the
+// Plasmic global contexts of EVERY page: static imports put the whole Hamdast runtime (~100KB: payment,
+// invite, widget, sms…) into `_app`. Loaded on demand instead, and warmed the moment the selector opens
+// (see `open` below), so by the time an app is tapped the chunk is already here. docs/performance.md §۳.۲۳
+const loadAppFrame = () => import('@/modules/hamdast/appFrame');
+const loadAppModal = () => import('@/modules/hamdast/components/appModal');
+const AppFrame = dynamic<React.ComponentProps<typeof AppFrameComponent>>(() => loadAppFrame().then(m => m.AppFrame), { ssr: false });
+const HamdastAppModal = dynamic<React.ComponentProps<typeof HamdastAppModalComponent>>(() => loadAppModal().then(m => m.HamdastAppModal), {
+  ssr: false,
+});
 import { useQueryClient } from '@tanstack/react-query';
 
 export interface HamdastApp {
@@ -206,6 +218,10 @@ export const HamdastAppsSelectorModal = forwardRef<HamdastAppsSelectorModalRef, 
         setOpenOptions(options);
         setTitle(modalTitle || 'انتخاب اپلیکیشن');
         handleOpen();
+        if (options?.openInModal) {
+          void loadAppFrame().catch(() => undefined);
+          void loadAppModal().catch(() => undefined);
+        }
 
         const fetchedApps = await fetchApps();
         const filtered = filterApps(fetchedApps, customAppsList || [], appKeys, category);
