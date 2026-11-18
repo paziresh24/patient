@@ -70,7 +70,7 @@ interface SuggestionProps {
   searchHint?: 'home' | 'keep';
   /**
    * Home pages: draw the closed box in plain React and load the Plasmic box on the first intent (pointer,
-   * focus, key, or anything that opens the suggestion). docs/performance.md §۳.۲۳
+   * focus, key, or anything that opens the suggestion). docs/performance.md §۳.۲۵
    */
   searchFacade?: boolean;
 }

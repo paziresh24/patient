@@ -1,5 +1,5 @@
 /**
- * Home search box facade (docs/performance.md §۳.۲۳): the closed box is plain React; the Plasmic box is loaded on
+ * Home search box facade (docs/performance.md §۳.۲۵): the closed box is plain React; the Plasmic box is loaded on
  * the first intent and then must behave as if it had been there from the start. Each gesture below runs twice —
  * on today's box (Plasmic mounted from the start) and on the facade — and the two must send the same events
  * (Splunk, Clarity, GrowthBook attributes, navigation) and end in the same state (open, focus, text).

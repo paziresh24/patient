@@ -6,7 +6,7 @@
  * modules, so the page's DOM-depth selectors (`[&>div>div>div]…`, homePageBody) and every style
  * apply unchanged — and tells its owner (`Suggestion`) when the visitor reaches for it. `Suggestion`
  * then loads the real box, mounts it in this slot and replays the gesture on it, so everything after
- * that (open, Splunk/Clarity, typing, URLs) is the Plasmic box itself. docs/performance.md §۳.۲۳
+ * that (open, Splunk/Clarity, typing, URLs) is the Plasmic box itself. docs/performance.md §۳.۲۵
  *
  * Kept in step with the generated files by `searchBoxFacade.parity.spec.tsx`, which renders both and
  * compares the markup. If Plasmic regenerates the box, that test says what changed here.

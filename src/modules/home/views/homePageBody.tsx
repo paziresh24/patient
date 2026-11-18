@@ -100,7 +100,7 @@ const HomePageBody = ({ fragmentComponents }: { fragmentComponents?: any }) => {
           <Suggestion
             searchHint="home"
             showPlasmicSuggestion={showPlasmicSuggestion}
-            // the closed box without the Plasmic tree until the visitor reaches for it (docs/performance.md §۳.۲۳)
+            // the closed box without the Plasmic tree until the visitor reaches for it (docs/performance.md §۳.۲۵)
             searchFacade
             defaultInputValue={defaultInputValue}
             setDefaultInputValue={setDefaultInputValue}

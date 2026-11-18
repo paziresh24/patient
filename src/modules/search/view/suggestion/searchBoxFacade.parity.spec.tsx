@@ -1,5 +1,5 @@
 /**
- * The closed search box must look exactly like the Plasmic one it stands in for (docs/performance.md §۳.۲۳):
+ * The closed search box must look exactly like the Plasmic one it stands in for (docs/performance.md §۳.۲۵):
  * the same elements, nesting, attributes and class names — every CSS module is mocked so a class carries the
  * file it came from (`PlasmicSearchInput.module.css:freeBox__mYtRl`), which proves both read the same rule.
  */
