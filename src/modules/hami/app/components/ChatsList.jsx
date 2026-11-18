@@ -838,32 +838,35 @@ function ChatsListContent({
     return () => root.classList.remove("hami-selecting");
   }, [selectionMode]);
 
-  // the first appearance of the list staggers in; later visits (back from a chat) do not replay it
-  // a chat that moves up or down the list glides to its new place (FLIP); a new one fades in. offsetTop is
-  // relative to the list, so scrolling never counts as a move
+  // Rows appear at once: no load-in on the first view, a page loaded by scrolling or a tab switch.
+  // Only meaningful motion stays: a chat that moves up or down the list glides to its new place (FLIP),
+  // and one or two chats that newly arrive at the top fade in. offsetTop is relative to the list, so
+  // scrolling never counts as a move.
   const rowTopsRef = useRef(new Map());
   useLayoutEffect(() => {
     if (typeof document === "undefined") return;
     const rows = [...document.querySelectorAll("[data-chat-row][data-ticket-id]")];
     const prev = rowTopsRef.current;
     const next = new Map();
+    const tops = rows.map((r) => r.offsetTop);
+    rows.forEach((r, i) => next.set(r.dataset.ticketId, tops[i]));
+    rowTopsRef.current = next;
     const calm = !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches && rows.length <= 120;
-    const animated = document.documentElement.hasAttribute("data-rows-animated");
-    rows.forEach((r) => {
-      const id = r.dataset.ticketId;
-      const top = r.offsetTop;
-      next.set(id, top);
-      if (!calm || !r.animate) return;
-      const was = prev.get(id);
-      if (was != null && Math.abs(was - top) > 1) {
-        r.animate([{ transform: `translateY(${was - top}px)` }, { transform: "translateY(0)" }], { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
-      } else if (was == null && animated) {
-        // a new chat, or a whole new set after a tab switch: the first rows come in one after another
-        const idx = Math.min(rows.indexOf(r), 10);
-        r.animate([{ opacity: 0, transform: "translateY(12px) scale(0.98)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: idx * 28, easing: "cubic-bezier(0.2, 0.9, 0.3, 1.12)", fill: "backwards" });
+    if (!calm || !prev.size) return;
+    const fresh = rows.filter((r) => !prev.has(r.dataset.ticketId));
+    const gone = [...prev.keys()].filter((id) => !next.has(id)).length;
+    // a tab switch or a reload swaps the whole set: it simply shows, nothing glides across
+    if (fresh.length > 2 && gone > 2) return;
+    const arrivals = fresh.length <= 2 && fresh.every((r) => rows.indexOf(r) < 3) ? fresh : [];
+    rows.forEach((r, i) => {
+      if (!r.animate) return;
+      const was = prev.get(r.dataset.ticketId);
+      if (was != null && Math.abs(was - tops[i]) > 1) {
+        r.animate([{ transform: `translateY(${was - tops[i]}px)` }, { transform: "translateY(0)" }], { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+      } else if (arrivals.includes(r)) {
+        r.animate([{ opacity: 0, transform: "translateY(-8px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
       }
     });
-    rowTopsRef.current = next;
   }, [tickets]);
 
   const hasRowsToShow = tickets.length > 0;
