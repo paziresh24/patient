@@ -692,6 +692,27 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 - `src/common/fragment/growthbookGlobalContext.spec.tsx` روی main هم hang می‌کنه (mockش هنوز `src/pages/_app` رو mock می‌کنه، ولی کد GrowthBook رو از `@/common/growthbook/client` می‌گیره).
 
 ---
+## ۳.۲۴ کتابخونه‌های سنگین و تکراری در JS همه‌ی صفحه‌ها (2026-11-18)
+
+### lodash کامل دیگه با importهای Plasmic نمیاد
+
+**مشکل:** `lodash` هم در `experimental.optimizePackageImports` بود و هم در `modularizeImports`. در Next 14.1 اولی برنده‌ست. پس `import { uniq } from "lodash"` (کد تولیدی Plasmic در `.plasmic/**`، و دو فایل در `src`) به `__barrel_optimize__?names=uniq!=!lodash` تبدیل می‌شد. `lodash.js` یه فایل UMDه، barrel نیست. `next-barrel-loader` نمی‌تونه exportهاش رو جدا کنه و برمی‌گرده به `export * from "lodash.js"`. نتیجه: **کل lodash** توی chunkی که صفحه‌ی اصلی لود می‌کنه.
+
+**اصلاح:** `lodash` از `optimizePackageImports` حذف شد. حالا قانون `modularizeImports.lodash` (که خود Next هم پیش‌فرض داره) اعمال می‌شه و `uniq` می‌شه `lodash/uniq`.
+
+**شاهد (بدون build):** خروجی واقعی `transform` از `next/dist/build/swc` با config خود پروژه روی `PlasmicRecentSearch.tsx`:
+- قبل: `import { reverse as __lib_lodash__reverse } from "__barrel_optimize__?names=reverse!=!lodash"`
+- بعد: `import __lib_lodash__reverse from "lodash/reverse"`
+
+همین برای `isEqual` در `otpCode.tsx` و `template`/`templateSettings` در `booking/views` هم درست شد. webpack production فقط روی lodash:
+
+| | min | gzip |
+|---|---|---|
+| `{ uniq } from 'lodash'` (کل فایل) | ۷۰.۸KB | ۲۴.۹KB |
+| `uniq` + `random` + `reverse` (همه‌ی importهای Plasmic) | ۹.۵KB | ۳.۳KB |
+| هر شش عضو با `isEqual` و `template` | ۲۳.۶KB | — |
+
+`template` و `templateSettings` ماژولار همون object رو به اشتراک دارن، پس `templateSettings.interpolate = /{{…}}/g` در فلوی نوبت مثل قبل کار می‌کنه. هیچ وابستگی کلاینتی (`@plasmicapp`، `@plasmicpkgs`، `antd`، `@ant-design`) `lodash` کامل رو require نمی‌کنه. تست: `src/common/utils/lodashModularImports.test.ts` خروجی هر عضو رو با build کامل مقایسه می‌کنه.
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
