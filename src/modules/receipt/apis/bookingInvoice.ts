@@ -34,9 +34,9 @@ export const getBookingInvoice = async (bookId: string): Promise<BookingInvoice>
 };
 
 /**
- * The ids Katibe may know a booking by, in the order to ask. Katibe stores a booking under the core's short
- * reference code (tbl_transfer metadata.book_id = `reference_code`, e.g. `cfccdd403be6326`), not under the
- * booking's own UUID: asked with the UUID it answers 404. The UUID stays as a fallback.
+ * The ids Katibe may know a booking by, in the order given (blanks and repeats dropped). Katibe finds a booking by
+ * tbl_transfer metadata.book_id: the booking's own UUID, or for some bookings (2026-11-16..18) its short reference code
+ * (e.g. `cfccdd403be6326`); a 404 means «not under this id».
  */
 export const katibeInvoiceIds = (...ids: unknown[]): string[] => {
   const out: string[] = [];
@@ -47,12 +47,16 @@ export const katibeInvoiceIds = (...ids: unknown[]): string[] => {
   return out;
 };
 
-/** A receipt's Katibe ids: its reference code, then its booking id, then the id in the URL. */
+/**
+ * A receipt's Katibe ids: its booking id first (the booking service stores it as the settlement's book_id), then the id
+ * in the URL, then the reference code only as a fallback for bookings stored under it (settled before the booking
+ * service sent the booking id again, 2026-11-18).
+ */
 export const receiptKatibeInvoiceIds = (turnData: any, urlBookId?: unknown): string[] =>
   katibeInvoiceIds(
-    turnData && typeof turnData === 'object' ? turnData.reference_code : undefined,
     turnData && typeof turnData === 'object' ? turnData.book_id : undefined,
     urlBookId,
+    turnData && typeof turnData === 'object' ? turnData.reference_code : undefined,
   );
 
 /** Katibe has the booking as paid but its amount not settled yet (inconsistent, or no amount). A settled 0 is settled. */
