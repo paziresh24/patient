@@ -718,9 +718,6 @@ function TimeFirstReceipt(d: Data) {
           </div>
         )}
 
-        {/* cancelled: where the money went, high and in view (inside the ticket, so the downloaded receipt has it) */}
-        {phase === 'cancelled' && d.refund}
-
         {/* doctor */}
         <div className="flex items-center gap-3 px-4 pt-4">
           {d.doctor?.name && (
@@ -803,6 +800,9 @@ function TimeFirstReceipt(d: Data) {
         </div>
 
         <Cut />
+
+        {/* cancelled: where the money went, right above the invoice (inside the ticket, so the downloaded receipt has it) */}
+        {phase === 'cancelled' && d.refund}
 
         {/* the invoice */}
         <div className="px-4 py-3 space-y-2" data-testid="receipt-money">

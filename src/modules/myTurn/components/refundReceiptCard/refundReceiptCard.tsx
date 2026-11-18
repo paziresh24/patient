@@ -1,6 +1,8 @@
 import Button from '@/common/components/atom/button';
 import Text from '@/common/components/atom/text/text';
+import Copy from '@/common/components/atom/copy';
 import { RefundReceipt } from '@/modules/myTurn/hooks/useRefundReceipt';
+import { Undo2 } from 'lucide-react';
 
 const LRM = '‎';
 
@@ -37,17 +39,28 @@ export const RefundTicketBlock = ({ receipt }: { receipt: RefundReceipt | null }
     else if (receipt.rrn) rows.push(['شماره مرجع', receipt.rrn]);
   }
   return (
-    <div className="p-3 mx-4 mt-4 border border-solid rounded-xl border-slate-200 bg-slate-50" data-testid="refund-ticket-block">
-      <p className="text-[13px] font-semibold text-slate-900">پول این نوبت</p>
-      <p className="mt-1 text-[13px] leading-6 text-slate-700">{receipt.label}</p>
-      {rows.map(([title, value]) => (
-        <div key={title} className="flex items-center justify-between gap-3 mt-1.5 text-xs leading-5">
-          <span className="text-slate-500">{title}</span>
-          <bdi dir="ltr" className="font-medium select-all text-slate-900">
-            {value}
-          </bdi>
+    <div className="p-3 mx-1.5 my-4 border border-solid border-blue-200 rounded-2xl bg-blue-50" data-testid="refund-ticket-block">
+      <div className="flex items-center gap-2">
+        <span className="inline-flex items-center justify-center w-8 h-8 text-blue-700 bg-blue-100 rounded-full shrink-0">
+          <Undo2 size={18} strokeWidth={1.75} />
+        </span>
+        <p className="text-[15px] font-bold text-blue-900">پول این نوبت</p>
+      </div>
+      <p className="mt-2 text-[13.5px] leading-6 text-slate-700">{receipt.label}</p>
+      {rows.length > 0 && (
+        <div className="px-2 mt-2.5 bg-white rounded-[10px] divide-y divide-solid divide-slate-100">
+          {rows.map(([title, value]) => (
+            <div key={title} className="flex items-center justify-between gap-3 py-2 text-xs leading-5">
+              <span className="text-slate-500">{title}</span>
+              <Copy value={value} className="items-center [&_svg]:!w-3.5 [&_svg]:!h-3.5 [&_svg]:text-slate-400">
+                <bdi dir="ltr" className="font-semibold text-slate-900">
+                  {value}
+                </bdi>
+              </Copy>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
       {receipt.walletHoldsRefund && (
         <button
           type="button"

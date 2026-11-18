@@ -804,6 +804,8 @@ const Receipt = () => {
   }, [removeModalProps.isOpen, bookDetailsData?.doctor?.server_id, isRefundChoiceOn]);
   const refundReceipt = useRefundReceipt({
     bookId: bookId as string,
+    // the reference code first (new visit-fee checkout), then the booking id, then the URL's
+    bookIds: receiptKatibeInvoiceIds(bookDetailsData, bookId),
     enabled: turnStatus.deletedTurn && bookDetailsData?.doctor?.server_id == 1,
     page: 'receipt',
   });
