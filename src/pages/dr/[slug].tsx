@@ -651,8 +651,9 @@ const DoctorProfile = (props: any) => {
         ? undefined
         : headFeedbacks?.details);
 
-  // Personal preview only (?role_badge_navid=1): the Nursing Council registry confirms number + exact name.
+  // Rolled out to everyone (owner 2026-11-19): the Nursing Council registry confirms number + exact name.
   const { role: providerRole } = useVerifiedProviderRole({
+    rollout: true,
     medicalCode: resolveCouncilMedicalCode(information?.councilMedicalCode, information?.employee_id),
     firstName: information?.name,
     lastName: information?.family,
