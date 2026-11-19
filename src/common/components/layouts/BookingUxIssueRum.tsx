@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { apiGatewayClient, clinicClient, paziresh24AppClient } from '@/common/apis/client';
 import { startUxIssueRum } from '@/common/services/rum/uxIssue';
 import { splunkInstance } from '@/common/services/splunk';
-import { growthbook } from 'src/pages/_app';
+import { growthbook } from '@/common/growthbook/client';
 
 /**
  * Booking-flow problems seen from the browser: a slow or failed call, or a patient who
