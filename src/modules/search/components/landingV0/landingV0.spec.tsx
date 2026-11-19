@@ -205,27 +205,28 @@ describe('DR-56 landing v0 on the page', () => {
       // our design (owner 2026-11-17): the neighbourhoods under the blue banner, above the symptoms; the symptoms as one
       // sideways row with «مشاهده همه» at its end (no extra search field); «تخصص‌های پرتقاضا» right under them, small icons
       const order = Array.from(document.querySelectorAll('[data-testid]')).map(el => el.getAttribute('data-testid'));
-      expect(order.indexOf('landing-online-hero')).toBeLessThan(order.indexOf('landing-row-areas'));
-      expect(order.indexOf('landing-row-areas')).toBeLessThan(order.indexOf('landing-symptoms'));
+      expect(order.indexOf('landing-row-areas')).toBeLessThan(order.indexOf('landing-online-hero'));
+      expect(order.indexOf('landing-online-hero')).toBeLessThan(order.indexOf('landing-specialties'));
+      expect(order.indexOf('landing-specialties')).toBeLessThan(order.indexOf('landing-symptoms'));
       const symptoms = screen.getByTestId('landing-symptoms');
       expect(within(symptoms).queryAllByTestId('landing-chip')).toHaveLength(0);
-      expect(within(symptoms).getAllByRole('link').length).toBeGreaterThan(3);
+      // one compact row: the question and «راهنمای علائم», no pills on the page
+      expect(within(symptoms).queryAllByRole('link')).toHaveLength(0);
+      expect(within(symptoms).getByTestId('landing-see-all').textContent).toBe('راهنمای علائم');
       // one search on the page, the header's: the symptoms have no field of their own (third round)
       expect(within(symptoms).queryByRole('textbox')).toBeNull();
       expect(symptoms.textContent).not.toContain('هرآنچه از بیماری خود می‌دانید بنویسید');
       fireEvent.click(within(symptoms).getByTestId('landing-see-all'));
       expect(await screen.findByTestId('landing-symptoms-all')).toBeTruthy();
       const specialties = screen.getByTestId('landing-specialties');
-      expect(symptoms.compareDocumentPosition(specialties) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(specialties.compareDocumentPosition(symptoms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(within(specialties).getByText('تخصص‌های پرتقاضا')).toBeTruthy();
       const names = within(specialties).getAllByRole('link');
       expect(names.length).toBeGreaterThan(4);
       // every specialty keeps its icon, small (third round: icons present but not loud)
       expect(names.every(a => a.querySelector('img'))).toBe(true);
-      // the same family as the symptoms right above (fifth round): the same tinted box and the same white chip with «‹»
+      // the specialties keep the tinted box with white chips (fifth round)
       expect(specialties.className).toContain('!bg-primary/5');
-      const chipOf = (box: HTMLElement) => box.querySelector('a > div')!.className;
-      expect(chipOf(specialties)).toBe(chipOf(symptoms));
       // the three steps in Mohammad's own words, exactly
       const how = screen.getByTestId('landing-online-how');
       expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');

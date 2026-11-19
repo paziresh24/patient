@@ -255,7 +255,7 @@ const endAllSubtitle = (id: string) => END_ALL_SUBTITLES[id] ?? 'همه پزشک
 /** our link: the neighbourhoods box title (owner 2026-11-15: «پزشک در محله شما» → «محله شما») */
 const AREAS_TITLE_PREVIEW = 'محله شما';
 /** our design, the line under the banner (owner 2026-11-17, second round: «محله») */
-const AREAS_LINE_LABEL = 'محله';
+const AREAS_LINE_LABEL = 'محله:';
 
 const DoctorCards = ({
   block,
@@ -1173,14 +1173,21 @@ export const Areas = ({
             <LocationIcon className="w-3.5 h-3.5 text-primary" />
             {AREAS_LINE_LABEL}
           </h2>
-          <span aria-hidden className="w-px h-5 shrink-0 bg-slate-200" />
           <div className="flex-1 min-w-0">
-            <Scroller count={strip.length} inner="flex items-center overflow-x-auto h-11 no-scroll pe-2">
+            <Scroller count={strip.length + 1} inner="flex items-center gap-2 overflow-x-auto h-11 no-scroll pe-2">
+              {/* «همه»: the city as a whole — the page already is that (no neighbourhood filter), so it is the chosen state */}
+              <span
+                aria-current="true"
+                className="flex items-center h-8 px-3 text-[13px] font-medium text-white rounded-full shrink-0 bg-primary"
+                data-testid="landing-area-all"
+              >
+                همه
+              </span>
               {strip.map((a, i) => (
                 <button
                   type="button"
                   key={a.value}
-                  className="h-full px-2 text-[13px] whitespace-nowrap shrink-0 text-slate-600 md:hover:text-primary"
+                  className="flex items-center h-8 px-3 text-[13px] bg-white border rounded-full whitespace-nowrap shrink-0 border-slate-200 text-slate-700 md:hover:text-primary"
                   aria-haspopup="dialog"
                   onClick={() => choose(a, i + 1, false)}
                   data-testid="landing-area"
@@ -1192,7 +1199,7 @@ export const Areas = ({
                 type="button"
                 aria-haspopup="dialog"
                 onClick={openAll}
-                className="flex items-center h-full gap-0.5 px-2 text-[13px] font-medium whitespace-nowrap shrink-0 text-primary"
+                className="flex items-center h-8 gap-0.5 px-2 text-[13px] font-medium whitespace-nowrap shrink-0 text-primary"
                 data-testid="landing-areas-see-all"
               >
                 {SEE_ALL}

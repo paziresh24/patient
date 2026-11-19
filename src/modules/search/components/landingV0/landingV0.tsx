@@ -285,6 +285,7 @@ export const LandingV0Top = () => {
   // Our link only: the visitor's own last searches, kept by the search box in this browser (localStorage `history`, the
   // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
   const [serviceAll, setServiceAll] = useState([0, 0, 0]);
+  const [symptomAll, setSymptomAll] = useState(0);
   const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
   const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
   useEffect(() => {
@@ -452,7 +453,6 @@ export const LandingV0Top = () => {
         chipIcons
         visible={SPECIALTIES_VISIBLE}
         testId="landing-specialties"
-        allChip
         className={`!bg-primary/5 !shadow-none ${BLEED}`}
         chipClass={SAME_AS_SYMPTOMS_CHIP}
         titleIcon={<AwardIcon className="w-4 h-4 text-primary shrink-0" />}
@@ -677,6 +677,10 @@ export const LandingV0Top = () => {
     // md:px-4: the page container has no side padding from md up, so at a 1280px window the boxes touched both
     // edges and the strips' arrows stuck out 12px into a sideways page scroll (live 2026-10-29).
     <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
+      {/* Our design (owner 2026-11-19): the neighbourhoods right under the search box, «همه» first */}
+      {preview && !isConsult && !national && (
+        <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />
+      )}
       {actions.length > 0 && (
         <Impression ctx={ctx} blockId="quick_actions" position={pos('quick_actions')}>
           {hero}
@@ -823,11 +827,6 @@ export const LandingV0Top = () => {
           headcount the visitor cannot act on, one more line before the first useful thing. */}
       {!preview && <TrustLine isConsult={isConsult} position={pos('trust')} ctx={ctx} />}
 
-      {/* Our design (owner 2026-11-17, second round): the neighbourhoods as one quiet line right under the blue «ویزیت آنلاین»
-          banner; no «اطراف من». */}
-      {preview && !isConsult && !national && (
-        <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />
-      )}
 
       {national && (general || actions.some(a => a.city)) && (
         <NationalCities ctx={ctx} box={general} openSignal={citySheet} position={pos('cities')} />
@@ -896,6 +895,43 @@ export const LandingV0Top = () => {
 
       {/* our link: the specialties first, most visitors know which specialist they want; symptoms for the rest */}
 
+      {/* our design (owner 2026-11-19): «تخصص‌های پرتقاضا» above the symptoms */}
+      {preview && specialtiesRow}
+      {preview ? (
+        // Our design (owner 2026-11-19): one compact row — the question, and «راهنمای علائم» opening every symptom, searched
+        <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
+          <div className="flex items-center justify-between gap-3 px-4 py-3 bg-white rounded-xl shadow-card" data-testid="landing-symptoms">
+            <span className="flex items-center min-w-0 gap-1.5">
+              <StethoscopeIcon className="w-4 h-4 text-primary shrink-0" />
+              <Text as="h2" fontSize="sm" fontWeight="bold" className="truncate text-slate-800">
+                {SYMPTOM_TITLE}
+              </Text>
+            </span>
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className="flex items-center gap-0.5 text-xs font-medium shrink-0 text-primary"
+              onClick={() => {
+                expandOf('symptom')();
+                setSymptomAll(n => n + 1);
+              }}
+              data-testid="landing-see-all"
+            >
+              راهنمای علائم
+              <ChevronIcon dir="left" className="w-3.5 h-3.5" />
+            </button>
+            <ItemsSheet
+              title={SYMPTOM_TITLE}
+              items={symptomItems}
+              kind="chips"
+              testId="landing-symptoms"
+              openSignal={symptomAll}
+              onItem={clickOf('symptom', 'symptom')}
+              siteSearch={{ cityId, citySlug, placeholder: 'هرآنچه از بیماری خود می‌دانید بنویسید' }}
+            />
+          </div>
+        </Impression>
+      ) : (
       <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
         <ItemsBox
           title={SYMPTOM_TITLE}
@@ -934,6 +970,7 @@ export const LandingV0Top = () => {
           onOpenAll={expandOf('symptom')}
         />
       </Impression>
+      )}
       {preview && triage && (
         <TriageSheet
           symptom={triage.symptom}
@@ -946,8 +983,7 @@ export const LandingV0Top = () => {
         />
       )}
 
-      {/* our design (owner 2026-11-17): «تخصص‌های پرتقاضا» right under «نمی‌دانید پیش کدام …», quiet icons (second round) */}
-      {preview ? specialtiesRow : specialtiesBox}
+      {!preview && specialtiesBox}
 
       {!preview && servicesBoxes}
 
