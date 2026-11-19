@@ -57,5 +57,9 @@ describe('isClaimedByCenters', () => {
     expect(isClaimedByCenters([{ status: 1, services: [{ hours_of_work: null }] }])).toBe(false);
     expect(isClaimedByCenters([])).toBe(false);
     expect(isClaimedByCenters(undefined)).toBe(false);
+    // booking centers: no services list, only has_bookable_services
+    expect(isClaimedByCenters([{ status: 1, has_bookable_services: true, services: [] }])).toBe(true);
+    expect(isClaimedByCenters([{ status: 2, has_bookable_services: true, services: [] }])).toBe(false);
+    expect(isClaimedByCenters([{ status: 1, has_bookable_services: false, services: [] }])).toBe(false);
   });
 });
