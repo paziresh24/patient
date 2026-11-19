@@ -4,7 +4,7 @@
  *
  * - static, never hydrated (server HTML only, their code never reaches the browser — server/renderStatic.tsx):
  *   the logo, the shortcuts, the app banner, the SEO line;
- * - the search box: the page's own island, hydrated right away (searchIsland.tsx, Suspense + lazy);
+ * - the search box: the page's own island, hydrated with the page (searchIsland.tsx, next/dynamic, its chunks in the HTML);
  * - deferred islands (islands/), hydrated after idle or at the first touch, with the click replayed: the header
  *   with the session (getMe, profile menu, login modal, notifications, menus) and `_app`'s per-page work
  *   (GrowthBook, RUM, GTM, attribution…), the city script, recent searches, consult promote, footer, bottom bar.
@@ -16,7 +16,8 @@ import { loadFullApp, onFullPage } from '@/common/components/layouts/leanPage';
 import { preloadFullHome } from '@/modules/home/views/fullHomeLoader';
 import { HomeSeo } from '@/modules/home/views/homeSeo';
 import { useRouter } from 'next/router';
-import { FormEvent, lazy, memo, Suspense, useCallback, useEffect, useRef } from 'react';
+import dynamic from 'next/dynamic';
+import { FormEvent, memo, Suspense, useCallback, useEffect, useRef } from 'react';
 import { handOverAtBoot } from './handOverAtBoot';
 import {
   BottomNavIsland,
@@ -32,10 +33,11 @@ import { ISLAND_CAPTURE_JS, nextIdle, startIslands, whenIslandReady, whenPageIdl
 import { labHomeRootClass } from './labHomeStyles';
 import { StaticPart } from './staticPart';
 
-// Fetched as soon as this page's code runs (in parallel with hydration), not when hydration reaches it.
-const loadSearchIsland = () => import('./searchIsland');
-const searchIslandChunk = typeof window === 'undefined' ? null : loadSearchIsland();
-const SearchIsland = lazy(() => searchIslandChunk ?? loadSearchIsland());
+// next/dynamic with SSR: the island's chunks are script tags of the HTML, ready before hydration, so it hydrates in
+// the page's own pass (React.lazy fetched them only once this module ran, ~1.2 s later at CPU ×4). The one
+// deliberate exception to "island chunks stay out of the first scripts" (islands/island.tsx): the search box is
+// what the page is for.
+const SearchIsland = dynamic(() => import('./searchIsland'));
 
 // The full home is what a hand-over renders: have its code before `_app` switches (leanPage.ts).
 onFullPage(preloadFullHome);
