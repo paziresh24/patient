@@ -27,10 +27,12 @@ interface DoctorInfoProps {
   extra?: React.ReactNode;
   /** Called when the avatar image fails to load, so the caller can try another source. */
   onAvatarError?: () => void;
+  /** Small mark on the avatar's bottom-left corner (e.g. a verified tick). */
+  avatarBadge?: React.ReactNode;
 }
 
 export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
-  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug, extra, onAvatarError } = props;
+  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug, extra, onAvatarError, avatarBadge } = props;
 
   // Fetch doctor data in parallel - name, image, and expertise
   const shouldFetchDoctorData = !!slug && (!fullName || !avatar || !expertise);
@@ -83,14 +85,22 @@ export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
   }, [expertise, doctorExpertiseData]);
 
   // Show loading if either the main loading state is true or we're fetching doctor data
-  const showLoading = isLoading || (shouldFetchDoctorData && (isDoctorNameLoading || isDoctorImageLoading || isAvatarPending || isDoctorExpertiseLoading));
+  const showLoading =
+    isLoading || (shouldFetchDoctorData && (isDoctorNameLoading || isDoctorImageLoading || isAvatarPending || isDoctorExpertiseLoading));
 
   return (
     <div className={`flex items-center space-s-3 ${className ?? ''}`}>
       {showLoading && <Loading />}
       {!showLoading && (
         <>
-          <Aavatar src={finalDoctorImage} name={finalDoctorName} onError={onAvatarError} />
+          {avatarBadge ? (
+            <span className="relative shrink-0">
+              <Aavatar src={finalDoctorImage} name={finalDoctorName} onError={onAvatarError} />
+              <span className="absolute bottom-0 left-0 flex">{avatarBadge}</span>
+            </span>
+          ) : (
+            <Aavatar src={finalDoctorImage} name={finalDoctorName} onError={onAvatarError} />
+          )}
           <div className="flex flex-col">
             <Text fontSize="sm" fontWeight="bold" className="line-clamp-1" data-testid="doctor-info__full-name">
               {finalDoctorName}

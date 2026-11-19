@@ -92,7 +92,7 @@ describe('مقاومت و اولویت', () => {
   it('دادهٔ ذخیره‌شدهٔ غیررشته‌ای (اسلاگ/نام) صفحه را نمی‌اندازد', async () => {
     saveVisitFeeV2State({ ...held({ name: { bad: 1 } as any, type: 1 }), doctor: { name: 42 as any, slug: { x: 1 } as any } });
     mount();
-    await screen.findByText('مرکز');
+    await screen.findByTestId('factor-top-card');
     expect(mockValidate).not.toHaveBeenCalled();
   });
 
