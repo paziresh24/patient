@@ -63,8 +63,10 @@ export const LandingBox = ({
   children: ReactNode;
 }) => {
   const Box = bare ? BareBox : Card;
+  // our design (ninth round): one card treatment on the whole page — rounded-xl like the top's boxes
+  const own = useLandingOwnDesign();
   return (
-    <Box className={`${bare ? 'flex flex-col space-y-2.5' : 'space-y-3'} min-w-0 ${className}`} data-testid={testId}>
+    <Box className={`${bare ? 'flex flex-col space-y-2.5' : 'space-y-3'} min-w-0 ${className}${own && !bare ? ' !rounded-xl' : ''}`} data-testid={testId}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col min-w-0">
           {titleIcon ? (

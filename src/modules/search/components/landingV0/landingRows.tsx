@@ -75,7 +75,7 @@ import HospitalIcon from '@/common/components/icons/hospital';
 import LocationIcon from '@/common/components/icons/location';
 import ElementIcon from '@/common/components/icons/element';
 import { BookmarkIcon } from '@/common/components/icons/bookmark';
-import { blendCards, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
+import { blendCards, ONLINE_NOW_TITLE, onlineNowRow, randomRowTitle, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
@@ -241,6 +241,12 @@ export const v2Actions = (card: LandingCard) =>
  * price line, without the badges the row's title already says (`noBadges`: none at all). Every card of a row is as
  * tall as the tallest.
  */
+/** our design, «درمانگران آنلاین»: the card's online-visit button alone (never an in-person one that happened to come first) */
+const onlineAction = <T extends { title?: string }>(actions: T[]) => {
+  const online = actions.filter(a => String(a?.title ?? '').includes('آنلاین'));
+  return online.length ? online.slice(0, 1) : actions.slice(0, 1);
+};
+
 /** our link: the line under the title of a row's last card (owner 2026-11-15: psychologists' line is his) */
 const END_ALL_SUBTITLES: Record<string, string> = {
   recommended_psychologist: 'متخصصان سلامت روان را متناسب با نیازتان پیدا کنید',
@@ -268,7 +274,10 @@ const DoctorCards = ({
   extra,
   ctx,
   endAll,
+  onlineOnly = false,
 }: {
+  /** our design, «درمانگران آنلاین»: only the online-visit button, so the card draws the online box alone */
+  onlineOnly?: boolean;
   /** our link: «مشاهده همه» as the carousel's last card instead of the header link (owner 2026-11-14) */
   endAll?: { id: string; href: string; title: string; total?: number; onAll: () => void };
   block: string;
@@ -309,13 +318,13 @@ const DoctorCards = ({
           key={String(card.id ?? i)}
           // The card is a column with its buttons pushed to the bottom: every card of a row has them on one line
           // whatever it shows above (owner, 2026-10-30).
-          className={
+          className={`${onlineOnly ? 'self-start [&>*]:!h-auto ' : ''}${
             v2On(card)
               ? // the row's frame stays (a card the new design does not cover falls back to today's card inside it); the new
                 // card drops its own border and its search-list margins (-mx/-my), and keeps its own layout
                 'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*:not([data-doctor-card-v2])]:flex [&>*:not([data-doctor-card-v2])]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0'
               : 'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto'
-          }
+          }`}
           data-testid="landing-row-card"
           onClickCapture={cardClick(onClick, block, card, i + 1, extra)}
         >
@@ -329,7 +338,13 @@ const DoctorCards = ({
             rateCount={card.rates_count as number | undefined}
             price={priceOf(card)}
             badges={noBadges ? [] : shownBadges(card.badges, hideBadges)}
-            actionButtons={v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline')}
+            actionButtons={
+              onlineOnly
+                ? onlineAction(v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline'))
+                : v2On(card)
+                ? v2Actions(card)
+                : cardActions(card.actions, ctx.cta === 'outline')
+            }
             address={
               (showAddress ? cardAddress(card.display_address) : hereCity ? cardAddress(card.display_address, hereCity) : '') || undefined
             }
@@ -346,6 +361,7 @@ const DoctorCards = ({
                   searchCardId: card._id ?? card.id,
                   keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
                   avatarVerifiedTick: !card.is_bulk && card.is_bulk !== undefined,
+                  ...(onlineOnly ? { onlineBoxOnly: true } : {}),
                 } as object)
               : {})}
           />
@@ -357,7 +373,12 @@ const DoctorCards = ({
           href={endAll.href}
           onClick={endAll.onAll}
           data-testid="landing-row-end-all"
-          className="relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-6"
+          className={
+            onlineOnly
+              ? // the «online» row's cards are short (one box): a compact end card, so it never makes the row taller than them
+                'relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-3 [&>span:nth-of-type(5)]:hidden [&>span:last-child]:!mt-3'
+              : 'relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-6'
+          }
         >
           {/* two soft blue circles behind the photos: the card reads as the row's end, not one more doctor */}
           <span aria-hidden className="absolute rounded-full -top-16 -end-12 w-44 h-44 bg-primary/[0.07]" />
@@ -403,6 +424,7 @@ const DoctorRow = ({
   ctx,
   sortable = false,
   blend = false,
+  onlineOnly = false,
 }: {
   id: string;
   title: string;
@@ -421,6 +443,8 @@ const DoctorRow = ({
   sortable?: boolean;
   /** our design, the first row only: the soonest online visit blended with quality, no chips (`blendCards`) */
   blend?: boolean;
+  /** our design, «درمانگران آنلاین»: the cards show the online-visit box only */
+  onlineOnly?: boolean;
 }) => {
   const onClick = clicker(ctx);
   // the online visit first by default (owner 2026-11-12, our link: the page leads to the online visit, not the office)
@@ -469,6 +493,7 @@ const DoctorRow = ({
             hereCity={hereCity}
             extra={extra}
             ctx={ctx}
+            onlineOnly={onlineOnly}
             endAll={rowPreview && allHref ? { id, href: allHref, title, total, onAll: () => onClick(id, 'all', 'all', 0, allHref, extra) } : undefined}
           />
         </LandingBox>
@@ -529,13 +554,20 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     queries: pickSpecialties.map(sp => ({
       queryKey: [LANDING_QUERY_KEY, citySlug, { ...onlineParams, text: sp.text, limit: String(PICK_POOL) }],
       queryFn: () => search({ route: citySlug, query: { ...onlineParams, text: sp.text, limit: String(PICK_POOL), ref: LANDING_REF } }),
-      enabled: pickNear,
+      // our design shows «online now» there instead (tenth round): no «منتخب بیماران» requests
+      enabled: pickNear && !preview,
       staleTime: STALE,
       refetchOnMount: false,
       refetchOnWindowFocus: false,
     })),
   });
 
+  // Our design (owner 2026-11-19, tenth round): instead of «منتخب بیماران», doctors free for an online visit right now —
+  // any specialty, free within 30 minutes, 50+ ratings and 95%+ satisfaction, in the blended order of the first row.
+  // One request (the city's online list), asked only when the row is about to be seen.
+  // the visitor's bookmarks (the box lower on the page asks for them; this only reads that cache)
+  const bookmarkList = useQuery([LANDING_QUERY_KEY, 'bookmarks', userId], () => getBookmarksList(), { enabled: false });
+  const onlineNowQuery = useLandingSearch(citySlug, { turn_type: 'consult', limit: String(ONLINE_NOW_POOL) }, preview && pickNear);
   // A specialty drawn once per visit and kept for the tab: Back from one of its doctors finds the same row
   // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
   const [randomSpecialty] = useState(() =>
@@ -585,7 +617,16 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     // Our link only (live 2026-11-12, «گفتاردرمانی کودکان»: four of five cards were «آدرس و اطلاعات بیشتر» or another site):
     // the day's specialty row shows only doctors who can be booked here, online or in person.
     const random = pickCards(preview ? result(randomQuery).filter(bookableHere) : result(randomQuery), { size: SHELF_SIZE, seen });
-    return { your, shelfRows, pick, random };
+    // every doctor shown anywhere else on the page, collected first: the «online» row never repeats one (eleventh round)
+    const elsewhere = new Set<string>([
+      ...your.map(cardKey),
+      ...shelfRows.flatMap(row => row.cards.map(cardKey)),
+      ...pick.map(cardKey),
+      ...random.map(cardKey),
+      ...((bookmarkList.data?.data?.result ?? []) as LandingCard[]).map(b => cardKey({ url: (b as { doctor_url?: string }).doctor_url } as LandingCard)),
+    ]);
+    const onlineNow = preview ? onlineNowRow(result(onlineNowQuery), elsewhere, SHELF_SIZE) : [];
+    return { your, shelfRows, pick, random, onlineNow };
   }, [
     yours.dataUpdatedAt,
     yoursElsewhere.dataUpdatedAt,
@@ -593,6 +634,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     rows.map(r => r.dataUpdatedAt).join('|'),
     pickRows.map(r => r.dataUpdatedAt).join('|'),
     randomQuery.dataUpdatedAt,
+    onlineNowQuery.dataUpdatedAt,
+    bookmarkList.dataUpdatedAt,
     shelves,
     cityName,
     preview,
@@ -662,7 +705,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     // space rather than rules, which would crowd the page).
     // our link: 24px, the same rhythm as the boxes above (36px read as an empty grey band under a white box; mobile
     // review 2026-11-11)
-    <div className={`flex flex-col w-full ${preview ? 'space-y-6' : 'space-y-9'}`} data-testid="landing-rows">
+    <div className={`flex flex-col w-full ${preview ? 'space-y-4' : 'space-y-9'}`} data-testid="landing-rows">
       {/* Our link: neighbourhoods first, above the doctors (review 2026-11-11, second pass: between two doctor rows it read
           as an island; a visitor looks for «where» before «who»). */}
       {/* our design: the neighbourhoods are at the top of the page now, under the search box (landingV0, owner 2026-11-17) */}
@@ -688,6 +731,23 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       {preview && afterFirst}
       {later}
       {/* «منتخب بیماران»: one doctor per most wanted specialty (owner, 2026-11-06); room kept while it loads. */}
+      {preview ? (
+        <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.onlineNow.length || !pickNear ? '' : '!mt-0'}>
+          {picked.onlineNow.length > 0 ? (
+            <DoctorRow
+              id="online_now"
+              title={ONLINE_NOW_TITLE}
+              cards={picked.onlineNow}
+              onlineOnly
+              allHref={landingUrl(base, { turn_type: 'consult', sortBy: 'clinic_first_freeturn' }, 'online_now', 0)}
+              position={pos('patients_pick')}
+              ctx={ctx}
+            />
+          ) : (
+            pickNear && onlineNowQuery.isLoading && onlineNowQuery.fetchStatus !== 'idle' && <RowSkeleton />
+          )}
+        </div>
+      ) : (
       <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.pick.length || !pickNear ? '' : '!mt-0'}>
         {picked.pick.length > 0 ? (
           <DoctorRow
@@ -703,6 +763,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
           pickNear && pickRows.some(q => q.isLoading && q.fetchStatus !== 'idle') && <RowSkeleton />
         )}
       </div>
+      )}
       {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} preview={preview} />}
       {preview && afterHospitals}
       {!preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
@@ -719,7 +780,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
               title={
                 // our design (owner 2026-11-19): no «پیشنهاد امروز: » before the specialty
                 preview
-                  ? randomSpecialtyTitle(randomSpecialty.label, cityName, online).replace(/^پیشنهاد امروز: /, '')
+                  ? randomRowTitle(randomSpecialty.label, cityName, online)
                   : randomSpecialtyTitle(randomSpecialty.label, cityName, online)
               }
               cards={picked.random}
@@ -789,6 +850,7 @@ const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | 
   return drawn;
 };
 
+const ONLINE_NOW_POOL = 60;
 const BOOKMARKS_SHOWN = 6;
 /**
  * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده بقیه»
