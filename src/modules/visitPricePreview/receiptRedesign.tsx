@@ -34,7 +34,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { downloadReceipt } from './receiptShare';
 import { ReceiptShareLink, ReceiptShareSheet } from './receiptShareSheet';
 import Modal from '@/common/components/atom/modal/modal';
-import { lockedRefundHours } from './receiptLuthuliRollout';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
@@ -366,15 +365,7 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   if (!pay || !t) return null;
   const visit = visitParts(t.book_time);
   const visitMs = Number(t.book_time) * (Number(t.book_time) < 1e12 ? 1000 : 1);
-  // live: only the rule locked at booking (doctors!285 commerce_v2), never today's setting; none → no deadline row
-  const lockedHours = pay.live ? lockedRefundHours(t) : null;
-  const deadline = pay.office
-    ? null
-    : pay.live
-    ? lockedHours != null && lockedHours > 0
-      ? refundDeadlineAt(t.book_time, lockedHours)
-      : null
-    : refundDeadlineAt(t.book_time, pay.hours);
+  const deadline = pay.office || pay.live ? null : refundDeadlineAt(t.book_time, pay.hours);
   const visitPassed = Number.isFinite(visitMs) && now > visitMs;
   const freeCancel = !!deadline && now < deadline.ms;
   const justBooked = props.justBooked ?? wasJustBooked(props.bookId ?? t.book_id, now);
@@ -1108,21 +1099,15 @@ export function useReceiptCancelInfo(turnData: any, nowMs?: number, live?: boole
   // live: who and when only; the money is the backend policy's alone
   if (live || !pay)
     return live
-      ? (() => {
-          // the rule locked at booking, when the receipt API sends it; it decides the money sentence (cancelMoneyText)
-          const hours = lockedRefundHours(turnData);
-          const locked = hours == null ? null : hours > 0 ? refundDeadlineAt(turnData.book_time, hours) : null;
-          return {
-            live: true,
-            office: false,
-            amount: 0,
-            refundable: false,
-            lockedRefundable: hours == null || (hours > 0 && !locked) ? undefined : !!locked && now < locked.ms,
-            deadline: null,
-            visit: visitParts(turnData.book_time),
-            doctor: oneDoctorTitle(turnData.doctor?.display_name),
-          };
-        })()
+      ? {
+          live: true,
+          office: false,
+          amount: 0,
+          refundable: false,
+          deadline: null,
+          visit: visitParts(turnData.book_time),
+          doctor: oneDoctorTitle(turnData.doctor?.display_name),
+        }
       : null;
   const deadline = pay.office ? null : refundDeadlineAt(turnData.book_time, pay.hours);
   return {
@@ -1176,10 +1161,7 @@ export function cancelMoneyText(
   let amount = '';
   if (policy) {
     if (!policy.isPaid) return null;
-    // a rule locked at booking wins over today's policy key (saman reads respite_to_refund_after_delete, not the
-    // delay_to_delete_book_refund that Luthuli locks)
-    const locked = info && 'lockedRefundable' in info ? info.lockedRefundable : undefined;
-    refundable = typeof locked === 'boolean' ? locked : policy.refundable;
+    refundable = policy.refundable;
   } else {
     if (!info || info.office || info.live) return null;
     refundable = info.refundable;

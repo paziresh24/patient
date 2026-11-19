@@ -546,35 +546,17 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
       />,
     );
 
-  it('live with a locked rule (prepaid, full refund until 5 hours): the deadline row from the locked rule', () => {
-    liveT({ commerce_v2: RULE5 });
-    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/مهلت لغو با بازگشت کامل وجه\s*تا /);
-  });
-  it('live, the locked deadline already gone: «گذشته است»', () => {
-    liveT({ commerce_v2: RULE5 }, NOW + 3 * HOUR);
-    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/گذشته است/);
-  });
-  it('live without a usable locked rule (absent, null, partial tier, pay at office): no deadline row, as today', () => {
-    for (const c of [
-      undefined,
-      null,
-      true,
-      { ...RULE5, prepay: false },
-      { ...RULE5, schema_version: 2 },
-      { ...RULE5, cancellation_rule: [{ until_hours_before: 5, refund_percent: 50 }] },
-    ]) {
+  it('live: the locked cancellation rule is never read; no deadline row, as before (owner 2026-11-19)', () => {
+    for (const c of [undefined, null, true, RULE5]) {
       const { unmount } = liveT({ commerce_v2: c });
       expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
       unmount();
     }
   });
-  it("cancel sheet: the locked rule decides the money sentence over today's policy key", () => {
-    const { result: before } = renderHook(() => useReceiptCancelInfo(real(NOW + 30 * HOUR, { commerce_v2: RULE5 }), NOW, true));
-    expect(cancelMoneyText(before.current, { isPaid: true, refundable: false })?.kind).toBe('refund');
-    const { result: after } = renderHook(() => useReceiptCancelInfo(real(NOW + 3 * HOUR, { commerce_v2: RULE5 }), NOW, true));
-    expect(cancelMoneyText(after.current, { isPaid: true, refundable: true })?.kind).toBe('lost');
-    expect(cancelMoneyText(after.current, 'loading')).toBeNull();
-    expect(cancelMoneyText(after.current, { isPaid: false, refundable: false })).toBeNull();
+  it("cancel sheet: today's backend policy decides the money sentence, even with a locked rule", () => {
+    const { result } = renderHook(() => useReceiptCancelInfo(real(NOW + 30 * HOUR, { commerce_v2: RULE5 }), NOW, true));
+    expect(cancelMoneyText(result.current, { isPaid: true, refundable: false })?.kind).toBe('lost');
+    expect(cancelMoneyText(result.current, { isPaid: true, refundable: true })?.kind).toBe('refund');
   });
   it("cancel sheet without a locked rule: today's policy decides, unchanged", () => {
     const { result } = renderHook(() => useReceiptCancelInfo(real(NOW + 30 * HOUR), NOW, true));

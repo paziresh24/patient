@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { rememberVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
-import { bookCommerceV2, isNewPaymentBooking, lockedRefundHours } from './receiptLuthuliRollout';
+import { bookCommerceV2, isNewPaymentBooking } from './receiptLuthuliRollout';
 
 const UUID = '232617ab-e28c-11f1-b1c0-005056978c16';
 const REF = 'ce607f2ae04da9d'; // a real new-payment reference code (Ardani's office, 2026-11-17)
@@ -86,62 +86,5 @@ describe('the locked snapshot (doctors!285 commerce_v2, luthuli cancellation_rul
     expect(bookCommerceV2(v1(null))?.prepay).toBe(true);
     for (const c of [true, false, null, undefined, { schema_version: 2 }, []]) expect(bookCommerceV2({ commerce_v2: c })).toBeNull();
     expect(bookCommerceV2(undefined)).toBeNull();
-  });
-  it('full refund until N hours, nothing after: N', () => {
-    expect(
-      lockedRefundHours(
-        v1([
-          { until_hours_before: 5, refund_percent: 100 },
-          { until_hours_before: 0, refund_percent: 0 },
-        ]),
-      ),
-    ).toBe(5);
-    expect(
-      lockedRefundHours(
-        v1([
-          { until_hours_before: 0, refund_percent: 0 },
-          { until_hours_before: 24, refund_percent: 100 },
-        ]),
-      ),
-    ).toBe(24);
-  });
-  it('no refund at all: 0', () => {
-    expect(lockedRefundHours(v1([{ until_hours_before: 0, refund_percent: 0 }]))).toBe(0);
-  });
-  it("a partial tier, a broken rule, no rule, not prepaid or no snapshot: null (today's behaviour)", () => {
-    expect(
-      lockedRefundHours(
-        v1([
-          { until_hours_before: 5, refund_percent: 100 },
-          { until_hours_before: 2, refund_percent: 50 },
-          { until_hours_before: 0, refund_percent: 0 },
-        ]),
-      ),
-    ).toBeNull();
-    expect(
-      lockedRefundHours(
-        v1([
-          { until_hours_before: 5, refund_percent: 100 },
-          { until_hours_before: 10, refund_percent: 0 },
-        ]),
-      ),
-    ).toBeNull();
-    expect(lockedRefundHours(v1([{ until_hours_before: -1, refund_percent: 100 }]))).toBeNull();
-    expect(lockedRefundHours(v1([{ until_hours_before: '5', refund_percent: 100 }]))).toBeNull();
-    expect(lockedRefundHours(v1([]))).toBeNull();
-    expect(lockedRefundHours(v1(null))).toBeNull();
-    expect(
-      lockedRefundHours(
-        v1(
-          [
-            { until_hours_before: 5, refund_percent: 100 },
-            { until_hours_before: 0, refund_percent: 0 },
-          ],
-          false,
-        ),
-      ),
-    ).toBeNull();
-    expect(lockedRefundHours({})).toBeNull();
-    expect(lockedRefundHours(v1([{ until_hours_before: 0, refund_percent: 100 }]))).toBeNull(); // always refundable
   });
 });
