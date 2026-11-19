@@ -3,17 +3,20 @@ import { UNIVERSITY_OF_CENTER } from './universityCenters';
 /**
  * In-person suggestion for a university doctor (owner 2026-11-18): universities complained that the profile
  * of their doctors sent patients to doctors outside the university, on their own site and on paziresh24.com.
- * For a doctor who works at a university center the suggestion is in-person only, inside that university:
+ * For a doctor who works at a university center the suggestion is in-person only, inside that university.
  *
- *   1. same expertise,      same center
- *   2. very close expertise, same center
- *   3. same expertise,      another center of the same university
- *   4. very close expertise, another center of the same university
+ * Order (owner 2026-11-19: «بعد مکانی … اگر در خود اصفهان جایگزین بود اول اون بیاد و بعد پزشکان سایر شهرهای نزدیک
+ * به ترتیب مسافت»):
  *
- * and only doctors Saman confirms bookable now AT that university center (the search index's
- * `presence_freeturn` is the doctor's earliest turn anywhere — often his own office — so it cannot say that;
- * seen 2026-11-18: «سپهر کرباسی» first in the mui search, no turn at his university hospital). Nobody bookable
- * → nothing is shown. Pure functions here; the component does the fetching.
+ *   1. the doctor's own center (same expertise, then very close expertise)
+ *   2. other centers of the university in the same city
+ *   3. centers of the university in other cities, nearest first
+ *   (same expertise before very close within 2 and 3, then the earliest indexed turn)
+ *
+ * and only doctors with a REAL free turn at that university center, read the way the booking page reads it
+ * (realTurn.ts: free days, then that day's free times — never getFreeTurn, which holds a turn). Saman only picks
+ * whom to check: on university servers it is stale both ways (2026-11-19: «سروش جمشیدیان» bookable in Saman, no
+ * turn on the booking page). Nobody with a real turn → nothing is shown. Pure functions here; the component fetches.
  */
 
 export type UniversityTier = 1 | 2 | 3 | 4;
@@ -30,10 +33,24 @@ export type UniversityContext = {
 export type UniversityCandidate = {
   hit: any;
   slug: string;
+  /** 1 same expertise + own center, 2 close + own center, 3 same + another university center, 4 close + another. */
   tier: UniversityTier;
-  /** University centers of this doctor where a bookable turn counts (own centers for tiers 1–2). */
+  /** University centers of this doctor where a turn counts (own centers for tiers 1–2), nearest first. */
   centerIds: string[];
+  /** Another center in the doctor's own city (tiers 3–4); own center counts as the same city. */
+  sameCity: boolean;
+  /** Kilometres from the doctor's own university center to the nearest counted center; null = no location. */
+  distanceKm: number | null;
+  /**
+   * Where it sorts: 0 own center, 1 own city, then 2 + the km of its city (the nearest center of that city), so one
+   * city's doctors stay together and cities come nearest first.
+   */
+  placeRank: number;
+  /** The same three facts per counted center (same order as `centerIds`): the center finally shown may be another. */
+  places: CenterFacts[];
 };
+
+export type CenterFacts = { id: string; sameCity: boolean; distanceKm: number | null; placeRank: number; city?: string };
 
 const centersOfUniversity = (university: string) =>
   Object.keys(UNIVERSITY_OF_CENTER).filter(id => UNIVERSITY_OF_CENTER[id] === university);
@@ -214,10 +231,54 @@ const personName = (title: unknown) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+// ---------------------------------------------------------------- place
+
+export type GeoPoint = { lat: number; lon: number };
+type CenterPlace = { point: GeoPoint | null; city?: string };
+
+export const haversineKm = (a: GeoPoint, b: GeoPoint) => {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lon - a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371 * Math.asin(Math.sqrt(h));
+};
+
+/** Search hits' centers carry `map {lat, lon}`, profile centers `location`; 0,0 and 1,1 are placeholders. */
+const pointOf = (center: any): GeoPoint | null => {
+  const raw = center?.map ?? center?.location;
+  const lat = Number(raw?.lat);
+  const lon = Number(raw?.lon);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || (Math.abs(lat) < 1 && Math.abs(lon) < 1) || (lat === 1 && lon === 1)) return null;
+  return { lat, lon };
+};
+const cityOf = (center: any) => norm(center?.city_name ?? center?.city?.name ?? (typeof center?.city === 'string' ? center.city : '')) || undefined;
+
+/** Where every center seen in the search hits is (the doctor's own center is in the hits of his own center's list). */
+const placesOf = (hits: any[] | undefined, extra: any[] = []) => {
+  const places = new Map<string, CenterPlace>();
+  for (const center of [...extra, ...(hits ?? []).flatMap(hit => hit?.centers ?? [])]) {
+    const id = String(center?.id ?? '');
+    if (!id) continue;
+    const known = places.get(id);
+    const point = pointOf(center);
+    const city = cityOf(center);
+    if (!known) places.set(id, { point, city });
+    else places.set(id, { point: known.point ?? point, city: known.city ?? city });
+  }
+  return places;
+};
+
+/** Same city: the same city name, or — when a name is missing — closer than this. */
+const SAME_CITY_KM = 15;
+
+// ---------------------------------------------------------------- candidates
+
 /**
- * Tiered candidates from the search hits (same-center lists first, then university-wide lists), one per
- * doctor at its best tier, never the doctor himself, never a service listing, only doctors with an indexed
- * future turn at a university center that counts for their tier.
+ * University candidates from the search hits, one per doctor at its best tier, never the doctor himself, never a
+ * service listing, only doctors with an indexed future turn at a university center that counts for their tier;
+ * ordered own center → same city → other cities nearest first (expertise, then indexed turn, inside each).
+ * `ownCenters`: the page's own centers (profile/booking shape) — a location when the hits lack one.
  */
 export const universityCandidates = (
   hits: any[] | undefined,
@@ -227,6 +288,7 @@ export const universityCandidates = (
   nowSec: number,
   /** The page's own display name: excludes his other profiles, and decides whether services may be suggested. */
   ownDisplayName?: string,
+  ownCenters: any[] = [],
 ): UniversityCandidate[] => {
   const best = new Map<string, UniversityCandidate & { turn: number }>();
   const own = new Set(context.centerIds);
@@ -234,6 +296,20 @@ export const universityCandidates = (
   const ownSlugKey = norm(ownSlug);
   const ownPerson = personName(ownDisplayName);
   const ownIsService = !!ownDisplayName && isServiceListing(ownDisplayName);
+  const places = placesOf(hits, ownCenters.filter(center => own.has(String(center?.id))));
+  const origins = context.centerIds.map(id => places.get(id)).filter(Boolean) as CenterPlace[];
+  const originPoint = origins.find(place => place.point)?.point ?? null;
+  const originCities = new Set(origins.map(place => place.city).filter(Boolean));
+  const distance = (id: string) => {
+    const point = places.get(id)?.point;
+    return point && originPoint ? haversineKm(originPoint, point) : null;
+  };
+  const inOwnCity = (id: string) => {
+    const city = places.get(id)?.city;
+    if (city && originCities.size) return originCities.has(city);
+    const km = distance(id);
+    return km !== null && km <= SAME_CITY_KM;
+  };
   for (const hit of hits ?? []) {
     if (hit?.type && hit.type !== 'doctor') continue;
     const slug = hitSlug(hit);
@@ -246,53 +322,101 @@ export const universityCandidates = (
     const sameCenter = centers.filter(id => own.has(id));
     const inUniversity = centers.filter(id => university.has(id));
     let tier: UniversityTier;
-    let centerIds: string[];
+    let counted: string[];
     if (sameCenter.length) {
       tier = relation === 'same' ? 1 : 2;
-      centerIds = sameCenter;
+      counted = sameCenter;
     } else if (inUniversity.length) {
       tier = relation === 'same' ? 3 : 4;
-      centerIds = inUniversity;
+      counted = inUniversity;
     } else continue;
-    const turn = indexedTurnAt(hit, centerIds, nowSec);
+    // only centers with an indexed future turn count; the nearest of them first
+    const withTurn = counted.filter(id => indexedTurnAt(hit, [id], nowSec) !== null);
+    const turn = indexedTurnAt(hit, withTurn, nowSec);
     if (turn === null) continue;
+    const facts: CenterFacts[] = withTurn
+      .map(id => ({
+        id,
+        sameCity: tier <= 2 || inOwnCity(id),
+        distanceKm: tier <= 2 ? 0 : distance(id),
+        placeRank: 0,
+        city: places.get(id)?.city,
+      }))
+      .sort((a, b) => Number(b.sameCity) - Number(a.sameCity) || (a.distanceKm ?? Number.MAX_VALUE) - (b.distanceKm ?? Number.MAX_VALUE));
+    const candidate = {
+      hit,
+      slug,
+      tier,
+      centerIds: facts.map(item => item.id),
+      sameCity: facts[0].sameCity,
+      distanceKm: facts[0].distanceKm,
+      placeRank: 0,
+      places: facts,
+      turn,
+    };
     const previous = best.get(slug);
-    if (!previous || tier < previous.tier) best.set(slug, { hit, slug, tier, centerIds, turn });
+    if (!previous || tier < previous.tier) best.set(slug, candidate);
   }
-  // Within a tier, the earliest indexed turn first: only the first SAMAN_CHECKED are confirmed, and the index's
-  // soonest turns are the likeliest to be bookable now (Isfahan: 40+ candidates per specialty, 2026-11-18).
-  return Array.from(best.values())
-    .sort((a, b) => a.tier - b.tier || a.turn - b.turn)
+  const all = Array.from(best.values());
+  // a city's distance = its nearest counted center (two hospitals of one city are one stop for the patient)
+  const cityKm = new Map<string, number>();
+  for (const fact of all.flatMap(candidate => candidate.places))
+    if (fact.city && fact.distanceKm !== null) cityKm.set(fact.city, Math.min(cityKm.get(fact.city) ?? Infinity, fact.distanceKm));
+  for (const candidate of all) {
+    for (const fact of candidate.places)
+      fact.placeRank =
+        candidate.tier <= 2 ? 0 : fact.sameCity ? 1 : 2 + ((fact.city ? cityKm.get(fact.city) : undefined) ?? fact.distanceKm ?? 100_000);
+    candidate.placeRank = candidate.places[0].placeRank;
+  }
+  return all
+    .sort((a, b) => a.placeRank - b.placeRank || expertiseRank(a) - expertiseRank(b) || a.turn - b.turn)
     .map(({ turn, ...candidate }) => candidate);
 };
+
+const expertiseRank = (candidate: Pick<UniversityCandidate, 'tier'>) => (candidate.tier === 1 || candidate.tier === 3 ? 0 : 1);
 
 type Availability = { booking_available?: boolean; nearest_time_slot?: string | null } | null | undefined;
 export type SamanStatus = { centers?: { id: string; availability_status?: Availability }[] } | null | undefined;
 
-export type BookableSuggestion = UniversityCandidate & { centerId: string; slot: string | null };
+export type SamanOpenCandidate = UniversityCandidate & { centerId: string };
 
 /**
- * Keep candidates Saman confirms bookable now at one of their counted centers; within a tier the earliest
- * turn first. `statuses[i]` belongs to `candidates[i]`; undefined = not answered (skipped, never assumed).
+ * Who is worth a real-turn check: candidates Saman calls bookable at one of their counted centers (the nearest such
+ * center), in candidate order; the place facts are that center's. `statuses[i]` belongs to `candidates[i]`;
+ * undefined = not answered (skipped).
  */
-export const bookableSuggestions = (candidates: UniversityCandidate[], statuses: SamanStatus[], limit = 3): BookableSuggestion[] => {
-  const out: BookableSuggestion[] = [];
-  candidates.forEach((candidate, index) => {
-    const centers = statuses[index]?.centers ?? [];
-    const open = centers
-      .filter(center => candidate.centerIds.includes(String(center?.id)) && center?.availability_status?.booking_available === true)
-      .map(center => ({ centerId: String(center.id), slot: center.availability_status?.nearest_time_slot ?? null }))
-      .sort((a, b) => slotMs(a.slot) - slotMs(b.slot));
-    if (open.length) out.push({ ...candidate, ...open[0] });
+export const samanOpenCandidates = (candidates: UniversityCandidate[], statuses: SamanStatus[]): SamanOpenCandidate[] =>
+  candidates.flatMap((candidate, index) => {
+    const open = new Set(
+      (statuses[index]?.centers ?? [])
+        .filter(center => center?.availability_status?.booking_available === true)
+        .map(center => String(center.id)),
+    );
+    const fact = candidate.places.find(item => open.has(item.id));
+    return fact
+      ? [{ ...candidate, centerId: fact.id, sameCity: fact.sameCity, distanceKm: fact.distanceKm, placeRank: fact.placeRank }]
+      : [];
   });
-  return out.sort((a, b) => a.tier - b.tier || slotMs(a.slot) - slotMs(b.slot)).slice(0, limit);
-};
 
-const slotMs = (slot?: string | null) => {
-  const ms = slot ? Date.parse(slot) : NaN;
-  return Number.isFinite(ms) ? ms : Number.MAX_SAFE_INTEGER;
-};
+export type RealTurn = { from: number; serviceId: string } | null;
+export type UniversitySuggestion = SamanOpenCandidate & { slot: number; serviceId: string };
 
-/** Candidates confirmed with Saman per batch (tier, then earliest indexed turn), and at most this many batches. */
+/**
+ * The suggestions: checked candidates with a real free turn — place first, then expertise, then the sooner real
+ * turn — at most `limit`. `turns[i]` belongs to `checked[i]`; undefined = not answered yet or failed (never assumed).
+ */
+export const realTurnSuggestions = (checked: SamanOpenCandidate[], turns: (RealTurn | undefined)[], limit = 3): UniversitySuggestion[] =>
+  checked
+    .flatMap((candidate, index) => {
+      const turn = turns[index];
+      return turn ? [{ ...candidate, slot: turn.from, serviceId: turn.serviceId }] : [];
+    })
+    // same place and expertise: the sooner real turn first
+    .sort((a, b) => a.placeRank - b.placeRank || expertiseRank(a) - expertiseRank(b) || a.slot - b.slot)
+    .slice(0, limit);
+
+/** Candidates whose Saman status is read per batch, and at most this many batches. */
 export const SAMAN_CHECKED = 8;
 export const SAMAN_BATCHES = 3;
+/** Saman-open candidates whose real turn is read per view (each read is 2–4 booking requests). */
+export const REAL_TURN_CHECKED = 5;

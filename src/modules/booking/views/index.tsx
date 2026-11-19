@@ -254,7 +254,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         : universityContextOfCenter(center?.id, customize?.partnerKey) ?? universityContext(enrichedCenters, customize?.partnerKey),
     [localSpecialistsConfig, center?.id, customize?.partnerKey, enrichedCenters],
   );
-  const universitySuggestion = (placement: 'booking-full' | 'booking-queue', plain: { title: string; subtitle?: string }) =>
+  const universitySuggestion = (placement: 'booking-full' | 'booking-queue', plain: { title?: string; subtitle?: string }) =>
     universityCtx && profile ? (
       <UniversityInPersonSuggestion
         // a new center (another university or center) is a new list: fresh batches and its own view/empty event
@@ -264,6 +264,7 @@ const BookingSteps = (props: BookingStepsProps) => {
         ownSlug={slug}
         ownName={profile.display_name}
         citySlug={universityCity(enrichedCenters, universityCtx) ?? profile.city_en_slug}
+        ownCenters={enrichedCenters}
         placement={placement}
         plain={plain}
       />
@@ -370,7 +371,7 @@ const BookingSteps = (props: BookingStepsProps) => {
       universityCtx ? (
         universitySuggestion('booking-queue', {
           title: `نمی‌خواهید تا ${queueWaitDay ?? 'نوبت‌دهی بعدی'} صبر کنید؟`,
-          subtitle: 'این پزشکان همین حالا در همین مرکز یا دانشگاه نوبت حضوری دارند.',
+          subtitle: 'این پزشکان همین حالا نوبت خالی دارند.',
         })
       ) : localSpecialistsConfig ? (
         <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
@@ -1606,7 +1607,7 @@ const BookingSteps = (props: BookingStepsProps) => {
               </>
             )}
             {universityCtx ? (
-              universitySuggestion('booking-full', { title: 'نوبت حضوری از پزشکان همین مرکز یا دانشگاه' })
+              universitySuggestion('booking-full', {})
             ) : !customize?.partnerKey && (
               <div className="flex flex-col space-y-3">
                 {!shouldShowOnlineVistRecommendModal && (
