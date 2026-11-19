@@ -53,8 +53,9 @@ const Booking = () => {
 
   const { data: absentScoreData } = useAbsentScore(slug, !!router.isReady);
 
-  // Personal preview only (?role_badge_navid=1): registry-verified nurse ring + label on the doctor card avatar.
-  const { role: providerRole, code: providerCode } = useVerifiedProviderRole({
+  // Rolled out to everyone (owner 2026-11-19): registry-verified nurse ring + label on the doctor card avatar.
+  const { role: providerRole } = useVerifiedProviderRole({
+    rollout: true,
     slug: router.query?.slug?.toString(),
     firstName: profileData?.name,
     lastName: profileData?.family,
@@ -62,13 +63,6 @@ const Booking = () => {
   const wrapAvatar = providerRole
     ? (avatar: ReactNode) => <RoleAvatarFrame role={providerRole} claimed={isClaimedByCenters(profileData?.centers as any)}>{avatar}</RoleAvatarFrame>
     : undefined;
-  // Same preview: «نظام پرستاری: ۲۸۶۰۷۰» right under the name (owner 2026-11-19), «پرستاری» bold.
-  const nurseLine =
-    providerRole && providerCode ? (
-      <span className="mt-0.5 text-xs text-slate-500" data-testid="nurse-council-line">
-        نظام <b className="font-bold text-slate-700">پرستاری</b>: {providerCode.replace(/[0-9]/g, d => '۰۱۲۳۴۵۶۷۸۹'[Number(d)])}
-      </span>
-    ) : undefined;
 
   const doctorName = useMemo(() => {
     const fromProfile = `${profileData?.name ?? ''} ${profileData?.family ?? ''}`.trim();
@@ -234,7 +228,7 @@ const Booking = () => {
                 )
               }
             >
-              <DoctorInfo className="p-4 rounded-lg bg-slate-100" slug={slug} avatar={doctorAvatarFromPic} wrapAvatar={wrapAvatar} subName={nurseLine} />
+              <DoctorInfo className="p-4 rounded-lg bg-slate-100" slug={slug} avatar={doctorAvatarFromPic} wrapAvatar={wrapAvatar} />
             </Link>
           ) : (
             <DoctorInfo
@@ -242,7 +236,6 @@ const Booking = () => {
               slug={router.query?.slug?.toString()}
               avatar={doctorAvatarFromPic}
               wrapAvatar={wrapAvatar}
-              subName={nurseLine}
             />
           )}
 
