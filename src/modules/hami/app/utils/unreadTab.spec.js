@@ -1,4 +1,4 @@
-import { keepLoadedPages, unreadTabComplete } from "./unreadTab";
+import { countUnreadMessages, unreadMessagesComplete, keepLoadedPages, unreadTabComplete } from "./unreadTab";
 
 const read = { unread_count: 0 };
 const unread = { unread_count: 2 };
@@ -25,5 +25,26 @@ describe("keepLoadedPages", () => {
   it("nothing to keep on page 1 or a last page", () => {
     expect(keepLoadedPages({ isFirstPage: true, more: true, page: 1, restoredFromDevice: false })).toBe(false);
     expect(keepLoadedPages({ isFirstPage: true, more: false, page: 4, restoredFromDevice: false })).toBe(false);
+  });
+});
+
+describe("unreadMessagesComplete (the list always answers «one more page»)", () => {
+  const rows = [{ unread_count: 3 }, { unread_count: 0 }, { unread_count: "1" }, { marked_unread: true }];
+  it("counts the unread messages of the loaded rows", () => {
+    expect(countUnreadMessages(rows)).toBe(4);
+  });
+  it("is done once the loaded rows hold every unread message the server counts", () => {
+    expect(unreadMessagesComplete("unread", false, 4, rows)).toBe(true);
+    expect(unreadMessagesComplete("unread", false, 2, rows)).toBe(true);
+    expect(unreadMessagesComplete("unread", false, 0, [])).toBe(true);
+  });
+  it("keeps paging while unread messages are still missing", () => {
+    expect(unreadMessagesComplete("unread", false, 5, rows)).toBe(false);
+  });
+  it("says nothing while the count is unknown, on «همه» or in the archive", () => {
+    expect(unreadMessagesComplete("unread", false, undefined, rows)).toBe(false);
+    expect(unreadMessagesComplete("unread", false, null, rows)).toBe(false);
+    expect(unreadMessagesComplete("all", false, 0, rows)).toBe(false);
+    expect(unreadMessagesComplete("unread", true, 0, rows)).toBe(false);
   });
 });
