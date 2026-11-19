@@ -11,7 +11,9 @@ import { startLabAnalytics } from '@/modules/labHome/labAnalytics';
 import { labStaticStore, StaticPart } from '@/modules/labHome/staticPart';
 import { GrowthBook } from '@growthbook/growthbook-react';
 import { GetServerSidePropsContext, NextApiRequest } from 'next';
-import { FormEvent, lazy, Suspense, useEffect, useRef } from 'react';
+import { FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+const ConsultIsland = dynamic(() => import('@/modules/labHome/consultIsland'), { ssr: false });
 import { labHomeRootClass } from '@/modules/labHome/labHomeStyles';
 
 // Fetched as soon as this page's code runs (in parallel with hydration), not when hydration reaches it.
@@ -27,6 +29,7 @@ interface Props {
   citySlug: string;
   host: string;
   flags: Record<string, boolean>;
+  showConsultServices: boolean;
   staticKey: string;
 }
 
@@ -34,8 +37,12 @@ const LabHome = (props: Props) => {
   const islandReady = useRef(false);
   const ctx = props.staticKey;
 
+  const [idle, setIdle] = useState(false);
   useEffect(() => {
     startLabAnalytics();
+    const ric = (window as any).requestIdleCallback;
+    if (typeof ric === 'function') ric(() => setIdle(true), { timeout: 2000 });
+    else setTimeout(() => setIdle(true), 1500);
   }, []);
 
   // Until the island runs, the browser submits the form itself; then the box navigates (client-side) on Enter.
@@ -74,7 +81,10 @@ const LabHome = (props: Props) => {
                 </button>
               </form>
               <script dangerouslySetInnerHTML={{ __html: PRE_JS }} />
+              {/* recent searches (Plasmic RecentSearch, from localStorage) would go here: not in the lab yet */}
+              <div className="lg:w-[50rem] w-full" />
             </div>
+            {props.showConsultServices && idle && <ConsultIsland />}
             <StaticPart part="shortcuts" staticKey={ctx} className="contents [&>*]:!mt-6" />
           </main>
           <StaticPart part="promote" staticKey={ctx} className="contents md:hidden" />
@@ -98,11 +108,13 @@ export const getServerSideProps = async (context: GetServerSidePropsContext) => 
     if (city?.en_slug && city.en_slug !== 'ir' && city.id !== '-1') citySlug = String(city.en_slug);
   } catch {}
   const flags: Record<string, boolean> = {};
+  let showConsultServices = false;
   try {
     const growthbook = new GrowthBook(getServerSideGrowthBookContext(context.req as NextApiRequest));
     growthbook.setAttributes({ url: `https://${host}/` });
     await growthbook.loadFeatures({ timeout: 300 });
     flags['home-page::health-assistants-button'] = growthbook.isOn('home-page::health-assistants-button');
+    showConsultServices = (growthbook.getFeatureValue(`theme-config:${host}`, {}) as any)?.showConsultServices ?? true;
   } catch {}
   // The static parts' HTML stays on the server (not in __NEXT_DATA__): the render below picks it up by key.
   const { renderAllStatic } = await import('@/modules/labHome/server/renderStatic');
@@ -110,7 +122,7 @@ export const getServerSideProps = async (context: GetServerSidePropsContext) => 
   const store = labStaticStore();
   store.set(staticKey, renderAllStatic({ path: context.resolvedUrl, flags }));
   setTimeout(() => store.delete(staticKey), 30_000);
-  return { props: { citySlug, host, flags, staticKey } };
+  return { props: { citySlug, host, flags, showConsultServices, staticKey } };
 };
 
 export default LabHome;
