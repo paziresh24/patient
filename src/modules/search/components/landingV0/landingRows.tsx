@@ -75,7 +75,7 @@ import HospitalIcon from '@/common/components/icons/hospital';
 import LocationIcon from '@/common/components/icons/location';
 import ElementIcon from '@/common/components/icons/element';
 import { BookmarkIcon } from '@/common/components/icons/bookmark';
-import { blendCards, ONLINE_NOW_TITLE, onlineNowQualifies, randomRowTitle, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
+import { blendCards, ONLINE_NOW_TITLE, onlineNowRow, randomRowTitle, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
@@ -268,7 +268,10 @@ const DoctorCards = ({
   extra,
   ctx,
   endAll,
+  onlineOnly = false,
 }: {
+  /** our design, «درمانگران آنلاین»: only the online-visit button, so the card draws the online box alone */
+  onlineOnly?: boolean;
   /** our link: «مشاهده همه» as the carousel's last card instead of the header link (owner 2026-11-14) */
   endAll?: { id: string; href: string; title: string; total?: number; onAll: () => void };
   block: string;
@@ -329,7 +332,13 @@ const DoctorCards = ({
             rateCount={card.rates_count as number | undefined}
             price={priceOf(card)}
             badges={noBadges ? [] : shownBadges(card.badges, hideBadges)}
-            actionButtons={v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline')}
+            actionButtons={
+              onlineOnly
+                ? (v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline')).slice(0, 1)
+                : v2On(card)
+                ? v2Actions(card)
+                : cardActions(card.actions, ctx.cta === 'outline')
+            }
             address={
               (showAddress ? cardAddress(card.display_address) : hereCity ? cardAddress(card.display_address, hereCity) : '') || undefined
             }
@@ -346,6 +355,7 @@ const DoctorCards = ({
                   searchCardId: card._id ?? card.id,
                   keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
                   avatarVerifiedTick: !card.is_bulk && card.is_bulk !== undefined,
+                  ...(onlineOnly ? { onlineBoxOnly: true } : {}),
                 } as object)
               : {})}
           />
@@ -403,6 +413,7 @@ const DoctorRow = ({
   ctx,
   sortable = false,
   blend = false,
+  onlineOnly = false,
 }: {
   id: string;
   title: string;
@@ -421,6 +432,8 @@ const DoctorRow = ({
   sortable?: boolean;
   /** our design, the first row only: the soonest online visit blended with quality, no chips (`blendCards`) */
   blend?: boolean;
+  /** our design, «درمانگران آنلاین»: the cards show the online-visit box only */
+  onlineOnly?: boolean;
 }) => {
   const onClick = clicker(ctx);
   // the online visit first by default (owner 2026-11-12, our link: the page leads to the online visit, not the office)
@@ -469,6 +482,7 @@ const DoctorRow = ({
             hereCity={hereCity}
             extra={extra}
             ctx={ctx}
+            onlineOnly={onlineOnly}
             endAll={rowPreview && allHref ? { id, href: allHref, title, total, onAll: () => onClick(id, 'all', 'all', 0, allHref, extra) } : undefined}
           />
         </LandingBox>
@@ -540,6 +554,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
   // Our design (owner 2026-11-19, tenth round): instead of «منتخب بیماران», doctors free for an online visit right now —
   // any specialty, free within 30 minutes, 50+ ratings and 95%+ satisfaction, in the blended order of the first row.
   // One request (the city's online list), asked only when the row is about to be seen.
+  // the visitor's bookmarks (the box lower on the page asks for them; this only reads that cache)
+  const bookmarkList = useQuery([LANDING_QUERY_KEY, 'bookmarks', userId], () => getBookmarksList(), { enabled: false });
   const onlineNowQuery = useLandingSearch(citySlug, { turn_type: 'consult', limit: String(ONLINE_NOW_POOL) }, preview && pickNear);
   // A specialty drawn once per visit and kept for the tab: Back from one of its doctors finds the same row
   // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
@@ -590,14 +606,15 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     // Our link only (live 2026-11-12, «گفتاردرمانی کودکان»: four of five cards were «آدرس و اطلاعات بیشتر» or another site):
     // the day's specialty row shows only doctors who can be booked here, online or in person.
     const random = pickCards(preview ? result(randomQuery).filter(bookableHere) : result(randomQuery), { size: SHELF_SIZE, seen });
-    const nowSeconds = Date.now() / 1000;
-    const onlineNow = preview
-      ? pickCards(blendCards(result(onlineNowQuery).filter(card => onlineNowQualifies(card, nowSeconds)), nowSeconds), {
-          size: SHELF_SIZE,
-          seen,
-          diverse: true,
-        })
-      : [];
+    // every doctor shown anywhere else on the page, collected first: the «online» row never repeats one (eleventh round)
+    const elsewhere = new Set<string>([
+      ...your.map(cardKey),
+      ...shelfRows.flatMap(row => row.cards.map(cardKey)),
+      ...pick.map(cardKey),
+      ...random.map(cardKey),
+      ...((bookmarkList.data?.data?.result ?? []) as LandingCard[]).map(b => cardKey({ url: (b as { doctor_url?: string }).doctor_url } as LandingCard)),
+    ]);
+    const onlineNow = preview ? onlineNowRow(result(onlineNowQuery), elsewhere, SHELF_SIZE) : [];
     return { your, shelfRows, pick, random, onlineNow };
   }, [
     yours.dataUpdatedAt,
@@ -607,6 +624,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     pickRows.map(r => r.dataUpdatedAt).join('|'),
     randomQuery.dataUpdatedAt,
     onlineNowQuery.dataUpdatedAt,
+    bookmarkList.dataUpdatedAt,
     shelves,
     cityName,
     preview,
@@ -709,6 +727,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
               id="online_now"
               title={ONLINE_NOW_TITLE}
               cards={picked.onlineNow}
+              onlineOnly
               allHref={landingUrl(base, { turn_type: 'consult', sortBy: 'clinic_first_freeturn' }, 'online_now', 0)}
               position={pos('patients_pick')}
               ctx={ctx}

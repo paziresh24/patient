@@ -464,6 +464,8 @@ export interface DoctorCardV2Props {
   boxesLoading?: boolean;
   /** Set only by the DR-56 city landing rows (landingRows.tsx `cardDesign`): the card sits in a narrow sideways strip. */
   cardDesign?: DoctorCardV2Variant;
+  /** DR-56, Mohammad's «درمانگران آنلاین» row: the online box alone, no «مشاهده صفحه» under it */
+  onlineBoxOnly?: boolean;
   eventTrigger?: (elementName: string, elementContent: string) => void;
 }
 
@@ -1189,7 +1191,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         )}
       </div>
     );
-  } else if (kind === 'online_only' && onLanding) {
+  } else if (kind === 'online_only' && onLanding && !props.onlineBoxOnly) {
     // DR-56 rows (owner 2026-11-13): an online-only doctor gets the profile box under the online one, like the others' two boxes
     boxes = (
       <div className="mt-2.5 flex flex-col gap-2">

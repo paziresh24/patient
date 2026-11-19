@@ -1,4 +1,5 @@
-import { blendCards, blendScore, onlineNowQualifies, randomRowTitle } from './landingMeasures';
+import { cardKey } from './landingPick';
+import { blendCards, blendScore, onlineNowQualifies, onlineNowRow, randomRowTitle } from './landingMeasures';
 
 const now = 1_800_000_000;
 const card = (id: string, satisfaction: number, rates_count: number, inHours: number | null, online = true) => ({
@@ -47,5 +48,25 @@ describe('DR-56 v0m, tenth round', () => {
     expect(onlineNowQualifies(card('few', 99, 20, 0) as never, now)).toBe(false);
     expect(onlineNowQualifies(card('low', 90, 500, 0) as never, now)).toBe(false);
     expect(onlineNowQualifies(card('office', 99, 500, 0, false) as never, now)).toBe(false);
+  });
+});
+
+describe('DR-56 v0m, «درمانگران آنلاین» (eleventh round)', () => {
+  const doc = (id: string, sat: number, n: number, inMin: number, specialty = 'پزشک عمومی') => ({
+    ...card(id, sat, n, inMin / 60),
+    url: `/dr/${id}/`,
+    display_expertise: specialty,
+  });
+  it('never shows a doctor shown anywhere else on the page, whatever order the rows load in', () => {
+    const cards = [doc('a', 99, 900, 0), doc('b', 98, 400, 0, 'روانشناس')];
+    expect(onlineNowRow(cards as never, new Set([cardKey(cards[0] as never)]), 8, now).map(c => c.id)).toEqual(['b']);
+  });
+  it('ranks by smoothed satisfaction, ties by the earlier slot, then the search order', () => {
+    const cards = [doc('few', 100, 50, 0, 'x'), doc('many', 99, 1400, 20, 'y'), doc('same1', 97, 500, 10, 'z'), doc('same2', 97, 500, 5, 'w')];
+    expect(onlineNowRow(cards as never, new Set(), 8, now).map(c => c.id)).toEqual(['many', 'same2', 'same1', 'few']);
+  });
+  it('at most two of one specialty, and only eligible doctors', () => {
+    const cards = [doc('g1', 99, 900, 0), doc('g2', 99, 800, 0), doc('g3', 99, 700, 0), doc('m1', 98, 300, 0, 'مامایی'), doc('late', 99, 900, 45, 'قلب')];
+    expect(onlineNowRow(cards as never, new Set(), 8, now).map(c => c.id)).toEqual(['g1', 'g2', 'm1']);
   });
 });
