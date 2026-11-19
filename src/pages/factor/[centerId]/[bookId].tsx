@@ -70,6 +70,11 @@ const Factor = () => {
   useEffect(() => setVisitFeeV2(bookId ? loadVisitFeeV2State(String(bookId)) : null), [bookId]);
   const v2Info = !bookDetailsData && visitFeeV2 ? visitFeeV2 : null;
   const v2Time = v2Info ? moment(v2Info.slot_from).utcOffset(210).locale('fa') : null;
+  // نوبتِ مسیرِ تازه (rollout): وقتی ردیفِ جزئیاتِ نوبت هم آمده، زمان از همان ردیف (مثلِ فاکتورِ قدیم)
+  const bookTime = bookDetailsData?.book_time_string
+    ? moment.from(digitsFaToEn(bookDetailsData.book_time_string), 'fa', 'JYYYY/JMM/JDD HH:mm')?.locale('fa')
+    : null;
+  const factorTime = bookTime ?? v2Time;
   const isFactorNotFound = !!bookDetailsQuery.isSuccess && !bookDetailsData && !visitFeeV2;
   // The not-found state unmounts the factor UI, so the terminal-state collector must live
   // here (the wrapper's own collector only covers states that keep it mounted).
@@ -191,16 +196,19 @@ const Factor = () => {
             }
           />
         </div>
-        {v2Info && centerId !== CENTERS.CONSULT ? (
+        {visitFeeV2 && centerId !== CENTERS.CONSULT ? (
           <div className="w-full mb-2 md:mb-0 md:basis-2/6">
             <FactorTopCard
               avatar={factorDoctorAvatar}
               fullName={doctorName}
-              slug={typeof v2Info.doctor?.slug === 'string' ? v2Info.doctor.slug : undefined}
-              serviceTitle={typeof v2Info.service?.title === 'string' ? v2Info.service.title.trim() : undefined}
-              date={v2Time?.format('DD MMMM')}
-              time={v2Time?.format('HH:mm')}
-              centerName={visitFeeV2CenterName(v2Info)}
+              slug={doctorSlugFromBook ?? (typeof visitFeeV2.doctor?.slug === 'string' ? visitFeeV2.doctor.slug : undefined)}
+              serviceTitle={
+                (typeof bookDetailsData?.services?.[0]?.title === 'string' && bookDetailsData.services[0].title.trim()) ||
+                (typeof visitFeeV2.service?.title === 'string' ? visitFeeV2.service.title.trim() : undefined)
+              }
+              date={factorTime?.format('DD MMMM')}
+              time={factorTime?.format('HH:mm')}
+              centerName={bookDetailsData ? bookDetailsData.center_name : visitFeeV2CenterName(visitFeeV2)}
             />
           </div>
         ) : (
