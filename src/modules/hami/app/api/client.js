@@ -10,6 +10,9 @@ import { isUserFacingText } from "../utils/userMessage";
 import { isSupportMode, SUPPORT_API_BASE, SUPPORT_HOSTNAME } from "../support/mode";
 import { isServedBySupport, unsupportedResponse } from "../support/capabilities";
 
+/** The site the messenger's lists are scoped by on the backend: the old hami-front's own. */
+export const MESSENGER_HOSTNAME = "hami.paziresh24.com";
+
 const HAMI_BASE_URL =
   ENV.VITE_BACKEND_API_URI || "https://hami-back.paziresh24.com/api/external";
 
@@ -43,6 +46,12 @@ export function getApiUrl(path) {
   if (isSupportMode() && /^\/tickets(\?|$)/.test(p)) {
     p = p.replace(/([?&])hostname=[^&]*&?/, "$1").replace(/[?&]$/, "");
     p += `${p.includes("?") ? "&" : "?"}hostname=${encodeURIComponent(SUPPORT_HOSTNAME)}`;
+  } else if (!isSupportMode() && /[?&]hostname=/.test(p)) {
+    // The messenger used to be its own site (hami-front on hami.paziresh24.com) and the backend scopes
+    // a list by that site: under www it also returns the user's chats as a patient with other doctors
+    // (a doctor saw them, and their pins, on top of their patients'). Whatever site the messenger runs
+    // on now, every hostname-scoped call asks as the messenger's site — exactly the old front's lists.
+    p = p.replace(/([?&])hostname=[^&]*/, `$1hostname=${encodeURIComponent(MESSENGER_HOSTNAME)}`);
   }
   const BASE_URL = getBaseUrl();
   const base = BASE_URL.replace(/\/$/, "");
