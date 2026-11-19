@@ -900,17 +900,17 @@ export const LandingV0Top = () => {
       {preview ? (
         // Our design (owner 2026-11-19): one compact row — the question, and «راهنمای علائم» opening every symptom, searched
         <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
-          <div className="flex items-center justify-between gap-3 px-4 py-3 bg-white rounded-xl shadow-card" data-testid="landing-symptoms">
-            <span className="flex items-center min-w-0 gap-1.5">
+          <div className="flex items-center justify-between gap-2 px-3 py-3 bg-white rounded-xl shadow-card" data-testid="landing-symptoms">
+            <span className="flex items-center min-w-0 gap-1">
               <StethoscopeIcon className="w-4 h-4 text-primary shrink-0" />
-              <Text as="h2" fontSize="sm" fontWeight="bold" className="truncate text-slate-800">
+              <Text as="h2" fontWeight="bold" className="text-[13px] whitespace-nowrap text-slate-800">
                 {SYMPTOM_TITLE}
               </Text>
             </span>
             <button
               type="button"
               aria-haspopup="dialog"
-              className="flex items-center gap-0.5 text-xs font-medium shrink-0 text-primary"
+              className="flex items-center text-xs font-medium whitespace-nowrap shrink-0 text-primary"
               onClick={() => {
                 expandOf('symptom')();
                 setSymptomAll(n => n + 1);
