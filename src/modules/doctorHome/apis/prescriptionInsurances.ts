@@ -1,5 +1,7 @@
 import { apiGatewayClient } from '@/common/apis/client';
 import axios from 'axios';
+import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
+import { digitsFaToEn } from '@persian-tools/persian-tools';
 
 /**
  * Insurer auth for e-prescription (port of Nelson prescriptionInsurancesAuthApi).
@@ -38,6 +40,8 @@ export type SakhadDoctorRecord = {
   username?: string;
   mobile?: string;
   cid?: number | string;
+  nomedicalSystem?: string | null;
+  nomedical_system?: string | null;
 };
 
 export type PrescriptionInsurancesPayload = {
@@ -373,6 +377,78 @@ export const fetchSakhadAuthenticated = async (): Promise<boolean> => {
   const { data } = await apiGatewayClient.get(`${RX}/V1/sakhad/status`, { headers: { Accept: 'application/json' } });
   const raw = (unwrapData(data) ?? data) as { authenticated?: unknown } | null;
   return raw?.authenticated === true;
+};
+
+const SAKHAD_MOBILE_RE = /^09\d{9}$/;
+const SAKHAD_OTP_INVALID_RE = /1010|اطلاعات کاربری یا نوع ورود/;
+/** 1004: SMS interval not respected — the previous code is still valid. */
+const SAKHAD_OTP_INTERVAL_RE = /فاصله زمانی|1004/;
+const SAKHAD_OTP_HINT = 'کد پیامک نیروهای مسلح به موبایل شما ارسال شد.';
+const SAKHAD_OTP_REUSE_HINT = 'کد پیامک قبلی هنوز معتبر است — همان را وارد کنید.';
+
+export type SakhadSubmitResult =
+  | { ok: true; kind: 'otp_required'; hint: string }
+  | { ok: false; message: string; saved?: boolean };
+
+/**
+ * Armed Forces auth (same contract as prescription-v2 `submitSakhadInsuranceAuth`):
+ * 1) POST /V1/insurances/sakhad saves username/mobile/medical code (cid is a backend default),
+ * 2) POST /V1/sakhad/send-otp sends the SMS, 3) `verifySakhadOtp` finishes the login.
+ */
+export const submitSakhadInsuranceAuth = async (input: {
+  username: string;
+  mobile: string;
+  nomedicalSystem?: string;
+  cid?: number | string;
+}): Promise<SakhadSubmitResult> => {
+  const username = digitsFaToEn(String(input.username || '')).trim();
+  const mobile = normalizeDigitInput(input.mobile);
+  const nomedicalSystem = String(input.nomedicalSystem || '').trim();
+  if (!username || !mobile) return { ok: false, message: 'کدملی/نام کاربری و موبایل الزامی است.' };
+  if (!SAKHAD_MOBILE_RE.test(mobile)) return { ok: false, message: 'شماره موبایل را ۱۱ رقمی و با ۰۹ وارد کنید.' };
+  const cid = Number(input.cid);
+  try {
+    const { data } = await apiGatewayClient.post(
+      `${RX}/V1/insurances/sakhad`,
+      {
+        cid: cid > 0 ? cid : undefined,
+        username,
+        mobile,
+        nomedicalSystem: nomedicalSystem || undefined,
+        medicalSystemType: 1,
+      },
+      { headers: { Accept: 'application/json' } },
+    );
+    if ((data as { ok?: unknown } | null)?.ok === false) {
+      return { ok: false, message: friendlyInsuranceError(data, 'ذخیره اعتبار ناموفق بود.') };
+    }
+  } catch (err) {
+    return { ok: false, message: extractApiErrorMessage(err, 'ذخیره اعتبار ناموفق بود.') };
+  }
+  try {
+    await apiGatewayClient.post(`${RX}/V1/sakhad/send-otp`, { username, mobile }, { headers: { Accept: 'application/json' } });
+    return { ok: true, kind: 'otp_required', hint: SAKHAD_OTP_HINT };
+  } catch (err) {
+    const message = extractApiErrorMessage(err, 'ارسال کد پیامک نیروهای مسلح ناموفق بود.');
+    if (SAKHAD_OTP_INTERVAL_RE.test(message)) return { ok: true, kind: 'otp_required', hint: SAKHAD_OTP_REUSE_HINT };
+    return { ok: false, message, saved: true };
+  }
+};
+
+/** POST /V1/sakhad/verify-otp { answer } — the card turns green only after this succeeds. */
+export const verifySakhadOtp = async (code: string): Promise<{ ok: true } | { ok: false; message: string }> => {
+  const answer = normalizeDigitInput(code);
+  if (!answer) return { ok: false, message: 'کد پیامک را وارد کنید.' };
+  try {
+    await apiGatewayClient.post(`${RX}/V1/sakhad/verify-otp`, { answer }, { headers: { Accept: 'application/json' } });
+    return { ok: true };
+  } catch (err) {
+    const raw = extractApiErrorMessage(err, 'تأیید کد پیامک ناموفق بود.');
+    return {
+      ok: false,
+      message: SAKHAD_OTP_INVALID_RE.test(raw) ? 'کد پیامک نامعتبر است. فقط کد جدید پیامک را وارد کنید.' : raw,
+    };
+  }
 };
 
 /** Full doctor center list (incl. clinics/hospitals) from Nest V2. */
