@@ -746,7 +746,7 @@ function TimeFirstReceipt(d: Data) {
     <>
       {d.patient && <Row label="نام مراجعه‌کننده">{d.patient}</Row>}
       {t.patient?.national_code && <Row label="کدملی">{t.patient.national_code}</Row>}
-      {t.patient?.cell && <Row label="شماره موبایل">{t.patient.cell}</Row>}
+      {t.patient?.cell && <Row label="شماره موبایل">{mobileText(t.patient.cell)}</Row>}
     </>
   );
   // live: always written out inside the ticket (it is in the PDF, so no toggle to collapse it out); preview: today's fold
@@ -1034,6 +1034,12 @@ export function feeReportHref(d: { t: any; viewer?: 'owner' | 'link'; bookId?: u
     okRef ? `&source_ref=${encodeURIComponent(ref)}` : ''
   }`;
 }
+
+/** «9101575900» → «09101575900»: the API drops the leading zero of an Iranian mobile */
+export const mobileText = (cell: unknown) => {
+  const s = String(cell ?? '').trim();
+  return /^9\d{9}$/.test(s) ? `0${s}` : s;
+};
 
 function PayLine({ d }: { d: Data }) {
   const { phase, pay, report } = d;

@@ -813,3 +813,13 @@ describe('receiptBookingId (receipt opened by reference code after payment)', ()
     expect(receiptBookingId(undefined, undefined)).toBeUndefined();
   });
 });
+
+describe('mobileText', () => {
+  const { mobileText } = jest.requireActual('./receiptRedesign');
+  it('adds the leading zero only to a bare 10-digit Iranian mobile', () => {
+    expect(mobileText('9101575900')).toBe('09101575900');
+    expect(mobileText('09101575900')).toBe('09101575900');
+    expect(mobileText('02125015015')).toBe('02125015015');
+    expect(mobileText(undefined)).toBe('');
+  });
+});
