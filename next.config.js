@@ -167,15 +167,19 @@ const nextConfig = {
             name: 'app-shell',
             type: /javascript/,
             chunks: chunk => chunk.name !== 'pages/index' && chunk.name !== 'pages/_app',
+            // in the full app's own chunk (not its lazy chunks: through the header, the login modal… they reach
+            // most of the app, and this chunk would become all of it) and in some page's initial chunk
             test: (module, { chunkGraph }) => {
               const chunks = Array.from(chunkGraph.getModuleChunksIterable(module));
               return (
                 chunks.some(chunk => chunk.name === 'full-app') &&
-                chunks.some(chunk => chunk.name !== 'full-app' && chunk.name !== 'pages/index' && chunk.canBeInitial())
+                chunks.some(chunk => chunk.name !== 'pages/index' && chunk.canBeInitial())
               );
             },
+            // above `commons`: a module both groups want would otherwise stay duplicated whenever a page is at
+            // maxInitialRequests (/s, /dr) — `enforce` ignores that limit
             enforce: true,
-            priority: 4,
+            priority: 6,
             reuseExistingChunk: true,
           },
           antd: {
