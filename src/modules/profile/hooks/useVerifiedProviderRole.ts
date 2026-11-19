@@ -49,5 +49,7 @@ export const useVerifiedProviderRole = (params: {
     retry: 0,
     refetchOnWindowFocus: false,
   });
-  return { preview, role: enabled ? data ?? null : null };
+  const role = enabled ? data ?? null : null;
+  /** The council number, only once the registry confirmed this person (booking shows it under the name). */
+  return { preview, role, code: role ? code : null };
 };
