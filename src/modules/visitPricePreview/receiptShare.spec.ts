@@ -36,6 +36,16 @@ test('the copy drawn into the image: Persian digits, the Toman sign as a word, n
   expect(doc.head.querySelector('style')?.textContent).toContain('letter-spacing:normal');
 });
 
+test('what is only for the downloaded file (the office number) is shown in the drawn copy', () => {
+  const { prepareForImage } = jest.requireActual('./receiptShare');
+  const doc = document.implementation.createHTMLDocument('x');
+  doc.body.innerHTML = '<div class="hidden" data-export-only="true" id="p">تلفن مطب</div>';
+  prepareForImage(doc);
+  const el = doc.getElementById('p')!;
+  expect(el.classList.contains('hidden')).toBe(false);
+  expect(el.style.display).toBe('block');
+});
+
 test('«دانلود قبض» saves the ticket as a PDF sized to it', async () => {
   const save = jest.fn();
   const addImage = jest.fn();

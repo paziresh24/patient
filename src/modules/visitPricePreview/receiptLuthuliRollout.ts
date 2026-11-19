@@ -7,14 +7,14 @@
  * مطب»). The receipt only reads that mark: no request, nothing to wait for, so it never shows today's receipt first
  * and then switches (owner 2026-11-17: «قبلش ما فهمیدیم یارو تو رول اوته یا نه پس اصلا نیازی نیست درخواست بزنی»).
  *
- * On any device the booking itself says so too: the core gives every new-payment booking its own reference code,
- * `'c' + 14 hex` (p24core Booking::newCommerceRequestCode, used for both «پرداخت آنلاین» and «پرداخت در مطب»), while
- * every other booking's reference code is digits only (10 or 13; Splunk 3 days to 2026-11-17: 124,722 digit codes,
- * 20 `c…` codes, all at the two rolled-out offices). The receipt API already returns `reference_code`, so this needs
- * no request either. Should the core ever change that format, the receipt falls back to today's design (safe).
- *
- * When the receipt API itself answers `commerce_v2: true|false` (the book's params.commerce_v2, written by the core for
- * every new-payment booking), that answer decides and the two signals above are not consulted.
+ * On any device the receipt API says so (doctors BookResource, MR !285): `commerce_v2` is the booking's locked snapshot
+ * `{ schema_version: 1, prepay, quote_jti, cancellation_rule }` (or `true`) for a new-payment booking, `false`/`null`
+ * otherwise. A v1 snapshot or `true` turns it on, `false` off; `null`, an unknown version or no field leaves only this
+ * browser's mark (today's behaviour). The reference code is no signal any more: the core made new-payment codes digits
+ * (p24core c507090959, 2026-11-18). `center.commerce_v2` (office in the rollout) is never read here: it must not widen
+ * who sees the new receipt (owner 2026-11-19: «فعلا برای همه مطب ها نمیخوایم رول اوت کنیما»). The snapshot's
+ * cancellation rule is never read: the deadline, refund and cancel sheet stay the backend's, as before (owner
+ * 2026-11-19: «من فقط نمایش میدم ... پشت لغو نوبت همون چیزی رو میزاریم که قبلا داشتیم»).
  */
 import { isVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
 
@@ -23,18 +23,20 @@ const idOf = (v: unknown): string | undefined => {
   return s || undefined;
 };
 
-/** The core's reference code for a new-payment booking (p24core Booking::newCommerceRequestCode). */
-export const NEW_PAYMENT_REFERENCE_CODE = /^c[0-9a-f]{14}$/;
+export type CommerceV2Snapshot = { schema_version: 1; prepay: boolean; quote_jti: unknown; cancellation_rule: unknown };
+
+/** The booking's locked new-payment snapshot, only in the shape this receipt knows (schema_version 1). */
+export const bookCommerceV2 = (turnData: any): CommerceV2Snapshot | null => {
+  const c = turnData && typeof turnData === 'object' ? turnData.commerce_v2 : undefined;
+  if (!c || typeof c !== 'object' || Array.isArray(c) || c.schema_version !== 1) return null;
+  return { schema_version: 1, prepay: c.prepay === true, quote_jti: c.quote_jti, cancellation_rule: c.cancellation_rule };
+};
 
 /** true only for a booking made through the new payment: its reference code, or this browser's own mark. */
 export const isNewPaymentBooking = (turnData: any, urlBookId?: unknown): boolean => {
   const t = turnData && typeof turnData === 'object' ? turnData : undefined;
-  // the receipt API's own answer, once it says it (doctors BookResource from params.commerce_v2): it wins both ways,
-  // so a later change of the reference-code format needs no change here
+  // the receipt API's own answer (doctors BookResource from params.commerce_v2): a v1 snapshot or true on, false off
   if (typeof t?.commerce_v2 === 'boolean') return t.commerce_v2;
-  const ref = idOf(t?.reference_code);
-  if (ref && NEW_PAYMENT_REFERENCE_CODE.test(ref)) return true;
-  return [urlBookId, t?.reference_code, t?.book_id]
-    .map(idOf)
-    .some(id => !!id && isVisitFeeV2Book(id));
+  if (bookCommerceV2(t)) return true;
+  return [urlBookId, t?.reference_code, t?.book_id].map(idOf).some(id => !!id && isVisitFeeV2Book(id));
 };
