@@ -75,15 +75,18 @@ export const toSessionWording = (text: string): string => {
   return SESSION_REPLACEMENTS.reduce((acc, [from, to]) => (acc.includes(from) ? acc.split(from).join(to) : acc), text);
 };
 
-/** Applies `toSessionWording` to every string inside a React node tree. */
-export const mapSessionWordingInNode = (node: React.ReactNode): React.ReactNode => {
-  if (typeof node === 'string') return toSessionWording(node);
-  if (Array.isArray(node)) return React.Children.map(node, mapSessionWordingInNode);
+/** Applies `map` to every string inside a React node tree. */
+export const mapTextInNode = (node: React.ReactNode, map: (text: string) => string): React.ReactNode => {
+  if (typeof node === 'string') return map(node);
+  if (Array.isArray(node)) return React.Children.map(node, child => mapTextInNode(child, map));
   if (React.isValidElement<{ children?: React.ReactNode }>(node) && node.props.children != null) {
-    return React.cloneElement(node, undefined, mapSessionWordingInNode(node.props.children));
+    return React.cloneElement(node, undefined, mapTextInNode(node.props.children, map));
   }
   return node;
 };
+
+/** Applies `toSessionWording` to every string inside a React node tree. */
+export const mapSessionWordingInNode = (node: React.ReactNode): React.ReactNode => mapTextInNode(node, toSessionWording);
 
 /** `text` for a psychologist, unchanged for everyone else. */
 export const sessionWordingFor = (isPsy: boolean, text: string): string => (isPsy ? toSessionWording(text) : text);

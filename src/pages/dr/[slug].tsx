@@ -68,8 +68,8 @@ import Head from 'next/head';
 import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
-import { ProviderRoleBadge } from '@/modules/profile/components/providerRoleBadge';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
+import { useProviderRoleStore } from '@/modules/profile/store/providerRole';
 import { NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
 import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
@@ -658,6 +658,12 @@ const DoctorProfile = (props: any) => {
     lastName: information?.family,
   });
 
+  // hand the verified role to the Plasmic service cards (online visit: «تماس با این پرستار»)
+  const setProviderRole = useProviderRoleStore(state => state.setRole);
+  useEffect(() => {
+    setProviderRole(slug, providerRole ?? null);
+  }, [slug, providerRole, setProviderRole]);
+
   const profileData = {
     progressivePending,
     information: {
@@ -905,7 +911,6 @@ const DoctorProfile = (props: any) => {
                   }
                   rateArgs={profileData}
                   reserveRateHeight={isClientShell}
-                  roleBadge={providerRole ? <ProviderRoleBadge role={providerRole} /> : undefined}
                 />
               )}
             </div>

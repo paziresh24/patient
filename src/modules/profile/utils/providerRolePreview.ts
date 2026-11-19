@@ -52,13 +52,11 @@ export type VerifiedProviderRole = {
 };
 
 export const NURSE_NUMBER_LABEL = 'شماره نظام پرستاری';
-/** Nursing Council numbers are plain digits like a doctor's; «پ-» tells them apart at a glance (like «م-» for midwives). */
-export const NURSE_CODE_PREFIX = 'پ-';
 
 /** Only a plain number can be a Nursing Council number; «م-…», «ف-…», «…ر» belong to other councils. */
 export const isPlainCouncilNumber = (code?: string | null): boolean => /^[0-9۰-۹٠-٩]{3,10}$/.test(String(code ?? '').trim());
 
-export const nurseCodeDisplay = (code: string): string => `${NURSE_CODE_PREFIX}${code.trim()}`;
+export const nurseCodeDisplay = (code: string): string => code.trim();
 
 /** Line under the badge: the registry field, and that the person is a member of the Nursing Council. */
 export const nurseRoleLine = (role: VerifiedProviderRole): string =>
@@ -78,3 +76,7 @@ export const toVerifiedRole = (body: ProfileRoleResponse | null | undefined): Ve
   return { role: 'nurse', fieldKey: d.field_key as NurseFieldKey, fieldLabel: d.field_label };
 };
 
+
+/** Online-visit card line for a verified nurse: «… تماس با این پزشک …» → «… تماس با این پرستار …». Nothing else changes. */
+export const toNurseWording = (text: string): string =>
+  text && text.includes('با این پزشک') ? text.split('با این پزشک').join('با این پرستار') : text;

@@ -25,12 +25,16 @@ interface DoctorInfoProps {
   slug?: string;
   /** Extra line under the expertise (e.g. the rate on the online-visit invoice). */
   extra?: React.ReactNode;
+  /** Optional line right under the name (e.g. «نظام پرستاری: …» for a verified nurse). */
+  subName?: React.ReactNode;
+  /** Optional wrapper around the avatar (e.g. the verified-role ring). */
+  wrapAvatar?: (avatar: React.ReactNode) => React.ReactNode;
   /** Called when the avatar image fails to load, so the caller can try another source. */
   onAvatarError?: () => void;
 }
 
 export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
-  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug, extra, onAvatarError } = props;
+  const { avatar, firstName, lastName, fullName, expertise, className, isLoading = false, slug, extra, onAvatarError, wrapAvatar, subName } = props;
 
   // Fetch doctor data in parallel - name, image, and expertise
   const shouldFetchDoctorData = !!slug && (!fullName || !avatar || !expertise);
@@ -90,11 +94,15 @@ export const DoctorInfo: React.FC<DoctorInfoProps> = props => {
       {showLoading && <Loading />}
       {!showLoading && (
         <>
-          <Aavatar src={finalDoctorImage} name={finalDoctorName} onError={onAvatarError} />
+          {(() => {
+            const avatarNode = <Aavatar src={finalDoctorImage} name={finalDoctorName} onError={onAvatarError} />;
+            return wrapAvatar ? wrapAvatar(avatarNode) : avatarNode;
+          })()}
           <div className="flex flex-col">
             <Text fontSize="sm" fontWeight="bold" className="line-clamp-1" data-testid="doctor-info__full-name">
               {finalDoctorName}
             </Text>
+            {subName}
             {finalDoctorExpertise && (
               <Text fontSize="xs" className="mt-2 line-clamp-2" data-testid="doctor-info__expertise">
                 {finalDoctorExpertise}
