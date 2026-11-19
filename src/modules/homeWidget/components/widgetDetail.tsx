@@ -1,4 +1,5 @@
 import Button from '@/common/components/atom/button';
+import Text from '@/common/components/atom/text';
 import AppBar from '@/common/components/layouts/appBar';
 import { nativeAppCommandUrl } from '@/modules/doctorHome/utils/nativePush';
 import { useRouter } from 'next/router';
@@ -33,9 +34,10 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, onSave }:
     setSaving(true);
     try {
       await onSave?.(kind.id, values);
-      const q = new URLSearchParams({ kind: kind.id });
-      if (widgetId) q.set('id', widgetId);
-      window.location.href = nativeAppCommandUrl(widgetId ? 'widget-set' : 'widget', q.toString());
+      // From a placed widget: that widget shows this kind with these settings; from inside the app: ask to pin it.
+      window.location.href = widgetId
+        ? nativeAppCommandUrl('widget-set', { id: widgetId, kind: kind.id, ...values })
+        : nativeAppCommandUrl('widget', { kind: kind.id });
     } finally {
       setSaving(false);
     }
@@ -59,6 +61,7 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, onSave }:
         </div>
       </div>
       <div className="px-4 pt-2">
+        {kind.about && <Text as="p" fontSize="sm" className="py-3 leading-6 text-slate-600">{kind.about}</Text>}
         {!widgetId && !givenSize && (
           <Row title="اندازه">
             <Segment

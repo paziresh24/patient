@@ -41,6 +41,8 @@ export type WidgetKindItem = {
   id: string;
   title: string;
   description?: string;
+  /** One line on the widget's page: what it shows and when it refreshes. */
+  about?: string;
   preview: WidgetSpec;
   settings: WidgetSetting[];
 };

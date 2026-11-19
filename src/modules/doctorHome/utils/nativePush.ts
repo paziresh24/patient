@@ -187,8 +187,11 @@ export const nativePushSettingsUrl = () => {
 };
 
 /** Web → app command (push/AppCommandActivity): p24push://do/<command>?<query>, through the linking app's package when known. */
-export const nativeAppCommandUrl = (command: string, query = '') => {
-  const path = `do/${command}${query ? `?${query}` : ''}`;
+export const nativeAppCommandUrl = (command: string, params: Record<string, string | number | boolean | undefined> = {}) => {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) query.set(k, String(v));
+  const q = query.toString();
+  const path = `do/${command}${q ? `?${q}` : ''}`;
   const pkg = storage.get(PACKAGE_KEY);
   return pkg ? `intent://${path}#Intent;scheme=p24push;package=${pkg};${stayHereFallback()}end` : `p24push://${path}`;
 };

@@ -17,9 +17,9 @@ export const WidgetCatalog = ({ kinds, query }: { kinds: WidgetKindItem[]; query
           data-kind={kind.id}
           className="press flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white"
         >
-          <div className={`flex h-[148px] items-center justify-center ${WALLPAPER}`}>
-            <div className="pointer-events-none" style={{ width: 225, height: 112.5 }}>
-              <div className="origin-top-right scale-75">
+          <div className={`flex h-[112px] items-center justify-center ${WALLPAPER}`}>
+            <div className="pointer-events-none" style={{ width: 180, height: 90 }}>
+              <div className="origin-top-right scale-[0.6]">
                 <WidgetPreview spec={kind.preview} size="medium" />
               </div>
             </div>

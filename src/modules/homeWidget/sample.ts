@@ -135,6 +135,7 @@ export function sampleKinds(state: 'done' | 'next' = 'done', now = Date.now()): 
     },
     {
       id: 'chats', title: 'گفتگوها', description: 'پیام‌های تازهٔ بیماران',
+      about: 'تعداد پیام‌های خوانده‌نشده را نشان می‌دهد و با رسیدن هر پیام تازه، خودش به‌روز می‌شود.',
       preview: fill(TEMPLATES.chats, state === 'done' ? { no_unread: true } : { has_unread: true, unread_fa: '۳' }),
       settings: [THEME],
     },
