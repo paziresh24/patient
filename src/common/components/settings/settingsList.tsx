@@ -84,6 +84,7 @@ const RowIcon = ({ icon: Icon, color, menu }: { icon: LucideIcon; color?: string
 
 export const SettingsRow = ({
   icon,
+  iconSrc,
   iconColor,
   title,
   subtitle,
@@ -93,6 +94,8 @@ export const SettingsRow = ({
   onClick,
 }: {
   icon?: LucideIcon;
+  /** Image icon (e.g. an insurer logo) used when no `icon` glyph is given. */
+  iconSrc?: string;
   /** Tailwind bg class → colored circle; omitted → plain gray glyph (Telegram's security rows). */
   iconColor?: string;
   title: ReactNode;
@@ -119,7 +122,7 @@ export const SettingsRow = ({
             }
           : { type: 'button' as const, onClick }
         : {})}
-      style={dividerStart(!!icon, !!iconColor && !dividers) as CSSProperties}
+      style={dividerStart(!!(icon || iconSrc), !!iconColor && !dividers) as CSSProperties}
       className={classNames(
         'flex w-full items-center gap-[19px] ps-[18px] text-start',
         onClick && 'transition-colors duration-100 active:bg-black/[0.06]',
@@ -127,6 +130,7 @@ export const SettingsRow = ({
       )}
     >
       {icon && <RowIcon icon={icon} color={iconColor} menu={!dividers} />}
+      {!icon && iconSrc && <img src={iconSrc} alt="" width={24} height={24} className="h-6 w-6 shrink-0 object-contain" />}
       <span
         className={classNames(
           'flex min-w-0 flex-1 items-center gap-3 self-stretch pe-4',

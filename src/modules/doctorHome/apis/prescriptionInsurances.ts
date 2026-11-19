@@ -34,9 +34,19 @@ export type SalamatDoctorRecord = {
   created_at?: string;
 };
 
+export type SakhadDoctorRecord = {
+  username?: string;
+  mobile?: string;
+  cid?: number | string;
+};
+
 export type PrescriptionInsurancesPayload = {
   tamin?: TaminDoctorRecord | TaminDoctorRecord[] | null;
   salamat?: SalamatDoctorRecord[] | null;
+  /** نیروهای مسلح (ساخد) — same shape the prescription page reads. */
+  sakhad?: SakhadDoctorRecord | null;
+  sakhad_doctors?: SakhadDoctorRecord[] | null;
+  sakhadPilot?: boolean;
 };
 
 export type SalamatCenterStatus = 'not_registered' | 'invalid' | 'incomplete' | 'ready';
@@ -345,6 +355,24 @@ export const fetchPrescriptionInsurances = async (): Promise<PrescriptionInsuran
   const { data } = await apiGatewayClient.get(`${RX}/V1/insurances`, { headers: { Accept: 'application/json' } });
   const raw = unwrapData(data) ?? data ?? {};
   return (raw && typeof raw === 'object' ? raw : {}) as PrescriptionInsurancesPayload;
+};
+
+export const pickSakhadRecord = (payload?: PrescriptionInsurancesPayload | null): SakhadDoctorRecord | null => {
+  const s = payload?.sakhad;
+  if (s && typeof s === 'object') return s;
+  const list = payload?.sakhad_doctors;
+  return Array.isArray(list) ? list[0] ?? null : null;
+};
+
+/** Same rule as prescription-v2.html `hasSakhad`. */
+export const isSakhadRegistered = (record?: SakhadDoctorRecord | null) =>
+  !!record && Boolean(String(record.username || '').trim() && String(record.mobile || '').trim() && Number(record.cid) > 0);
+
+/** GET /V1/sakhad/status → `authenticated`. */
+export const fetchSakhadAuthenticated = async (): Promise<boolean> => {
+  const { data } = await apiGatewayClient.get(`${RX}/V1/sakhad/status`, { headers: { Accept: 'application/json' } });
+  const raw = (unwrapData(data) ?? data) as { authenticated?: unknown } | null;
+  return raw?.authenticated === true;
 };
 
 /** Full doctor center list (incl. clinics/hospitals) from Nest V2. */

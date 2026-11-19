@@ -4,7 +4,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import { SettingsButton, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { Building2, HeartPulse, RotateCw, ShieldCheck } from 'lucide-react';
+import { Building2, HeartPulse, Pencil, RotateCw, ShieldCheck } from 'lucide-react';
 import { ComponentProps, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import {
@@ -20,7 +20,10 @@ import {
   extractApiErrorMessage,
   fetchDoctorCentersForInsurances,
   fetchPrescriptionInsurances,
+  fetchSakhadAuthenticated,
   isAnyInsurerReady,
+  isSakhadRegistered,
+  pickSakhadRecord,
   notifyInsuranceAuthTelegram,
   pickBestSalamatRecordForIdentifiers,
   registerMyPatientsPrescriptionV2UserId,
@@ -47,6 +50,8 @@ type Defaults = { medicalCode: string; nationalCode: string; cell: string };
 type OtpState = { insurer: InsuranceAuthInsurer; sessionId: string; rowKey: string; identifier?: string; hint: string };
 
 const TAMIN_KEY = 'tamin';
+const SAKHAD_LOGO = 'https://bimehnama.s3.ir-thr-at1.arvanstorage.ir/base%2Fniruhaye-mosalah-insurance.svg';
+const INSURANCES_URL = 'https://prescription.paziresh24.com/insurances';
 const LOAD_ERROR = 'ورود انجام شد، اما وضعیت بیمه بارگذاری نشد — دوباره تلاش کنید یا فرم احراز را پر کنید.';
 const CENTERS_ERROR = 'لیست مراکز از سرویس نسخه‌نویسی بارگذاری نشد. لطفاً دوباره تلاش کنید.';
 
@@ -119,6 +124,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
   const [otpCode, setOtpCode] = useState('');
   const [otpError, setOtpError] = useState('');
   const [otpPending, setOtpPending] = useState(false);
+  const [sakhadAuthed, setSakhadAuthed] = useState(false);
   const meRef = useRef<{ id: string; name: string; family: string }>({ id: '', name: '', family: '' });
   const enrolledRef = useRef(false);
 
@@ -127,6 +133,9 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
   const salamatRows = useMemo(() => buildSalamatAuthRows(centers), [centers]);
   const anyConnected = useMemo(() => isAnyInsurerReady(payload, centers), [payload, centers]);
   const showUi = shouldShowPrescriptionInsuranceUi(defaults.medicalCode);
+  const sakhadPilot = payload?.sakhadPilot === true;
+  const sakhadSaved = useMemo(() => isSakhadRegistered(pickSakhadRecord(payload)), [payload]);
+  const sakhadReady = sakhadSaved && sakhadAuthed;
 
   const hydrateTamin = (record: TaminDoctorRecord | null, defs: Defaults) => {
     const nc = String(record?.nationalCode || defs.nationalCode || '').trim();
@@ -199,6 +208,11 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
     const deduped = dedupeCentersByTitleAddress(centersResult.list, next.salamatRecords);
     setPayload(ins);
     setCenters(deduped);
+    if (isSakhadRegistered(pickSakhadRecord(ins)) && ins.sakhadPilot === true) {
+      fetchSakhadAuthenticated()
+        .then(setSakhadAuthed)
+        .catch(() => setSakhadAuthed(false));
+    }
     hydrateTamin(next.taminRecord, defs);
     buildSalamatAuthRows(deduped).forEach(row => hydrateSalamat(row, next.salamatRecords, defs));
     setLoading(false);
@@ -614,6 +628,24 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
               </>
             ))}
         </>
+      )}
+      {sakhadPilot && (
+        <SettingsSection title="نیروهای مسلح">
+          <SettingsRow
+            iconSrc={SAKHAD_LOGO}
+            title="احراز نیروهای مسلح"
+            subtitle={
+              sakhadReady ? 'احراز تکمیل شده' : sakhadSaved ? 'اطلاعات ثبت شده؛ تأیید احراز لازم است' : 'کدملی، موبایل و نظام پزشکی'
+            }
+            value={statusValue(sakhadReady)}
+          />
+          <SettingsRow
+            icon={Pencil}
+            tone="accent"
+            title="ویرایش"
+            onClick={() => window.open(INSURANCES_URL, '_blank', 'noopener')}
+          />
+        </SettingsSection>
       )}
     </div>
   );
