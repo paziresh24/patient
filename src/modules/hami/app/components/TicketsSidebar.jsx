@@ -1586,7 +1586,6 @@ export default function TicketsSidebar({
             loadMoreError={loadMoreFailed}
             onRetryMore={retryNextPage}
             // the unread tab filters what is loaded: with nothing to show yet, the next pages decide
-            moreRowsPending={betaListFilter !== "all" && hasMore && !loadMoreFailed && !unreadAllLoaded}
             emptyText={
               archiveView
                 ? "گفت‌وگوی بایگانی‌شده‌ای ندارید."
