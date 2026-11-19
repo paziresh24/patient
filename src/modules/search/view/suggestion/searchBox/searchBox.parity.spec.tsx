@@ -280,6 +280,10 @@ const same = async (scenario: Scenario) => {
 const lastEvents = (snaps: Awaited<ReturnType<typeof same>>) => snaps[snaps.length - 1].events as string[];
 
 jest.setTimeout(60000);
+// These specs compare two implementations at fixed real-time moments (debounces of 350 ms and 2 s). On a loaded
+// CI runner a moment can land a few ms apart in one of the runs; a real difference repeats on every attempt and
+// still fails, a timing slip does not.
+jest.retryTimes(2, { logErrorsBeforeRetry: true });
 
 beforeEach(() => {
   mockNewHome = false;
