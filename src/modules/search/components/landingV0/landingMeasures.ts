@@ -67,3 +67,21 @@ export const blendCards = (cards: LandingCard[], nowSeconds = Date.now() / 1000)
     .map((card, i) => ({ card, i, s: blendScore(card, nowSeconds) }))
     .sort((a, b) => (a.s === b.s ? a.i - b.i : b.s - a.s))
     .map(x => x.card);
+
+/** our design: «درمانگران <specialty> در <city>» (owner 2026-11-19, tenth round); online: «درمانگران <specialty> آنلاین» */
+export const randomRowTitle = (label: string, cityName: string, online: boolean) =>
+  online ? `درمانگران ${label} آنلاین` : `درمانگران ${label}${cityName ? ` در ${cityName}` : ''}`;
+
+/** our design, «online now»: what the row asks and keeps (tenth round; tehran and mashhad: 40 of the first 50 qualify) */
+export const ONLINE_NOW_TITLE = 'پزشکانِ آماده‌ی ویزیت آنلاین همین حالا';
+export const onlineNowQualifies = (card: LandingCard, nowSeconds: number) => {
+  const at = Number(card.consult_freeturn);
+  return (
+    card.consult_active_booking === true &&
+    Number.isFinite(at) &&
+    at > 0 &&
+    at - nowSeconds <= 30 * 60 &&
+    Number(card.rates_count ?? 0) >= 50 &&
+    Number(card.satisfaction ?? 0) >= 95
+  );
+};

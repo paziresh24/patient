@@ -75,7 +75,7 @@ import HospitalIcon from '@/common/components/icons/hospital';
 import LocationIcon from '@/common/components/icons/location';
 import ElementIcon from '@/common/components/icons/element';
 import { BookmarkIcon } from '@/common/components/icons/bookmark';
-import { blendCards, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
+import { blendCards, ONLINE_NOW_TITLE, onlineNowQualifies, randomRowTitle, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
@@ -529,13 +529,18 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     queries: pickSpecialties.map(sp => ({
       queryKey: [LANDING_QUERY_KEY, citySlug, { ...onlineParams, text: sp.text, limit: String(PICK_POOL) }],
       queryFn: () => search({ route: citySlug, query: { ...onlineParams, text: sp.text, limit: String(PICK_POOL), ref: LANDING_REF } }),
-      enabled: pickNear,
+      // our design shows «online now» there instead (tenth round): no «منتخب بیماران» requests
+      enabled: pickNear && !preview,
       staleTime: STALE,
       refetchOnMount: false,
       refetchOnWindowFocus: false,
     })),
   });
 
+  // Our design (owner 2026-11-19, tenth round): instead of «منتخب بیماران», doctors free for an online visit right now —
+  // any specialty, free within 30 minutes, 50+ ratings and 95%+ satisfaction, in the blended order of the first row.
+  // One request (the city's online list), asked only when the row is about to be seen.
+  const onlineNowQuery = useLandingSearch(citySlug, { turn_type: 'consult', limit: String(ONLINE_NOW_POOL) }, preview && pickNear);
   // A specialty drawn once per visit and kept for the tab: Back from one of its doctors finds the same row
   // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
   const [randomSpecialty] = useState(() =>
@@ -585,7 +590,15 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     // Our link only (live 2026-11-12, «گفتاردرمانی کودکان»: four of five cards were «آدرس و اطلاعات بیشتر» or another site):
     // the day's specialty row shows only doctors who can be booked here, online or in person.
     const random = pickCards(preview ? result(randomQuery).filter(bookableHere) : result(randomQuery), { size: SHELF_SIZE, seen });
-    return { your, shelfRows, pick, random };
+    const nowSeconds = Date.now() / 1000;
+    const onlineNow = preview
+      ? pickCards(blendCards(result(onlineNowQuery).filter(card => onlineNowQualifies(card, nowSeconds)), nowSeconds), {
+          size: SHELF_SIZE,
+          seen,
+          diverse: true,
+        })
+      : [];
+    return { your, shelfRows, pick, random, onlineNow };
   }, [
     yours.dataUpdatedAt,
     yoursElsewhere.dataUpdatedAt,
@@ -593,6 +606,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     rows.map(r => r.dataUpdatedAt).join('|'),
     pickRows.map(r => r.dataUpdatedAt).join('|'),
     randomQuery.dataUpdatedAt,
+    onlineNowQuery.dataUpdatedAt,
     shelves,
     cityName,
     preview,
@@ -688,6 +702,22 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       {preview && afterFirst}
       {later}
       {/* «منتخب بیماران»: one doctor per most wanted specialty (owner, 2026-11-06); room kept while it loads. */}
+      {preview ? (
+        <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.onlineNow.length || !pickNear ? '' : '!mt-0'}>
+          {picked.onlineNow.length > 0 ? (
+            <DoctorRow
+              id="online_now"
+              title={ONLINE_NOW_TITLE}
+              cards={picked.onlineNow}
+              allHref={landingUrl(base, { turn_type: 'consult', sortBy: 'clinic_first_freeturn' }, 'online_now', 0)}
+              position={pos('patients_pick')}
+              ctx={ctx}
+            />
+          ) : (
+            pickNear && onlineNowQuery.isLoading && onlineNowQuery.fetchStatus !== 'idle' && <RowSkeleton />
+          )}
+        </div>
+      ) : (
       <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.pick.length || !pickNear ? '' : '!mt-0'}>
         {picked.pick.length > 0 ? (
           <DoctorRow
@@ -703,6 +733,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
           pickNear && pickRows.some(q => q.isLoading && q.fetchStatus !== 'idle') && <RowSkeleton />
         )}
       </div>
+      )}
       {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} preview={preview} />}
       {preview && afterHospitals}
       {!preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
@@ -719,7 +750,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
               title={
                 // our design (owner 2026-11-19): no «پیشنهاد امروز: » before the specialty
                 preview
-                  ? randomSpecialtyTitle(randomSpecialty.label, cityName, online).replace(/^پیشنهاد امروز: /, '')
+                  ? randomRowTitle(randomSpecialty.label, cityName, online)
                   : randomSpecialtyTitle(randomSpecialty.label, cityName, online)
               }
               cards={picked.random}
@@ -789,6 +820,7 @@ const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | 
   return drawn;
 };
 
+const ONLINE_NOW_POOL = 60;
 const BOOKMARKS_SHOWN = 6;
 /**
  * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده بقیه»
