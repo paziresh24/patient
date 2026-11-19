@@ -174,6 +174,9 @@ const nextConfig = {
             test: (module, { chunkGraph }) => {
               const chunks = Array.from(chunkGraph.getModuleChunksIterable(module));
               return (
+                // the search island is in the lean home's HTML: what it shares with the full app stays out of here,
+                // or the home would load the full app's shared code before it is interactive
+                !chunks.some(chunk => chunk.name === 'lean-search') &&
                 chunks.some(chunk => chunk.name === 'full-app') &&
                 chunks.some(chunk => (chunk.name !== 'pages/index' && chunk.canBeInitial()) || isLazyUnderHome(chunk))
               );
