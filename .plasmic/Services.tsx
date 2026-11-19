@@ -11,7 +11,7 @@ import { useOnlineVisitFirstAvailable } from '@/modules/profile/hooks/useOnlineV
 import { onlineVisitCtaButtonProps } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 import { replaceOnlineVisitHeading } from '@/modules/profile/utils/replaceOnlineVisitHeading';
 import { isPsychologistProfile, mapSessionWordingInNode, mapTextInNode, toSessionWording } from '@/modules/profile/utils/psychologistWording';
-import { useProviderRoleStore } from '@/modules/profile/store/providerRole';
+import { useCurrentProviderRole } from '@/modules/profile/store/providerRole';
 import { toNurseWording } from '@/modules/profile/utils/providerRolePreview';
 import { onlineVisitAbsentScoreUrl } from '@/common/apis/services/ravi/absentScore';
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
@@ -37,7 +37,7 @@ function Services_(props: ServicesProps, ref: HTMLElementRefOf<'div'>) {
   // Psychologists hold «جلسه» (sessions), not «ویزیت»: same card, session wording. Doctors are untouched.
   const isPsy = isOnlineVisit && isPsychologistProfile(props.expertises);
   // Registry-verified nurse (personal preview ?role_badge_navid=1 only): «تماس با این پرستار», nothing else.
-  const verifiedRole = useProviderRoleStore(state => (slug && state.slug === slug ? state.role : null));
+  const verifiedRole = useCurrentProviderRole(slug);
   const isNurse = isOnlineVisit && !isPsy && verifiedRole?.role === 'nurse';
   const baseCtaButton = onlineVisitCtaButtonProps(freeturnMs);
   const displayName = typeof props.information?.display_name === 'string' ? props.information.display_name : '';

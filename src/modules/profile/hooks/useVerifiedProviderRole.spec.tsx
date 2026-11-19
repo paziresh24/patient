@@ -66,7 +66,7 @@ describe('useVerifiedProviderRole (rollout)', () => {
     );
     await waitFor(() => expect(result.current.role).toEqual(nurse));
     expect(get).toHaveBeenCalledTimes(1);
-    expect(get.mock.calls[0][0]).toBe('/api/provider-role');
+    expect(get.mock.calls[0][0]).toBe('/provider-role/');
     expect(getDoctorMedicalCode).not.toHaveBeenCalled();
   });
 
