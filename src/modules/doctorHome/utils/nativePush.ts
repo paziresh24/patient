@@ -185,3 +185,10 @@ export const nativePushSettingsUrl = () => {
   const pkg = storage.get(PACKAGE_KEY);
   return pkg ? `intent://settings#Intent;scheme=p24push;package=${pkg};${stayHereFallback()}end` : 'p24push://settings';
 };
+
+/** Web → app command (push/AppCommandActivity): p24push://do/<command>?<query>, through the linking app's package when known. */
+export const nativeAppCommandUrl = (command: string, query = '') => {
+  const path = `do/${command}${query ? `?${query}` : ''}`;
+  const pkg = storage.get(PACKAGE_KEY);
+  return pkg ? `intent://${path}#Intent;scheme=p24push;package=${pkg};${stayHereFallback()}end` : `p24push://${path}`;
+};

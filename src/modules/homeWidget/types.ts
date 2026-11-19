@@ -1,0 +1,46 @@
+/**
+ * The home-screen widget contract of the notifications service (src/widgets.ts): the Android app draws the same block
+ * tree (push/spec/HomeWidget + SpecRenderer). This page draws it in HTML so the preview is the widget itself.
+ */
+export type Themed = string | { light?: string; dark?: string };
+
+export type WidgetBlock = {
+  type: 'column' | 'row' | 'text' | 'chip' | 'spacer' | 'timer' | 'progress' | 'image';
+  children?: WidgetBlock[];
+  text?: string;
+  size?: number;
+  bold?: boolean;
+  color?: Themed;
+  background?: Themed;
+  padding?: [number, number, number, number];
+  maxLines?: number;
+  url?: string;
+  until?: number | string;
+  when?: string;
+  unless?: string;
+};
+
+export type WidgetSize = 'small' | 'medium' | 'large';
+
+export type WidgetSpec = {
+  v: 1;
+  title?: string;
+  url?: string;
+  background?: string;
+  views: Partial<Record<WidgetSize, WidgetBlock>>;
+};
+
+/** One setting of a widget kind, as the server describes it (so a new setting needs no new page). */
+export type WidgetSetting =
+  | { id: string; type: 'select'; title: string; hint?: string; options: { id: string; title: string }[]; value: string }
+  | { id: string; type: 'switch'; title: string; hint?: string; value: boolean }
+  | { id: string; type: 'segment'; title: string; options: { id: string; title: string }[]; value: string };
+
+/** A widget kind the user can pick, rendered for them now (`preview`), with its settings. */
+export type WidgetKindItem = {
+  id: string;
+  title: string;
+  description?: string;
+  preview: WidgetSpec;
+  settings: WidgetSetting[];
+};
