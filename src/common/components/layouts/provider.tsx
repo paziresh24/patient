@@ -5,10 +5,10 @@ import {
   clearDoctorHomePersistedCache,
   reconcileDoctorHomeCacheUser,
   removeDoctorHomeQueries,
-  restoreDoctorHomeQueryCache,
   schedulePersistDoctorHomeQueryCache,
 } from '@/modules/doctorHome/utils/doctorHomeQueryPersist';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { appQueryClient } from './appQueryClient';
 import { useEffect, useRef, useState } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { EntryPoint } from './entryPoint';
@@ -26,26 +26,8 @@ const Provider = ({ children, pageProps }: { children: React.ReactNode; pageProp
   const userId = useUserInfoStore(state => state.info?.id);
   useOfflineAppointmentsSync();
   const wasLoginRef = useRef(false);
-  const [queryClient] = useState(() => {
-    const client = new QueryClient({
-      // networkMode 'always': React Query pauses every request while navigator.onLine is false,
-      // and Android Chrome (our app shell) can keep it stuck at false after a VPN toggle even
-      // though the network works — which froze the whole app. Let requests try and fail for real.
-      defaultOptions: {
-        queries: {
-          refetchOnWindowFocus: false,
-          refetchOnReconnect: true,
-          networkMode: 'always',
-        },
-        mutations: {
-          networkMode: 'always',
-        },
-      },
-    });
-    // Restore before any doctor-home section mounts so refresh shows cached data immediately.
-    restoreDoctorHomeQueryCache(client);
-    return client;
-  });
+  // one client per page load in the browser (appQueryClient.ts)
+  const [queryClient] = useState(appQueryClient);
 
   useEffect(() => {
     const unsubscribe = queryClient.getQueryCache().subscribe(() => {
