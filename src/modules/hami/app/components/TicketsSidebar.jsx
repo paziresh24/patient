@@ -7,7 +7,7 @@ import Loading from "@/common/components/atom/loading";
 import { Bell } from "lucide-react";
 import NotificationBell from "@/common/components/layouts/notificationBell";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
-import { countUnreadChats, keepLoadedPages, unreadTabComplete } from "../utils/unreadTab";
+import { countUnreadChats, keepLoadedPages, unreadMessagesComplete, unreadTabComplete } from "../utils/unreadTab";
 import { getSessionCheck } from "../boot";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { flushSync } from "react-dom";
@@ -405,7 +405,37 @@ export default function TicketsSidebar({
   // The unread tab filters the loaded pages. With few or no unread chats near the top it used to page through the
   // whole history (every next page, «loading» all along — minutes for a doctor with years of chats on a slow line).
   // The server says how many unread chats there are: once that many are loaded, there is nothing more to look for.
-  const unreadAllLoaded = unreadTabComplete(betaListFilter, archiveView, serverUnreadChats, tickets);
+  // The list never says it has reached the end (totalPages is always page + 1), and it does not send that count,
+  // so the unread tab asks the server how many unread messages there are when it opens; once the loaded
+  // pages hold them all it stops, and stays stopped for this visit of the tab even as chats get read.
+  const unreadTabOn = betaListFilter !== "all" && !archiveView;
+  const [serverUnreadMessages, setServerUnreadMessages] = useState(undefined);
+  const [unreadTabDone, setUnreadTabDone] = useState(false);
+  useEffect(() => {
+    setUnreadTabDone(false);
+    setServerUnreadMessages(undefined);
+    if (!unreadTabOn) return undefined;
+    let gone = false;
+    fetch(getApiUrl("/tickets/unread-count"), { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const total = Number(d?.total);
+        if (!gone) setServerUnreadMessages(Number.isFinite(total) && total >= 0 ? total : null);
+      })
+      .catch(() => {
+        if (!gone) setServerUnreadMessages(null);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [unreadTabOn]);
+  const unreadMessagesLoaded = unreadMessagesComplete(betaListFilter, archiveView, serverUnreadMessages, tickets);
+  useEffect(() => {
+    if (unreadMessagesLoaded) setUnreadTabDone(true);
+  }, [unreadMessagesLoaded]);
+  const unreadAllLoaded =
+    unreadTabComplete(betaListFilter, archiveView, serverUnreadChats, tickets) ||
+    (unreadTabOn && (serverUnreadMessages === undefined || unreadMessagesLoaded || unreadTabDone));
   const unreadAllLoadedRef = useRef(false);
   unreadAllLoadedRef.current = unreadAllLoaded;
 
