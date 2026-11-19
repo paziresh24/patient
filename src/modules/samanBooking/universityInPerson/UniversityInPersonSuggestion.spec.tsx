@@ -41,7 +41,7 @@ jest.mock('next/dynamic', () => (loader: () => unknown) =>
 
 import UniversityInPersonSuggestion from './UniversityInPersonSuggestion';
 import { universityContext } from './rank';
-import { slotText } from './UniversityInPersonSuggestion';
+import { PROFILE_CARD_MIN_HEIGHT, slotText } from './UniversityInPersonSuggestion';
 
 const FEIZ = '272';
 const OTHER_MUI = '501';
@@ -143,7 +143,7 @@ it('falls back to other centers of the same university; the heading names the ci
   expect(screen.getAllByTestId('university-suggestion-card')).toHaveLength(1);
 });
 
-it('Saman says bookable but there is no real free time (Dr. Jamshidian) → nothing shown, «no_real_turn»', async () => {
+it('Saman says bookable but there is no real free time (Dr. Jamshidian) → no doctor shown, «no_real_turn», the box says so', async () => {
   mockRoutes[`center:${FEIZ}`] = [doctor('همکار-بی-وقت', [FEIZ])];
   mockSaman['همکار-بی-وقت'] = bookable(FEIZ);
   const { container } = renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" placement="profile" />);
@@ -155,10 +155,10 @@ it('Saman says bookable but there is no real free time (Dr. Jamshidian) → noth
       }),
     ),
   );
-  expect(container.textContent).toBe('');
+  expect(container.textContent).toBe('فعلاً پزشک دیگری از همین دانشگاه نوبت خالی ندارد');
 });
 
-it('the real-turn read failing for everyone → nothing shown, «turn_check_error»', async () => {
+it('the real-turn read failing for everyone → no doctor shown, «turn_check_error», no claim', async () => {
   mockRoutes[`center:${FEIZ}`] = [doctor('همکار-خطا', [FEIZ])];
   mockSaman['همکار-خطا'] = bookable(FEIZ);
   mockRealTurns['همکار-خطا'] = 'down';
@@ -168,7 +168,7 @@ it('the real-turn read failing for everyone → nothing shown, «turn_check_erro
       expect.objectContaining({ type: 'university_inperson_suggestion-empty', event: expect.objectContaining({ reason: 'turn_check_error' }) }),
     ),
   );
-  expect(container.textContent).toBe('');
+  expect(container.textContent).toBe('پزشکان دیگرِ همین دانشگاه');
 });
 
 it('nobody bookable at a university center → nothing on screen (not even the heading), and an «empty» event', async () => {
@@ -209,10 +209,10 @@ it('reads the next Saman batch only when nobody in the first one has a real turn
   expect(mockSendEvent.mock.calls.filter(([e]) => e.type.endsWith('-empty'))).toHaveLength(0);
 });
 
-it('Saman down for every candidate → nothing shown, «saman_error» (not «no_bookable»)', async () => {
+it('Saman down for every candidate → no doctor, «saman_error» (not «no_bookable»), the box kept without a claim', async () => {
   mockRoutes[`center:${FEIZ}`] = [doctor('همکار-الف', [FEIZ])];
   mockSaman['همکار-الف'] = 'down';
-  const { container } = renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" placement="profile" />);
+  renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" placement="profile" />);
   await waitFor(
     () =>
       expect(mockSendEvent).toHaveBeenCalledWith(
@@ -220,10 +220,48 @@ it('Saman down for every candidate → nothing shown, «saman_error» (not «no_
       ),
     { timeout: 4000 },
   );
-  expect(container.textContent).toBe('');
+  // the reserved box stays, and does not claim «nobody has a turn» when the check failed
+  expect(screen.getByTestId('university-inperson-empty').textContent).toBe('پزشکان دیگرِ همین دانشگاه');
 });
 
 it('shows the time in Tehran, whatever the device clock zone', () => {
   // 2026-12-05 05:10 UTC = 14 آذر 08:40 Tehran
   expect(slotText(Date.UTC(2026, 11, 5, 5, 10) / 1000)).toMatch(/14 آذر ساعت 08:40|۱۴ آذر ساعت ۰۸:۴۰/);
+});
+
+it('profile: the card place is held from the first paint (no layout shift), and kept with a link when nobody has a turn', async () => {
+  mockRoutes[`center:${FEIZ}`] = [doctor('همکار-بی-نوبت', [FEIZ])];
+  mockSaman['همکار-بی-نوبت'] = bookable(FEIZ, false);
+  renderWith(
+    <UniversityInPersonSuggestion
+      context={context}
+      expertises={profileExpertises}
+      ownSlug="دکتر-خودش"
+      placement="profile"
+      emptyLink={{ title: 'همهٔ پزشکان بیمارستان فیض', href: '/center/feiz/' }}
+    />,
+  );
+  // before any answer: the reserved box is already there, at the card's height
+  const loading = screen.getByTestId('university-inperson-loading');
+  expect(loading.className).toContain(PROFILE_CARD_MIN_HEIGHT);
+  // nobody bookable: the same height, a link to the doctor's own hospital (inside the university), never collapsed
+  const empty = await screen.findByTestId('university-inperson-empty');
+  expect(empty.className).toContain(PROFILE_CARD_MIN_HEIGHT);
+  expect(screen.getByText('همهٔ پزشکان بیمارستان فیض').getAttribute('href')).toBe('/center/feiz/');
+  expect(screen.queryByTestId('university-suggestion-card')).toBeNull();
+});
+
+it('profile with several doctors: side by side in one row, inside the same reserved height', async () => {
+  mockRoutes[`center:${FEIZ}`] = [doctor('همکار-۱', [FEIZ]), doctor('همکار-۲', [FEIZ])];
+  mockSaman['همکار-۱'] = bookable(FEIZ);
+  mockSaman['همکار-۲'] = bookable(FEIZ);
+  mockRealTurns['همکار-۱'] = realTurn();
+  mockRealTurns['همکار-۲'] = realTurn();
+  renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" placement="profile" />);
+  const box = await screen.findByTestId('university-inperson-suggestion');
+  expect(box.className).toContain(PROFILE_CARD_MIN_HEIGHT);
+  const cards = screen.getAllByTestId('university-suggestion-card');
+  expect(cards).toHaveLength(2);
+  expect(cards[0].className).toContain('shrink-0');
+  expect(cards[0].parentElement!.className).toContain('overflow-x-auto');
 });

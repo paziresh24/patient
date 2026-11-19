@@ -83,6 +83,17 @@ export const universityCity = (centers: any[] | null | undefined, context: Unive
   context ? centerCitySlug((centers ?? []).find(center => context.centerIds.includes(String(center?.id)))) : undefined;
 
 /**
+ * The profile card's link when nobody has a free turn: the page of the doctor's own university center (the
+ * hospital's own doctors — inside the university). Undefined without a center slug.
+ */
+export const universityEmptyLink = (centers: any[] | null | undefined, context: UniversityContext | null) => {
+  const center = context ? (centers ?? []).find(item => context.centerIds.includes(String(item?.id)) && item?.slug) : undefined;
+  if (!center) return undefined;
+  const slug = String(center.slug).replace(/^\/+|\/+$/g, '').replace(/^center\//, '');
+  return { title: `همهٔ پزشکان ${String(center.name ?? '').trim() || 'این مرکز'}`, href: `/center/${encodeURIComponent(slug)}/` };
+};
+
+/**
  * What the profile's no-booking card suggests (owner 2026-11-18). `local` = the per-profile same-city list
  * (config.ts, explicit owner requests, wins); `university` = in-person doctors of the doctor's university only —
  * no substitute popup, no partner popup, no online-visit banner; otherwise the regular online suggestions, but the
