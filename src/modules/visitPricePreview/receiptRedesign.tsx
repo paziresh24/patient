@@ -845,9 +845,13 @@ function TimeFirstReceipt(d: Data) {
           {/* the downloaded receipt has no buttons, so it carries the number itself; on screen the button dials (owner 2026-11-19) */}
           {phones.length > 0 && (
             <div className="hidden" data-export-only="true" data-testid="receipt-phone-export">
-              <Row label="تلفن مطب">
-                <bdi dir="ltr">{phones.join('، ')}</bdi>
-              </Row>
+              {/* like the address above: an icon, then the number */}
+              <div className="flex items-center gap-2">
+                <Phone {...IC} className="shrink-0 text-slate-400" />
+                <bdi dir="ltr" className="text-[13px] font-medium text-slate-800">
+                  {phones.join('، ')}
+                </bdi>
+              </div>
             </div>
           )}
           {ahead && (phones.length > 0 || mapsHref) && (

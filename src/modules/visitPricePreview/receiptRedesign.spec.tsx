@@ -671,7 +671,8 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     const exp = screen.getByTestId('receipt-phone-export');
     expect(exp.className).toContain('hidden');
     expect(exp.getAttribute('data-export-only')).toBe('true');
-    expect(exp.textContent).toBe('تلفن مطب0869');
+    expect(exp.textContent).toBe('0869');
+    expect(exp.querySelector('svg')).toBeTruthy();
     expect(screen.getByTestId('receipt-ticket').contains(exp)).toBe(true);
     expect(exp.closest('[data-share-hide]')).toBeNull();
     unmount();
