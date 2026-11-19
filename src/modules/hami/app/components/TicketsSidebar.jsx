@@ -7,7 +7,7 @@ import Loading from "@/common/components/atom/loading";
 import { Bell } from "lucide-react";
 import NotificationBell from "@/common/components/layouts/notificationBell";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
-import { countUnreadChats, unreadTabComplete } from "../utils/unreadTab";
+import { countUnreadChats, keepLoadedPages, unreadTabComplete } from "../utils/unreadTab";
 import { getSessionCheck } from "../boot";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { flushSync } from "react-dom";
@@ -577,8 +577,10 @@ export default function TicketsSidebar({
       const list = data.status === "OK" && Array.isArray(data.data) ? data.data.map(normalizeSupportTicket) : [];
       const totalPages = data.totalPages ?? (list.length >= PER_PAGE ? 999 : 1);
       const more = pageNum < totalPages;
-      // return, reconnect, unknown chat while scrolled deep: the pages already loaded stay
-      const keepPages = isFirstPage && more && pageRef.current > 1;
+      // return, reconnect, unknown chat while scrolled deep: the pages already loaded stay — only pages this
+      // visit fetched. Pages restored from the device's saved list are replaced, as hami-front does: kept, their
+      // old rows (stale unread counts on months-old closed chats) outlived every refresh and filled the unread tab.
+      const keepPages = keepLoadedPages({ isFirstPage, more, page: pageRef.current, restoredFromDevice: cachedTicketsShownRef.current });
       if (!keepPages) {
         setHasMore(more);
         hasMoreRef.current = more;
