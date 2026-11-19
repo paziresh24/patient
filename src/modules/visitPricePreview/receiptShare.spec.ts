@@ -69,9 +69,7 @@ test('«دانلود قبض» saves the ticket as a PDF sized to it', async () =
   expect(addImage.mock.calls[0][5]).toBe(600);
 });
 
-test('the copy keeps text level with its icon (img inline-block, html2canvas #2775)', () => {
-  const { prepareForImage } = jest.requireActual('./receiptShare');
-  const doc = document.implementation.createHTMLDocument('x');
-  prepareForImage(doc);
-  expect(doc.head.textContent).toContain('img{display:inline-block!important}');
+test('text level with its icon: the fix targets only html2canvas\'s hidden measuring box (#2775)', () => {
+  const { METRICS_FIX } = jest.requireActual('./receiptShare');
+  expect(METRICS_FIX).toBe('body>div[style*="visibility: hidden"] img{display:inline-block!important}');
 });
