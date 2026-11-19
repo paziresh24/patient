@@ -39,6 +39,8 @@ describe('DR-56 v0m, tenth round', () => {
   it('the random row reads «درمانگران <specialty> در <city>»', () => {
     expect(randomRowTitle('مغز و اعصاب', 'تهران', false)).toBe('درمانگران مغز و اعصاب در تهران');
     expect(randomRowTitle('مغز و اعصاب', '', false)).toBe('درمانگران مغز و اعصاب');
+    // all Iran online: no city, and no «آنلاین» of our own
+    expect(randomRowTitle('مغز و اعصاب', '', true)).toBe('درمانگران مغز و اعصاب');
   });
 
   it('«online now» keeps only doctors free online within 30 minutes with 50+ ratings and 95%+ satisfaction', () => {

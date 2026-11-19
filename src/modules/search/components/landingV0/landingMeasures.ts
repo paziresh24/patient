@@ -68,9 +68,9 @@ export const blendCards = (cards: LandingCard[], nowSeconds = Date.now() / 1000)
     .sort((a, b) => (a.s === b.s ? a.i - b.i : b.s - a.s))
     .map(x => x.card);
 
-/** our design: «درمانگران <specialty> در <city>» (owner 2026-11-19, tenth round); online: «درمانگران <specialty> آنلاین» */
-export const randomRowTitle = (label: string, cityName: string, online: boolean) =>
-  online ? `درمانگران ${label} آنلاین` : `درمانگران ${label}${cityName ? ` در ${cityName}` : ''}`;
+/** our design: «درمانگران <specialty> در <city>» (owner 2026-11-19, tenth round); online: «درمانگران <specialty>» */
+/** `_online` kept for the call sites: all Iran online has no city, and no «آنلاین» of our own (owner 2026-11-19) */
+export const randomRowTitle = (label: string, cityName: string, _online?: boolean) => `درمانگران ${label}${cityName ? ` در ${cityName}` : ''}`;
 
 /** our design, «online now»: what the row asks and keeps (tenth round; tehran and mashhad: 40 of the first 50 qualify) */
 export const ONLINE_NOW_TITLE = 'درمانگران آنلاین';

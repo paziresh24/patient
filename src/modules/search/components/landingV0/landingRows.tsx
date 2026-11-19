@@ -241,6 +241,12 @@ export const v2Actions = (card: LandingCard) =>
  * price line, without the badges the row's title already says (`noBadges`: none at all). Every card of a row is as
  * tall as the tallest.
  */
+/** our design, «درمانگران آنلاین»: the card's online-visit button alone (never an in-person one that happened to come first) */
+const onlineAction = <T extends { title?: string }>(actions: T[]) => {
+  const online = actions.filter(a => String(a?.title ?? '').includes('آنلاین'));
+  return online.length ? online.slice(0, 1) : actions.slice(0, 1);
+};
+
 /** our link: the line under the title of a row's last card (owner 2026-11-15: psychologists' line is his) */
 const END_ALL_SUBTITLES: Record<string, string> = {
   recommended_psychologist: 'متخصصان سلامت روان را متناسب با نیازتان پیدا کنید',
@@ -334,7 +340,7 @@ const DoctorCards = ({
             badges={noBadges ? [] : shownBadges(card.badges, hideBadges)}
             actionButtons={
               onlineOnly
-                ? (v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline')).slice(0, 1)
+                ? onlineAction(v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline'))
                 : v2On(card)
                 ? v2Actions(card)
                 : cardActions(card.actions, ctx.cta === 'outline')
