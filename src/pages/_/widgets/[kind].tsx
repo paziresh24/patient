@@ -13,7 +13,7 @@ const WidgetKindPage = () => {
     if (q.isReady && !kind) router.replace('/_/widgets/');
   }, [q.isReady, kind, router]);
   if (!kind) return null;
-  return <WidgetDetail key={kind.id} kind={kind} widgetId={q.widgetId} size={q.size} query={q.carried} />;
+  return <WidgetDetail key={kind.id} kind={kind} widgetId={q.widgetId} size={q.size} query={{ ...q.all, ...q.carried }} />;
 };
 
 export default WidgetKindPage;

@@ -15,5 +15,7 @@ export const useWidgetQuery = () => {
     size: size && SIZES.includes(size) ? size : undefined,
     sample: one(query.sample) === 'next' ? ('next' as const) : ('done' as const),
     carried: { id: one(query.id), size: one(query.size), sample: one(query.sample) },
+    /** Everything in the query, one value each (saved widget settings among it). */
+    all: Object.fromEntries(Object.entries(query).map(([k, v]) => [k, one(v)])) as Record<string, string | undefined>,
   };
 };

@@ -22,7 +22,17 @@ export type WidgetDetailProps = {
 export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, onSave }: WidgetDetailProps) => {
   const router = useRouter();
   const [size, setSize] = useState<WidgetSize>(givenSize ?? 'medium');
-  const [values, setValues] = useState<Record<string, string | boolean>>(() => Object.fromEntries(kind.settings.map(s => [s.id, s.value])));
+  // Saved settings come back in the query (the app adds them when it reopens this widget's page).
+  const [values, setValues] = useState<Record<string, string | boolean>>(() =>
+    Object.fromEntries(
+      kind.settings.map(s => {
+        const saved = query[s.id];
+        if (saved === undefined) return [s.id, s.value];
+        if (s.type === 'switch') return [s.id, saved === 'true' || saved === '1'];
+        return [s.id, s.options.some(o => o.id === saved) ? saved : s.value];
+      }),
+    ),
+  );
   const [saving, setSaving] = useState(false);
   const prefersDark = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches, []);
   const theme = values.theme === 'dark' || (values.theme === 'auto' && prefersDark) ? 'dark' : 'light';
