@@ -34,6 +34,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { downloadReceipt } from './receiptShare';
 import { ReceiptShareLink, ReceiptShareSheet } from './receiptShareSheet';
 import Modal from '@/common/components/atom/modal/modal';
+import { lockedRefundHours } from './receiptLuthuliRollout';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
@@ -365,7 +366,15 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   if (!pay || !t) return null;
   const visit = visitParts(t.book_time);
   const visitMs = Number(t.book_time) * (Number(t.book_time) < 1e12 ? 1000 : 1);
-  const deadline = pay.office || pay.live ? null : refundDeadlineAt(t.book_time, pay.hours);
+  // live: the deadline row shows the rule locked at booking (display only; the cancel sheet stays the backend's)
+  const lockedHours = pay.live ? lockedRefundHours(t) : null;
+  const deadline = pay.office
+    ? null
+    : pay.live
+    ? lockedHours != null && lockedHours > 0
+      ? refundDeadlineAt(t.book_time, lockedHours)
+      : null
+    : refundDeadlineAt(t.book_time, pay.hours);
   const visitPassed = Number.isFinite(visitMs) && now > visitMs;
   const freeCancel = !!deadline && now < deadline.ms;
   const justBooked = props.justBooked ?? wasJustBooked(props.bookId ?? t.book_id, now);
@@ -737,7 +746,7 @@ function TimeFirstReceipt(d: Data) {
     <>
       {d.patient && <Row label="نام مراجعه‌کننده">{d.patient}</Row>}
       {t.patient?.national_code && <Row label="کدملی">{t.patient.national_code}</Row>}
-      {t.patient?.cell && <Row label="شماره موبایل">{t.patient.cell}</Row>}
+      {t.patient?.cell && <Row label="شماره موبایل">{mobileText(t.patient.cell)}</Row>}
     </>
   );
   // live: always written out inside the ticket (it is in the PDF, so no toggle to collapse it out); preview: today's fold
@@ -1025,6 +1034,12 @@ export function feeReportHref(d: { t: any; viewer?: 'owner' | 'link'; bookId?: u
     okRef ? `&source_ref=${encodeURIComponent(ref)}` : ''
   }`;
 }
+
+/** «9101575900» → «09101575900»: the API drops the leading zero of an Iranian mobile */
+export const mobileText = (cell: unknown) => {
+  const s = String(cell ?? '').trim();
+  return /^9\d{9}$/.test(s) ? `0${s}` : s;
+};
 
 function PayLine({ d }: { d: Data }) {
   const { phase, pay, report } = d;

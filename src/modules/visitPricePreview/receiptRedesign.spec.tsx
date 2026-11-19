@@ -546,8 +546,23 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
       />,
     );
 
-  it('live: the locked cancellation rule is never read; no deadline row, as before (owner 2026-11-19)', () => {
-    for (const c of [undefined, null, true, RULE5]) {
+  it('live with a locked rule (prepaid, full refund until 5 hours): the deadline row from the locked rule', () => {
+    liveT({ commerce_v2: RULE5 });
+    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/مهلت لغو با بازگشت کامل وجه\s*تا /);
+  });
+  it('live, the locked deadline already gone: «گذشته است»', () => {
+    liveT({ commerce_v2: RULE5 }, NOW + 3 * HOUR);
+    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/گذشته است/);
+  });
+  it('live without a usable locked rule (absent, null, partial tier, pay at office): no deadline row, as today', () => {
+    for (const c of [
+      undefined,
+      null,
+      true,
+      { ...RULE5, prepay: false },
+      { ...RULE5, schema_version: 2 },
+      { ...RULE5, cancellation_rule: [{ until_hours_before: 5, refund_percent: 50 }] },
+    ]) {
       const { unmount } = liveT({ commerce_v2: c });
       expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
       unmount();
@@ -796,5 +811,15 @@ describe('receiptBookingId (receipt opened by reference code after payment)', ()
   it('before the receipt data arrives, the URL id', () => {
     expect(receiptBookingId('cfccdd403be6326', false)).toBe('cfccdd403be6326');
     expect(receiptBookingId(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe('mobileText', () => {
+  const { mobileText } = jest.requireActual('./receiptRedesign');
+  it('adds the leading zero only to a bare 10-digit Iranian mobile', () => {
+    expect(mobileText('9101575900')).toBe('09101575900');
+    expect(mobileText('09101575900')).toBe('09101575900');
+    expect(mobileText('02125015015')).toBe('02125015015');
+    expect(mobileText(undefined)).toBe('');
   });
 });
