@@ -30,13 +30,15 @@ const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 /**
  * What the canvas cannot draw as the page does, fixed on html2canvas's copy of the page (the page itself is
  * untouched): letter-spacing breaks Persian letters apart; one-line truncation clips the name; the Toman sign
- * is a CSS mask (a black box on canvas); the font's Persian digits are a font feature the canvas drops.
+ * is a CSS mask (a black box on canvas); the font's Persian digits are a font feature the canvas drops; Tailwind's
+ * `img{display:block}` makes html2canvas draw text ~10px low, so every icon sat above its text (html2canvas #2775).
  */
 export function prepareForImage(doc: Document) {
   const style = doc.createElement('style');
   style.textContent =
     '*{letter-spacing:normal!important;font-feature-settings:normal!important}' +
-    '.truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}';
+    '.truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}' +
+    'img{display:inline-block!important}';
   doc.head.appendChild(style);
   doc.querySelectorAll('img').forEach(img => sameOriginImage(img as HTMLImageElement));
   // what only the downloaded file shows (e.g. the office number, which the screen gives as a «تماس با مطب» button)
