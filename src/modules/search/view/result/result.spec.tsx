@@ -25,6 +25,20 @@ jest.mock('next/dynamic', () => () => (props: { hold?: boolean }) => <div data-t
 jest.mock('../../hooks/useSearch', () => ({
   useSearch: () => ({ searchCity: { name: 'شهرکرد' }, ...mockState, search: {}, responseData: {}, searchConsultResponseData: {}, error: null, refetch: jest.fn() }),
 }));
+let mockNewFilters = false;
+let mockNearest: { isLoading: boolean; data: any; result: any[]; total: number } = { isLoading: false, data: undefined, result: [], total: 0 };
+const mockNearestEnabled = jest.fn();
+jest.mock('../../hooks/useFilterSheetPreview', () => ({ useFilterSheetPreview: () => mockNewFilters }));
+jest.mock('../../hooks/filterRollout', () => ({ trackFilter: jest.fn() }));
+jest.mock('@/common/apis/services/search/search', () => ({ useSearch: jest.fn() }));
+jest.mock('../../components/filters/sort', () => ({ freeturnItems: { all: 'هر زمان', today: 'امروز', tomorrow: 'تا فردا' } }));
+jest.mock('../../hooks/useNearestTurns', () => ({
+  ...jest.requireActual('../../hooks/useNearestTurns'),
+  useNearestTurns: ({ enabled }: { enabled: boolean }) => {
+    mockNearestEnabled(enabled);
+    return enabled ? mockNearest : { isLoading: false, data: undefined, result: [], total: 0 };
+  },
+}));
 jest.mock('../../hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute: jest.fn() }) }));
 jest.mock('../../store/search', () => ({ useSearchStore: (select: any) => select({ city: {}, geoLocation: undefined }) }));
 jest.mock('../../functions/resultsCode', () => ({
@@ -159,5 +173,63 @@ describe('Result — online landing of a city', () => {
     mockQuery = { params: ['shahrekord'] };
     render(<Result />);
     expect(list()?.textContent).toBe('استخوان و مفاصل شهرکرد');
+  });
+});
+
+describe('Result — «زمان نوبت» emptied the list (filter rollout run 9)', () => {
+  const empty = { isLoading: false, result: [], isLanding: false, isError: false };
+  beforeEach(() => {
+    mockCodeReady = true;
+    mockNewFilters = true;
+    mockNearestEnabled.mockClear();
+    mockNearest = { isLoading: false, data: { search: {} }, result: [{ title: 'دکتر الف' }, { title: 'دکتر ب' }], total: 7 };
+    mockQuery = { params: ['yasuj', 'gastroenterology'], freeturn: 'today' };
+    mockState = empty;
+  });
+  afterAll(() => {
+    mockNewFilters = false;
+    mockQuery = { params: ['tehran', 'cardiovascular'] };
+  });
+
+  it('says there is no turn today and lists the nearest free turns, with a way to the full list', () => {
+    render(<Result />);
+    expect(screen.getByText('برای امروز نوبت خالی پیدا نشد')).not.toBeNull();
+    expect(list()?.textContent).toBe('دکتر الف|دکتر ب');
+    expect(screen.getByRole('button').textContent).toContain('۷');
+  });
+
+  it('names the chosen span for the other choices', () => {
+    mockQuery = { params: ['yasuj', 'gastroenterology'], freeturn: 'tomorrow' };
+    render(<Result />);
+    expect(screen.getByText('برای «تا فردا» نوبت خالی پیدا نشد')).not.toBeNull();
+  });
+
+  it('keeps the skeleton while the nearest turns are on their way (never a flash of the generic empty state)', () => {
+    mockNearest = { isLoading: true, data: undefined, result: [], total: 0 };
+    render(<Result />);
+    expect(skeleton()).not.toBeNull();
+    expect(list()).toBeNull();
+  });
+
+  it('falls back to the usual empty state when nobody has a free turn at all', () => {
+    mockNearest = { isLoading: false, data: { search: {} }, result: [], total: 0 };
+    render(<Result />);
+    expect(screen.queryByTestId('turn-empty')).toBeNull();
+    expect(list()).not.toBeNull();
+  });
+
+  it('asks for nothing when the list has results, when no turn filter is on, on «هر زمان», or outside the new filters', () => {
+    mockState = { ...empty, result: [{ _id: 'a', title: 'x' }] };
+    render(<Result />);
+    mockState = empty;
+    mockQuery = { params: ['yasuj', 'gastroenterology'], gender: 'female' };
+    render(<Result />);
+    mockQuery = { params: ['yasuj', 'gastroenterology'], freeturn: 'all' };
+    render(<Result />);
+    mockQuery = { params: ['yasuj', 'gastroenterology'], freeturn: 'today' };
+    mockNewFilters = false;
+    render(<Result />);
+    expect(mockNearestEnabled.mock.calls.every(([enabled]) => enabled === false)).toBe(true);
+    expect(screen.queryByTestId('turn-empty')).toBeNull();
   });
 });
