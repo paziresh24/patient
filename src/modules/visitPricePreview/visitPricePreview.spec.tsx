@@ -840,6 +840,70 @@ describe('booking steps (preview on)', () => {
       expect(within(sheet).getAllByRole('button')).toHaveLength(2);
       push.mockRestore();
     });
+
+    it('Saman never answers ⇒ after 3s exactly the old list', async () => {
+      jest.useFakeTimers();
+      try {
+        mockCenters.mockResolvedValue([
+          { id: 'a', name: 'مطب' },
+          { id: 'b', name: 'بیمارستان' },
+        ]);
+        mockSaman.mockImplementation(() => new Promise(() => {}));
+        const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+        await tapCard('dr-saman-slow');
+        expect(screen.queryByTestId('vpp-centers')).toBeNull();
+        await act(async () => {
+          jest.advanceTimersByTime(3000);
+        });
+        await act(async () => {});
+        const sheet = screen.getByTestId('vpp-centers');
+        expect(within(sheet).getAllByRole('button')).toHaveLength(2);
+        push.mockRestore();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('Saman answers without a centres array ⇒ exactly the old list', async () => {
+      mockCenters.mockResolvedValue([
+        { id: 'a', name: 'مطب' },
+        { id: 'b', name: 'بیمارستان' },
+      ]);
+      mockSaman.mockResolvedValue({ in_person_availability: { booking_available: true } });
+      const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+      await tapCard('dr-saman-partial');
+      const sheet = screen.getByTestId('vpp-centers');
+      expect(within(sheet).getAllByRole('button')).toHaveLength(2);
+      push.mockRestore();
+    });
+
+    it('numeric drprofile ids match Saman string ids', async () => {
+      mockCenters.mockResolvedValue([
+        { id: 101, name: 'مطب' },
+        { id: 202, name: 'بیمارستان بسته' },
+        { id: 303, name: 'درمانگاه' },
+      ]);
+      mockSaman.mockResolvedValue(samanOf({ '101': true, '202': false, '303': true }));
+      const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+      await tapCard('dr-numeric-ids');
+      const sheet = screen.getByTestId('vpp-centers');
+      expect(within(sheet).getAllByRole('button').map(b => b.querySelector('span')!.textContent)).toEqual(['مطب', 'درمانگاه']);
+      push.mockRestore();
+    });
+
+    it('Saman open but drprofile booking off ⇒ still excluded', async () => {
+      mockCenters.mockResolvedValue([
+        { id: 'a', name: 'مطب', user_center_id: 'ua' },
+        { id: 'b', name: 'بیمارستان', active_booking: false },
+      ]);
+      mockSaman.mockResolvedValue(samanOf({ a: true, b: true }));
+      mockServices.mockResolvedValue([]);
+      const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+      await tapCard('dr-off-in-profile');
+      expect(screen.queryByTestId('vpp-centers')).toBeNull();
+      expect(push).toHaveBeenCalledWith('/booking/dr-off-in-profile?centerId=a');
+      push.mockRestore();
+    });
   });
 
   it('receipt «قوانین»: the factor refund lines lead the list for an online-paid sample; office-paid gets only the extra-services line', async () => {
