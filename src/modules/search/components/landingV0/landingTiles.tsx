@@ -24,6 +24,10 @@ export const CHIP = '!py-2.5 !px-3.5 !text-sm';
  */
 export const BLEED =
   '[&_[data-testid=landing-scroller]]:-mx-4 [&_[data-testid=landing-scroller]]:px-4 [&_[data-testid=landing-scroller]]:scroll-px-4 md:[&_[data-testid=landing-scroller]]:mx-0 md:[&_[data-testid=landing-scroller]]:px-0';
+/** our design, the top's small chip (owner 2026-11-19, his mock): 32px, 13px, thin grey border, modest corners */
+export const TOP_PILL =
+  'flex items-center gap-1.5 h-8 px-2.5 shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 md:hover:border-primary/40 md:hover:text-primary';
+
 const ALL_LINK = 'flex items-center gap-1 text-xs font-medium shrink-0 text-primary';
 /** The sheet's closing slide; a page change after it is not undone by the sheet's scroll restore. */
 export const SHEET_CLOSE_MS = 350;

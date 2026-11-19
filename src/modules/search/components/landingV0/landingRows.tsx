@@ -80,6 +80,7 @@ import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
 import { useLandingOwnArm, useLandingOwnDesign } from './landingDesign';
+import { TOP_PILL } from './landingTiles';
 import { useCardView } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 
 export interface RowsProps {
@@ -713,7 +714,12 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
           {picked.random.length > 0 ? (
             <DoctorRow
               id="random_specialty"
-              title={randomSpecialtyTitle(randomSpecialty.label, cityName, online)}
+              title={
+                // our design (owner 2026-11-19): no «پیشنهاد امروز: » before the specialty
+                preview
+                  ? randomSpecialtyTitle(randomSpecialty.label, cityName, online).replace(/^پیشنهاد امروز: /, '')
+                  : randomSpecialtyTitle(randomSpecialty.label, cityName, online)
+              }
               cards={picked.random}
               allHref={
                 randomSpecialty.slug
@@ -1178,7 +1184,7 @@ export const Areas = ({
               {/* «همه»: the city as a whole — the page already is that (no neighbourhood filter), so it is the chosen state */}
               <span
                 aria-current="true"
-                className="flex items-center h-8 px-3 text-[13px] font-medium text-white rounded-full shrink-0 bg-primary"
+                className="flex items-center h-8 px-2.5 text-[13px] font-medium text-white border rounded-lg shrink-0 bg-primary border-primary"
                 data-testid="landing-area-all"
               >
                 همه
@@ -1187,7 +1193,7 @@ export const Areas = ({
                 <button
                   type="button"
                   key={a.value}
-                  className="flex items-center h-8 px-3 text-[13px] bg-white border rounded-full whitespace-nowrap shrink-0 border-slate-200 text-slate-700 md:hover:text-primary"
+                  className={TOP_PILL}
                   aria-haspopup="dialog"
                   onClick={() => choose(a, i + 1, false)}
                   data-testid="landing-area"

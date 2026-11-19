@@ -56,7 +56,7 @@ import {
 import { Areas, LandingRows, TrustLine } from './landingRows';
 import { useDoctorCardLiveFlag, useDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
 import { setLandingOwnArm, useLandingOwnDesign } from './landingDesign';
-import { BLEED, BoxItem, ItemsBox, ItemsSheet, Scroller } from './landingTiles';
+import { BLEED, BoxItem, ItemsBox, ItemsSheet, Scroller, TOP_PILL } from './landingTiles';
 import { TriageSheet } from './landingTriage';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
@@ -89,9 +89,6 @@ const StethoscopeIcon = ({ className }: { className?: string }) => (
 
 const { publicRuntimeConfig } = getConfig() ?? { publicRuntimeConfig: {} };
 
-/** our design: the symptoms' chip (white, with a small blue «‹»), shared with the specialties right under them */
-const SAME_AS_SYMPTOMS_CHIP =
-  "!bg-white !text-slate-700 [&>div]:after:content-[''] [&>div]:after:inline-block [&>div]:after:w-1.5 [&>div]:after:h-1.5 [&>div]:after:ms-2 [&>div]:after:border-b-2 [&>div]:after:border-l-2 [&>div]:after:border-primary [&>div]:after:rotate-45";
 
 /** our design: one small line icon per service group (imaging, tests, care) */
 const SERVICE_ICONS: Record<'paraclinic' | 'diagnostic' | 'treatment', ComponentType<{ className?: string }>> = {
@@ -286,6 +283,7 @@ export const LandingV0Top = () => {
   // same list the home page shows). Read after mount and only with the link, guarded: nobody else reads storage here.
   const [serviceAll, setServiceAll] = useState([0, 0, 0]);
   const [symptomAll, setSymptomAll] = useState(0);
+  const [specialtySheet, setSpecialtySheet] = useState(0);
   const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
   const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
   useEffect(() => {
@@ -441,24 +439,62 @@ export const LandingV0Top = () => {
       />
     </Impression>
   );
-  // Our design (owner 2026-11-17, fifth round): the same family as the symptoms box above it — the same tinted box, white
-  // chips with the blue «‹», «مشاهده همه» as the last chip — each specialty with its tiny icon at the chip's start, and a
-  // medal by the title (not a second stethoscope).
+  // Our design (owner 2026-11-19, seventh round: like his mock): a plain white card, «مشاهده همه» at the heading's end, and
+  // small compact chips — 32px, a thin grey border, modest corners, each with its tiny icon.
   const specialtiesRow = (
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
-      <ItemsBox
-        title={SPECIALTIES_TITLE}
-        items={specialtyAll}
-        kind="chips"
-        chipIcons
-        visible={SPECIALTIES_VISIBLE}
-        testId="landing-specialties"
-        className={`!bg-primary/5 !shadow-none ${BLEED}`}
-        chipClass={SAME_AS_SYMPTOMS_CHIP}
-        titleIcon={<AwardIcon className="w-4 h-4 text-primary shrink-0" />}
-        onItem={clickOf('specialties', 'specialty')}
-        onOpenAll={expandOf('specialties')}
-      />
+      <div className={`p-4 bg-white rounded-xl shadow-card ${BLEED}`} data-testid="landing-specialties">
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-1.5">
+            <AwardIcon className="w-4 h-4 text-primary shrink-0" />
+            <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
+              {SPECIALTIES_TITLE}
+            </Text>
+          </span>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className="flex items-center gap-0.5 text-xs font-medium shrink-0 text-primary"
+            onClick={() => {
+              expandOf('specialties')();
+              setSpecialtySheet(n => n + 1);
+            }}
+            data-testid="landing-see-all"
+          >
+            {`${SEE_ALL} (${specialtyAll.length.toLocaleString('fa-IR')})`}
+            <ChevronIcon dir="left" className="w-3.5 h-3.5" />
+          </button>
+        </div>
+        <div className="mt-3">
+          <Scroller count={SPECIALTIES_VISIBLE} inner="flex items-center gap-2 overflow-x-auto no-scroll">
+            {specialtyAll.slice(0, SPECIALTIES_VISIBLE).map((item, i) => (
+              <Link
+                key={item.id}
+                href={item.href}
+                shallow
+                scroll
+                onClick={() => clickOf('specialties', 'specialty')(item, i + 1, false)}
+                className={TOP_PILL}
+                data-testid="landing-specialty"
+              >
+                {item.icon && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={item.icon} alt="" width={16} height={16} loading="lazy" decoding="async" className="object-contain w-4 h-4 shrink-0" />
+                )}
+                {item.label}
+              </Link>
+            ))}
+          </Scroller>
+        </div>
+        <ItemsSheet
+          title={SPECIALTIES_TITLE}
+          items={specialtyAll}
+          kind="tiles"
+          testId="landing-specialties"
+          openSignal={specialtySheet}
+          onItem={clickOf('specialties', 'specialty')}
+        />
+      </div>
     </Impression>
   );
   // Three boxes, each its own group, after the doctor rows (owner, 2026-10-29: tabs hid two of the three, and about

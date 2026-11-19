@@ -226,7 +226,8 @@ describe('DR-56 landing v0 on the page', () => {
       // every specialty keeps its icon, small (third round: icons present but not loud)
       expect(names.every(a => a.querySelector('img'))).toBe(true);
       // the specialties keep the tinted box with white chips (fifth round)
-      expect(specialties.className).toContain('!bg-primary/5');
+      // seventh round: small chips with a thin border and modest corners, not capsules
+      expect(names.every(a => /rounded-lg/.test(a.className) && /h-8/.test(a.className))).toBe(true);
       // the three steps in Mohammad's own words, exactly
       const how = screen.getByTestId('landing-online-how');
       expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');
