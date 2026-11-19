@@ -3,17 +3,6 @@ import { render, screen } from '@testing-library/react';
 import FactorTopCard from './factorTopCard';
 
 jest.mock('@/common/hooks/useDoctorExpertise', () => ({ useDoctorExpertise: () => ({ data: [{ alias_title: 'طراح محصول' }] }) }));
-jest.mock('@/modules/myTurn/components/doctorInfo', () => ({
-  __esModule: true,
-  default: ({ fullName, expertise, avatarBadge }: any) => (
-    <div data-testid="doctor">
-      {fullName}
-      <span data-testid="exp">{expertise}</span>
-      {avatarBadge}
-    </div>
-  ),
-}));
-
 describe('FactorTopCard', () => {
   it('shows service, date • time and center without the old labels', () => {
     render(<FactorTopCard fullName="دکتر نمونه" serviceTitle="سونوگرافی" date="۳۰ آبان" time="۰۸:۰۰" centerName="مطب دکتر نمونه" />);
@@ -25,11 +14,12 @@ describe('FactorTopCard', () => {
     expect(screen.queryByText('زمان نوبت')).toBeNull();
     expect(screen.queryByText('مرکز')).toBeNull();
     expect(screen.getByLabelText('تأییدشده')).toBeTruthy();
-    expect(screen.getByTestId('exp').textContent).toContain('طراح محصول');
+    expect(screen.getByTestId('factor-top-card__expertise').textContent).toBe('طراح محصول');
+    expect(screen.getByTestId('factor-top-card__name').textContent).toBe('دکتر نمونه');
   });
 
-  it('hides the service row when the hold has no service title', () => {
+  it('shows «ویزیت درمانی» when the hold has no service title', () => {
     render(<FactorTopCard fullName="دکتر نمونه" date="۳۰ آبان" time="۰۸:۰۰" centerName="مطب" />);
-    expect(screen.queryByTestId('factor-top-card__service')).toBeNull();
+    expect(screen.getByTestId('factor-top-card__service').textContent).toBe('ویزیت درمانی');
   });
 });
