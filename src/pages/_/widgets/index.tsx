@@ -1,16 +1,20 @@
 /**
  * Home-screen widget catalog (/_/widgets/): every widget kind with a small live preview; a card opens /_/widgets/<kind>/.
  * Opened by the app when a widget is placed (?id=<appWidgetId>&size=…) or from inside the app; id/size/sample carry over.
- * Design stage: sample data (?sample=done|next) until the notifications endpoint exists.
+ * Previews come from the notifications service (GET /me/widget/gallery, the user's own data); ?sample= in development.
  */
+import Loading from '@/common/components/atom/loading';
 import { WidgetCatalog } from '@/modules/homeWidget';
-import { sampleKinds } from '@/modules/homeWidget/sample';
+import { useWidgetGallery } from '@/modules/homeWidget/useWidgetGallery';
 import { useWidgetQuery } from '@/modules/homeWidget/useWidgetQuery';
+import { WidgetState } from '@/modules/homeWidget/components/widgetState';
 
 const WidgetsPage = () => {
   const q = useWidgetQuery();
-  if (!q.isReady) return null;
-  return <WidgetCatalog kinds={sampleKinds(q.sample)} query={q.carried} />;
+  const gallery = useWidgetGallery({}, q.sample);
+  if (!q.isReady || gallery.isLoading) return <WidgetState><Loading /></WidgetState>;
+  if (gallery.isError || !gallery.data) return <WidgetState error onRetry={() => gallery.refetch()} />;
+  return <WidgetCatalog kinds={gallery.data} query={q.carried} />;
 };
 
 export default WidgetsPage;

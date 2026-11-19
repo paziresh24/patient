@@ -4,6 +4,7 @@ import AppBar from '@/common/components/layouts/appBar';
 import { nativeAppCommandUrl } from '@/modules/doctorHome/utils/nativePush';
 import { useRouter } from 'next/router';
 import { useMemo, useState } from 'react';
+import { useWidgetGallery } from '../useWidgetGallery';
 import { WidgetKindItem, WidgetSize } from '../types';
 import { Row, Segment, SettingRow, WALLPAPER, carry } from './controls';
 import WidgetPreview, { WIDGET_BOX } from './widgetPreview';
@@ -15,11 +16,13 @@ export type WidgetDetailProps = {
   /** The size the launcher gave that widget; without it (opened inside the app) the user picks one. */
   size?: WidgetSize;
   query: Record<string, string | undefined>;
+  /** Development only: local sample data instead of the service. */
+  sample?: 'done' | 'next';
   onSave?: (kind: string, settings: Record<string, string | boolean>) => Promise<void>;
 };
 
 /** /_/widgets/<kind>/: a large preview on the wallpaper, redrawn as the settings change; save / add at the bottom. */
-export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, onSave }: WidgetDetailProps) => {
+export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, onSave }: WidgetDetailProps) => {
   const router = useRouter();
   const [size, setSize] = useState<WidgetSize>(givenSize ?? 'medium');
   // Saved settings come back in the query (the app adds them when it reopens this widget's page).
@@ -35,6 +38,12 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, onSave }:
   );
   const [saving, setSaving] = useState(false);
   const prefersDark = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches, []);
+  // Every change asks the service again: the preview is drawn there with these settings (the last one stays meanwhile).
+  const live = useWidgetGallery(
+    { center: values.center as string | undefined, patient_name: values.patient_name as boolean | undefined, theme: values.theme as string | undefined },
+    sample,
+  );
+  const preview = live.data?.find(k => k.id === kind.id)?.preview ?? kind.preview;
   const theme = values.theme === 'dark' || (values.theme === 'auto' && prefersDark) ? 'dark' : 'light';
   const box = WIDGET_BOX[size];
   // Fit a 300dp widget in a 360px screen with room for the wallpaper around it.
@@ -66,7 +75,7 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, onSave }:
       <div className={`flex items-center justify-center ${WALLPAPER}`} style={{ height: 300 * scale + 64 }}>
         <div style={{ width: box.width * scale, height: box.height * scale }}>
           <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
-            <WidgetPreview spec={kind.preview} size={size} theme={theme} />
+            <WidgetPreview spec={preview} size={size} theme={theme} />
           </div>
         </div>
       </div>

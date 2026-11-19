@@ -1,0 +1,36 @@
+import { getWidgetGallery, ServerWidgetItem, WidgetGallerySettings } from '@/common/apis/services/notifications/widgetGallery';
+import { useQuery } from '@tanstack/react-query';
+import { sampleKinds } from './sample';
+import { WidgetKindItem, WidgetSetting, WidgetSpec } from './types';
+
+/** The service's setting → this page's control: the theme is a segment, other selects a dropdown. */
+const toSetting = (s: ServerWidgetItem['settings'][number]): WidgetSetting => {
+  if (s.type === 'switch') return { id: s.key, type: 'switch', title: s.title, hint: s.description, value: s.default === true || s.default === 'true' };
+  const options = (s.options ?? []).map(o => ({ id: o.value, title: o.label }));
+  const value = String(s.default ?? options[0]?.id ?? '');
+  if (s.key === 'theme') return { id: s.key, type: 'segment', title: s.title, options, value };
+  return { id: s.key, type: 'select', title: s.title, hint: s.description, options, value };
+};
+
+export const toKindItem = (w: ServerWidgetItem): WidgetKindItem => ({
+  id: w.id,
+  title: w.title,
+  description: w.description,
+  preview: w.preview as WidgetSpec,
+  settings: (w.settings ?? []).map(toSetting),
+});
+
+/**
+ * The widget kinds with previews from the notifications service (user's own data, these settings).
+ * `sample` (development only) draws the page from local sample data instead.
+ */
+export const useWidgetGallery = (settings: WidgetGallerySettings, sample?: 'done' | 'next') => {
+  const useSample = !!sample && process.env.NODE_ENV !== 'production';
+  return useQuery<WidgetKindItem[]>({
+    queryKey: ['widget-gallery', useSample ? sample : null, settings.center ?? '', String(settings.patient_name ?? ''), settings.theme ?? ''],
+    queryFn: async () => (useSample ? sampleKinds(sample) : (await getWidgetGallery(settings)).map(toKindItem)),
+    keepPreviousData: true,
+    staleTime: 30_000,
+    retry: 1,
+  });
+};
