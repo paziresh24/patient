@@ -31,6 +31,16 @@ import {
   isPhoneUserAgent,
   PREVIEW_STORAGE_KEYS,
   cardArmScript,
+  CARD_DUAL_ATTR,
+  CARD_DUAL_CSS,
+  CARD_DUAL_BOX_ATTR,
+  CARD_GLOBAL_ATTR,
+  CARD_SSR_DUAL_ATTR,
+  CARD_SSR_GLOBAL_ATTR,
+  globalCardOfRules,
+  hiddenDualBox,
+  parseGlobalCardValue,
+  type GlobalCard,
   cardBucket,
   cardExpWindow,
   NONE,
@@ -79,6 +89,10 @@ export interface CardSsr {
   drawnAt?: number;
   /** design arms only: the avatar ring + tick colour (`search:doctor-card-ring`, or `?dcard_qa_ring=` on a QA look); absent = today's card */
   ring?: CardRing;
+  /** whole-platform mode, a logged-out copy: both cards are drawn, the pre-paint script shows one (experiment.ts `CARD_DUAL_ATTR`) */
+  dual?: true;
+  /** drawn in whole-platform mode (logged in or out) */
+  global?: true;
 }
 export const CardSsrContext = createContext<CardSsr | null>(null);
 export const useCardSsr = () => useContext(CardSsrContext);
@@ -131,7 +145,20 @@ export const cardArmEnv = () => {
     gbArm: (userId: string | number) => armInBrowser(userId),
     phoneUa,
     gbLive: rolloutLiveInBrowser(),
+    globalArm: globalArmInBrowser(),
   };
+};
+
+/** Whole-platform mode in the browser's own copy of the rollout rules (experiment.ts `globalCardOfRules`); else null. */
+export const globalArmInBrowser = (given?: BrowserGb | null): GlobalCard | null => {
+  try {
+    // the app's own GrowthBook singleton, required lazily (as in rolloutLiveInBrowser)
+    const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
+    if (!gb?.ready) return null;
+    return globalCardOfRules(gb.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules);
+  } catch {
+    return null;
+  }
 };
 
 /**
@@ -164,6 +191,9 @@ export const ringInBrowser = (userId: string | number, given?: BrowserGb | null)
     // the app's own GrowthBook singleton, required lazily (as in rolloutLiveInBrowser)
     const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
     if (!gb?.ready) return null;
+    // whole-platform mode carries its own ring (`global:<arm>:<ring>`), as on the server (`gbCardArm`)
+    const globalRing = globalCardOfRules(gb.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules)?.ring;
+    if (globalRing) return globalRing;
     const feature = gb.getFeatures?.()?.[CARD_RING_FEATURE];
     if (!feature || !Array.isArray(feature.rules) || feature.rules.length === 0) return null;
     const id = String(userId);
@@ -231,7 +261,9 @@ export const armInBrowser = (userId: string | number, given?: BrowserGb | null):
       features: { [CARD_ROLLOUT_FEATURE]: feature } as never,
       attributes: { ...(url && { url }), id, user_id: Number.isFinite(Number(id)) ? Number(id) : id, logged_in: true, is_doctor: false, device: 'mobile' },
     });
-    const value = own.getFeatureValue<unknown>(CARD_ROLLOUT_FEATURE, 'off');
+    const raw = own.getFeatureValue<unknown>(CARD_ROLLOUT_FEATURE, 'off');
+    // whole-platform mode: `global:<arm>[:<ring>]`, the same mapping as the server (`gbCardArm`)
+    const value = parseGlobalCardValue(raw)?.arm ?? raw;
     return value === 'control' || value === 'design1' || value === 'design2' ? value : 'out';
   } catch {
     return null;
@@ -361,6 +393,8 @@ export const CardExperimentPrePaint = () => {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CARD_ARM_CSS }} />
+      {/* a two-card page only (whole-platform mode, logged out): which of the two boxes is shown */}
+      {ssr?.dual ? <style dangerouslySetInnerHTML={{ __html: CARD_DUAL_CSS }} /> : null}
       {/* before the script: it reads the arm the server drew this page in */}
       {ssr ? (
         <span
@@ -368,6 +402,8 @@ export const CardExperimentPrePaint = () => {
             [CARD_SSR_ATTR]: ssr.arm,
             ...(ssr.qa && { [CARD_SSR_QA_ATTR]: '' }),
             ...(ssr.gb && { [CARD_SSR_GB_ATTR]: '' }),
+            ...(ssr.dual && { [CARD_SSR_DUAL_ATTR]: '' }),
+            ...(ssr.global && { [CARD_SSR_GLOBAL_ATTR]: '' }),
             ...(ssr.ring && ssr.arm !== 'control' && { [CARD_SSR_RING_ATTR]: ssr.ring }),
             // when and for whom the server drew it: a page drawn in the last 15 minutes keeps the arm (dcard_gb) to the end of the phase
             ...(ssr.gb && ssr.gbPrint && ssr.gbInfo?.drawnAt && { [CARD_SSR_AT_ATTR]: String(ssr.gbInfo.drawnAt), [CARD_SSR_PRINT_ATTR]: ssr.gbPrint }),
@@ -388,9 +424,12 @@ const send = (type: string, event: Record<string, unknown>) => {
 };
 
 const countCards = () => {
-  const all = document.querySelectorAll('[data-doctor-slug]');
-  const v2 = document.querySelectorAll('[data-doctor-card-v2]').length;
-  return { v2_cards: v2, current_cards: Math.max(0, all.length - v2) };
+  // a two-card page (whole-platform mode, logged out): only the box the visitor sees counts
+  const hidden = hiddenDualBox();
+  const seen = (el: Element) => !hidden || !el.closest(`[${CARD_DUAL_BOX_ATTR}="${hidden}"]`);
+  const all = Array.from(document.querySelectorAll('[data-doctor-slug]')).filter(seen).length;
+  const v2 = Array.from(document.querySelectorAll('[data-doctor-card-v2]')).filter(seen).length;
+  return { v2_cards: v2, current_cards: Math.max(0, all - v2) };
 };
 
 /**
@@ -517,7 +556,10 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
       entry: document.documentElement.hasAttribute(CARD_ENTRY_ATTR),
       leak: document.documentElement.getAttribute(CARD_LEAK_ATTR),
       // who decided the arm: GrowthBook on the server (logged-in phone), or the QA link
-      assigned_by: document.documentElement.hasAttribute(CARD_SSR_GB_ATTR) ? 'growthbook' : isQaView() ? 'qa' : 'terminal',
+      assigned_by: document.documentElement.hasAttribute(CARD_SSR_GB_ATTR) ? 'growthbook' : isQaView() ? 'qa' : document.documentElement.hasAttribute(CARD_GLOBAL_ATTR) ? 'global' : 'terminal',
+      // whole-platform mode (the hourly test) and, for a logged-out page load, the two-card copy
+      global: document.documentElement.hasAttribute(CARD_GLOBAL_ATTR),
+      dual: document.documentElement.getAttribute(CARD_DUAL_ATTR),
       gb_user_id: gbInfo?.uid ?? null,
       // the arm kept from dcard_gb: a search reached inside the app on a page load that was not a search (profile, factor,
       // Back from the bank)

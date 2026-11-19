@@ -11,7 +11,7 @@ import {
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 import { noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
-import { gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
+import { gbAnonGlobal, gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import {
   FILTER_ROLLOUT_FEATURE,
   FilterArmContext,
@@ -675,6 +675,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let factorModalSlugs: unknown = null;
     // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
     let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
+    // whole-platform mode on a logged-out request (doctorCardV2/gbArm.ts `gbAnonGlobal`): null unless that GrowthBook rule is first
+    let cardAnon: ReturnType<typeof gbAnonGlobal> = null;
     // filter rollout (hooks/filterRolloutServer.ts): same idea — started alongside the search, null unless GrowthBook has a rule
     let filterGbArm: ReturnType<typeof gbFilterArm> = Promise.resolve(null);
 
@@ -705,6 +707,12 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         query: rawQuery,
       });
       if (Array.isArray(factorModalSlugs)) {
+        cardAnon = gbAnonGlobal({
+          growthbook,
+          host,
+          cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
+          query: rawQuery,
+        });
         cardGbArm = gbCardArm({
           growthbook,
           host,
@@ -779,6 +787,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         searchData,
         factorModalSlugs,
         gb: cardGb,
+        anon: cardAnon,
       });
 
       // The filter rollout runs next to the card rollout (owner 2026-11-16): the card rollout now holds ~every logged-in phone

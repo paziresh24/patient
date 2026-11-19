@@ -150,6 +150,62 @@ export const gbCookieRing = (raw: unknown, userId: unknown): CardRing | null => 
   return m[2] === idPrint(id) ? (m[1] as CardRing) : null;
 };
 
+/**
+ * Whole-platform mode (owner 2026-11-19, the hourly test: «فول رول اوت برای کللل پلتفرم چه ورود چه ناورود ولی هنوز پزشکان و
+ * دسکتاپ نیستند … هرکدوم 2 ساعت پشت هم»; after the test the last design stays). One GrowthBook rule, the FIRST rule of
+ * `search:doctor-card-rollout`: a force rule with no condition and the value `global:<arm>` or `global:<arm>:<ring>`
+ * (e.g. `global:design2:blue`). While it is first, every phone visitor who is not a doctor sees that arm:
+ * - logged in: as today, drawn by the server for that login (`gbCardArm`; the CDN keys on the login cookie);
+ * - logged out: the CDN shares one copy of /s/* between every logged-out visitor (phone, desktop, crawler), so the server
+ *   draws BOTH cards in that copy and the pre-paint script shows one (`CARD_DUAL_ATTR`): a phone on the mobile layout that
+ *   is no doctor device and no preview sees the design, everyone else today's card. Nothing switches after the first paint.
+ * Removing the rule (or moving it below another) ends the mode at the next page load. Any other value shape is ignored.
+ */
+export const CARD_GLOBAL_PREFIX = 'global:';
+export type GlobalCard = { arm: CardArm; ring: CardRing | null };
+export const parseGlobalCardValue = (v: unknown): GlobalCard | null => {
+  const m = /^global:(control|design1|design2)(?::(blue|grey))?$/.exec(typeof v === 'string' ? v : '');
+  if (!m) return null;
+  const arm = m[1] as CardArm;
+  return { arm, ring: arm !== 'control' && m[2] ? (m[2] as CardRing) : null };
+};
+const emptyCondition = (c: unknown) =>
+  c === undefined || c === null || (typeof c === 'object' && !Array.isArray(c) && Object.keys(c as object).length === 0);
+/** The whole-platform card, when the first rule of the rollout feature is that force rule; else null. Never throws. */
+export const globalCardOfRules = (rules: unknown): GlobalCard | null => {
+  try {
+    if (!Array.isArray(rules) || !rules.length) return null;
+    const r = rules[0] as Record<string, unknown> | null;
+    if (!r || typeof r !== 'object' || !('force' in r)) return null;
+    if (!emptyCondition(r.condition)) return null;
+    if (r.coverage !== undefined && r.coverage !== 1) return null;
+    if (r.range !== undefined || r.parentConditions !== undefined || r.filters !== undefined) return null;
+    return parseGlobalCardValue(r.force);
+  } catch {
+    return null;
+  }
+};
+/** On the server's marker: this page holds both cards (a logged-out copy in whole-platform mode). */
+export const CARD_SSR_DUAL_ATTR = 'data-dcard-ssr-dual';
+/** On the server's marker: drawn in whole-platform mode (logged in or out). */
+export const CARD_SSR_GLOBAL_ATTR = 'data-dcard-ssr-global';
+/** On <html>, set by the pre-paint script on a two-card page: `m` = the design is shown, `d` = today's card is shown. */
+export const CARD_DUAL_ATTR = 'data-dcard-dual';
+/** On <html>: this page load is in whole-platform mode (reported as `global`). */
+export const CARD_GLOBAL_ATTR = 'data-dcard-global';
+/** On the two boxes of a two-card page: `m` holds the design, `d` today's card. */
+export const CARD_DUAL_BOX_ATTR = 'data-dcard-dual-box';
+/** QA only, with `?dcard_qa=1|2`: `&dcard_qa_dual=1` draws the logged-out two-card copy (looks the same on any login). */
+export const CARD_QA_DUAL_PARAM = 'dcard_qa_dual';
+/** Today's card unless the script chose the design: a crawler without JavaScript reads today's card. */
+export const CARD_DUAL_CSS = `[${CARD_DUAL_BOX_ATTR}]{display:contents}[${CARD_DUAL_BOX_ATTR}=m]{display:none}html[${CARD_DUAL_ATTR}=m] [${CARD_DUAL_BOX_ATTR}=m]{display:contents}html[${CARD_DUAL_ATTR}=m] [${CARD_DUAL_BOX_ATTR}=d]{display:none}`;
+/** The box a two-card page hides now (`m` or `d`), or null on any other page. */
+export const hiddenDualBox = (): 'm' | 'd' | null => {
+  if (typeof document === 'undefined') return null;
+  const v = document.documentElement.getAttribute(CARD_DUAL_ATTR);
+  return v === 'm' ? 'd' : v === 'd' ? 'm' : null;
+};
+
 const fnv1a32Of = (input: string): number => {
   let hash = 0x811c9dc5;
   for (let i = 0; i < input.length; i++) {
@@ -193,6 +249,7 @@ export const ssrCardArm = ({
   query,
   cdnKeysCookie = CDN_KEYS_ARM_COOKIE,
   gbArm,
+  anonGlobalArm,
 }: {
   host?: string | null;
   qaParam?: unknown;
@@ -203,11 +260,19 @@ export const ssrCardArm = ({
   cdnKeysCookie?: boolean;
   /** the arm GrowthBook gave this logged-in phone visitor on the server (`gbArm.ts`); the CDN keys on the login cookie */
   gbArm?: CardArm | null;
-}): { arm: CardArm; qa: boolean; gb?: true } | null => {
+  /** whole-platform mode, a logged-out request (`gbAnonGlobal`): a design arm draws both cards (control: today's page) */
+  anonGlobalArm?: CardArm | null;
+}): { arm: CardArm; qa: boolean; gb?: true; dual?: true } | null => {
   if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
   if (query && ['doctor_card_live', 'doctor_card_v2', 'visit_price_preview'].some(k => k in query)) return null;
-  if (typeof qaParam === 'string') return ARM_OF_QA[qaParam] ? { arm: ARM_OF_QA[qaParam], qa: true } : null;
+  if (typeof qaParam === 'string') {
+    const qaArm = ARM_OF_QA[qaParam];
+    if (!qaArm) return null;
+    // a QA look at the two-card copy of whole-platform mode (`&dcard_qa_dual=1`, in the URL so the CDN keeps it apart)
+    return query?.[CARD_QA_DUAL_PARAM] === '1' && qaArm !== 'control' ? { arm: qaArm, qa: true, dual: true } : { arm: qaArm, qa: true };
+  }
   if (gbArm === 'control' || gbArm === 'design1' || gbArm === 'design2') return { arm: gbArm, qa: false, gb: true };
+  if (anonGlobalArm === 'design1' || anonGlobalArm === 'design2') return { arm: anonGlobalArm, qa: false, dual: true };
   if (!cdnKeysCookie) return null;
   const parsed = parseArmCookie(cookie);
   if (!parsed) return null;
@@ -329,7 +394,7 @@ export const cardArmScript = (): string => {
   const rk = CARD_RING_COOKIE;
   const stickyMs = CARD_GB_STICKY_MS;
   const stickyS = Math.round(CARD_GB_STICKY_MS / 1000);
-  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');if(!s&&RV())R('',0);};var RV=function(){return /(?:^|; )${rk}=/.test(document.cookie);};var R=function(v,s){document.cookie='${rk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var rg=M.getAttribute('${CARD_SSR_RING_ATTR}');if(rg!=='blue'&&rg!=='grey')rg='';if(rg&&(a==='design1'||a==='design2'))d.setAttribute('${CARD_RING_ATTR}',rg);var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){var gu=${gbKeepSeconds()};G(a+'.'+gp,gu>gt?gu:gt);if(rg)R(rg+'.'+gp,gu>gt?gu:gt);else if(RV())R('',0);gw=true;}}if(!mg&&!mq&&GV)G('',0);d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}if(GV)G('',0);var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
+  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');if(!s&&RV())R('',0);};var RV=function(){return /(?:^|; )${rk}=/.test(document.cookie);};var R=function(v,s){document.cookie='${rk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var rg=M.getAttribute('${CARD_SSR_RING_ATTR}');if(rg!=='blue'&&rg!=='grey')rg='';if(rg&&(a==='design1'||a==='design2'))d.setAttribute('${CARD_RING_ATTR}',rg);if(M.hasAttribute('${CARD_SSR_GLOBAL_ATTR}'))d.setAttribute('${CARD_GLOBAL_ATTR}','');if(M.hasAttribute('${CARD_SSR_DUAL_ATTR}')){if(mq)d.setAttribute('${CARD_QA_ATTR}','');var ok=false;try{var S2=window.localStorage,K2=${keys};ok=/Mobi/i.test(navigator.userAgent)&&window.matchMedia('${MOBILE_QUERY}').matches&&S2.getItem('${DOCTOR_DEVICE_KEY}')!=='1';for(var y=0;y<K2.length;y++){if(S2.getItem(K2[y]))ok=false;}}catch(e){ok=false;}if(/(?:^|; )visit_price_preview=on/.test(document.cookie)||/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))ok=false;if(GV)G('',0);d.setAttribute('${CARD_SSR_ATTR}',a);d.setAttribute('${CARD_READY_ATTR}','');if(ok){d.setAttribute('${CARD_DUAL_ATTR}','m');d.setAttribute('${CARD_ARM_ATTR}',a);}else{d.setAttribute('${CARD_DUAL_ATTR}','d');d.removeAttribute('${CARD_RING_ATTR}');}return;}var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){var gu=${gbKeepSeconds()};G(a+'.'+gp,gu>gt?gu:gt);if(rg)R(rg+'.'+gp,gu>gt?gu:gt);else if(RV())R('',0);gw=true;}}if(!mg&&!mq&&GV)G('',0);d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}if(GV)G('',0);var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
 };
 
 /** Hides only the result list, only for a design arm, only until the new cards are drawn. */
@@ -458,6 +523,8 @@ export const readCardView = (
     userDoctor?: boolean;
     /** the browser's own GrowthBook is loaded and still has rules for the rollout (a stop = production off = no rules) */
     gbLive?: boolean;
+    /** whole-platform mode in the browser's own copy of the rules (`globalCardOfRules`), or null */
+    globalArm?: GlobalCard | null;
   },
   fromCard = false,
 ): CardView => {
@@ -507,7 +574,24 @@ export const readCardView = (
         String(e.userId) !== '';
       const gbFreshArm = freshOk ? e.gbArm?.(e.userId as string | number) ?? null : null;
       const gbArm = gbOk && gbLiveArm !== 'out' ? (isArm(gbLiveArm) ? gbLiveArm : gbKept) : isArm(gbFreshArm) ? gbFreshArm : null;
-      const arm = qa ?? gbArm ?? cardArmFor({ ...e, now, host: window.location.hostname });
+      // whole-platform mode, a logged-out visitor's search inside the app: the design of the mode (the server drew their
+      // page load with both cards; a later search is drawn here, hidden until drawn like any design arm). The same
+      // visitors the pre-paint script shows the design to: a phone on the mobile layout, no doctor device, no preview.
+      const g = e.globalArm;
+      const anonGlobalArm =
+        !qa &&
+        !gbArm &&
+        !!g &&
+        (g.arm === 'design1' || g.arm === 'design2') &&
+        (e.userId === undefined || e.userId === null || String(e.userId) === '') &&
+        CARD_EXP_HOSTS.includes(window.location.hostname) &&
+        e.phone &&
+        !e.doctorDevice &&
+        !e.preview
+          ? g.arm
+          : null;
+      const arm = qa ?? gbArm ?? anonGlobalArm ?? cardArmFor({ ...e, now, host: window.location.hostname });
+      if (g && (gbArm || anonGlobalArm)) root.setAttribute(CARD_GLOBAL_ATTR, '');
       if (qa) root.setAttribute(CARD_QA_ATTR, '');
       else if (gbArm) {
         docGbPrint = idPrint(e.userId);
@@ -529,6 +613,12 @@ export const readCardView = (
         if (ring) {
           docRing = ring;
           root.setAttribute(CARD_RING_ATTR, ring);
+        }
+      } else if (anonGlobalArm) {
+        // no cookie: the mode lives in GrowthBook, every search reads it again
+        if (g?.ring) {
+          docRing = g.ring;
+          root.setAttribute(CARD_RING_ATTR, g.ring);
         }
       } else writeArmCookie(arm ?? cardArmFor({ ...e, now, host: window.location.hostname, seed: true }), e.armCookie, now);
       root.setAttribute(CARD_ARM_ATTR, arm ?? '');
@@ -814,6 +904,9 @@ export const centerCardChoice = (e: {
   gbArm?: (userId: string | number) => CardArm | 'out' | null;
   phoneUa?: boolean;
   gbLive?: boolean;
+  /** whole-platform mode (`globalCardOfRules` on the browser's rules) and a phone on the mobile layout */
+  globalArm?: GlobalCard | null;
+  phone?: boolean;
 }): { arm: CardArm; ring: CardRing | null; qa: boolean } | null => {
   if (!isCenterPath(e.pathname)) return null;
   const q = /[?&]dcard_qa=([^&#]*)/.exec(e.search);
@@ -823,6 +916,14 @@ export const centerCardChoice = (e: {
   if (qa) {
     const r = /[?&]dcard_qa_ring=([^&#]*)/.exec(e.search);
     return { arm: qa, ring: qa !== 'control' && r && isCardRing(r[1]) ? r[1] : null, qa: true };
+  }
+  // whole-platform mode (owner 2026-11-19: the clinic page is part of the pack): every phone visitor on the mobile layout
+  // who is not a doctor — logged out, or logged in and known not to be a doctor — sees the mode's card
+  const g = e.globalArm;
+  if (g && !e.doctorDevice && !e.preview && e.phone) {
+    const anon = e.userId === undefined || e.userId === null || String(e.userId) === '';
+    if (anon || e.userDoctor === false) return { arm: g.arm, ring: g.arm === 'control' ? null : g.ring, qa: false };
+    return null;
   }
   if (e.doctorDevice || e.preview || !e.phoneUa || e.gbLive !== true || e.userDoctor !== false) return null;
   if (e.userId === undefined || e.userId === null || String(e.userId) === '') return null;

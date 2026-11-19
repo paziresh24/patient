@@ -11,9 +11,12 @@ export const DESKTOP_GRID_STYLE_ID = 'doctor-card-v2-desktop-grid';
 
 // Plasmic در صفحه‌ی واقعی `data-plasmic-name` را در DOM نمی‌گذارد (روی سایت دیده شد، 2026-11-09)؛ فقط کلاسِ CSS-moduleِ
 // خوانا می‌ماند: `PlasmicSearchResults_resultCardsVerticalStack2__<hash>`.
-const LIST = '[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([data-doctor-card-v2])';
+// a two-card page showing today's card (whole-platform mode, logged out, desktop: `data-dcard-dual="d"`) keeps today's layout:
+// its hidden design cards must not turn this layout on
+const NOT_DUAL_D = 'html:not([data-dcard-dual="d"]) ';
+const LIST = `${NOT_DUAL_D}[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([data-doctor-card-v2])`;
 // the promoted «پیشنهاد ویزیت آنلاین» card sits above the list in its own stack: same width, so its edges line up
-const TOP = '[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([data-doctor-card-v2])';
+const TOP = `${NOT_DUAL_D}[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([data-doctor-card-v2])`;
 
 /**
  * Width of the list on desktop; the site's results column is ~884px wide at 1280. 700 → 820 on 2026-11-11 for the two

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { CARD_QA_RING_PARAM, idPrint, isCardRing, ssrCardArm } from './experiment';
+import { CARD_QA_RING_PARAM, idPrint, isCardRing, ssrCardArm, type GlobalCard } from './experiment';
 import type { GbArm } from './gbArm';
 import { mayBeExternal, type DoctorCardV2Action, type RismanDoctor } from './gate';
 import type { CardSsr } from './cardExperimentClient';
@@ -213,6 +213,7 @@ export const cardSsrFor = async ({
   searchData,
   factorModalSlugs,
   gb,
+  anon,
   now = Date.now(),
   get,
   channels,
@@ -226,13 +227,23 @@ export const cardSsrFor = async ({
   factorModalSlugs: unknown;
   /** the arm GrowthBook gave this logged-in phone visitor (`gbCardArm`), or null */
   gb?: GbArm | null;
+  /** whole-platform mode on a logged-out request (`gbAnonGlobal`): the page is drawn with both cards */
+  anon?: GlobalCard | null;
   now?: number;
   get?: RismanGet;
   channels?: ChannelsGet;
   presence?: PresenceGet;
 }): Promise<CardSsr | null> => {
   try {
-    const decided = ssrCardArm({ host, qaParam: query?.dcard_qa, cookie: cookies?.dcard_arm, now, query, gbArm: gb?.arm ?? null });
+    const decided = ssrCardArm({
+      host,
+      qaParam: query?.dcard_qa,
+      cookie: cookies?.dcard_arm,
+      now,
+      query,
+      gbArm: gb?.arm ?? null,
+      anonGlobalArm: gb ? null : anon?.arm ?? null,
+    });
     if (!decided) return null;
     if (!Array.isArray(factorModalSlugs)) return null;
     const slugs = factorModalSlugs.filter((s): s is string => typeof s === 'string');
@@ -256,9 +267,22 @@ export const cardSsrFor = async ({
     // the ring colour (design arms only): GrowthBook's for a GrowthBook arm, `?dcard_qa_ring=` on a QA look; none = today's card
     const qaRing = query?.[CARD_QA_RING_PARAM];
     const ring =
-      decided.arm === 'control' ? undefined : decided.gb ? gb?.ring : decided.qa && isCardRing(qaRing) ? qaRing : undefined;
+      decided.arm === 'control'
+        ? undefined
+        : decided.gb
+        ? gb?.ring
+        : decided.dual && !decided.qa
+        ? anon?.ring ?? undefined
+        : decided.qa && isCardRing(qaRing)
+        ? qaRing
+        : undefined;
+    // whole-platform mode: a logged-out copy holds both cards (the browser shows one); a logged-in page is marked only
+    const mode = {
+      ...(decided.dual && { dual: true as const }),
+      ...(((decided.dual && !decided.qa) || gb?.global) && { global: true as const }),
+    };
     if (decided.arm === 'control')
-      return { arm: decided.arm, qa: decided.qa, risman: {}, factorModalSlugs: slugs, phoneCall: {}, presence: {}, ...viaGb };
+      return { arm: decided.arm, qa: decided.qa, risman: {}, factorModalSlugs: slugs, phoneCall: {}, presence: {}, ...viaGb, ...mode };
     return {
       arm: decided.arm,
       qa: decided.qa,
@@ -268,6 +292,7 @@ export const cardSsrFor = async ({
       presence: presenceBySlug,
       drawnAt: now,
       ...viaGb,
+      ...mode,
       ...(ring && { ring }),
     };
   } catch {
