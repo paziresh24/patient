@@ -19,3 +19,6 @@ const BottomNavIsland = () => (
   </QueryClientProvider>
 );
 export default BottomNavIsland;
+
+export const preload = () =>
+  import('@/common/components/layouts/bottomNavigation/floatingBottomNavigation').then(m => m.preloadBottomNavigation());

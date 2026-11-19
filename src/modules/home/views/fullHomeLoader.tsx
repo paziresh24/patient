@@ -5,6 +5,7 @@
  */
 import Loading from '@/common/components/atom/loading';
 import dynamic from 'next/dynamic';
+import { preloadDynamic } from '@/common/utils/preloadDynamic';
 
 export const FullHome = dynamic(
   () => {
@@ -21,5 +22,4 @@ export const FullHome = dynamic(
   },
 );
 
-export const preloadFullHome = (): Promise<unknown> =>
-  (FullHome as unknown as { preload?: () => Promise<unknown> }).preload?.() ?? import('@/modules/home/views/fullHome');
+export const preloadFullHome = (): Promise<unknown> => preloadDynamic(FullHome);

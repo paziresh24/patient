@@ -6,6 +6,7 @@ import useCustomize from '@/common/hooks/useCustomize';
 import SupportButtonBamdad from '@/modules/bamdad/components/suppoortButton';
 import ButtonSuggestion from '@/modules/search/view/suggestion/button';
 import dynamic from 'next/dynamic';
+import { preloadDynamic } from '@/common/utils/preloadDynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +17,7 @@ import HeaderLogo from '../logo/logo';
 import UserProfile from '../userProfile';
 const Sidebar = dynamic(() => import('./sidebar'));
 const SidebarV2 = dynamic(() => import('./sidebar/v2/sidebarV2'));
+export const preloadMobileNavbar = () => Promise.all([preloadDynamic(Sidebar), import('./sidebar/sidebar').then(m => m.preloadSidebar())]);
 // Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
 const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
 // «ویزیت آنلاین سازمانی»: signed-in users only, and it renders for one account (corporate/rollout.ts).

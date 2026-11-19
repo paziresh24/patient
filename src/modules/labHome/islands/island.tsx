@@ -14,6 +14,7 @@
  * Islands are memo'd with stable props: a dehydrated boundary that receives an update before its code arrived is
  * thrown away by React and client-rendered (an empty frame), so the page must never re-render into one.
  */
+import { LoadableContext } from 'next/dist/shared/lib/loadable-context.shared-runtime';
 import { ComponentType, lazy, memo, Suspense, useEffect } from 'react';
 
 declare global {
@@ -33,6 +34,7 @@ function island(t){var e=t&&t.closest?t.closest('[data-island]'):null;return e&&
 document.addEventListener('click',function(e){var n=island(e.target);if(!n)return;var a=e.target.closest('a[href]');if(a&&a.getAttribute('href')!=='#')return;
 e.preventDefault();e.stopImmediatePropagation();s.pending[n]=e.target;want(n)},true);})();`;
 
+const noReport = () => undefined;
 const state = () => (window.__leanIslands ??= { ready: {}, pending: {}, want: {} });
 
 type Gate = { promise: Promise<void>; open: () => void };
@@ -90,12 +92,15 @@ const IslandReady = ({ name }: { name: string }) => {
 };
 
 /**
- * `load` must resolve to a module whose default export is the island's root. `className` lands on the wrapper (it is
+ * `load` must resolve to a module whose default export is the island's root, and whose optional `preload()` loads every
+ * next/dynamic component that root draws on its first render (else hydration meets their empty first render). `className` lands on the wrapper (it is
  * `display: contents` otherwise, so it adds no box).
  */
-export function createIsland<P extends object>(name: string, load: () => Promise<{ default: ComponentType<P> }>) {
+export function createIsland<P extends object>(name: string, load: () => Promise<{ default: ComponentType<P>; preload?: () => Promise<unknown> }>) {
   const withReady = () =>
-    load().then(module => {
+    load().then(async module => {
+      // the island's own next/dynamic children, before the first (hydrating) render — utils/preloadDynamic.ts
+      if (!isServer) await module.preload?.().catch(() => undefined);
       const Root = module.default as ComponentType<any>;
       const Ready = (props: P) => (
         <>
@@ -110,9 +115,13 @@ export function createIsland<P extends object>(name: string, load: () => Promise
     const { className, ...rest } = props;
     return (
       <div data-island={name} className={className} style={className ? undefined : { display: 'contents' }}>
-        <Suspense fallback={null}>
-          <Lazy {...(rest as any)} />
-        </Suspense>
+        {/* Server: the island's next/dynamic children are not reported to Next, so their chunks are not in the page's
+            first scripts — the island loads them itself when its gate opens (`preload`). */}
+        <LoadableContext.Provider value={noReport}>
+          <Suspense fallback={null}>
+            <Lazy {...(rest as any)} />
+          </Suspense>
+        </LoadableContext.Provider>
       </div>
     );
   };

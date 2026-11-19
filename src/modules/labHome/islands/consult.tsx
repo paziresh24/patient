@@ -9,3 +9,5 @@ const ConsultIsland = () => (
   </QueryClientProvider>
 );
 export default ConsultIsland;
+
+export const preload = () => import('@/common/components/atom/modal/modal').then(m => m.preloadModal());

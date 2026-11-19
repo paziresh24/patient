@@ -11,6 +11,7 @@
  */
 import dynamic from 'next/dynamic';
 import { useSyncExternalStore } from 'react';
+import { preloadDynamic } from '@/common/utils/preloadDynamic';
 
 /**
  * Rendered on the server and preloaded before hydration on every non-lean page (next/dynamic), so nothing changes
@@ -18,8 +19,6 @@ import { useSyncExternalStore } from 'react';
  * frame while it resolves a module that is already there.
  */
 export const FullApp = dynamic(() => import('./fullApp'));
-
-type Preloadable = { preload?: () => Promise<unknown> };
 
 let fullAppPromise: Promise<unknown> | null = null;
 let fullAppReady = false;
@@ -29,7 +28,7 @@ const listeners = new Set<() => void>();
 
 /** Fetch + evaluate the full app's chunk (idempotent). The lean page calls it in idle, so a navigation to a full page does not wait for it. */
 export const loadFullApp = (): Promise<unknown> => {
-  fullAppPromise ??= Promise.resolve((FullApp as Preloadable).preload?.() ?? import('./fullApp')).then(() => {
+  fullAppPromise ??= preloadDynamic(FullApp).then(() => {
     fullAppReady = true;
   });
   return fullAppPromise;

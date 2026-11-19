@@ -3,10 +3,12 @@ import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
 import useResponsive from '@/common/hooks/useResponsive';
 import classNames from '@/common/utils/classNames';
 import dynamic from 'next/dynamic';
+import { preloadDynamic } from '@/common/utils/preloadDynamic';
 import { Drawer } from 'vaul';
 import CloseIcon from '../../icons/close';
 import ClientOnlyPortal from '../../layouts/clientOnlyPortal';
 const Transition = dynamic(() => import('../transition'));
+export const preloadModal = () => preloadDynamic(Transition);
 
 /** بالاتر از شیت‌های معمولی داشبورد (level 0) تا لاگین/پرداخت روی آن‌ها دیده شود */
 const MODAL_LEVEL = 5;

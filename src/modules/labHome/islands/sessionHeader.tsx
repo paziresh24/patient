@@ -65,3 +65,5 @@ const SessionHeader = (props: SessionHeaderProps) => (
 );
 
 export default SessionHeader;
+
+export const preload = () => import('@/common/components/layouts/header/header').then(m => m.preloadHeader());
