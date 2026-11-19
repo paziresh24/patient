@@ -4,7 +4,6 @@ import Text from '@/common/components/atom/text/text';
 import CalenderIcon from '@/common/components/icons/calender';
 import DoctorIcon from '@/common/components/icons/doctor';
 import LocationIcon from '@/common/components/icons/location';
-import VerifyIcon from '@/common/components/icons/verify';
 import { useDoctorExpertise } from '@/common/hooks/useDoctorExpertise';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
 
@@ -32,12 +31,9 @@ export const FactorTopCard = ({ avatar, fullName, slug, serviceTitle, date, time
     : undefined;
 
   return (
-    <div className="px-4 bg-white border border-solid rounded-lg border-slate-200" data-testid="factor-top-card">
+    <div className="px-5 bg-white md:rounded-lg shadow-card" data-testid="factor-top-card">
       <div className="flex items-center py-4 border-b border-solid border-slate-200 space-s-3">
-        <span className="relative shrink-0">
-          <Avatar src={avatar} name={fullName} width={56} height={56} />
-          <VerifyIcon className="absolute w-5 h-5 -bottom-0.5 -left-0.5 fill-primary" aria-label="تأییدشده" />
-        </span>
+        <Avatar src={avatar} name={fullName} width={56} height={56} className="shrink-0" />
         <div className="flex flex-col min-w-0">
           <Text fontWeight="bold" className="line-clamp-1" data-testid="factor-top-card__name">
             {fullName}

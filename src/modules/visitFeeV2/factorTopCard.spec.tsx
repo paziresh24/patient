@@ -13,7 +13,6 @@ describe('FactorTopCard', () => {
     expect(screen.getByTestId('factor-top-card__center').textContent).toBe('مطب دکتر نمونه');
     expect(screen.queryByText('زمان نوبت')).toBeNull();
     expect(screen.queryByText('مرکز')).toBeNull();
-    expect(screen.getByLabelText('تأییدشده')).toBeTruthy();
     expect(screen.getByTestId('factor-top-card__expertise').textContent).toBe('طراح محصول');
     expect(screen.getByTestId('factor-top-card__name').textContent).toBe('دکتر نمونه');
   });

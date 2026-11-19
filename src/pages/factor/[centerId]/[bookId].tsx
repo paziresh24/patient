@@ -192,7 +192,7 @@ const Factor = () => {
           />
         </div>
         {v2Info && centerId !== CENTERS.CONSULT ? (
-          <div className="w-full p-3 mb-2 md:p-0 md:mb-0 md:basis-2/6">
+          <div className="w-full mb-2 md:mb-0 md:basis-2/6">
             <FactorTopCard
               avatar={factorDoctorAvatar}
               fullName={doctorName}
