@@ -10,8 +10,8 @@
  *   (GrowthBook, RUM, GTM, attribution…), the city script, recent searches, consult promote, footer, bottom bar.
  *
  * Doctors, the app's web view, the new app shell and installed PWAs hand over to the full home (handOver.tsx).
- * After the header island (or at the first touch of the search box) the page also loads and evaluates the full app's
- * code and the search page's module, so home → /s does not wait for them.
+ * The full app's code and the search page's chunks are prefetched early at low priority and evaluated after the
+ * islands or at the first key typed in the search box, so home → /s does not wait for them.
  */
 import { loadFullApp, onFullPage } from '@/common/components/layouts/leanPage';
 import { preloadFullHome } from '@/modules/home/views/fullHomeLoader';
@@ -66,7 +66,7 @@ let searchRouteWarm: Promise<unknown> | null = null;
 /**
  * Everything a navigation to `/s` needs on the client: the full app's code (every page but the lean home renders in
  * it) and the search page's module, fetched *and evaluated* (`priority` → `loadPage`), so Enter or a shortcut only
- * fetches the page's data. Once per page load: in idle after the header island, or at the first touch of the box.
+ * fetches the page's data. Once per page load: in idle after the islands, or at the first key typed in the box.
  */
 const warmSearchRoute = (router: NextRouter) => {
   searchRouteWarm ??= Promise.all([
@@ -80,11 +80,12 @@ const warmSearchRoute = (router: NextRouter) => {
 const SearchSlot = memo(() => {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  // the first touch / focus / key in the box: whoever is about to search needs the search page now, not in idle
+  // the first key in the box: whoever types is about to search and needs the search page now, not in idle (not on
+  // the tap that opens the panel: evaluating the full app then delays the panel and its rows)
   useEffect(() => {
     const form = formRef.current;
     if (!form) return undefined;
-    const events = ['pointerdown', 'touchstart', 'focusin', 'keydown'] as const;
+    const events = ['keydown', 'input'] as const;
     const onIntent = () => {
       events.forEach(type => form.removeEventListener(type, onIntent, true));
       void warmSearchRoute(router);
@@ -133,13 +134,18 @@ const LeanHome = (props: LeanHomeProps) => {
       // What today's home does after hydration — the search page's chunks, the full app's code (every other page
       // renders inside it), then the patient routes. The first two start once the header island is in (it is the
       // biggest one), in parallel with the small ones, so a navigation soon after load does not wait for them.
+      // The search page's chunks are fetched (low priority, not evaluated) once the header island is in; the full
+      // app's chunks are already being prefetched (leanPage.ts). Both are evaluated after the islands, or as soon as
+      // somebody types in the box (SearchSlot).
       await Promise.race([whenIslandReady('session-header'), new Promise(resolve => setTimeout(resolve, 6000))]);
       await nextIdle();
-      await warmSearchRoute(router);
+      void router.prefetch('/s/[[...params]]').catch(() => undefined);
       await Promise.race([
         Promise.all(ISLAND_STAGES.flat().filter(name => name !== 'health' || healthAssistantsButton).map(whenIslandReady)),
         new Promise(resolve => setTimeout(resolve, 8000)),
       ]);
+      await nextIdle();
+      await warmSearchRoute(router);
       await nextIdle();
       void import('@/common/utils/warmAppShell').then(m => m.warmAppShell(router));
     });

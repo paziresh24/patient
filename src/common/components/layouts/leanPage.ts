@@ -18,7 +18,9 @@ import { preloadDynamic } from '@/common/utils/preloadDynamic';
  * for them. `preload()` (below) makes its first client render synchronous: next/dynamic otherwise draws one empty
  * frame while it resolves a module that is already there.
  */
-export const FullApp = dynamic(() => import(/* webpackChunkName: "full-app" */ './fullApp'));
+// webpackPrefetch: on a lean page the browser fetches the full app's chunks at its lowest priority once `_app` is
+// in (`<link rel=prefetch>`, never ahead of the page's own requests); they are evaluated only when needed (below).
+export const FullApp = dynamic(() => import(/* webpackChunkName: "full-app", webpackPrefetch: true */ './fullApp'));
 
 let fullAppPromise: Promise<unknown> | null = null;
 let fullAppReady = false;
