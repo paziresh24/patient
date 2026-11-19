@@ -133,7 +133,6 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
   const salamatRows = useMemo(() => buildSalamatAuthRows(centers), [centers]);
   const anyConnected = useMemo(() => isAnyInsurerReady(payload, centers), [payload, centers]);
   const showUi = shouldShowPrescriptionInsuranceUi(defaults.medicalCode);
-  const sakhadPilot = payload?.sakhadPilot === true;
   const sakhadSaved = useMemo(() => isSakhadRegistered(pickSakhadRecord(payload)), [payload]);
   const sakhadReady = sakhadSaved && sakhadAuthed;
 
@@ -629,24 +628,22 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
             ))}
         </>
       )}
-      {sakhadPilot && (
-        <SettingsSection title="نیروهای مسلح">
-          <SettingsRow
-            iconSrc={SAKHAD_LOGO}
-            title="احراز نیروهای مسلح"
-            subtitle={
-              sakhadReady ? 'احراز تکمیل شده' : sakhadSaved ? 'اطلاعات ثبت شده؛ تأیید احراز لازم است' : 'کدملی، موبایل و نظام پزشکی'
-            }
-            value={statusValue(sakhadReady)}
-          />
-          <SettingsRow
-            icon={Pencil}
-            tone="accent"
-            title="ویرایش"
-            onClick={() => window.open(INSURANCES_URL, '_blank', 'noopener')}
-          />
-        </SettingsSection>
-      )}
+      <SettingsSection title="نیروهای مسلح">
+        <SettingsRow
+          iconSrc={SAKHAD_LOGO}
+          title="احراز نیروهای مسلح"
+          subtitle={
+            sakhadReady ? 'احراز تکمیل شده' : sakhadSaved ? 'اطلاعات ثبت شده؛ تأیید احراز لازم است' : 'کدملی، موبایل و نظام پزشکی'
+          }
+          value={statusValue(sakhadReady)}
+        />
+        <SettingsRow
+          icon={Pencil}
+          tone="accent"
+          title="ویرایش"
+          onClick={() => window.open(INSURANCES_URL, '_blank', 'noopener')}
+        />
+      </SettingsSection>
     </div>
   );
 };
