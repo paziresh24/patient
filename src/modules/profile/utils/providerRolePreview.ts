@@ -85,8 +85,13 @@ export const toNurseWording = (text: string): string =>
  * Claimed profile = not bulk, by the profile page's own rule (assembleProfile `isBulk`): every center inactive (status 2)
  * or no service with working hours. Unknown centers → not claimed (no tick rather than a wrong one).
  */
-export const isClaimedByCenters = (centers?: Array<{ status?: unknown; services?: Array<{ hours_of_work?: unknown }> }> | null) => {
+export const isClaimedByCenters = (
+  centers?: Array<{ status?: unknown; has_bookable_services?: unknown; services?: Array<{ hours_of_work?: unknown }> }> | null,
+) => {
   if (!Array.isArray(centers) || centers.length === 0) return false;
-  const bulk = centers.every(c => c?.status === 2) || centers.every(c => (c?.services ?? []).every(s => !s?.hours_of_work));
+  // booking's centers (drprofile doctor-centers) carry no services list, only `has_bookable_services`
+  const hasHours = (c: { has_bookable_services?: unknown; services?: Array<{ hours_of_work?: unknown }> }) =>
+    c?.has_bookable_services === true || (c?.services ?? []).some(s => !!s?.hours_of_work);
+  const bulk = centers.every(c => c?.status === 2) || !centers.some(hasHours);
   return !bulk;
 };
