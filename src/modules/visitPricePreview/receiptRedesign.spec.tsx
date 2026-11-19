@@ -667,6 +667,13 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     const { unmount } = live(real(NOW + 30 * HOUR));
     expect(screen.queryByTestId('receipt-phone')).toBeNull();
     expect((await screen.findByText('تماس با مطب')).closest('a')?.getAttribute('href')).toBe('tel:0869');
+    // the number is only in the downloaded file: hidden on screen, inside the ticket, not dropped from the drawing
+    const exp = screen.getByTestId('receipt-phone-export');
+    expect(exp.className).toContain('hidden');
+    expect(exp.getAttribute('data-export-only')).toBe('true');
+    expect(exp.textContent).toBe('تلفن مطب0869');
+    expect(screen.getByTestId('receipt-ticket').contains(exp)).toBe(true);
+    expect(exp.closest('[data-share-hide]')).toBeNull();
     unmount();
     const t = real(NOW + 30 * HOUR);
     live({ ...t, center: { ...t.center, display_number: '02122334455 - 09121234567' } });

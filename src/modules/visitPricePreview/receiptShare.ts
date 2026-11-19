@@ -39,6 +39,11 @@ export function prepareForImage(doc: Document) {
     '.truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}';
   doc.head.appendChild(style);
   doc.querySelectorAll('img').forEach(img => sameOriginImage(img as HTMLImageElement));
+  // what only the downloaded file shows (e.g. the office number, which the screen gives as a «تماس با مطب» button)
+  doc.querySelectorAll('[data-export-only="true"]').forEach(el => {
+    el.classList.remove('hidden');
+    (el as HTMLElement).style.display = 'block';
+  });
   doc.querySelectorAll('.toman-sign').forEach(el => {
     const word = doc.createElement('span');
     word.textContent = 'تومان';
