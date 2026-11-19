@@ -7,7 +7,8 @@
  *    call time, so the payload is the one the box built then) and replayed in the same order through the real actions
  *    as soon as they exist; after that every call goes straight to the real action.
  * The real providers are the generated SearchGlobalContextsProvider itself, mounted in its own React root
- * (deferredContexts.tsx) after the first contact with the box, the first queued call or idle — whichever comes first —
+ * (deferredContexts.tsx) once the page is quiet after the island woke up or the first call was queued (see
+ * scheduleDeferredContexts) —
  * and kept until the island is gone and nothing is left in the queue (a click that navigates away still gets its events
  * out). docs/performance.md §۳.۲۸ */
 import { useSyncExternalStore } from 'react';
@@ -90,6 +91,30 @@ export const ensureDeferredContexts = () => {
     });
 };
 
+/**
+ * Mounting the real providers is ~0.6 MB of script plus GrowthBook's flag download and evaluation: not while the
+ * visitor is tapping and typing. Asked for (at idle, or by a queued call), they come once the page has loaded, a quiet
+ * moment has passed and the browser is idle (at most a few seconds later); the queue waits for them.
+ */
+let scheduled = false;
+const QUIET_MS = 1500;
+export const scheduleDeferredContexts = () => {
+  if (typeof window === 'undefined' || deferred || scheduled) return;
+  scheduled = true;
+  const run = () => {
+    scheduled = false;
+    ensureDeferredContexts();
+  };
+  const idle = () => {
+    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
+    if (typeof ric === 'function') ric(run, { timeout: 4000 });
+    else setTimeout(run, 0);
+  };
+  const afterLoad = () => setTimeout(idle, QUIET_MS);
+  if (document.readyState === 'complete') afterLoad();
+  else window.addEventListener('load', afterLoad, { once: true });
+};
+
 /** The actions as the box sees them (`$globalActions`): queued until the real ones exist. A queued call returns nothing,
  * as `GrowthbookGlobalContext.setAttributes` does, so no step of the box waits for a module to load; the box never uses
  * what `Splunk.sendLog` resolves to. */
@@ -99,7 +124,7 @@ export const shimActions: Actions = new Proxy({} as Actions, {
     return (...args: unknown[]) => {
       if (realActions) return realActions[name]?.apply(null, args);
       queue.push({ name, args });
-      ensureDeferredContexts();
+      scheduleDeferredContexts();
       return undefined;
     };
   },
@@ -143,6 +168,7 @@ export const __gateDeferredForTests = (gate: Promise<unknown> | undefined) => {
 export const __resetLeanEnvForTests = () => {
   deferred?.unmount?.();
   deferred = null;
+  scheduled = false;
   realActions = null;
   env = PLACEHOLDER_ENV;
   queue.length = 0;

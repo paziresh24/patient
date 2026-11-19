@@ -106,7 +106,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSearchStore } from '../../../store/search';
 import { Suggestion } from '../suggestion';
 import { HomeSuggestion } from './homeSuggestion';
-import { __gateDeferredForTests, __queuedForTests, __resetLeanEnvForTests, releaseIsland, retainIsland } from './leanEnv';
+import {
+  ensureDeferredContexts,
+  __gateDeferredForTests,
+  __queuedForTests,
+  __resetLeanEnvForTests,
+  releaseIsland,
+  retainIsland,
+} from './leanEnv';
 import { __resetLeanScreenForTests, preloadIslandParts } from './leanRuntime';
 /* eslint-enable import/first */
 
@@ -228,7 +235,8 @@ const run = async (mode: Mode, scenario: Scenario) => {
   __gateDeferredForTests(mode === 'lean-cold' ? new Promise<void>(resolve => (openGate = resolve)) : undefined);
   if (mode === 'lean') {
     // the providers and the request chunk already here (the island woke at idle)
-    preloadIslandParts();
+    await act(() => preloadIslandParts());
+    ensureDeferredContexts(); // the tests do not wait for the quiet moment
     await waitFor(() => expect(document.querySelector('[data-search-island-contexts]')).toBeTruthy());
     await wait(20);
     mockEvents = [];
@@ -257,6 +265,7 @@ const run = async (mode: Mode, scenario: Scenario) => {
     expect(__queuedForTests().length).toBeGreaterThan(0);
     openGate();
     preloadIslandParts();
+    ensureDeferredContexts(); // the tests do not wait for the quiet moment
     await waitFor(() => expect(__queuedForTests()).toEqual([]));
     await wait(300);
   }
@@ -272,6 +281,11 @@ const run = async (mode: Mode, scenario: Scenario) => {
 
 /** The old suggestion API hook of the lean run lives in a part that mounts at idle; its calls are compared apart. */
 const withoutOldSuggestionHook = (events: string[]) => events.filter(e => !e.startsWith('useSearchSuggestion:'));
+
+const clarityLast = (events: string[]) => [
+  ...events.filter(e => !e.startsWith('clarity:')),
+  ...events.filter(e => e.startsWith('clarity:')),
+];
 
 const closedInput = () => ($<HTMLInputElement>('#searchInput23') ?? $<HTMLInputElement>('#searchInput'))!;
 const openInput = () => ($<HTMLInputElement>('#searchInput22') ?? $<HTMLInputElement>('#searchInput'))!;
@@ -296,7 +310,9 @@ const text = (snaps: Record<string, any>[]) =>
     .map(({ dom, events, ...rest }) =>
       [
         JSON.stringify(rest),
-        ...withoutOldSuggestionHook(events).map((e: string) => `  event ${e.replace(/,"userAgent":"[^"]*"/, '')}`),
+        // Clarity's tag is a 500 ms timer racing the first suggestions response (in a browser too): its place among
+        // the network-driven events is not compared, its presence and payload are
+        ...clarityLast(withoutOldSuggestionHook(events)).map((e: string) => `  event ${e.replace(/,"userAgent":"[^"]*"/, '')}`),
         ...dom.split('><').map((t: string) => `  <${t}>`),
       ].join('\n'),
     )
@@ -621,6 +637,7 @@ describe('text typed before the island hydrated', () => {
       // as if tapped and typed after hydration: the open event (phone) and GrowthBook `search_query`, queued until the
       // providers run
       preloadIslandParts();
+      ensureDeferredContexts(); // the tests do not wait for the quiet moment
       await waitFor(() => expect(__queuedForTests()).toEqual([]));
       await wait(20);
       if (screen.length) expect(mockEvents.some(e => e.includes('"event_type":"suggestion_open"'))).toBe(true);

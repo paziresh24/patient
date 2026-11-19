@@ -10,7 +10,6 @@
  * docs/performance.md §۳.۲۸ */
 import dynamic from 'next/dynamic';
 import { ComponentType, lazy, Suspense, useEffect, useLayoutEffect, useState } from 'react';
-import { preloadable } from '@/common/fragment/preloadable';
 import projectcss from '.plasmic/plasmic/fragment_design_system/plasmic.module.css';
 import { SearchBoxRuntime } from '../searchBox/runtime';
 import {
@@ -24,7 +23,7 @@ import {
   IconIcon,
   SearchSvgIcon,
 } from './leanIcons';
-import { ensureDeferredContexts, shimActions, useLeanEnv } from './leanEnv';
+import { scheduleDeferredContexts, shimActions, useLeanEnv } from './leanEnv';
 import { useLeanFocusVisibleWithin } from './leanFocusVisible';
 
 /* ── Screen variant: PlasmicGlobalVariant__Screen (`createUseScreenVariants(true, { mobileOnly })`) — `[]` on the first
@@ -94,11 +93,8 @@ const LeanApiRequest = (props: any) => {
   );
 };
 
-/* ── City picker: as fullSearchBox (rendered from its first open, preloaded on the first contact with the box). */
-const { Component: LeanCityDialog, preload: preloadLeanCityDialog } = preloadable(
-  dynamic(() => import('./leanCityDialog')),
-  () => import('./leanCityDialog').then(m => m.default),
-);
+/* ── City picker: rendered from its first open on (as fullSearchBox), fetched then (see preloadCityDialog below). */
+const LeanCityDialog = dynamic(() => import('./leanCityDialog'));
 
 const LeanInstantResults = dynamic(() => import('./leanInstantResults'));
 
@@ -115,15 +111,17 @@ export const onIslandWake = (listener: () => void) => {
   return () => void wakeListeners.delete(listener);
 };
 
-/** The lazy parts the box needs right after a tap, fetched at idle or on the first contact (whichever is first). */
+/** The island woke up (idle after hydration, or the first contact with the box): the suggestion request's chunk now,
+ * the real providers once the page is quiet. */
 export const preloadIslandParts = () => {
-  ensureDeferredContexts();
-  loadApiRequest().catch(() => undefined);
+  const request = loadApiRequest().catch(() => undefined);
+  scheduleDeferredContexts();
   if (!awake) {
     awake = true;
     wakeListeners.forEach(listener => listener());
     wakeListeners.clear();
   }
+  return request;
 };
 
 export const leanSearchBoxRuntime: SearchBoxRuntime = {
@@ -136,9 +134,11 @@ export const leanSearchBoxRuntime: SearchBoxRuntime = {
   Logo: () => null,
   ApiRequest: LeanApiRequest,
   CityDialog: LeanCityDialog,
+  // The first contact with the box only wakes the island: the city picker (react-aria, vaul, radix: ~0.7 MB) is fetched
+  // when the city is tapped, not with every tap on the text — it would compete with the suggestions for the network.
   preloadCityDialog: () => {
     preloadIslandParts();
-    return preloadLeanCityDialog();
+    return Promise.resolve();
   },
   InstantResults: LeanInstantResults,
   icons: { Icon46Icon, IconIcon, SearchSvgIcon, Icon13Icon, Icon21Icon, Icon44Icon, ChevronDownIcon, Icon14Icon, Icon32Icon },
