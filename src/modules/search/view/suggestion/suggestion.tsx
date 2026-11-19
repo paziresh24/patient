@@ -26,7 +26,7 @@ const SuggestionContent = dynamic(() => import('../../components/suggestion/sugg
 import SearchGlobalContextsProvider from '../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import { Fragment2, fragmentDataAttributes } from '@/common/fragment/fragment2';
 import ErrorBoundary from '@/common/components/layouts/errorBoundary';
-import { SearchBox } from './searchBox/searchBox';
+import { SearchBox } from './searchBox/fullSearchBox';
 
 interface SuggestionProps {
   overlay?: boolean;

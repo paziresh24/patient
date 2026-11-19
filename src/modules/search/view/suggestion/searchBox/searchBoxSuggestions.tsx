@@ -1,22 +1,18 @@
 /* global globalThis */
 /* The query-suggestion list of the open box: PlasmicSearchResultQs + PlasmicSearchContentSuggestion in plain React.
- * The request goes through the same `ApiRequest` code component with the same props, so the URL, headers, partner
+ * The request goes through the same `ApiRequest` code component (from the runtime) with the same props, so the URL, headers, partner
  * `university` param, react-query key and loading/error behaviour are the ones the Plasmic list had.
  * docs/performance.md §۳.۲۷ — behaviour: plasmic-search-spec §2.5, §3.1, §5.8, §5.12. */
-import { classNames } from '@plasmicapp/react-web';
-import { useDataEnv, useGlobalActions } from '@plasmicapp/react-web/lib/host';
+import classNames from 'classnames';
 import { useRouter } from 'next/router';
 import { useEffect } from 'react';
-import { ApiRequest } from '@/common/fragment/components/api-request';
 import { pushSearchHistory } from '@/modules/search/functions/searchHistory';
 import { SEARCH_BOX_QS_REF, buildSearchBoxUrl } from '@/modules/search/functions/searchBoxUrl';
-import { _useStyleTokens } from '.plasmic/plasmic/paziresh_24_search/PlasmicStyleTokensProvider';
 import projectcss from '.plasmic/plasmic/fragment_design_system/plasmic.module.css';
 import sty from '.plasmic/plasmic/paziresh_24_search/PlasmicSearchResultQs.module.css';
 import rowSty from '.plasmic/plasmic/paziresh_24_search/PlasmicSearchContentSuggestion.module.css';
-import Icon14Icon from '.plasmic/plasmic/paziresh_24_search/icons/PlasmicIcon__Icon14';
-import Icon32Icon from '.plasmic/plasmic/paziresh_24_search/icons/PlasmicIcon__Icon32';
 import { goToPage, guard, terminalIdFromCookie, tick, useMutableState } from './boxState';
+import { useSearchBoxRuntime } from './runtime';
 import { plasmicRootClasses } from './searchBoxInput';
 
 /** The searchia gateway key the Plasmic list sent (a public, browser-side key). */
@@ -45,10 +41,13 @@ export interface SearchBoxSuggestionsProps {
 export const SearchBoxSuggestions = (props: SearchBoxSuggestionsProps) => {
   const { className, citySlug, onClick } = props;
   const terms = props.terms === undefined ? '' : props.terms;
+  const runtime = useSearchBoxRuntime();
+  const { ApiRequest } = runtime;
+  const { Icon14Icon, Icon32Icon } = runtime.icons;
   const router = useRouter();
-  const $ctx: any = useDataEnv?.() || {};
-  const globalActions: any = useGlobalActions?.();
-  const styleTokens = _useStyleTokens();
+  const $ctx: any = runtime.useDataEnv() || {};
+  const globalActions: any = runtime.useGlobalActions();
+  const styleTokens = runtime.useStyleTokens();
   // `serchiaSuggestion.data`: what the request's callbacks report (null while a request is on its way). The list renders
   // the state; the `suggestion_view` step reads it live when it runs, as Plasmic's $state is read.
   const [data, setData, dataRef] = useMutableState<any>(undefined);

@@ -2,27 +2,17 @@
 /* One search field of the box: PlasmicSearchInput + PlasmicSearchTextInput (+ the `.plasmic/SearchInput` wrapper) in
  * plain React. Same elements, nesting, attributes and class names from the same CSS modules, same handlers.
  * docs/performance.md §۳.۲۷ — behaviour: plasmic-search-spec §2.3, §2.4, §5.3–§5.6. */
-import { classNames, useTrigger } from '@plasmicapp/react-web';
+import classNames from 'classnames';
 import { KeyboardEvent, MouseEvent, ReactNode } from 'react';
 import { useRouter } from 'next/router';
-import Logo from '@/common/components/atom/logo';
-import useAppSearchLayout, { SEARCH_APP_LAYOUT_CLASS } from '@/modules/search/hooks/useAppSearchLayout';
+import { SEARCH_APP_LAYOUT_CLASS } from '@/modules/search/hooks/appSearchLayoutClass';
 import { pushSearchHistory } from '@/modules/search/functions/searchHistory';
 import { stripLegacySearchParams } from '@/modules/search/functions/searchBoxUrl';
-import { _useGlobalVariants } from '.plasmic/plasmic/paziresh_24_search/plasmic';
-import { _useStyleTokens } from '.plasmic/plasmic/paziresh_24_search/PlasmicStyleTokensProvider';
 import projectcss from '.plasmic/plasmic/fragment_design_system/plasmic.module.css';
 import sty from '.plasmic/plasmic/paziresh_24_search/PlasmicSearchInput.module.css';
 import textSty from '.plasmic/plasmic/paziresh_24_search/PlasmicSearchTextInput.module.css';
-import Icon46Icon from '.plasmic/plasmic/paziresh_24_search/icons/PlasmicIcon__Icon46';
-import IconIcon from '.plasmic/plasmic/paziresh_24_search/icons/PlasmicIcon__Icon';
-import SearchSvgIcon from '.plasmic/plasmic/paziresh_24_search/icons/PlasmicIcon__SearchSvg';
-import Icon13Icon from '.plasmic/plasmic/paziresh_24_search/icons/PlasmicIcon__Icon13';
-import Icon21Icon from '.plasmic/plasmic/paziresh_24_search/icons/PlasmicIcon__Icon21';
-import Icon44Icon from '.plasmic/plasmic/paziresh_24_search/icons/PlasmicIcon__Icon44';
-import ChevronDownIcon from '.plasmic/plasmic/fragment_icons/icons/PlasmicIcon__ChevronDown';
-import '@plasmicapp/react-web/lib/plasmic.css';
 import { goToPage, guard, tick, usePropResetState } from './boxState';
+import { useSearchBoxRuntime } from './runtime';
 
 export const MOBILE_PLACEHOLDER = 'بیماری، تخصص، پزشک، بیمارستان و ...';
 export const DESKTOP_PLACEHOLDER = 'نام بیماری، تخصص، پزشک، بیمارستان و ...';
@@ -73,15 +63,18 @@ export const SearchBoxInput = (props: SearchBoxInputProps) => {
   // Plasmic args: an `undefined` prop takes the component default
   const cityName = props.cityName === undefined ? DEFAULT_CITY_NAME : displayCityName(props.cityName);
   const isAroundMe = props.isAroundMe === undefined ? false : props.isAroundMe;
+  const runtime = useSearchBoxRuntime();
+  const { Logo, icons } = runtime;
+  const { Icon46Icon, IconIcon, SearchSvgIcon, Icon13Icon, Icon21Icon, Icon44Icon, ChevronDownIcon } = icons;
   const router = useRouter();
-  const globalVariants = _useGlobalVariants();
+  const globalVariants: any = runtime.useGlobalVariants();
   const isMobile = !!globalVariants.screen?.includes?.('mobileOnly');
-  const styleTokens = _useStyleTokens();
-  const appSearchLayout = useAppSearchLayout();
+  const styleTokens = runtime.useStyleTokens();
+  const appSearchLayout = runtime.useAppSearchLayout();
   // `textInput.value`: follows `inputValue` whenever the box changes it
   const [text, setText, textRef] = usePropResetState<string | undefined>(inputValue);
   // the generated components' focus-visible-within trigger (keyboard focus styles)
-  const [isFocusVisible, focusProps] = useTrigger('useFocusVisibleWithin', { isTextInput: false });
+  const [isFocusVisible, focusProps] = runtime.useFocusVisibleWithin();
 
   const onBack = async () => {
     await onFocuse?.();
