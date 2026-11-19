@@ -10,12 +10,13 @@
  *   (GrowthBook, RUM, GTM, attribution…), the city script, recent searches, consult promote, footer, bottom bar.
  *
  * Doctors, the app's web view, the new app shell and installed PWAs hand over to the full home (handOver.tsx).
- * In idle the page also loads the full app's code and the search page's chunks, so home → /s does not wait for them.
+ * After the header island (or at the first touch of the search box) the page also loads and evaluates the full app's
+ * code and the search page's module, so home → /s does not wait for them.
  */
 import { loadFullApp, onFullPage } from '@/common/components/layouts/leanPage';
 import { preloadFullHome } from '@/modules/home/views/fullHomeLoader';
 import { HomeSeo } from '@/modules/home/views/homeSeo';
-import { useRouter } from 'next/router';
+import { NextRouter, useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import { FormEvent, memo, Suspense, useCallback, useEffect, useRef } from 'react';
 import { handOverAtBoot } from './handOverAtBoot';
@@ -61,8 +62,38 @@ export interface LeanHomeProps {
   host?: string;
 }
 
+let searchRouteWarm: Promise<unknown> | null = null;
+/**
+ * Everything a navigation to `/s` needs on the client: the full app's code (every page but the lean home renders in
+ * it) and the search page's module, fetched *and evaluated* (`priority` → `loadPage`), so Enter or a shortcut only
+ * fetches the page's data. Once per page load: in idle after the header island, or at the first touch of the box.
+ */
+const warmSearchRoute = (router: NextRouter) => {
+  searchRouteWarm ??= Promise.all([
+    loadFullApp().catch(() => undefined),
+    router.prefetch('/s/[[...params]]', undefined, { priority: true }).catch(() => undefined),
+  ]);
+  return searchRouteWarm;
+};
+
 /** The search box slot: a real GET form before JS, the native box once its island hydrated. */
 const SearchSlot = memo(() => {
+  const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null);
+  // the first touch / focus / key in the box: whoever is about to search needs the search page now, not in idle
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return undefined;
+    const events = ['pointerdown', 'touchstart', 'focusin', 'keydown'] as const;
+    const onIntent = () => {
+      events.forEach(type => form.removeEventListener(type, onIntent, true));
+      void warmSearchRoute(router);
+    };
+    events.forEach(type => form.addEventListener(type, onIntent, { capture: true, passive: true }));
+    return () => events.forEach(type => form.removeEventListener(type, onIntent, true));
+    // the router is Next's single instance
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const islandReady = useRef(false);
   const onReady = useCallback(() => {
     islandReady.current = true;
@@ -73,7 +104,7 @@ const SearchSlot = memo(() => {
   }, []);
   return (
     <>
-      <form id="lean-search" action="/s/" method="get" onSubmit={onSubmit} className="contents" role="search">
+      <form ref={formRef} id="lean-search" action="/s/" method="get" onSubmit={onSubmit} className="contents" role="search">
         <Suspense fallback={null}>
           <SearchIsland onReady={onReady} />
         </Suspense>
@@ -100,14 +131,15 @@ const LeanHome = (props: LeanHomeProps) => {
       const { sendHomePageLoad } = await import('./leanBoot');
       sendHomePageLoad({ healthAssistantsButton });
       // What today's home does after hydration — the search page's chunks, the full app's code (every other page
-      // renders inside it), then the patient routes — once the islands are in, so they do not share the network.
+      // renders inside it), then the patient routes. The first two start once the header island is in (it is the
+      // biggest one), in parallel with the small ones, so a navigation soon after load does not wait for them.
+      await Promise.race([whenIslandReady('session-header'), new Promise(resolve => setTimeout(resolve, 6000))]);
+      await nextIdle();
+      await warmSearchRoute(router);
       await Promise.race([
         Promise.all(ISLAND_STAGES.flat().filter(name => name !== 'health' || healthAssistantsButton).map(whenIslandReady)),
         new Promise(resolve => setTimeout(resolve, 8000)),
       ]);
-      await nextIdle();
-      void router.prefetch('/s/[[...params]]');
-      await loadFullApp().catch(() => undefined);
       await nextIdle();
       void import('@/common/utils/warmAppShell').then(m => m.warmAppShell(router));
     });
