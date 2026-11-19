@@ -11,7 +11,7 @@ import { WidgetState } from '@/modules/homeWidget/components/widgetState';
 
 const WidgetsPage = () => {
   const q = useWidgetQuery();
-  const gallery = useWidgetGallery({}, q.sample);
+  const gallery = useWidgetGallery({}, q.sample, q.isReady);
   if (!q.isReady || gallery.isLoading) return <WidgetState><Loading /></WidgetState>;
   if (gallery.isError || !gallery.data) return <WidgetState error onRetry={() => gallery.refetch()} />;
   return <WidgetCatalog kinds={gallery.data} query={q.carried} />;

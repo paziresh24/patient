@@ -24,7 +24,7 @@ export const toKindItem = (w: ServerWidgetItem): WidgetKindItem => ({
  * The widget kinds with previews from the notifications service (user's own data, these settings).
  * `sample` (development only) draws the page from local sample data instead.
  */
-export const useWidgetGallery = (settings: WidgetGallerySettings, sample?: 'done' | 'next') => {
+export const useWidgetGallery = (settings: WidgetGallerySettings, sample?: 'done' | 'next', enabled = true) => {
   const useSample = !!sample && process.env.NODE_ENV !== 'production';
   return useQuery<WidgetKindItem[]>({
     queryKey: ['widget-gallery', useSample ? sample : null, settings.center ?? '', String(settings.patient_name ?? ''), settings.theme ?? ''],
@@ -32,5 +32,6 @@ export const useWidgetGallery = (settings: WidgetGallerySettings, sample?: 'done
     keepPreviousData: true,
     staleTime: 30_000,
     retry: 1,
+    enabled,
   });
 };

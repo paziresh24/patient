@@ -11,7 +11,7 @@ const WidgetKindPage = () => {
   const q = useWidgetQuery();
   const router = useRouter();
   // The first load uses the saved settings from the query, so the preview starts as the widget is now.
-  const gallery = useWidgetGallery({ center: q.all.center, patient_name: q.all.patient_name, theme: q.all.theme }, q.sample);
+  const gallery = useWidgetGallery({ center: q.all.center, patient_name: q.all.patient_name, theme: q.all.theme }, q.sample, q.isReady);
   const kind = gallery.data?.find(k => k.id === q.kind);
   useEffect(() => {
     if (q.isReady && gallery.isSuccess && !kind) router.replace('/_/widgets/');
