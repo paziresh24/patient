@@ -561,7 +561,7 @@ const moduleExports = () => plugins.reduce((acc, next) => next(acc), nextConfig)
 
 
 
-// A lazy chunk of the home page (the lean home's islands, the full home) — next.config `appShell` group.
+// A lazy chunk of the home page (the lean home's deferred islands, the full home; not the search island) — `appShell` group.
 const lazyUnderHome = new WeakMap();
 function isLazyUnderHome(chunk) {
   if (chunk.canBeInitial()) return false;
@@ -569,13 +569,18 @@ function isLazyUnderHome(chunk) {
   let found = false;
   const seen = new Set();
   const queue = Array.from(chunk.groupsIterable);
-  while (queue.length && !found) {
+  let underSearch = false;
+  while (queue.length && !underSearch) {
     const group = queue.shift();
     if (seen.has(group)) continue;
     seen.add(group);
-    if (group.chunks.some(c => c.name === 'pages/index')) found = true;
+    // the search island (and what it loads on the first tap) must never wait for `app-shell`: its chunks are in
+    // the home's HTML (leanHome.tsx), and `app-shell` is the full app's code
+    if (group.chunks.some(c => c.name === 'lean-search')) underSearch = true;
+    else if (group.chunks.some(c => c.name === 'pages/index')) found = true;
     else queue.push(...group.parentsIterable);
   }
+  if (underSearch) found = false;
   lazyUnderHome.set(chunk, found);
   return found;
 }

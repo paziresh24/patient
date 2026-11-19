@@ -37,7 +37,7 @@ import { StaticPart } from './staticPart';
 // the page's own pass (React.lazy fetched them only once this module ran, ~1.2 s later at CPU ×4). The one
 // deliberate exception to "island chunks stay out of the first scripts" (islands/island.tsx): the search box is
 // what the page is for.
-const SearchIsland = dynamic(() => import('./searchIsland'));
+const SearchIsland = dynamic(() => import(/* webpackChunkName: "lean-search" */ './searchIsland'));
 
 // The full home is what a hand-over renders: have its code before `_app` switches (leanPage.ts).
 onFullPage(preloadFullHome);
