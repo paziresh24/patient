@@ -2,10 +2,13 @@
  * what the island wrapped around it before (react-query, GrowthBook's React provider, the login modal), in a React root of
  * its own at the end of <body>. A probe hands their `$ctx` and actions to the island. Nothing of it is visible: the
  * embedded CSS it renders is the one the island already drew, and the login / Hamdast modals render here when opened,
- * as they did inside the island. §۳.۲۸ */
+ * as they did inside the island. Its own root is outside Next's tree, so Next's router is provided again (the live
+ * singleton: the Hamdast provider and the login modal read it). §۳.۲۸ */
 import { GrowthBookProvider } from '@growthbook/growthbook-react';
 import { useDataEnv, useGlobalActions } from '@plasmicapp/host';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
+import singletonRouter from 'next/router';
 import { createRoot } from 'react-dom/client';
 import { growthbook } from '@/common/growthbook/client';
 import { LoginModalProvider } from '@/modules/login/context/loginModal';
@@ -23,15 +26,17 @@ const Probe = ({ onCapture }: { onCapture: Capture }) => {
 };
 
 export const DeferredContexts = ({ onCapture }: { onCapture: Capture }) => (
-  <QueryClientProvider client={getIslandQueryClient()}>
-    <GrowthBookProvider growthbook={growthbook}>
-      <LoginModalProvider>
-        <SearchGlobalContextsProvider>
-          <Probe onCapture={onCapture} />
-        </SearchGlobalContextsProvider>
-      </LoginModalProvider>
-    </GrowthBookProvider>
-  </QueryClientProvider>
+  <RouterContext.Provider value={singletonRouter as any}>
+    <QueryClientProvider client={getIslandQueryClient()}>
+      <GrowthBookProvider growthbook={growthbook}>
+        <LoginModalProvider>
+          <SearchGlobalContextsProvider>
+            <Probe onCapture={onCapture} />
+          </SearchGlobalContextsProvider>
+        </LoginModalProvider>
+      </GrowthBookProvider>
+    </QueryClientProvider>
+  </RouterContext.Provider>
 );
 
 export const mountDeferredContexts = (onCapture: Capture, session: number) => {

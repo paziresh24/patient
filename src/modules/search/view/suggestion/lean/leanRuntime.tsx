@@ -13,7 +13,17 @@ import { ComponentType, lazy, Suspense, useEffect, useLayoutEffect, useState } f
 import { preloadable } from '@/common/fragment/preloadable';
 import projectcss from '.plasmic/plasmic/fragment_design_system/plasmic.module.css';
 import { SearchBoxRuntime } from '../searchBox/runtime';
-import { ChevronDownIcon, Icon13Icon, Icon14Icon, Icon21Icon, Icon32Icon, Icon44Icon, Icon46Icon, IconIcon, SearchSvgIcon } from './leanIcons';
+import {
+  ChevronDownIcon,
+  Icon13Icon,
+  Icon14Icon,
+  Icon21Icon,
+  Icon32Icon,
+  Icon44Icon,
+  Icon46Icon,
+  IconIcon,
+  SearchSvgIcon,
+} from './leanIcons';
 import { ensureDeferredContexts, shimActions, useLeanEnv } from './leanEnv';
 import { useLeanFocusVisibleWithin } from './leanFocusVisible';
 
@@ -23,7 +33,11 @@ const MOBILE_QUERY = '(min-width:0px) and (max-width:768px)';
 let curScreen: string[] | undefined;
 const screenListeners: (() => void)[] = [];
 const matchScreen = () =>
-  typeof window === 'undefined' || typeof window.matchMedia !== 'function' ? [] : window.matchMedia(MOBILE_QUERY).matches ? ['mobileOnly'] : [];
+  typeof window === 'undefined' || typeof window.matchMedia !== 'function'
+    ? []
+    : window.matchMedia(MOBILE_QUERY).matches
+    ? ['mobileOnly']
+    : [];
 const recalcScreen = () => {
   const next = matchScreen();
   if (!curScreen || next.join('') !== curScreen.join('')) {
@@ -137,4 +151,3 @@ export const __resetLeanScreenForTests = (screen?: string[]) => {
   curScreen = screen;
   awake = false;
 };
-

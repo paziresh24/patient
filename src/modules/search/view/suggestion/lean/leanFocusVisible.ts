@@ -21,8 +21,7 @@ const FOCUS_VISIBLE_INPUT_KEYS: Record<string, boolean> = { Tab: true, Escape: t
 const NON_TEXT_INPUT_TYPES = new Set(['checkbox', 'radio', 'range', 'color', 'file', 'image', 'button', 'submit', 'reset']);
 
 const isMac = () =>
-  typeof navigator !== 'undefined' &&
-  /^Mac/i.test((navigator as any).userAgentData?.platform || navigator.platform || '');
+  typeof navigator !== 'undefined' && /^Mac/i.test((navigator as any).userAgentData?.platform || navigator.platform || '');
 const isAndroid = () => typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent);
 
 const trigger = (modality: Modality, e: Event | null) => changeHandlers.forEach(handler => handler(modality, e));

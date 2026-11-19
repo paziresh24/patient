@@ -49,9 +49,7 @@ jest.mock('@/common/fragment/fragment2', () => {
   const actual = jest.requireActual('@/common/fragment/fragment2');
   return {
     fragmentDataAttributes: actual.fragmentDataAttributes,
-    Fragment2: ({ name, Component, args, variants }: any) => (
-      <Component {...actual.fragmentDataAttributes(name)} {...args} {...variants} />
-    ),
+    Fragment2: ({ name, Component, args, variants }: any) => <Component {...actual.fragmentDataAttributes(name)} {...args} {...variants} />,
   };
 });
 // The global contexts (same shape as PlasmicGlobalContextsProvider): every action is recorded. The lean run mounts it
@@ -165,7 +163,12 @@ const PageAround = ({ mode }: { mode: Mode }) => {
   return (
     <>
       {mode === 'full' ? (
-        <Suggestion searchHint="home" showPlasmicSuggestion defaultInputValue={defaultInputValue} setDefaultInputValue={setDefaultInputValue} />
+        <Suggestion
+          searchHint="home"
+          showPlasmicSuggestion
+          defaultInputValue={defaultInputValue}
+          setDefaultInputValue={setDefaultInputValue}
+        />
       ) : (
         <HomeSuggestion defaultInputValue={defaultInputValue} setDefaultInputValue={setDefaultInputValue} wrapperClassName={WRAPPER} />
       )}
@@ -487,7 +490,8 @@ describe.each([
     const strip = (e: string) => e.replace(/"id":"t-1",/g, '');
     expect(calls(cold).map(strip)).toEqual(calls(full).map(strip));
     // …and they really were held back: nothing of the box reached the providers before they loaded
-    const atTyped = (snaps: Record<string, any>[]) => snaps.find(s => s.label === 'typed')!.events.filter((e: string) => /^(splunk|gb\.)/.test(e));
+    const atTyped = (snaps: Record<string, any>[]) =>
+      snaps.find(s => s.label === 'typed')!.events.filter((e: string) => /^(splunk|gb\.)/.test(e));
     expect(atTyped(cold)).toEqual([]);
     expect(atTyped(full).length).toBeGreaterThan(isPhone ? 1 : 0);
     // the box itself is the same
