@@ -665,6 +665,8 @@ const DoctorProfile = (props: any) => {
   useEffect(() => {
     setProviderRole(slug, providerRole ?? null);
   }, [slug, providerRole, setProviderRole]);
+  // Before any early return: hooks must run in the same order on every render.
+  const providerRoleCtx = useMemo(() => ({ slug, role: providerRole ?? null }), [slug, providerRole]);
 
   const profileData = {
     progressivePending,
@@ -750,8 +752,6 @@ const DoctorProfile = (props: any) => {
     : '';
 
   const shouldHydrateClientSeo = layoutWasCsrFallback && !!information?.id;
-
-  const providerRoleCtx = useMemo(() => ({ slug, role: providerRole ?? null }), [slug, providerRole]);
 
   return (
     <ProviderRoleContext.Provider value={providerRoleCtx}>
