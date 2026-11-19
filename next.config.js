@@ -158,6 +158,26 @@ const nextConfig = {
             minChunks: 4,
             priority: 5,
           },
+          // Lean split (docs/performance.md §۳.۳۰): the full app tree is an async chunk of `_app` now (`full-app`,
+          // leanPage.ts), and pages only know about `_app`'s *initial* chunks — so every module the full app shares
+          // with a page used to be shipped twice (in the page's chunks and in the full app's). Those modules go into
+          // one `app-shell` chunk instead: every non-lean page loads the full app anyway, so it adds nothing there;
+          // the lean `/` and its islands are left out (they load it only in idle, with the full app).
+          appShell: {
+            name: 'app-shell',
+            type: /javascript/,
+            chunks: chunk => chunk.name !== 'pages/index' && chunk.name !== 'pages/_app',
+            test: (module, { chunkGraph }) => {
+              const chunks = Array.from(chunkGraph.getModuleChunksIterable(module));
+              return (
+                chunks.some(chunk => chunk.name === 'full-app') &&
+                chunks.some(chunk => chunk.name !== 'full-app' && chunk.name !== 'pages/index' && chunk.canBeInitial())
+              );
+            },
+            enforce: true,
+            priority: 4,
+            reuseExistingChunk: true,
+          },
           antd: {
             test: /[\\/]node_modules[\\/](antd|@ant-design|rc-)/,
             name: 'antd',

@@ -922,6 +922,36 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 ### تست‌ها
 `tsc`: ‏۵۰۷ خطا قبل و ۵۰۷ بعد، لیست‌ها یکی. Jest: ‏`lodashModularImports.test.ts`، `scripts/*.test.mjs`، و ۷۲ suite که `next/router|link|dynamic|head|image|script` یا `next.config` رو import می‌کنن: همه سبز، جز `AppointmentSms` (روی base هم fail می‌شه). `landingRows` و `productCardPresence` یه بار زیر بار fail شدن ولی جداگونه روی هر دو نسخه ۲ از ۲ سبز بودن.
 
+## ۳.۳۰ صفحهٔ اصلی سبک (lean home) برای بازدید معمولی مرورگر (2026-11-19)
+
+**تصمیم مالک:** صفحهٔ اصلی واقعی (`/`) همون اسپایک `/lab-home` بشه، بدون هیچ تغییر دیدنی یا رفتاری، فقط سریع‌تر. بدون فلگ GrowthBook.
+
+**الان:** `getServerSideProps` ‏`/` همون قراردادِ قبل رو داره (هدر `Cache-Control: public, s-maxage=3600`، `withCSR`، `withServerUtils`، همون فلگ‌ها، همون `<head>` و JSON-LD از `HomeSeo`) و فقط یه `lean: true` اضافه می‌کنه وقتی بازدید «معمولی» باشه. `_app` برای صفحه‌ای که `Component.lean(pageProps)` بگه بله، فقط خود صفحه رو رندر می‌کنه (بدون درخت providerهای سراسری)؛ بقیه‌ی صفحه‌ها مثل قبل `FullApp` می‌گیرن.
+
+- **ثابت، هیچ‌وقت hydrate نمی‌شن** (HTML سرور، کدشون به مرورگر نمی‌رسه — `labHome/server/renderStatic.tsx`): لوگو، میان‌برها، بنر اپ، خط SEO.
+- **باکس جستجو:** island خود صفحه، بلافاصله hydrate می‌شه (`labHome/searchIsland.tsx`، کار ایجنت دیگه).
+- **islandهای تأخیری** (`labHome/islands/`): روی سرور داخل درخت خود صفحه رندر می‌شن (همون markup صفحه‌ی کامل)، کدشون chunk جداست و فقط وقتی «دروازه»‌شون باز شد درخواست می‌شه: بعد از idle، یا با اولین لمس/hover/focus روی خودشون. تا اون موقع React همون HTML سرور رو نگه می‌داره (Suspense dehydrated) و بعد سرجاش hydrate می‌کنه. کلیکی که قبل از رسیدن کد بخوره رو React 18 دور می‌ریزه؛ اسکریپت inline ‏`ISLAND_CAPTURE_JS` اون رو در فاز capture می‌گیره، island رو باز می‌کنه و بعد از hydrate روی **همون گره‌ی DOM** دوباره `click()` می‌کنه. لینک‌ها (`<a href>`) دست نمی‌خورن. islandها `memo`ان چون boundaryِ dehydrateای که قبل از رسیدن کدش آپدیت بگیره رو React دور می‌ریزه و client-render می‌کنه.
+  - `session-header`: همون `Header` (پروفایل/«ورود»، زنگ اعلان، همبرگر، مگامنو و زیرمنوها) داخل همون providerهای `_app` (GrowthBook، `Provider` = react-query + مودال ورود + `EntryPoint`/getMe + app bridge + Google One Tap + toast، Plasmic global contexts = auth و exposureهای GrowthBook) به‌علاوه‌ی کار هر صفحه‌ی `_app` که حالا در `layouts/appGlobals.tsx` مشترکه (لود GrowthBook، RUM الاستیک، attribution، GTM ← Clarity/GA، push، ارتقای توکن، شیت پرداخت معوق، اسکریپت‌های routed، Plus SDK، `NavigationPerf`).
+  - `location` (Plasmic `LocationSelectionScript`)، `recent` (جستجوهای اخیر Plasmic + ورودی سازمانی برای کاربر واردشده؛ کلیک روی جستجوی اخیر از طریق `userSearchValue` در store جستجو به باکس می‌رسه)، `health` (دکمه‌ی دستیارهای سلامتی، فقط وقتی فلگ `home-page::health-assistants-button` روی سرور روشن باشه)، `consult` (`OnlineVisitPromote`)، `footer` (آکاردئون موبایل)، `bottom-nav`.
+  - هر island قبل از اولین رندر، کامپوننت‌های `next/dynamic` داخلش رو `preload` می‌کنه (`utils/preloadDynamic.ts`): next/dynamic در اولین رندر حتی با ماژول حاضر `null` می‌کشه و این برای HTMLی که بعداً hydrate می‌شه mismatch بود. chunkهاشون هم عمداً در اسکریپت‌های اول صفحه نیستن (LoadableContext روی سرور گزارش نمی‌شه).
+- **در idle:** رویداد Splunk ‏`home-page-load` (همون group/type/payload)، `router.prefetch('/s/[[...params]]')`، `warmAppShell`، و لود+اجرای chunk ‏`fullApp` تا رفتن به `/s` منتظرش نمونه.
+
+**کی صفحه‌ی کامل (همون صفحه‌ی امروز)؟**
+- سرور (`labHome/leanEligibility.ts`): زبان غیر از `fa` (‏`/en`)؛ هر سایت همکار یا هر `theme-config:<host>`ی که چیزی از قسمت‌های کشیده‌شده رو عوض کنه (فقط کلیدهای `oauth` و `shortcuts` با `homePageShortcuts` خاموش مجازن — `www.paziresh24.com` همینه)؛ `?partner:title=`؛ فلگ `search_plasmic_online_visit` روشن. ناوبری client-side به `/` هم همیشه کامله (`withCSR` ‏`{}` برمی‌گردونه).
+- کلاینت، `requestFullPage()` (`layouts/leanPage.ts`): کد کامل اول لود می‌شه، بعد `_app` همون صفحه رو کامل رندر می‌کنه (بدون فریم خالی). موقع بوت (`handOverAtBoot.ts`): دستگاه پزشک (`data-doctor-device`؛ پزشک موبایل از قبل با اسکریپت `_document` به `/_/` رفته)، شل اپ جدید، web view اپ، PWA نصب‌شده. بعد از getMe (`handOver.tsx`): دقیقاً وقتی صفحه‌ی امروز چیزی غیر از بدنه‌ی بیمار می‌کشید — `DoctorViewSwitcher` (`useDoctorViewSwapActive`/`useIsNewDoctorLauncherLoading`)، لودینگ ریدایرکت پزشک، یا هر هویت پزشک واردشده.
+- صفحه‌ی کامل حالا `modules/home/views/fullHome.tsx`ه (همون `Home` + layout قبلی، پشت `next/dynamic`)؛ `fullApp` با شروع ناوبری به `/` chunkش رو موازی با chunk صفحه می‌گیره (`homeRouteWarmup.tsx`).
+
+**باگ پیداشده در اسپایک:** مودال ورودِ lazy (`used`) وقتی برای اولین بار باز می‌شد، روی mount با effect ‏`pathname` خودش رو می‌بست — روی همه‌ی صفحه‌ها، نه فقط خانه. درست شد (`views/loginModal.tsx`).
+
+**گارد lint:** `no-restricted-imports` هر import از `src/pages/_app` رو خطا می‌کنه (اسپایک سه import ساکت `undefined` داشت). specهایی که `_app` رو mock می‌کردن حالا `@/common/growthbook/client` رو mock می‌کنن.
+
+**اندازه‌گیری:** پایین‌تر (جدول) — build production، Chromium sandbox، 390px@2x، CPU ×4، ۱۰۰ms / 1.2MB/s، سه اجرای یک‌درمیان در برابر build فعلی (`perf-search-native`، پورت 4512).
+
+LEAN_TABLE
+
+**تست:** پیکسل `/` ناشناس 390@2x و 1280 در برابر 4512: **۰ پیکسل تفاوت**. خطای hydration روی `/`: ۰. specها: `labHome/__tests__/` (قواعد صلاحیت، hand-over با getMe ماک، island + replay کلیک)، `layouts/leanPage.spec.tsx`.
+
+**هنوز روی حساب واقعی تست نشده** (بدون حساب در sandbox): کاربر واردشده (آواتار/منو/زنگ اعلان/شیت پرداخت معوق/ورودی سازمانی)، پزشک دسکتاپ (hand-over و `DoctorViewSwitcher`)، پزشک موبایل بدون فلگ دستگاه، نمای بیمارِ پزشک، اپ اندروید (web view/شل جدید) و PWA نصب‌شده.
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
