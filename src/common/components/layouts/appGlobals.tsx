@@ -16,6 +16,7 @@ import { useAppUpdate } from "@/common/hooks/useAppUpdate";
 import { NextRouter, useRouter } from "next/router";
 import Script from "next/script";
 import { useEffect, useRef, useState } from "react";
+import { useSharedEffect } from "@/common/hooks/useSharedEffect";
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
 import axios from "axios";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
@@ -92,13 +93,15 @@ export function useAppGlobalEffects(router: NextRouter, pageProps: any) {
     // می‌کند؛ گیتِ داخلیِ isPWA()/IS_FIREBASE_ENABLE در خودِ ماژول حفظ شده (رفتار عوض نشده).
     import("@/firebase/analytics");
   }, []);
-  useEffect(() => {
+  // one per page load (useSharedEffect.ts): the lean home's island hands it to the full app mid-navigation
+  useSharedEffect("elastic-rum-routes", () => {
     let off: (() => void) | undefined;
+    let stopped = false;
     // Dynamic so the Elastic RUM SDK stays out of the initial chunk.
     if (isAppCallScreen) return undefined;
     import("@/common/services/rum/elastic")
       .then(rum => {
-        if (!rum.initElasticRum(router.pathname)) return;
+        if (stopped || !rum.initElasticRum(router.pathname)) return;
         const onStart = () => rum.startRouteChange();
         const onDone = () => rum.endRouteChange(router.pathname);
         const onError = () => rum.endRouteChange(router.pathname, true);
@@ -112,8 +115,11 @@ export function useAppGlobalEffects(router: NextRouter, pageProps: any) {
         };
       })
       .catch(() => undefined);
-    return () => off?.();
-  }, []);
+    return () => {
+      stopped = true;
+      off?.();
+    };
+  });
   useEffect(() => {
     // user.id on RUM events (APM is behind SSO + IP allowlist); queued until the agent starts.
     setRumUser(isLogin ? user?.id : undefined);
