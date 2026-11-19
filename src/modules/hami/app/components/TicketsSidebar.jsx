@@ -8,6 +8,7 @@ import { Bell } from "lucide-react";
 import NotificationBell from "@/common/components/layouts/notificationBell";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { countUnreadChats, keepLoadedPages, unreadMessagesComplete, unreadTabComplete } from "../utils/unreadTab";
+import { pageFrontier, withinFrontier } from "../utils/listFrontier";
 import { getSessionCheck } from "../boot";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { flushSync } from "react-dom";
@@ -250,6 +251,8 @@ export default function TicketsSidebar({
   const serverListShownRef = useRef(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  // how far back in time the loaded pages reach (null = the whole list is here, or not known yet)
+  const [listFrontier, setListFrontier] = useState(null);
   // starts true: the first frame is the skeleton, never «گفت‌وگویی یافت نشد» before the first answer
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -444,11 +447,14 @@ export default function TicketsSidebar({
       betaListFilter !== "all"
         ? tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true || readInUnreadTab.has(t.id))
         : tickets;
+    // «همه» while older pages are still to come: a row older than the loaded pages reach waits for the page
+    // that gets to its date, instead of sitting at the bottom and sinking with every page (see listFrontier)
+    const inReach = (list) => (betaListFilter === "all" ? withinFrontier(list, listFrontier) : list);
     // while the list itself loads, the skeleton shows instead of this lone row
-    if (archiveView || !announcementTicket || (loading && tickets.length === 0)) return base;
+    if (archiveView || !announcementTicket || (loading && tickets.length === 0)) return inReach(base);
     if (betaListFilter !== "all" && announcementUnread === 0) return base;
-    return sortTickets([...base, announcementTicket]);
-  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets, loading, readInUnreadTab]);
+    return inReach(sortTickets([...base, announcementTicket]));
+  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets, loading, readInUnreadTab, listFrontier]);
 
   // هر فهرست حافظه‌ی خودش را دارد؛ جابه‌جایی بین اصلی و بایگانی فوری است
   const saveList = useCallback((list, more, pageNum) => {
@@ -602,6 +608,7 @@ export default function TicketsSidebar({
         if (isFirstPage) setTickets([]);
         setHasMore(false);
         hasMoreRef.current = false;
+        setListFrontier(null);
         return;
       }
       const data = JSON.parse(text);
@@ -616,6 +623,9 @@ export default function TicketsSidebar({
         setHasMore(more);
         hasMoreRef.current = more;
         markLoadMoreFailed(false);
+        // a fresh page 1 starts the frontier over; every next page can only reach further back
+        const reach = pageFrontier(list);
+        setListFrontier((prev) => (!more ? null : isFirstPage || prev == null || reach == null ? reach : Math.min(prev, reach)));
       }
       const sortedList = sortTicketsRef.current(applyLocalReadToTickets(list));
       const firstPageList = keepPages
