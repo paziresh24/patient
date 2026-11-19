@@ -581,7 +581,8 @@ async function samanOrNull(slug: string) {
   }
 }
 
-export function BookingTapMark({ slug }: { slug: unknown }) {
+/** `openOnly`: only our search-card rollout (doctorCardV2 `live`) — Mr. Ghane's price preview keeps its own list (owner 2026-11-19). */
+export function BookingTapMark({ slug, openOnly = false }: { slug: unknown; openOnly?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [centers, setCenters] = useState<TapCenter[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -645,7 +646,7 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
         // Saman holds the turns: a centre it calls closed (full, booking off, not opened yet) is never offered — the
         // booking page applies the same rule (owner 2026-11-19). Asked in parallel, only on a tap; if Saman fails or is
         // slow the list stays as before rather than becoming a dead tap.
-        const [all, saman] = await Promise.all([getDoctorCenters(s), samanOrNull(s)]);
+        const [all, saman] = await Promise.all([getDoctorCenters(s), openOnly ? samanOrNull(s) : null]);
         list = all.filter(c => String(c.id) !== CENTERS.CONSULT && c.active_booking !== false);
         if (saman) {
           const { isCenterBookingAvailable } = await import('@/modules/booking/functions/mapSamanAvailabilityToCenters');
@@ -678,7 +679,7 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
     };
     box.addEventListener('click', onTap, true);
     return () => box.removeEventListener('click', onTap, true);
-  }, [slug]);
+  }, [slug, openOnly]);
   const s = normaliseSlug(slug);
   return (
     <>

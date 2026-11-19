@@ -4,6 +4,7 @@ import React from 'react';
  */
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import {
+  BookingTapMark,
   cardActionPrice,
   cardPreviewProps,
   fa,
@@ -769,8 +770,31 @@ describe('booking steps (preview on)', () => {
   });
 
   describe('search card: only centres Saman calls open (owner 2026-11-19)', () => {
+    // our rollout card (doctorCardV2 `live`) asks Saman; Mr. Ghane's price preview does not (owner 2026-11-19)
     const tapCard = async (slug: string) => {
-      const fn = cardActionPrice(undefined, slug, true)!;
+      const r = render(
+        <div className="vpp-box">
+          <BookingTapMark slug={slug} openOnly />
+          <a href="/dr/x/">نوبت‌دهی</a>
+        </div>,
+      );
+      await act(async () => {});
+      await act(async () => {
+        fireEvent.click(within(r.container).getByRole('link'));
+      });
+      await act(async () => {});
+      return r;
+    };
+
+    it('price preview (Mr. Ghane, not our card) ⇒ never asks Saman, the old list stays', async () => {
+      mockCenters.mockResolvedValue([
+        { id: 'a', name: 'مطب' },
+        { id: 'b', name: 'بیمارستان بسته' },
+      ]);
+      mockSaman.mockReset();
+      mockSaman.mockResolvedValue(samanOf({ a: true, b: false }));
+      const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+      const fn = cardActionPrice(undefined, 'dr-preview-path', true)!;
       const r = render(
         <div className="vpp-box">
           {fn({ title: 'نوبت‌دهی', url: '/dr/x/' })}
@@ -782,8 +806,10 @@ describe('booking steps (preview on)', () => {
         fireEvent.click(within(r.container).getByRole('link'));
       });
       await act(async () => {});
-      return r;
-    };
+      expect(mockSaman).not.toHaveBeenCalled();
+      expect(within(screen.getByTestId('vpp-centers')).getAllByRole('button')).toHaveLength(2);
+      push.mockRestore();
+    });
 
     it('Ghane: 543 open, همدست closed, online centre ignored ⇒ straight to 543', async () => {
       mockCenters.mockResolvedValue([
