@@ -14,7 +14,7 @@ import { App, SideBar } from '@/modules/dashboard/layouts/sidebar';
 import { Report } from '@/modules/hamdast/components/report';
 import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { buildRaviDocsideHandoffSrc } from '@/modules/patient/utils/buildRaviDocsideHandoff';
+import { DoctorReviewsPage } from '@/modules/doctorReviews';
 import { buildRaviMyReviewsHandoffSrc } from '@/modules/patient/utils/buildRaviMyReviewsHandoff';
 import { useDoctorAppGuard } from '@/modules/dashboard/hooks/useDoctorAppGuard';
 import { useRouter } from 'next/router';
@@ -41,17 +41,14 @@ export const Dashboard = (props: any) => {
   const menuKey = (keys as string[])[1];
   const isPatientMyReviews = isRaviPatientMyReviewsMenu(appKey, menuKey);
   const isDoctorProfileReviews = isRaviDoctorProfileReviewsMenu(appKey, menuKey);
-  const isRaviSessionHandoff = isPatientMyReviews || isDoctorProfileReviews;
+  const isRaviSessionHandoff = isPatientMyReviews;
 
   const knownEmbedSrc = useMemo(() => {
     if (isPatientMyReviews) {
       return buildRaviMyReviewsHandoffSrc();
     }
-    if (isDoctorProfileReviews) {
-      return buildRaviDocsideHandoffSrc();
-    }
     return getKnownDrappEmbedSrc(appKey, menuKey);
-  }, [appKey, menuKey, isPatientMyReviews, isDoctorProfileReviews]);
+  }, [appKey, menuKey, isPatientMyReviews]);
 
   const app = useMemo(() => appsData.data?.data?.find((app: App) => app.key === `${appKey}`), [isReady, appKey, appsData]);
 
@@ -65,7 +62,7 @@ export const Dashboard = (props: any) => {
       ? 'نظرات پروفایل من'
       : selctedMenu?.name?.fa ?? app?.display_name?.fa ?? 'داشبورد';
   const embedSrc = knownEmbedSrc ?? selctedMenu?.embed_src;
-  const waitingForHamdastMenu = !knownEmbedSrc && !appsData.isSuccess;
+  const waitingForHamdastMenu = !isDoctorProfileReviews && !knownEmbedSrc && !appsData.isSuccess;
 
   useEffect(() => {
     setIsAppLoading(true);
@@ -151,12 +148,16 @@ export const Dashboard = (props: any) => {
             key={menuKey ?? selctedMenu?.key}
             className="flex md:h-[calc(100vh-80px)] items-center justify-center overflow-y-auto h-full flex-col flex-grow w-full relative"
           >
-            {(waitingForHamdastMenu || isAppLoading) && (
+            {isDoctorProfileReviews ? (
+              <div className="w-full flex-grow overflow-y-auto bg-slate-50">
+                <DoctorReviewsPage />
+              </div>
+            ) : (waitingForHamdastMenu || isAppLoading) && (
               <div className="w-full bg-white justify-center flex items-center h-full flex-grow">
                 <Loading />
               </div>
             )}
-            {iframeSrc && (
+            {!isDoctorProfileReviews && iframeSrc && (
               <iframe
                 ref={iframeRef}
                 key={menuKey ?? selctedMenu?.key}
