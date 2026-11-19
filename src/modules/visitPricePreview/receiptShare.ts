@@ -5,6 +5,11 @@
 /** The receipt as a PNG file, or null (no canvas, a tainted image, an old browser). */
 export async function receiptImage(el: HTMLElement | null, fileName: string): Promise<File | null> {
   if (!el || typeof window === 'undefined') return null;
+  // html2canvas measures the text baseline with a hidden <img> it adds to THIS page (not the copy); Tailwind's
+  // img{display:block} skews that, so text was drawn ~10px low and every icon sat above its text (#2775)
+  const metrics = document.createElement('style');
+  metrics.textContent = METRICS_FIX;
+  document.head.appendChild(metrics);
   try {
     const html2canvas = (await import(/* webpackChunkName: "html2canvas" */ 'html2canvas')).default;
     const canvas = await html2canvas(el, {
@@ -22,23 +27,26 @@ export async function receiptImage(el: HTMLElement | null, fileName: string): Pr
     return new File([blob], fileName, { type: 'image/png' });
   } catch {
     return null;
+  } finally {
+    metrics.remove();
   }
 }
+
+/** only html2canvas's hidden measuring box (body > div with visibility hidden), never the page itself */
+export const METRICS_FIX = 'body>div[style*="visibility: hidden"] img{display:inline-block!important}';
 
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
 
 /**
  * What the canvas cannot draw as the page does, fixed on html2canvas's copy of the page (the page itself is
  * untouched): letter-spacing breaks Persian letters apart; one-line truncation clips the name; the Toman sign
- * is a CSS mask (a black box on canvas); the font's Persian digits are a font feature the canvas drops; Tailwind's
- * `img{display:block}` makes html2canvas draw text ~10px low, so every icon sat above its text (html2canvas #2775).
+ * is a CSS mask (a black box on canvas); the font's Persian digits are a font feature the canvas drops.
  */
 export function prepareForImage(doc: Document) {
   const style = doc.createElement('style');
   style.textContent =
     '*{letter-spacing:normal!important;font-feature-settings:normal!important}' +
-    '.truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}' +
-    'img{display:inline-block!important}';
+    '.truncate{overflow:visible!important;text-overflow:clip!important;white-space:normal!important}';
   doc.head.appendChild(style);
   doc.querySelectorAll('img').forEach(img => sameOriginImage(img as HTMLImageElement));
   // what only the downloaded file shows (e.g. the office number, which the screen gives as a «تماس با مطب» button)
