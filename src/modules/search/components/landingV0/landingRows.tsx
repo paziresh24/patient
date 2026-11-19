@@ -367,7 +367,12 @@ const DoctorCards = ({
           href={endAll.href}
           onClick={endAll.onAll}
           data-testid="landing-row-end-all"
-          className="relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-6"
+          className={
+            onlineOnly
+              ? // the «online» row's cards are short (one box): a compact end card, so it never makes the row taller than them
+                'relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-3 [&>span:nth-of-type(5)]:hidden [&>span:last-child]:!mt-3'
+              : 'relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-6'
+          }
         >
           {/* two soft blue circles behind the photos: the card reads as the row's end, not one more doctor */}
           <span aria-hidden className="absolute rounded-full -top-16 -end-12 w-44 h-44 bg-primary/[0.07]" />
