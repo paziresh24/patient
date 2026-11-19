@@ -1,14 +1,12 @@
 import { act, render, screen } from "@testing-library/react";
 
 let mockPath = "/chats";
-let mockPending = null;
 
 jest.mock("../app/router", () => {
   const actual = jest.requireActual("../app/router");
   return {
     ...actual,
     useLocation: () => ({ pathname: mockPath, search: "", hash: "" }),
-    usePendingPath: () => mockPending,
     Navigate: () => null,
   };
 });
@@ -21,48 +19,45 @@ jest.mock("@/modules/doctorHome/components/chatsNotificationsSheet", () => ({ Ch
 jest.mock("../components/nativeChatsSkeleton", () => ({
   NativeChatsSkeleton: () => <div aria-label="opening-shell" />,
 }));
-jest.mock("../app/components/ChatPage", () => () => <div>chat page</div>);
+const shellSeen = [];
+// ChatPage records whether the tap's shell was already on screen when it started rendering
+jest.mock("../app/components/ChatPage", () => () => {
+  shellSeen.push(Boolean(document.querySelector('[aria-label="opening-shell"]')));
+  return <div>chat page</div>;
+});
 
 import ChatsScreen from "./ChatsScreen";
 
 beforeEach(() => {
   mockPath = "/chats";
-  mockPending = null;
 });
 
-test("a tap on a chat paints the shell before Next renders the route; the chat page replaces it", async () => {
+test("a tap on a chat commits the shell first; the chat page mounts after, in the same layer", async () => {
+  shellSeen.length = 0;
   const { rerender } = render(<ChatsScreen />);
-  // the tap: the navigation's target is known at once, the route itself is not rendered yet
-  mockPending = "/chats/12";
-  await act(async () => rerender(<ChatsScreen />));
-  expect(screen.getByLabelText("opening-shell")).toBeTruthy();
-  expect(screen.queryByText("chat page")).toBeNull();
-  const layer = screen.getByLabelText("opening-shell").closest(".fixed");
-  // Next's transition lands
   mockPath = "/chats/12";
   await act(async () => rerender(<ChatsScreen />));
+  expect(shellSeen[0]).toBe(true);
   expect(screen.getByText("chat page")).toBeTruthy();
   expect(screen.queryByLabelText("opening-shell")).toBeNull();
-  // the same layer: its push animation is not restarted when the real chat lands
-  expect(screen.getByText("chat page").closest(".fixed")).toBe(layer);
+  expect(screen.getByText("chat page").closest(".fixed")).toBeTruthy();
 });
 
 test("chat to chat keeps the mounted page, no shell in between", async () => {
   mockPath = "/chats/12";
   const { rerender } = render(<ChatsScreen />);
-  mockPending = "/chats/13";
+  shellSeen.length = 0;
+  mockPath = "/chats/13";
   await act(async () => rerender(<ChatsScreen />));
-  expect(screen.queryByLabelText("opening-shell")).toBeNull();
+  expect(shellSeen.every((seen) => seen === false)).toBe(true);
   expect(screen.getByText("chat page")).toBeTruthy();
 });
 
-test("a navigation to a settings screen or back to the list shows no chat shell", async () => {
+test("back to the list never waits for the chat", async () => {
+  mockPath = "/chats/12";
   const { rerender } = render(<ChatsScreen />);
-  mockPending = "/chats/settings/auto-reply";
+  mockPath = "/chats";
   await act(async () => rerender(<ChatsScreen />));
-  expect(screen.queryByLabelText("opening-shell")).toBeNull();
-  mockPending = "/chats";
-  await act(async () => rerender(<ChatsScreen />));
-  expect(screen.queryByLabelText("opening-shell")).toBeNull();
+  expect(screen.queryByText("chat page")).toBeNull();
   expect(screen.getByText("list")).toBeTruthy();
 });

@@ -40,7 +40,7 @@ function splitPath(path) {
 }
 
 function currentMessengerLocation() {
-  const asPath = Router.asPath || (typeof window !== "undefined" ? window.location.pathname + window.location.search : "/");
+  const asPath = messengerAsPath();
   const { pathname, search, hash } = splitPath(asPath);
   const own = fromBrowserPath(pathname).replace(/\/+$/, "") || "/";
   return { pathname: own, search, hash };
@@ -88,34 +88,79 @@ function isSamePage(href) {
   return pageOf(splitPath(href).pathname) === pageOf(splitPath(Router.asPath || "/").pathname);
 }
 
-// Where a navigation is going, set the moment it starts. Next renders every route change inside a
-// startTransition, so nothing on screen moves until the new page's whole tree is rendered; a screen
-// that wants to answer the tap at once (ChatsScreen's opening shell) reads this urgent value instead.
-let pendingPath = null;
-const pendingListeners = new Set();
-function setPendingPath(path) {
-  if (pendingPath === path) return;
-  pendingPath = path;
-  pendingListeners.forEach((listener) => listener());
+// ---------------------------------------------------------------------------------------------
+// Chat overlay: a chat opened from the list is shown like a native app's pushed screen — a history
+// entry of our own and a store update, with no Next route change. Next renders every route change
+// inside a startTransition from the app's root (layout, providers, the whole messenger), so a chat
+// opened through it painted nothing until all of that had rendered again: 200–600 ms of a frozen
+// list on a mid-range phone. Our entry carries non-Next state, so Next ignores popstate onto it
+// (the same mechanism as common/hooks/useSheetHistory), and Back onto the list's own entry is
+// skipped by the same beforePopState guard. Every messenger hook reads the overlay first.
+// ---------------------------------------------------------------------------------------------
+let overlay = null; // { href } — browser URL of the chat shown over the list
+let overlayBase = null; // history.state of the list entry the first overlay was pushed from
+const overlayListeners = new Set();
+function setOverlay(next) {
+  if (overlay === next || (overlay && next && overlay.href === next.href)) return;
+  overlay = next;
+  overlayListeners.forEach((listener) => listener());
 }
-const subscribePending = (listener) => {
-  pendingListeners.add(listener);
-  return () => pendingListeners.delete(listener);
+const subscribeOverlay = (listener) => {
+  overlayListeners.add(listener);
+  return () => overlayListeners.delete(listener);
 };
-if (typeof window !== "undefined") {
-  window.addEventListener("popstate", () => setPendingPath(null));
-  Router.events?.on?.("routeChangeComplete", () => setPendingPath(null));
-  Router.events?.on?.("routeChangeError", () => setPendingPath(null));
+const getOverlay = () => overlay;
+const getServerOverlay = () => null;
+
+/** The browser path the messenger shows: the overlay chat's, else Next's. */
+function messengerAsPath() {
+  if (overlay) return overlay.href;
+  return Router.asPath || (typeof window !== "undefined" ? window.location.pathname + window.location.search : "/");
 }
 
-/** The messenger path a navigation started for and the screen has not rendered yet, or null. */
-export function usePendingPath() {
-  return useSyncExternalStore(subscribePending, () => pendingPath, () => null);
+let overlayInstalled = false;
+function installOverlay() {
+  if (overlayInstalled || typeof window === "undefined" || !Router.router) return;
+  overlayInstalled = true;
+  // Back from our entry to the list's: same `as` as Next's own route, nothing for Next to do.
+  // (useSheetHistory installs the very same guard; only one is kept, and they agree.)
+  Router.beforePopState((state) => state?.as !== Router.asPath);
+  window.addEventListener("popstate", (event) => {
+    const state = event.state;
+    if (state?.__p24chat) {
+      if (pageOf(splitPath(Router.asPath || "/").pathname) === "/_/chats") {
+        setOverlay({ href: state.href });
+      } else {
+        // Back onto an overlay entry from another Next page (a profile opened from the chat):
+        // Next ignores the entry, so the chat comes back as an ordinary route.
+        setOverlay(null);
+        Router.replace(state.href, undefined, { scroll: false });
+      }
+    } else {
+      setOverlay(null);
+    }
+  });
+  // Next took over (a route change from inside the chat): its page now owns the screen.
+  Router.events?.on?.("routeChangeComplete", () => {
+    if (!window.history.state?.__p24chat) setOverlay(null);
+  });
+}
+
+const isChatPath = (path) =>
+  /^\/chats\/[^/]+$/.test(path) && !/^\/chats\/(settings|announcements)$/.test(path) && path !== "/chats/new";
+
+/** A chat opened while the chats page (list or another overlay chat) is on screen. */
+function overlayable(href) {
+  if (typeof window === "undefined" || !Router.router) return false;
+  const path = fromBrowserPath(splitPath(href).pathname).replace(/\/+$/, "") || "/";
+  if (!isChatPath(path)) return false;
+  if (pageOf(splitPath(Router.asPath || "/").pathname) !== "/_/chats") return false;
+  // Next's own route must be the list: a chat it already shows keeps the ordinary route
+  return overlay != null || !isChatPath(fromBrowserPath(splitPath(Router.asPath).pathname).replace(/\/+$/, ""));
 }
 
 export function navigateTo(to, options = {}) {
   if (typeof to === "number") {
-    setPendingPath(null);
     navigationType = "POP";
     window.history.go(to);
     return;
@@ -124,9 +169,31 @@ export function navigateTo(to, options = {}) {
   if (options.state !== undefined) stateByHref.set(href, options.state);
   else stateByHref.delete(href);
   navigationType = options.replace ? "REPLACE" : "PUSH";
-  setPendingPath(fromBrowserPath(splitPath(href).pathname).replace(/\/+$/, "") || "/");
+
+  if (overlayable(href)) {
+    installOverlay();
+    if (!overlay) overlayBase = window.history.state;
+    const entry = { __p24chat: 1, href };
+    if (options.replace && overlay) window.history.replaceState(entry, "", href);
+    else window.history.pushState(entry, "", href);
+    setOverlay({ href });
+    return;
+  }
+  if (overlay && options.replace && pageOf(splitPath(href).pathname) === "/_/chats" && normalizedAsPath(href) === normalizedAsPath(Router.asPath)) {
+    // leaving the chat for the list Next is already on: swap our entry back for the list's own
+    window.history.replaceState(overlayBase ?? window.history.state, "", href);
+    setOverlay(null);
+    return;
+  }
   const go = options.replace ? Router.replace : Router.push;
   go.call(Router, href, undefined, { scroll: false, shallow: isSamePage(href) });
+}
+
+/** The messenger's browser path for code outside its screens (the layout): the overlay chat's, else Next's. */
+export function useMessengerAsPath() {
+  const router = useRouter();
+  const current = useSyncExternalStore(subscribeOverlay, getOverlay, getServerOverlay);
+  return current ? current.href : router.asPath;
 }
 
 export function useNavigate() {
@@ -134,8 +201,7 @@ export function useNavigate() {
 }
 
 export function useLocation() {
-  const router = useRouter();
-  const asPath = router.asPath;
+  const asPath = useMessengerAsPath();
   return useMemo(() => {
     const { pathname, search, hash } = splitPath(asPath);
     return {
@@ -149,7 +215,7 @@ export function useLocation() {
 }
 
 export function useNavigationType() {
-  useRouter(); // re-read on every route change
+  useMessengerAsPath(); // re-read on every route change
   return navigationType;
 }
 

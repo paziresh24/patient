@@ -1,13 +1,13 @@
 // Client-only screen of the messenger: the chat list, a chat, or a chat setting — one page, so
 // moving between them never leaves it. The list stays mounted (hidden) while a chat is open, like
 // Telegram: going back shows it at once, where it was.
-import { useEffect, useMemo } from "react";
+import { useDeferredValue, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import ChatsShell from "../app/components/ChatsShell";
 import ChatsListPage from "../app/components/ChatsListPage";
 import ChatPage from "../app/components/ChatPage";
 import SiteSettingsRedirect from "../app/components/SiteSettingsRedirect";
-import { matchPath, Navigate, useLocation, usePendingPath } from "../app/router";
+import { matchPath, Navigate, useLocation } from "../app/router";
 import { useDesktopSplitLayout } from "../app/hooks/useMediaQuery";
 import { CHATS_LIST_PAGE_TITLE, setDocumentTitle } from "../app/utils/pageTitle";
 import { isSupportMode } from "../app/support/mode";
@@ -49,9 +49,9 @@ function SettingsScreen({ screen }) {
 
 /**
  * What a tap on a chat paints at once, in the next frame: the chat's own first frame (the very
- * skeleton ChatPage shows while it loads, in its own .chat-page box). Next renders the route change
- * (the real ChatPage) in a transition right after and it replaces this; on a fast phone that is under
- * 100 ms, so the skeleton only fades in when the chat is really late — no flash.
+ * skeleton ChatPage shows while it loads, in its own .chat-page box). The real ChatPage replaces it
+ * from the deferred render; on a fast phone that is under 100 ms, so the skeleton only fades in
+ * when the chat is really late — no flash.
  */
 function ChatOpeningShell() {
   return (
@@ -89,12 +89,12 @@ export default function ChatsScreen() {
   // support: /chats/new is the new-request form, not a chat with the id «new»
   const newRequest = isSupportMode() && !settings && !announcements ? matchPath("/chats/new", pathname) : null;
   const chat = settings || announcements || newRequest ? null : matchPath("/chats/:id", pathname);
-  // Opening a chat from the list: Next renders a route change in a transition and ChatPage is a big
-  // tree, so on a slow phone nothing moved for the whole render after the tap. The navigation's target
-  // is known urgently (usePendingPath), so the tap paints the shell in the next frame and Next's render
-  // of ChatPage replaces it. Chat to chat (the desktop pane) keeps the mounted page, so it is untouched.
-  const pendingPath = usePendingPath();
-  const openingChat = !chatOf(pathname) && pendingPath && pendingPath !== pathname ? chatOf(pendingPath) : null;
+  // Opening a chat from the list is an urgent store update (the router's chat overlay, no Next route
+  // change). ChatPage is a big tree: rendered in that same urgent render, the tap froze the list for
+  // its whole mount on a slow phone. So the tap commits the shell at once and ChatPage mounts in the
+  // deferred render React runs right after, interruptible. Chat to chat keeps the mounted page.
+  const renderedPath = useDeferredValue(pathname);
+  const opening = Boolean(chat) && renderedPath !== pathname && !chatOf(renderedPath);
 
   const detail = newRequest ? (
     <div className={isDesktopSplit ? "absolute inset-0 overflow-hidden" : "fixed inset-0 z-10 overflow-hidden"}>
@@ -104,8 +104,8 @@ export default function ChatsScreen() {
     <SettingsScreen screen={settings.params["*"]} />
   ) : announcements ? (
     <AnnouncementsScreen screen={announcements.params?.["*"] || ""} split={isDesktopSplit} />
-  ) : chat || openingChat ? (
-    <ChatLayer split={isDesktopSplit}>{chat ? <ChatPage /> : <ChatOpeningShell />}</ChatLayer>
+  ) : chat ? (
+    <ChatLayer split={isDesktopSplit}>{opening ? <ChatOpeningShell /> : <ChatPage />}</ChatLayer>
   ) : null;
   const onList = !detail;
 
