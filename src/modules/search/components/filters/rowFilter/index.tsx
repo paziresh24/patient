@@ -96,7 +96,10 @@ const ModernChip = (props: FilterProps) => {
         // the count sits inside the chip (a corner badge was cut off by the scrolling row)
         !!badge && <span className="text-xs font-bold leading-none">{badge.toLocaleString('fa-IR')}</span>
       ) : (
-        <span>{title}</span>
+        <>
+          <span>{title}</span>
+          {!!badge && <span className="text-xs font-bold leading-none">{badge.toLocaleString('fa-IR')}</span>}
+        </>
       )}
       {showOnlineDot && <span aria-hidden data-testid="online-dot-modern" className="inline-block w-2 h-2 rounded-full bg-green-500" />}
       {removable ? (
@@ -362,10 +365,15 @@ export const MobileRowFilter = () => {
     const activeCount = dynamicFilters.filter(item => item.isActive && !['sortBy', 'category'].includes(item.name)).length;
     const modern = all.map(item => ({ ...item, modern: true, opens: item.name !== 'filters' && item.type !== 'switch' }));
     const [first, ...rest] = modern;
+    // Rollout run 9 (48 h): in today's row the «فیلترها» chip was tapped by 53 visitors, the icon-only one by 23 — and the filters
+    // people reach mostly through that sheet («نوع خدمت», «میزان تخصص», «نوع نتایج») were applied about half as often (220 → 117
+    // visitors). So the first chip says «فیلترها» again (the count stays), and those three sit right after «زمان نوبت», before the
+    // neighbourhood and the switches, instead of at the far end of the row.
+    const lead = ['category', 'sortBy', 'freeturn', 'turn_type', 'gender', 'degree', 'result_type'];
+    const place = (name?: string) => (lead.includes(String(name)) ? lead.indexOf(String(name)) : lead.length);
     return [
-      { ...first, iconOnly: true, badge: activeCount },
-      ...rest.filter(item => item.name !== 'result_type'),
-      ...rest.filter(item => item.name === 'result_type'),
+      { ...first, badge: activeCount },
+      ...sortBy(rest, item => place(item.name)),
       { name: 'all_filters', title: 'همه فیلترها', modern: true, handleClick: openFullSheet },
     ];
   }, [filters, newFilterSheet]);
