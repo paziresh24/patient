@@ -69,7 +69,7 @@ import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiogr
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
-import { useProviderRoleStore } from '@/modules/profile/store/providerRole';
+import { ProviderRoleContext, useProviderRoleStore } from '@/modules/profile/store/providerRole';
 import { NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
 import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
@@ -751,7 +751,10 @@ const DoctorProfile = (props: any) => {
 
   const shouldHydrateClientSeo = layoutWasCsrFallback && !!information?.id;
 
+  const providerRoleCtx = useMemo(() => ({ slug, role: providerRole ?? null }), [slug, providerRole]);
+
   return (
+    <ProviderRoleContext.Provider value={providerRoleCtx}>
     <>
       {shouldHydrateClientSeo && (
         <Seo
@@ -956,6 +959,7 @@ const DoctorProfile = (props: any) => {
         </div>
       )}
     </>
+    </ProviderRoleContext.Provider>
   );
 };
 
