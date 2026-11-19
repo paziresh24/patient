@@ -87,7 +87,7 @@ const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomI
 import { LandingV0Slot, listHiddenByLanding } from '@/modules/search/components/landingV0/landingSlot';
 import { isNationalTemplate, landingTemplate as landingTemplateOf } from '@/modules/search/components/landingV0/landingVariant';
 const LandingV0Top = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Top), { ssr: false });
-const LandingV0Bottom = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
+const LandingV0Bottom = dynamic<{ beforeSeo?: boolean }>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
 import { useSearchAutoRetry } from '@/modules/search/hooks/useSearchAutoRetry';
 import {
   applySearchUnavailableStatus,
@@ -600,6 +600,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
             </div>
           )}
         </div>
+        {/* DR-56, Mohammad's design only: the doctor sign-up box above «درباره …», which then sits right over «درباره پذیرش۲۴»
+            (owner 2026-11-17). Client-only like the box below: the server HTML is the same for everyone. */}
+        {landingTemplate && <LandingV0Bottom beforeSeo />}
         <div>
           <SearchSeoBox />
         </div>

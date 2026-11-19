@@ -36,3 +36,34 @@ export const sortCards = (cards: LandingCard[], sort: RowSort) => {
     .sort((a, b) => (a.k === b.k ? a.i - b.i : a.k - b.k))
     .map(x => x.card);
 };
+
+/**
+ * Our design (`v0m`), the first doctor row (owner 2026-11-17: no sort chips; «زودترین ویزیت آنلاین» but mixed with
+ * quality, «مثل بهترین‌ها»). One score per card, every key from the search result itself:
+ *  - quality = the satisfaction percent pulled towards 90 by 50 imaginary ratings (a Bayesian average): 99% from 1,416
+ *    ratings stays 98.7, 100% from 5 ratings drops to 90.9, so a few happy ratings never beat a long record;
+ *  - waiting = 2 points for every hour until the earliest free online visit (`consult_freeturn`), at most 24 (12 hours):
+ *    a doctor free in three hours must be 6 points better than one free now to come first.
+ * A card that takes no online visit (`consult_active_booking`) goes after the others; ties keep the search's order.
+ */
+export const BLEND_PRIOR_COUNT = 50;
+export const BLEND_PRIOR_MEAN = 90;
+export const BLEND_POINTS_PER_HOUR = 2;
+export const BLEND_MAX_HOURS = 12;
+
+export const blendScore = (card: LandingCard, nowSeconds: number): number => {
+  if (card.consult_active_booking !== true) return -Infinity;
+  const count = Math.max(0, Number(card.rates_count) || 0);
+  const raw = Number(card.satisfaction);
+  const satisfaction = Number.isFinite(raw) && count > 0 ? Math.min(100, Math.max(0, raw)) : BLEND_PRIOR_MEAN;
+  const quality = (count * satisfaction + BLEND_PRIOR_COUNT * BLEND_PRIOR_MEAN) / (count + BLEND_PRIOR_COUNT);
+  const at = Number(card.consult_freeturn);
+  const hours = Number.isFinite(at) && at > 0 ? Math.min(BLEND_MAX_HOURS, Math.max(0, (at - nowSeconds) / 3600)) : BLEND_MAX_HOURS;
+  return quality - BLEND_POINTS_PER_HOUR * hours;
+};
+
+export const blendCards = (cards: LandingCard[], nowSeconds = Date.now() / 1000) =>
+  cards
+    .map((card, i) => ({ card, i, s: blendScore(card, nowSeconds) }))
+    .sort((a, b) => (a.s === b.s ? a.i - b.i : b.s - a.s))
+    .map(x => x.card);
