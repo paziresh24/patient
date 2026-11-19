@@ -292,7 +292,13 @@ const Suggestion = (props: Props) => {
             element,
           });
         return (
-          <div key={doctor.slug} data-testid="university-suggestion-card" className="[&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full">
+          // the card sits in the profile's narrow column: its desktop layout (the in-person box half the width, time and
+          // place cut to «۱۴ د…», live check 2026-11-19) is undone — the box takes the full width, as on a phone
+          <div
+            key={doctor.slug}
+            data-testid="university-suggestion-card"
+            className="[&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&_[data-doctor-card-v2]_.grid-cols-2]:!grid-cols-1"
+          >
             <DoctorCardV2
               variant="stack"
               kind={center?.center_type === 2 ? 'hospital' : 'clinic'}
