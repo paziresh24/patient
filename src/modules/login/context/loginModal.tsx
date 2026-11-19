@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import { UserInfo } from '../store/userInfo';
 import dynamic from 'next/dynamic';
 // Lazy (lab-home spike): the modal's code (react-aria, vaul, spring…) is fetched the first time it opens.
-const LoginModal = dynamic(() => import('../views/loginModal').then(m => m.LoginModal), { ssr: false });
+const LoginModal = dynamic<{}>(() => import('../views/loginModal').then(m => m.LoginModal), { ssr: false });
 
 interface State {
   state: boolean;
