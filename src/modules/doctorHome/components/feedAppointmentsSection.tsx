@@ -25,6 +25,7 @@ export const FeedAppointmentsSection = ({
         todayCount: appointments.todayCount,
         isTodayCountLoading: appointments.isTodayCountLoading,
         isAppointmentsLoading: appointments.isAppointmentsInitialLoading,
+        isAppointmentsUnavailable: appointments.isAppointmentsUnavailable,
         isAppointmentsFetching: appointments.isAppointmentsFetching,
       }}
       scheduleExpanded={scheduleExpanded}

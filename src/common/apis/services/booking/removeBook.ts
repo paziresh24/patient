@@ -2,6 +2,7 @@ import { apiGatewayClient, clinicClient } from '@/common/apis/client';
 import { formData } from '@/common/utils/formData';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useMutation } from '@tanstack/react-query';
+import { useInvalidateUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useEffect } from 'react';
 import { growthbook } from 'src/pages/_app';
 
@@ -42,5 +43,7 @@ export const useRemoveBook = () => {
     growthbook.loadFeatures({ skipCache: true });
   }, []);
 
-  return useMutation((params: Params) => removeBook(params, useMoshirDeleteBook));
+  const invalidateTurnsCount = useInvalidateUserActiveTurnsCount();
+
+  return useMutation((params: Params) => removeBook(params, useMoshirDeleteBook), { onSuccess: invalidateTurnsCount });
 };

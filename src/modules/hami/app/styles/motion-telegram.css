@@ -30,25 +30,7 @@
 .message-item { transition: padding-inline-start 200ms var(--tg-smooth); }
 
 /* ── chat list ── */
-@keyframes tg-row-in {
-  from { opacity: 0; transform: translate3d(0, 10px, 0); }
-  to { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-html:not([data-rows-animated]) .hami-root [data-chat-row] {
-  animation: tg-row-in 380ms var(--tg-smooth) both;
-  animation-delay: calc(var(--tg-i, 0) * 32ms);
-}
-.hami-root [data-chat-row]:nth-child(1) { --tg-i: 0; }
-.hami-root [data-chat-row]:nth-child(2) { --tg-i: 1; }
-.hami-root [data-chat-row]:nth-child(3) { --tg-i: 2; }
-.hami-root [data-chat-row]:nth-child(4) { --tg-i: 3; }
-.hami-root [data-chat-row]:nth-child(5) { --tg-i: 4; }
-.hami-root [data-chat-row]:nth-child(6) { --tg-i: 5; }
-.hami-root [data-chat-row]:nth-child(7) { --tg-i: 6; }
-.hami-root [data-chat-row]:nth-child(8) { --tg-i: 7; }
-.hami-root [data-chat-row]:nth-child(9) { --tg-i: 8; }
-.hami-root [data-chat-row]:nth-child(10) { --tg-i: 9; }
-.hami-root [data-chat-row]:nth-child(n + 11) { --tg-i: 10; }
+/* rows appear at once (no load-in): only a chat that moves glides, see ChatsList.jsx */
 .hami-root [data-chat-row] { transition: scale 140ms var(--tg-smooth), background-color 200ms; }
 .hami-root [data-chat-row]:active { scale: 0.985; }
 
@@ -209,12 +191,8 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
 .hami-root [data-chat-row] [data-chat-avatar] { transition: scale 200ms var(--tg-spring); }
 .hami-root [data-chat-row]:active [data-chat-avatar] { scale: 1.08; }
 
-/* the unread badge breathes softly so a chat waiting for you catches the eye */
-@keyframes tg-breathe {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(59, 99, 255, 0.35); }
-  50% { box-shadow: 0 0 0 5px rgba(59, 99, 255, 0); }
-}
-.hami-root [data-chat-row] [aria-label$="پیام خوانده‌نشده"] { animation: tg-pop 360ms var(--tg-spring) both, tg-breathe 2.8s ease-in-out 1s infinite; }
+/* a new or changed unread count pops (the element is re-keyed); not while the list first loads */
+html[data-rows-animated] .hami-root [data-chat-row] [aria-label$="پیام خوانده‌نشده"] { animation: tg-pop 360ms var(--tg-spring) both; }
 
 /* the tabs' sliding pill is a little springier */
 .hami-root [role="tablist"] span.absolute { transition-timing-function: var(--tg-spring) !important; transition-duration: 320ms !important; }
@@ -246,7 +224,6 @@ html:not([data-rows-animated]) .hami-root [data-chat-row] {
   .tg-tick-in, .tg-sheet-stagger section, .hami-root section,
   .hami-root [role="menu"], .chat-settings__card, .chat-settings__title, .profile-hero > *, .chat-header__info-pill,
   .hami-root .motion-content-enter svg:first-child, .hami-root .chats-empty-pane svg,
-  .chat-page__pinned-bar, .chat-page__scroll-to-bottom,
-  html:not([data-rows-animated]) .hami-root [data-chat-row] { animation: none !important; }
+  .chat-page__pinned-bar, .chat-page__scroll-to-bottom { animation: none !important; }
   .hami-root button:not(:disabled):active, .hami-root [role="tab"]:active, .hami-root [data-chat-row]:active { scale: 1; }
 }

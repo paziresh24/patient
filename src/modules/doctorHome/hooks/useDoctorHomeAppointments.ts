@@ -99,6 +99,8 @@ export const useDoctorHomeAppointments = (user?: UserInfo) => {
   return {
     isDoctor,
     items: appointmentItems,
+    /** the request failed and nothing was ever loaded (typically: no internet) */
+    isAppointmentsUnavailable: upcomingAppointments.isError && !hasAppointmentsCache,
     todayCount,
     isTodayCountLoading,
     isAppointmentsInitialLoading,

@@ -6,6 +6,8 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/router';
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
+import { isOfflineNow } from '@/modules/offline/mutationGuard';
+import { useAppOffline } from '@/modules/offline/useAppOffline';
 import {
   completeBookVisit,
   fetchAppointmentsForDay,
@@ -242,7 +244,8 @@ export const MyPatientsProvider = ({ children }: { children: ReactNode }) => {
   }, [userId, centersQuery.isSuccess, centersQuery.isPlaceholderData, centers, multiPlatform]);
 
   useEffect(() => {
-    if (centersQuery.isError) toast.error(t('page', 'centersLoadError'), { id: 'mp-centers-error' });
+    // offline: the page shows the «بدون اینترنت» state instead of an error toast
+    if (centersQuery.isError && !isOfflineNow()) toast.error(t('page', 'centersLoadError'), { id: 'mp-centers-error' });
   }, [centersQuery.isError]);
 
   // ---- selected center / date -----------------------------------------------------------------
@@ -412,6 +415,21 @@ export const MyPatientsProvider = ({ children }: { children: ReactNode }) => {
   const booksTransition = booksQuery.isPreviousData;
   const booksError = booksQuery.isError && booksQuery.data == null;
   const loadAppointments = useCallback(() => void booksQuery.refetch(), [booksQuery]);
+
+  // back online after an offline stretch: reload what failed without waiting for the user to press retry
+  const appOffline = useAppOffline();
+  const wasOffline = useRef(false);
+  useEffect(() => {
+    if (appOffline) {
+      wasOffline.current = true;
+      return;
+    }
+    if (!wasOffline.current) return;
+    wasOffline.current = false;
+    if (centersQuery.isError) void centersQuery.refetch();
+    if (booksQuery.isError) void booksQuery.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appOffline]);
 
   // neighbouring days are fetched while the doctor reads, so day switching feels instant
   useEffect(() => {

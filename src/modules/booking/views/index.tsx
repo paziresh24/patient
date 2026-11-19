@@ -22,6 +22,8 @@ import Text from '@/common/components/atom/text';
 import TextField from '@/common/components/atom/textField';
 import InfoIcon from '@/common/components/icons/info';
 import InputMask from 'react-input-mask';
+import UniversityInPersonSuggestion from '@/modules/samanBooking/universityInPerson/UniversityInPersonSuggestion';
+import { universityCity, universityContext, universityContextOfCenter } from '@/modules/samanBooking/universityInPerson/rank';
 import Recommend from '../components/recommend';
 import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
 import {
@@ -50,8 +52,8 @@ import { reformattedDoctorInfoForEvent } from '../functions/reformattedDoctorInf
 // Constants
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { CENTERS } from '@/common/types/centers';
-import { previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
-import { getRealService, insToCoverage, setRealService, useVisitFeeV2On, verifiedIns } from '@/modules/visitFeeV2/realPrice';
+import { bookingInsurance, previewOpensFactor } from '@/modules/visitPricePreview/visitPricePreview';
+import { getRealService, insToCoverage, setRealService, useVisitFeeV2On } from '@/modules/visitFeeV2/realPrice';
 import { markJustBooked } from '@/modules/visitPricePreview/receiptRedesign';
 import {
   fullRefundHours,
@@ -242,7 +244,33 @@ const BookingSteps = (props: BookingStepsProps) => {
   });
   // Per-profile override (config.ts): the «full» modal lists same-city private specialists instead.
   const localSpecialistsConfig = getLocalPrivateSpecialistsConfig(slug);
-  const shouldShowOnlineVistRecommendModal = !localSpecialistsConfig && onlineVisitDoctorList?.slugs?.includes?.(profile?.slug);
+  // University doctor (owner 2026-11-18): the «نوبت پر شده» modal and the queue's «not booked» end suggest
+  // in-person doctors of the same center, then the same university, bookable now — never online visit or
+  // doctors outside the university; on paziresh24.com and on the university's own site alike.
+  const universityCtx = useMemo(
+    () =>
+      localSpecialistsConfig
+        ? null
+        : universityContextOfCenter(center?.id, customize?.partnerKey) ?? universityContext(enrichedCenters, customize?.partnerKey),
+    [localSpecialistsConfig, center?.id, customize?.partnerKey, enrichedCenters],
+  );
+  const universitySuggestion = (placement: 'booking-full' | 'booking-queue', plain: { title?: string; subtitle?: string }) =>
+    universityCtx && profile ? (
+      <UniversityInPersonSuggestion
+        // a new center (another university or center) is a new list: fresh batches and its own view/empty event
+        key={`${universityCtx.university}:${universityCtx.centerIds.join(',')}`}
+        context={universityCtx}
+        expertises={{ expertises: profile.expertises }}
+        ownSlug={slug}
+        ownName={profile.display_name}
+        citySlug={universityCity(enrichedCenters, universityCtx) ?? profile.city_en_slug}
+        ownCenters={enrichedCenters}
+        placement={placement}
+        plain={plain}
+      />
+    ) : null;
+  const shouldShowOnlineVistRecommendModal =
+    !localSpecialistsConfig && !universityCtx && onlineVisitDoctorList?.slugs?.includes?.(profile?.slug);
 
   const shouldShowMessengers = false;
 
@@ -339,8 +367,13 @@ const BookingSteps = (props: BookingStepsProps) => {
   const queueNextOpening = Date.parse(openingQueue.ticket?.next_opening ?? openingQueue.window?.next_opening ?? '');
   const queueWaitDay = Number.isFinite(queueNextOpening) ? tehranWaitDay(queueNextOpening, serverNow()) : null;
   const queueRecommend =
-    openingQueue.phase === 'not_booked' && profile && !customize?.partnerKey ? (
-      localSpecialistsConfig ? (
+    openingQueue.phase === 'not_booked' && profile && (universityCtx || !customize?.partnerKey) ? (
+      universityCtx ? (
+        universitySuggestion('booking-queue', {
+          title: `نمی‌خواهید تا ${queueWaitDay ?? 'نوبت‌دهی بعدی'} صبر کنید؟`,
+          subtitle: 'این پزشکان همین حالا نوبت خالی دارند.',
+        })
+      ) : localSpecialistsConfig ? (
         <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
       ) : (
         <div className="flex flex-col gap-3" data-testid="opening-queue-recommend">
@@ -605,13 +638,13 @@ const BookingSteps = (props: BookingStepsProps) => {
           startVisitFeeV2({
             ownerId: String(profile.id),
             serverId: String(profile.server_id ?? center.server_id ?? 1),
-            center: { id: center.id, user_center_id: center.user_center_id, name: center.name, address: center.address },
+            center: { id: center.id, user_center_id: center.user_center_id, name: center.name, address: center.address, center_type: center.center_type },
             service: { id: service.id, alias_title: service.alias_title, duration: service.duration },
             from: slotFrom!,
             patient: { name: user?.name, family: user?.family, national_code: user?.national_code, cell: user?.cell },
-            // همان بیمه‌ای که کارتِ مراجعه‌کننده نشان داد (استعلامِ واقعی یا انتخابِ خودِ بیمار) ⇒ قاعده‌های بیمهٔ لوتولی
-            // فقط بیمهٔ استعلام‌شده (لوتولی) روی مبلغ اثر دارد؛ انتخابِ دستیِ بیمار تا «self_declared» مبلغ را کم نمی‌کند
-            coverage: insToCoverage(verifiedIns(user?.national_code)),
+            // همان بیمه‌ای که مبلغِ کنارِ «ادامه» با آن حساب شد: بیمهٔ کارتِ همین مراجعه‌کننده (استعلامِ لوتولی، یا اصلاحِ
+            // دستیِ خودِ بیمار که برنده است — owner 2026-11-17)؛ خدمتِ بی‌بیمه ⇒ بی coverage. یک منبع برای هر دو: bookingInsurance
+            coverage: insToCoverage(bookingInsurance(slug, user?.id)),
             doctor: { name: profile.display_name ?? undefined, slug },
             beforeReserve: heldCode
               ? () => unsuspend.mutateAsync({ center_id: center.id, server_id: String(center.server_id ?? 1), request_code: heldCode })
@@ -1573,7 +1606,9 @@ const BookingSteps = (props: BookingStepsProps) => {
                 {mmdpClinicSupportLink}
               </>
             )}
-            {!customize?.partnerKey && (
+            {universityCtx ? (
+              universitySuggestion('booking-full', {})
+            ) : !customize?.partnerKey && (
               <div className="flex flex-col space-y-3">
                 {!shouldShowOnlineVistRecommendModal && (
                   <Text fontSize="sm" className="leading-6">

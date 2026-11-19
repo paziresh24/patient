@@ -11,6 +11,7 @@ import {
   visitFeeV2Book,
   startVisitFeeV2,
   toTehranIso,
+  visitFeeV2CenterName,
   VISIT_FEE_V2_BASES,
   VisitFeeV2Error,
 } from './visitFeeV2';
@@ -109,6 +110,40 @@ describe('startVisitFeeV2', () => {
     expect(saved?.display?.payable?.amount).toBe(100010);
   });
 
+  it('نوعِ مرکز (مطبِ شخصی) در نگه‌داشت می‌ماند تا فاکتور نامِ مرکز را مثلِ فاکتورِ قدیم بسازد', async () => {
+    mockFetch(url =>
+      url.includes('/quotes')
+        ? reply(201, quoteOk)
+        : reply(200, { reservation_id: 'r-uuid', status: 'held', hold_token: hold, hold_expires_at: 'x' }),
+    );
+    await startVisitFeeV2(input({ center: { ...CENTER, name: 'مطب دکتر آیدا اردانی', center_type: 1 }, doctor: { name: 'بهرام اردانی', slug: 's' } }));
+    const saved = loadVisitFeeV2State('c307cf631c0084c')!;
+    expect(saved.center).toMatchObject({ name: 'مطب دکتر آیدا اردانی', type: 1 });
+    expect(visitFeeV2CenterName(saved)).toBe('مطب دکتر بهرام اردانی');
+    expect(visitFeeV2CenterName({ ...saved, doctor: { name: 'دکتر بهرام اردانی' } })).toBe('مطب دکتر بهرام اردانی');
+  });
+
+  it('نامِ مرکز: «دکتر» تکراری و فاصله‌ها یک‌بار؛ دادهٔ غیررشته‌ای نمی‌اندازد', () => {
+    const office = (name: unknown, centerName: unknown = 'رکورد') => ({ center: { type: 1, name: centerName }, doctor: { name } } as any);
+    expect(visitFeeV2CenterName(office('دکتر  دکتر   بهرام   اردانی '))).toBe('مطب دکتر بهرام اردانی');
+    expect(visitFeeV2CenterName(office(' دکتر\u00a0بهرام اردانی'))).toBe('مطب دکتر بهرام اردانی');
+    // نامی که با «دکتر» شروع می‌شود ولی پیشوند نیست
+    expect(visitFeeV2CenterName(office('دکتری‌زاده'))).toBe('مطب دکتر دکتری‌زاده');
+    // فقط پیشوند ⇒ نامی نیست ⇒ نامِ ذخیره‌شده
+    expect(visitFeeV2CenterName(office('دکتر'))).toBe('رکورد');
+    expect(visitFeeV2CenterName(office({ x: 1 }))).toBe('رکورد');
+    expect(visitFeeV2CenterName(office(42, { y: 2 }))).toBeUndefined();
+    expect(visitFeeV2CenterName({ center: { type: 2, name: 7 }, doctor: { name: 'الف' } } as any)).toBeUndefined();
+    expect(visitFeeV2CenterName({} as any)).toBeUndefined();
+  });
+
+  it('اگر metadata.ref_id (کد عددی) هست، همان شناسهٔ آدرس/رسید می‌شود، نه uuid', async () => {
+    const h = jwt({ receipt_id: 'r-uuid', metadata: { book_id: '9f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f', ref_id: '4815162342' } });
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(200, { reservation_id: 'r-uuid', status: 'held', hold_token: h, hold_expires_at: 'x' })));
+    const r = await startVisitFeeV2(input());
+    expect(r).toMatchObject({ kind: 'held', bookId: '4815162342' });
+  });
+
   it('پرداخت در مطب ⇒ نوبتِ قطعی، بی صفحهٔ پرداخت', async () => {
     mockFetch(url =>
       url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r2', status: 'confirmed', book_id: 'bk2' }),
@@ -185,8 +220,16 @@ describe('نگه‌داشتِ ناقص', () => {
     );
     await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'bad_reservation' });
   });
-  it('confirmed بی شناسهٔ نوبت ⇒ خطا', async () => {
-    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r', status: 'confirmed' })));
+  it('پرداخت در مطب: confirmed فقط با reservation_id ⇒ همان کدِ پیگیری شناسهٔ نوبت است (نه خطای no_book_id)', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'c7e6eac8d4a7292', status: 'confirmed', payment_mode: 'at_site' })));
+    await expect(startVisitFeeV2(input())).resolves.toMatchObject({ kind: 'confirmed', bookId: 'c7e6eac8d4a7292' });
+  });
+  it('confirmed با book_id ⇒ همان book_id می‌ماند، نه reservation_id', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r', status: 'confirmed', book_id: 'bk9' })));
+    await expect(startVisitFeeV2(input())).resolves.toMatchObject({ kind: 'confirmed', bookId: 'bk9' });
+  });
+  it('confirmed بی هیچ شناسه‌ای (نه book_id نه reservation_id) ⇒ همچنان خطای no_book_id', async () => {
+    mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { status: 'confirmed' })));
     await expect(startVisitFeeV2(input())).rejects.toMatchObject({ code: 'no_book_id' });
   });
 });
@@ -311,14 +354,16 @@ describe('«ثبت نوبت»: راهِ برگشت به مسیرِ امروز (v
     expect(beforeReserve).toHaveBeenCalled();
     expect(r).toMatchObject({ kind: 'error', toTime: true });
   });
-  it('پرداخت در مطب، قطعی، ثبت شد ⇒ فاکتور؛ ثبت نشد (localStorage خراب) ⇒ رسید', async () => {
+  it('پرداخت در مطب، قطعی ⇒ رسید (کدِ پیگیری فاکتور ندارد)، چه علامتِ نوبت ذخیره شود چه نه', async () => {
     mockFetch(url => (url.includes('/quotes') ? reply(201, quoteOk) : reply(201, { reservation_id: 'r9', status: 'confirmed', book_id: 'bk9' })));
-    await expect(run(true).next).resolves.toEqual({ kind: 'go', url: `/factor/${CENTER.id}/bk9`, held: false, bookId: 'bk9' });
+    const want = { kind: 'go', url: `/receipt/${CENTER.id}/bk9`, held: false, bookId: 'bk9' };
+    await expect(run(true).next).resolves.toEqual(want);
+    await expect(run(false).next).resolves.toEqual(want);
     const spy = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota');
     });
     try {
-      await expect(run(true).next).resolves.toEqual({ kind: 'go', url: `/receipt/${CENTER.id}/bk9`, held: false, bookId: 'bk9' });
+      await expect(run(true).next).resolves.toEqual(want);
     } finally {
       spy.mockRestore();
     }

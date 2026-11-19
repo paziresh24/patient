@@ -10,6 +10,8 @@ import { PanelTextButton } from '../../../components/ui';
 import type { CalendarStatusKey } from '../utils/status';
 import { DayPulse } from './dayPulse';
 import { EmptyCard, ListSkeleton } from './ui';
+import { OfflineState } from '@/modules/offline/OfflineState';
+import { useAppOffline } from '@/modules/offline/useAppOffline';
 import type { VisitStatusByBook } from './useVisitStatusByBook';
 
 /** Day list (or its skeleton / empty / error states) as chat-list rows. */
@@ -65,8 +67,12 @@ export const AppointmentList = ({
     openAddChooser,
     reloadCenters,
   } = useMyPatients();
+  const offline = useAppOffline();
 
   const renderStates = (): ReactNode => {
+    // nothing to show yet and no internet: one calm offline state (not a red error or an endless skeleton)
+    // (an empty center list offline means «not loaded», never «no centers»)
+    if (offline && (centersError || booksError || !centersReady || loadingBooks || centers.length === 0)) return <OfflineState />;
     if (centersError) {
       return (
         <EmptyCard icon={AlertTriangle} tone="danger" title={t('page', 'centersLoadError')}>

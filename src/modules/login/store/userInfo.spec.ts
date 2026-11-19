@@ -6,8 +6,15 @@ jest.mock('@/common/growthbook/client', () => ({
   },
 }));
 
-jest.mock('cookies-next', () => ({ removeCookies: jest.fn() }));
-jest.mock('@/common/apis/client', () => ({ clinicClient: {} }));
+const mockOrder: string[] = [];
+jest.mock('cookies-next', () => ({ removeCookies: jest.fn((name: string) => mockOrder.push(`cookie:${name}`)) }));
+jest.mock('@/common/apis/client', () => ({ clinicClient: { get: jest.fn(() => Promise.resolve()) } }));
+jest.mock('@/common/apis/services/notifications/inbox', () => ({
+  unlinkThisPhone: jest.fn(() => {
+    mockOrder.push('unlink');
+    return Promise.resolve();
+  }),
+}));
 jest.mock('@/modules/doctorHome/store/clearDoctorHomeViewSelection', () => ({
   clearDoctorHomeViewSelection: jest.fn(),
 }));
@@ -75,5 +82,14 @@ describe('setUserInfo user-switch boundary', () => {
       .getState()
       .setUserInfo({ id: '2', name: 'doc', is_doctor: true, provider: { job_title: 'doctor', centers: [{ id: 'c2' }] } });
     expect(useUserInfoStore.getState().info.is_doctor).toBe(true);
+  });
+});
+
+describe('logout on a shared phone', () => {
+  it('unlinks this phone from the account before the session cookie goes', () => {
+    mockOrder.length = 0;
+    useUserInfoStore.getState().logout();
+    expect(mockOrder[0]).toBe('unlink');
+    expect(mockOrder).toContain('cookie:token');
   });
 });

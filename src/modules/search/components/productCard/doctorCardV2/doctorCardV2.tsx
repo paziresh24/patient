@@ -977,7 +977,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     : { onClick: go(inPerson) };
   const inPersonTap = bookingTap ? (
     <span className="contents" onClick={event => event.stopPropagation()}>
-      <BookingTapMark slug={slug} />
+      <BookingTapMark slug={slug} openOnly={!!props.live} />
     </span>
   ) : null;
   const vppBox = bookingTap ? ' vpp-box' : '';

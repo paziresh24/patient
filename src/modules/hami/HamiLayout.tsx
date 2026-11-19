@@ -16,6 +16,7 @@ import Head from 'next/head';
 import { useRouter } from 'next/router';
 import { ReactElement, ReactNode, useEffect, useRef, useState } from 'react';
 import { isSupportPath } from '@/modules/hami/app/support/mode';
+import { useMessengerAsPath } from '@/modules/hami/app/router';
 
 // The messenger's shared shell (auth, user, presence, calls); its first frame is the same skeleton
 // the page shows before it, so nothing jumps.
@@ -50,6 +51,7 @@ const SUPPORT_SITE_URL = 'https://support.paziresh24.com/chats';
  */
 export function HamiLayout({ config, children }: { config?: Record<string, unknown>; children: ReactNode }) {
   const router = useRouter();
+  const messengerAsPath = useMessengerAsPath();
   const isFloatingNav = useIsNewAppShell();
 
   // Hami and support are two backends behind one set of screens. The shell and its caches belong to the
@@ -72,7 +74,8 @@ export function HamiLayout({ config, children }: { config?: Record<string, unkno
   if (front === 'legacy' && supportRoute) return <RedirectToSupportSite />;
   if (front === 'legacy') return <LegacyIframeChatsPage config={config} />;
 
-  const route = messengerRoute(router.asPath);
+  // the chat shown over the list (no Next route change) counts as the route: bottom bar, assistant
+  const route = messengerRoute(messengerAsPath);
   const chatId = getHamiChatIdFromRoute(route);
   const showBottomNavigation = isHamiMainChatsRoute(route);
   // New app: the floating nav overlays the page, so the messenger runs full height under it and pads its list.

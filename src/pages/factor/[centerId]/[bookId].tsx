@@ -23,11 +23,12 @@ import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { useQuery } from '@tanstack/react-query';
 import { ReactElement, useEffect, useMemo, useRef, useState } from 'react';
-import { loadVisitFeeV2State, VisitFeeV2State } from '@/modules/visitFeeV2/visitFeeV2';
+import { loadVisitFeeV2State, visitFeeV2CenterName, VisitFeeV2State } from '@/modules/visitFeeV2/visitFeeV2';
 import { growthbook } from 'src/pages/_app';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import { splunkInstance } from '@/common/services/splunk';
+import FactorTopCard from '@/modules/visitFeeV2/factorTopCard';
 
 const Factor = () => {
   const {
@@ -98,7 +99,9 @@ const Factor = () => {
       // Diagnostics must not break the not-found page.
     }
   }, [isFactorNotFound, bookId, isLogin, centerId, bookDetailsQuery.status]);
-  const doctorName = !bookDetailsData && visitFeeV2?.doctor?.name ? visitFeeV2.doctor.name : `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
+  // دادهٔ نگه‌داشت از localStorage می‌آید: فقط رشته (شیء/عدد صفحه را نیندازد)
+  const v2DoctorName = typeof visitFeeV2?.doctor?.name === 'string' ? visitFeeV2.doctor.name.trim() : '';
+  const doctorName = !bookDetailsData && v2DoctorName ? v2DoctorName : `${bookDetailsData?.doctor_name} ${bookDetailsData?.doctor_family}`;
 
   const doctorUserIdFromBook = useMemo(() => {
     if (!bookDetailsData || typeof bookDetailsData !== 'object') return undefined;
@@ -113,13 +116,15 @@ const Factor = () => {
     const s = row.doctor_slug || row.doctor?.slug || row.slug;
     return s && String(s).trim() ? String(s) : undefined;
   }, [bookDetailsData]);
-
+  // نوبتِ نگه‌داشتهٔ visitFeeV2 ردیفِ جزئیات ندارد: عکس از همان مسیرِ اسلاگ ⇒ user_id، با اسلاگِ خودِ نگه‌داشت
+  const v2Slug = typeof v2Info?.doctor?.slug === 'string' ? v2Info.doctor.slug.trim() || undefined : undefined;
+  const doctorSlugForImage = doctorSlugFromBook ?? v2Slug;
 
   const { data: doctorSlugForImageResponse, isFetching: isDoctorSlugForImageFetching } = useQuery(
-    ['factorDoctorSlugForImage', doctorSlugFromBook],
-    () => validateDoctorSlug(doctorSlugFromBook!),
+    ['factorDoctorSlugForImage', doctorSlugForImage],
+    () => validateDoctorSlug(doctorSlugForImage!),
     {
-      enabled: !!doctorSlugFromBook && !doctorUserIdFromBook,
+      enabled: !!doctorSlugForImage && !doctorUserIdFromBook,
       refetchOnWindowFocus: false,
       refetchOnReconnect: false,
       staleTime: 5 * 60 * 1000,
@@ -128,14 +133,14 @@ const Factor = () => {
   );
 
   const factorDoctorAvatar = useMemo(() => {
-    if (!bookDetailsData || typeof bookDetailsData !== 'object') return undefined;
+    if (!v2Info && (!bookDetailsData || typeof bookDetailsData !== 'object')) return undefined;
     if (doctorUserIdFromBook) return picUserImageUrl(doctorUserIdFromBook);
-    if (!doctorSlugFromBook) return PIC_USER_IMAGE_FALLBACK_URL;
+    if (!doctorSlugForImage) return PIC_USER_IMAGE_FALLBACK_URL;
     const res = doctorSlugForImageResponse;
     if (!res || 'error' in res || 'redirect' in res) return PIC_USER_IMAGE_FALLBACK_URL;
     if (res.user_id == null) return PIC_USER_IMAGE_FALLBACK_URL;
     return picUserImageUrl(res.user_id);
-  }, [bookDetailsData, doctorUserIdFromBook, doctorSlugFromBook, doctorSlugForImageResponse]);
+  }, [bookDetailsData, v2Info, doctorUserIdFromBook, doctorSlugForImage, doctorSlugForImageResponse]);
 
   const isOnlineVisitTurn = !!bookDetailsData?.book_params?.online_channel;
   const convertTime = (time: string) => {
@@ -157,7 +162,9 @@ const Factor = () => {
         <div className="max-w-screen-lg mx-auto md:py-10 mb-[5rem] px-4">
           <Alert severity="warning" className="p-4 flex flex-col gap-1">
             <Text fontWeight="bold">فاکتور پیدا نشد.</Text>
-            <Text fontSize="sm">این فاکتور در دسترس نیست؛ اگر لینک را از پیامک یا نوبت‌های من باز کرده‌اید، فاکتور ممکن است حذف یا منقضی شده باشد.</Text>
+            <Text fontSize="sm">
+              این فاکتور در دسترس نیست؛ اگر لینک را از پیامک یا نوبت‌های من باز کرده‌اید، فاکتور ممکن است حذف یا منقضی شده باشد.
+            </Text>
           </Alert>
         </div>
       </>
@@ -184,96 +191,106 @@ const Factor = () => {
             }
           />
         </div>
-        <div className="w-full p-3 mb-2 space-y-1 bg-white md:rounded-lg shadow-card md:mb-0 md:basis-2/6 ">
-          <DoctorInfo
-            className="p-4 rounded-lg bg-slate-100"
-            avatar={factorDoctorAvatar}
-            fullName={doctorName}
-            expertise={v2Info ? undefined : getDisplayDoctorExpertise({
-              aliasTitle: bookDetailsData?.expertises?.[0]?.alias_title,
-              degree: bookDetailsData?.expertises?.[0]?.degree?.name,
-              expertise: bookDetailsData?.expertises?.[0]?.expertise?.name,
-            })}
-            isLoading={
-              (!bookDetailsData && !v2Info) ||
-              (!doctorUserIdFromBook &&
-                !!doctorSlugFromBook &&
-                isDoctorSlugForImageFetching &&
-                doctorSlugForImageResponse === undefined)
-            }
-          />
-          {centerId === CENTERS.CONSULT && !bookDetailsData && (
-            <Skeleton w="100%" h="5em" className="!mt-2" rounded="md" />
-          )}
-          {isOnlineVisitTurn && (
-            <Badge
-              text="ویزیت آنلاین"
-              fontWeight="medium"
-              fontSize="xs"
-              parentClassName="bg-slate-200/50 !rounded-md text-secondary p-2 whitespace-nowrap absolute top-4 left-4"
+        {v2Info && centerId !== CENTERS.CONSULT ? (
+          <div className="w-full mb-2 md:mb-0 md:basis-2/6">
+            <FactorTopCard
+              avatar={factorDoctorAvatar}
+              fullName={doctorName}
+              slug={typeof v2Info.doctor?.slug === 'string' ? v2Info.doctor.slug : undefined}
+              serviceTitle={typeof v2Info.service?.title === 'string' ? v2Info.service.title.trim() : undefined}
+              date={v2Time?.format('DD MMMM')}
+              time={v2Time?.format('HH:mm')}
+              centerName={visitFeeV2CenterName(v2Info)}
             />
-          )}
-          {!!bookDetailsData && centerId === CENTERS.CONSULT && isOnlineVisitTurn && (
-            <div className="flex flex-col p-2 space-y-1  border-r-2 border-slate-200">
-              <Text fontSize="sm" as="p">
-                سلام. من {bookDetailsData?.doctor_name + ' ' + bookDetailsData?.doctor_family} هستم.
-              </Text>
-              <Text as="p" fontSize="sm" align="justify" className="leading-6">
-                پس از نهایی شدن نوبت،{' '}
-                <Text className="text-primary" fontWeight="semiBold">
-                  {convertTime(bookDetailsData?.book_time_string)}، از طریق {messengers[bookDetailsData?.book_params?.online_channel]?.text}
-                </Text>{' '}
-                شما را ویزیت خواهم کرد.
-              </Text>
-            </div>
-          )}
-          {centerId !== CENTERS.CONSULT && (
-            <div>
-              <div className="flex flex-col px-2 py-1 space-y-1 border-r-2 border-slate-200">
-                <Text fontSize="xs" className="opacity-70">
-                  مرکز
+          </div>
+        ) : (
+          <div className="w-full p-3 mb-2 space-y-1 bg-white md:rounded-lg shadow-card md:mb-0 md:basis-2/6 ">
+            <DoctorInfo
+              className="p-4 rounded-lg bg-slate-100"
+              avatar={factorDoctorAvatar}
+              fullName={doctorName}
+              expertise={
+                v2Info
+                  ? undefined
+                  : getDisplayDoctorExpertise({
+                      aliasTitle: bookDetailsData?.expertises?.[0]?.alias_title,
+                      degree: bookDetailsData?.expertises?.[0]?.degree?.name,
+                      expertise: bookDetailsData?.expertises?.[0]?.expertise?.name,
+                    })
+              }
+              isLoading={
+                (!bookDetailsData && !v2Info) ||
+                (!doctorUserIdFromBook && !!doctorSlugForImage && isDoctorSlugForImageFetching && doctorSlugForImageResponse === undefined)
+              }
+            />
+            {centerId === CENTERS.CONSULT && !bookDetailsData && <Skeleton w="100%" h="5em" className="!mt-2" rounded="md" />}
+            {isOnlineVisitTurn && (
+              <Badge
+                text="ویزیت آنلاین"
+                fontWeight="medium"
+                fontSize="xs"
+                parentClassName="bg-slate-200/50 !rounded-md text-secondary p-2 whitespace-nowrap absolute top-4 left-4"
+              />
+            )}
+            {!!bookDetailsData && centerId === CENTERS.CONSULT && isOnlineVisitTurn && (
+              <div className="flex flex-col p-2 space-y-1  border-r-2 border-slate-200">
+                <Text fontSize="sm" as="p">
+                  سلام. من {bookDetailsData?.doctor_name + ' ' + bookDetailsData?.doctor_family} هستم.
                 </Text>
-                {!bookDetailsData && !v2Info && (
-                  <Skeleton w="9rem" h="0.8rem" className="!mt-2" rounded="full" />
-                )}
-                {v2Info && (
-                  <Text fontSize="sm" fontWeight="medium">
-                    {v2Info.center?.name}
-                  </Text>
-                )}
-                {bookDetailsData && (
-                  <Text fontSize="sm" fontWeight="medium">
-                    {bookDetailsData?.center_name}
-                  </Text>
-                )}
-              </div>
-              <div className="flex flex-col px-2 py-1 space-y-1 border-r-2 border-slate-200">
-                <Text fontSize="xs" className="opacity-70">
-                  {centerId === CENTERS.CONSULT ? 'زمان گفت‌وگو با شما' : 'زمان نوبت'}
+                <Text as="p" fontSize="sm" align="justify" className="leading-6">
+                  پس از نهایی شدن نوبت،{' '}
+                  <Text className="text-primary" fontWeight="semiBold">
+                    {convertTime(bookDetailsData?.book_time_string)}، از طریق{' '}
+                    {messengers[bookDetailsData?.book_params?.online_channel]?.text}
+                  </Text>{' '}
+                  شما را ویزیت خواهم کرد.
                 </Text>
-                {!bookDetailsData && !v2Info && (
-                  <Skeleton w="9rem" h="0.8rem" className="!my-2" rounded="full" />
-                )}
-                {v2Time && (
-                  <Text fontSize="sm" fontWeight="medium">
-                    {`${v2Time.format('DD MMMM')} ساعت ${v2Time.format('HH:mm')}`}
-                  </Text>
-                )}
-                {bookDetailsData && (
-                  <Text fontSize="sm" fontWeight="medium">
-                    {`${moment
-                      .from(digitsFaToEn(bookDetailsData?.book_time_string), 'fa', 'JYYYY/JMM/JDD HH:mm')
-                      ?.locale('fa')
-                      ?.format('DD MMMM')} ساعت ${moment
-                      .from(digitsFaToEn(bookDetailsData?.book_time_string), 'fa', 'JYYYY/JMM/JDD HH:mm')
-                      ?.locale('fa')
-                      ?.format('HH:mm')}`}
-                  </Text>
-                )}
               </div>
-            </div>
-          )}
-        </div>
+            )}
+            {centerId !== CENTERS.CONSULT && (
+              <div>
+                <div className="flex flex-col px-2 py-1 space-y-1 border-r-2 border-slate-200">
+                  <Text fontSize="xs" className="opacity-70">
+                    مرکز
+                  </Text>
+                  {!bookDetailsData && !v2Info && <Skeleton w="9rem" h="0.8rem" className="!mt-2" rounded="full" />}
+                  {v2Info && (
+                    <Text fontSize="sm" fontWeight="medium">
+                      {visitFeeV2CenterName(v2Info)}
+                    </Text>
+                  )}
+                  {bookDetailsData && (
+                    <Text fontSize="sm" fontWeight="medium">
+                      {bookDetailsData?.center_name}
+                    </Text>
+                  )}
+                </div>
+                <div className="flex flex-col px-2 py-1 space-y-1 border-r-2 border-slate-200">
+                  <Text fontSize="xs" className="opacity-70">
+                    {centerId === CENTERS.CONSULT ? 'زمان گفت‌وگو با شما' : 'زمان نوبت'}
+                  </Text>
+                  {!bookDetailsData && !v2Info && <Skeleton w="9rem" h="0.8rem" className="!my-2" rounded="full" />}
+                  {v2Time && (
+                    <Text fontSize="sm" fontWeight="medium">
+                      {`${v2Time.format('DD MMMM')} ساعت ${v2Time.format('HH:mm')}`}
+                    </Text>
+                  )}
+                  {bookDetailsData && (
+                    <Text fontSize="sm" fontWeight="medium">
+                      {`${moment
+                        .from(digitsFaToEn(bookDetailsData?.book_time_string), 'fa', 'JYYYY/JMM/JDD HH:mm')
+                        ?.locale('fa')
+                        ?.format('DD MMMM')} ساعت ${moment
+                        .from(digitsFaToEn(bookDetailsData?.book_time_string), 'fa', 'JYYYY/JMM/JDD HH:mm')
+                        ?.locale('fa')
+                        ?.format('HH:mm')}`}
+                    </Text>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </>
   );

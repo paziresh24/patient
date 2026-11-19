@@ -1,6 +1,8 @@
 /**
- * Global outbound voice send queue — independent of ChatPage / ReplyForm lifecycle.
- * Persists voice blobs + status in IndexedDB, uploads to S3, then POSTs the ticket message.
+ * Global outbound send queue — independent of ChatPage / ReplyForm lifecycle.
+ * Voice: persists the blob + status in IndexedDB, uploads to S3, then POSTs the ticket message.
+ * Text written offline: persisted the same way and POSTed when the connection is back (the `online` event).
+ * While the device is offline nothing is attempted: jobs stay `queued` (shown as «در انتظار ارسال»), never `failed`.
  */
 
 import { getApiUrl } from "../api/client";
@@ -32,6 +34,10 @@ const waiters = new Map();
 const listeners = new Set();
 
 let pumping = false;
+/** set when a send found no internet: stop trying until the `online` event */
+let waitingForNetwork = false;
+
+const isTextJob = (job) => !job?.voiceBlob;
 let bootstrapped = false;
 
 function emit(event) {
@@ -203,6 +209,42 @@ export async function enqueueVoiceSend(params) {
 }
 
 /**
+ * A text message written while offline: kept on the device and sent when the connection is back.
+ * @param {{ id: string, ticketId: string|number, content: string, quotedMessage?: object|null, senderRemoteId?: number|null }} params
+ * @returns {Promise<{ done: Promise<'sent'|'failed'|'cancelled'>, job: object }>}
+ */
+export async function enqueueTextSend(params) {
+  const { id, ticketId, content = "", quotedMessage = null, senderRemoteId = null } = params;
+  if (!id || ticketId == null || !String(content).trim()) throw new Error("پیام برای صف ارسال نامعتبر است.");
+  const job = {
+    id,
+    ticketId: String(ticketId),
+    content,
+    quoted_message_id: quotedMessage?.id ?? null,
+    quoted_content: quotedMessage?.content || quotedMessage?.body || null,
+    voiceBlob: null,
+    voiceSize: 0,
+    status: "queued",
+    progress: 0,
+    errorMessage: null,
+    uploadedAttachments: null,
+    senderRemoteId,
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+  };
+  await persistJob(job);
+  emit({ type: "queued", ticketId: job.ticketId, job: publicJobView(job) });
+  const done = waitForJob(id);
+  void pump();
+  return { done, job: publicJobView(job) };
+}
+
+const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
+/** A send that never reached the server (no internet): not an error, the job waits for the connection. */
+const isNetworkFailure = (err) => isOffline() || err instanceof TypeError || err?.name === "TypeError";
+
+/**
  * @param {string} id
  */
 export async function cancelPendingSend(id) {
@@ -229,7 +271,7 @@ export async function cancelPendingSend(id) {
  */
 export async function retryPendingSend(id) {
   const job = jobsMemory.get(id) || (await getPendingSend(id));
-  if (!job?.voiceBlob) return null;
+  if (!job) return null;
 
   // If S3 upload already finished, retry only the message POST.
   const keepUploads = Array.isArray(job.uploadedAttachments) && job.uploadedAttachments.length > 0;
@@ -260,7 +302,9 @@ async function processJob(job) {
     // support has no presigned upload: the voice file travels with the message (multipart, below)
     const viaMultipart = isSupportMode();
 
-    if (!viaMultipart && !uploaded?.length) {
+    const isText = !job.voiceBlob;
+
+    if (!isText && !viaMultipart && !uploaded?.length) {
       const live = await patchJob(job.id, { status: "uploading", progress: 0, errorMessage: null });
       emit({
         type: "status",
@@ -311,21 +355,25 @@ async function processJob(job) {
     const body = { content: job.content || "" };
     if (job.quoted_message_id) body.quoted_message_id = job.quoted_message_id;
     if (job.quoted_content) body.quoted_content = job.quoted_content;
-    if (!viaMultipart) body.uploaded_attachments = uploaded;
+    if (!viaMultipart && !isText) body.uploaded_attachments = uploaded;
 
     let res;
     try {
       if (viaMultipart) {
-        const file = new File([job.voiceBlob], voiceFileName(job.voiceMimeType || job.voiceBlob.type), {
-          type: job.voiceMimeType || "audio/webm",
-        });
+        const files = isText
+          ? []
+          : [
+              new File([job.voiceBlob], voiceFileName(job.voiceMimeType || job.voiceBlob.type), {
+                type: job.voiceMimeType || "audio/webm",
+              }),
+            ];
         res = await postTicketMultipart(
           getApiUrl(`/tickets/${job.ticketId}`),
           {
             content: body.content,
             quotedMessageId: job.quoted_message_id,
             quotedContent: job.quoted_content,
-            files: [file],
+            files,
           },
           {
             signal: ac.signal,
@@ -386,7 +434,9 @@ async function processJob(job) {
       event: "new_message",
       last_message_content: job.content || null,
       sender_remote_id: job.senderRemoteId,
-      last_message_attachment: firstAttachment
+      last_message_attachment: isText
+        ? null
+        : firstAttachment
         ? {
             filename: firstAttachment.filename || firstAttachment.name || "voice",
             mimetype: firstAttachment.contentType || job.voiceMimeType || "audio/webm",
@@ -414,7 +464,15 @@ async function processJob(job) {
       return;
     }
 
-    const errMsg = toUserMessage(err?.message, "آپلود فایل ناموفق بود.");
+    if (isNetworkFailure(err)) {
+      // no internet: wait for it (pump resumes on the `online` event); not a failure, no toast
+      const waiting = await patchJob(job.id, { status: "queued", errorMessage: null });
+      emit({ type: "status", id: job.id, ticketId: job.ticketId, status: "queued", progress: waiting?.progress || 0, job: publicJobView(waiting) });
+      waitingForNetwork = true;
+      return;
+    }
+
+    const errMsg = toUserMessage(err?.message, isTextJob(job) ? "ارسال پیام ناموفق بود." : "آپلود فایل ناموفق بود.");
     const failed = await patchJob(job.id, {
       status: "failed",
       errorMessage: errMsg,
@@ -435,6 +493,8 @@ async function processJob(job) {
 
 async function pump() {
   if (pumping) return;
+  if (isOffline()) return; // nothing can be sent now; the `online` event pumps again
+  waitingForNetwork = false;
   pumping = true;
   try {
     // Prefer memory; hydrate incomplete jobs from IDB once if memory empty.
@@ -465,6 +525,7 @@ async function pump() {
         await patchJob(live.id, { status: "queued" });
       }
       await processJob(jobsMemory.get(live.id) || live);
+      if (waitingForNetwork) break;
     }
   } finally {
     pumping = false;
@@ -473,8 +534,11 @@ async function pump() {
         (job.status === "queued" || job.status === "uploading" || job.status === "posting") &&
         !controllers.has(job.id)
     );
-    if (hasQueued) {
+    if (hasQueued && !waitingForNetwork) {
       void pump();
+    } else if (hasQueued && !isOffline()) {
+      // the request failed although the browser thinks it is online (flaky network): try again shortly
+      setTimeout(() => void pump(), 15000);
     }
   }
 }

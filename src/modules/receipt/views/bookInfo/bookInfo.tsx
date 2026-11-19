@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useChatLifecycleAutoCloseHours } from '@/common/apis/services/hami/chatLifecycleSettings';
 import Skeleton from '@/common/components/atom/skeleton';
 import useCustomize from '@/common/hooks/useCustomize';
@@ -28,17 +29,21 @@ interface PaymentDetailsProps {
   onBuildReceiptLink?: (opts?: { silent?: boolean }) => unknown;
   /** preview receipt design «mine» only: the doctor and status it shows inside its card */
   redesignDoctor?: { name?: string; expertise?: string; avatar?: string };
+  /** the page's canonical doctor slug, for the redesign's «نوبت دوباره» */
+  redesignDoctorSlug?: string;
   redesignStatusText?: string;
   redesignActions?: { onCancel?: () => void; onDownload?: () => void; downloading?: boolean; onMyTurns?: () => void; onHome?: () => void };
   redesignViewer?: 'owner' | 'link';
   redesignReady?: boolean;
-  /** the appointment's doctor user id (live rollout) and the real money facts the page fetched for it */
-  redesignDoctorUserId?: unknown;
+  /** this booking's office is in Luthuli's rollout (live redesign), and the real money facts the page fetched for it */
+  redesignRolloutOn?: boolean;
   redesignLive?: ReceiptLiveMoney;
+  /** the redesigned receipt shows it inside the ticket when the booking is cancelled */
+  redesignRefund?: ReactNode;
 }
 
 export const BookInfo = (props: PaymentDetailsProps) => {
-  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignDoctorUserId, redesignLive } = props;
+  const { loading = false, turnData, centerId, bookId, possibilityBeingVisited, doctorUserId, doctorProfilePending, receiptLinkData, onBuildReceiptLink, redesignDoctor, redesignDoctorSlug, redesignStatusText, redesignActions, redesignViewer, redesignReady, redesignRolloutOn, redesignLive, redesignRefund } = props;
   const specialDoctorList = useFeatureValue<any[]>('rocketchat_doctor_list', []);
   const specialServiceInfo = specialDoctorList.find((service: any) => service.service_id === turnData?.services?.[0]?.id);
   const messengers = useFeatureValue<any>('onlinevisitchanneltype', {});
@@ -51,8 +56,8 @@ export const BookInfo = (props: PaymentDetailsProps) => {
     bookId ?? turnData?.book_id,
   );
   const { customize } = useCustomize();
-  // a redesigned in-person receipt: opt-in preview (?receipt_design=gemini|mine), or one doctor's live rollout
-  const redesign = useReceiptRedesign(turnData, centerId, loading, redesignDoctorUserId);
+  // a redesigned in-person receipt: opt-in preview (?receipt_design=gemini|mine), or the live rollout (Luthuli's offices)
+  const redesign = useReceiptRedesign(turnData, centerId, loading, redesignRolloutOn);
   const useChatLifecycleDuration = useFeatureIsOn('online-visit-chat-lifecycle-duration');
   // Prefer page-resolved doctor user_id; else bookId → appointment doctor; else slug (may be non-canonical).
   const { days: chatLifecycleDays, isPending: isChatLifecycleDurationPending } = useChatLifecycleAutoCloseHours({
@@ -73,15 +78,18 @@ export const BookInfo = (props: PaymentDetailsProps) => {
         turnData={turnData}
         centerId={centerId}
         bookId={bookId ?? turnData?.book_id}
-        rules={customize.showTermsAndConditions ? bookNotices : undefined}
+        // live: the backend's own notices only, never the sample preview's refund lines
+        rules={customize.showTermsAndConditions ? (redesign === 'live' ? turnData?.book_notices : bookNotices) : undefined}
         baseRules={customize.showTermsAndConditions ? turnData?.book_notices : undefined}
         receiptLink={receiptLinkData}
         onBuildReceiptLink={onBuildReceiptLink}
         doctor={redesignDoctor}
+        doctorSlug={redesignDoctorSlug}
         statusText={redesignStatusText}
         actions={redesignActions}
         viewer={redesignViewer}
         ready={redesignReady}
+        refund={redesignRefund}
       />
     );
 

@@ -189,7 +189,7 @@ export interface VisitPrice {
   baseCover: number; // toman the accepted basic insurance pays
   cancel: { hours: number; self: string };
   /** the prepaid test doctor (visitFeeV2): priced by Luthuli, not by the sample rule above */
-  real?: { slug: string; serviceId: string; paidToman?: number };
+  real?: { slug: string; serviceId: string; paidToman?: number; vatToman?: number };
 }
 
 /** «/dr/<slug>/», an encoded URL or a bare slug → the bare decoded slug. */
@@ -566,7 +566,23 @@ async function bookingHref(slug: string, center: TapCenter): Promise<string> {
  * one in-person centre → straight to booking at that centre (and its service when it has one); several → the
  * same «انتخاب مرکز درمانی» sheet first. The online-visit centre never counts.
  */
-export function BookingTapMark({ slug }: { slug: unknown }) {
+const SAMAN_TAP_WAIT_MS = 3000;
+/** Saman's per-centre availability for one doctor, or null when it fails or takes longer than SAMAN_TAP_WAIT_MS. */
+async function samanOrNull(slug: string) {
+  try {
+    const { samanDoctorAvailabilityStatus } = await import('@/common/apis/services/booking/samanDoctorAvailabilityStatus');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>(res => (timer = setTimeout(() => res(null), SAMAN_TAP_WAIT_MS)));
+    const data = await Promise.race([samanDoctorAvailabilityStatus(slug).catch(() => null), late]);
+    clearTimeout(timer);
+    return data && Array.isArray(data.centers) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** `openOnly`: only our search-card rollout (doctorCardV2 `live`) — Mr. Ghane's price preview keeps its own list (owner 2026-11-19). */
+export function BookingTapMark({ slug, openOnly = false }: { slug: unknown; openOnly?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [centers, setCenters] = useState<TapCenter[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -627,7 +643,15 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
       let list: TapCenter[];
       try {
         const { getDoctorCenters } = await import('@/common/apis/services/doctor/getDoctorCenters');
-        list = (await getDoctorCenters(s)).filter(c => String(c.id) !== CENTERS.CONSULT && c.active_booking !== false);
+        // Saman holds the turns: a centre it calls closed (full, booking off, not opened yet) is never offered — the
+        // booking page applies the same rule (owner 2026-11-19). Asked in parallel, only on a tap; if Saman fails or is
+        // slow the list stays as before rather than becoming a dead tap.
+        const [all, saman] = await Promise.all([getDoctorCenters(s), openOnly ? samanOrNull(s) : null]);
+        list = all.filter(c => String(c.id) !== CENTERS.CONSULT && c.active_booking !== false);
+        if (saman) {
+          const { isCenterBookingAvailable } = await import('@/modules/booking/functions/mapSamanAvailabilityToCenters');
+          list = list.filter(c => isCenterBookingAvailable(String(c.id), saman));
+        }
       } catch {
         list = [];
       }
@@ -655,7 +679,7 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
     };
     box.addEventListener('click', onTap, true);
     return () => box.removeEventListener('click', onTap, true);
-  }, [slug]);
+  }, [slug, openOnly]);
   const s = normaliseSlug(slug);
   return (
     <>
@@ -972,8 +996,9 @@ function factorContext(st: Store, slugLike: unknown, on: boolean, bookIdLike?: u
   const any = slug ? sampleVisitPrice(slug) : null;
   const sample = any && (on || (any.real && v2Book)) ? any : null;
   // the real doctor's factor and receipt: the amount of its own quote / Katibe checkout, once there is one
-  const paid = sample?.real ? getVisitFeeV2Price(slug)?.price_toman : undefined;
-  const p = sample?.real && paid !== undefined ? { ...sample, real: { ...sample.real, paidToman: paid } } : sample;
+  const quotedV2 = sample?.real ? getVisitFeeV2Price(slug) : null;
+  const paid = quotedV2?.price_toman;
+  const p = sample?.real && paid !== undefined ? { ...sample, real: { ...sample.real, paidToman: paid, vatToman: quotedV2?.vat_toman } } : sample;
   const ins = p && st.selected && st.slug === slug ? st.ins[st.selected] ?? personInsFallback(slug, st.selected) : undefined;
   return { p, ins, office: !!p && p.places[0] === 'office' };
 }
@@ -995,10 +1020,32 @@ function personInsFallback(slug: string, personId: unknown): PersonIns {
   return sampleVisitPrice(slug)?.real ? { base: 'none', supp: 'none' } : inquiredIns(personId);
 }
 
-/** The insurance the patient step holds for one person (the real inquiry or their own choice), for the real quote. */
-export function previewPersonIns(personId: unknown): PersonIns | null {
-  if (personId == null) return null;
-  return store.ins[String(personId)] ?? null;
+/**
+ * The insurance a booking is priced with: the one on the selected person's card — Luthuli's inquiry, or the patient's
+ * own correction with the pencil, which wins (owner 2026-11-17: self-declared insurance counts for the price, for now).
+ * The amount next to «ادامه» and Luthuli's quote at «ثبت نوبت» both read this one rule. A service that accepts no
+ * insurance at all prices with none (its card shows no insurance and runs no inquiry). To stop self-declared insurance
+ * counting, change only this function.
+ */
+function bookingInsOf(
+  ins: Store['ins'],
+  p: VisitPrice | null,
+  slug: unknown,
+  personId: unknown,
+  realBooking = false,
+): PersonIns | undefined {
+  if (personId == null || (p && acceptsNoInsurance(p))) return undefined;
+  // nothing on the card yet: a real booking never takes the preview's sample inquiry, whatever the price list says now
+  return ins[String(personId)] ?? (realBooking ? { base: 'none', supp: 'none' } : personInsFallback(normaliseSlug(slug), personId));
+}
+
+/** {@link bookingInsOf} for the selected person at this doctor, read at «ثبت نوبت» for Luthuli's quote. */
+export function bookingInsurance(slug: unknown, personId: unknown): PersonIns | undefined {
+  if (!loaded) {
+    load();
+    loaded = true;
+  }
+  return bookingInsOf(store.ins, sampleVisitPrice(slug), slug, personId, true);
 }
 
 /** The sample amount paid online now on the factor page (toman), or null when the preview does not apply. */
@@ -1135,14 +1182,16 @@ export function FactorPricePreview({ slug: slugLike, rules: allRules = [] }: { s
 export function useFactorPreviewBreakdown(
   slugLike: unknown,
   allRules: string[] = [],
-): { priceToman: number; shareToman: number; used: string[]; lines: string[] } | null {
+): { priceToman: number; shareToman: number; vatToman: number; used: string[]; lines: string[] } | null {
   const on = useClientFlag();
   const st = usePreviewStore();
   const { p, ins, office } = factorContext(st, slugLike, on);
   if (!p || office) return null;
   const { share, used } = personShare(p, ins);
+  // the amount quoted at the gateway includes Katibe's tax; the insurer's cut is price − (amount without tax)
+  const vat = p.real?.vatToman && p.real.paidToman !== undefined ? Math.min(p.real.vatToman, share) : 0;
   const rules = allRules.map(r => plainText(r)).filter(r => r && !GENERIC_RULE.test(r));
-  return { priceToman: p.price, shareToman: share, used, lines: [DOCTOR_CANCELS, p.cancel.self, EXTRA_SERVICES, ...rules] };
+  return { priceToman: p.price, shareToman: share - vat, vatToman: vat, used, lines: [DOCTOR_CANCELS, p.cancel.self, EXTRA_SERVICES, ...rules] };
 }
 
 /* ---------- after booking: receipt and «نوبت‌های من» ---------- */
@@ -1705,129 +1754,138 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
 
 /* ---------- select-patient step: who the visit is for, and their insurance — nothing else ---------- */
 
+/** The service takes no insurance at all: both lists known and empty (Luthuli's 'any' arrives as a full list). */
+export const acceptsNoInsurance = (p: VisitPrice) => !p.base.length && !p.supp.length;
+
 /**
- * Rows inside the patient's own card (one card, no grey box under it). Every card: national code and insurance
- * name. The selected card only: each insurance with whether this doctor accepts it, the change button with its
- * chips, and this person's visit price (struck through when an insurance covers part of it).
+ * The chosen person's insurance at this doctor, and whether it is still being looked up. Nobody is shown «بیمه آزاد»
+ * as a guess: on a real doctor, until Luthuli's inquiry answers there is no insurance yet (pending), and a failed
+ * inquiry is «not entered», not «none» (owner 2026-11-18: the line said «آزاد», then flipped to the real insurer).
+ */
+function selectedPersonIns(
+  st: Store,
+  p: VisitPrice | null,
+  userId: unknown,
+  nationalCode: string | undefined,
+  isHolder?: boolean,
+): { ins?: PersonIns; pending: boolean; persist?: PersonIns } {
+  if (!p || userId == null || userId === '' || acceptsNoInsurance(p)) return { pending: false };
+  const id = String(userId);
+  if (st.ins[id]) return { ins: st.ins[id], pending: false };
+  // the holder's search-page insurance: shown, and kept on their own card so the quote at «ثبت نوبت» carries it too
+  if (isHolder && st.ins[SELF]) return { ins: st.ins[SELF], pending: false, persist: st.ins[SELF] };
+  if (!p.real) return { ins: inquiredIns(id), pending: false }; // the preview's sample inquiry
+  const q = getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]));
+  if (q === undefined) return { pending: true };
+  if (q === 'failed') return { pending: false };
+  return { ins: q as PersonIns, pending: false, persist: q as PersonIns };
+}
+
+const insLine = (p: VisitPrice, ins: PersonIns) => {
+  const items: { label: string; accepted: boolean }[] = [];
+  if (ins.base !== 'none') items.push({ label: BASE_LABEL[ins.base], accepted: p.base.includes(ins.base) });
+  if (ins.supp !== 'none') items.push({ label: SUPP_LABEL[ins.supp], accepted: p.supp.includes(ins.supp) });
+  return items;
+};
+
+/**
+ * Select-patient step: the chosen person's insurance, one line by the amount and «ادامه» — the cards themselves carry
+ * none (owner 2026-11-18). Hidden when the chosen service takes no insurance, or while its price is not known yet.
+ * While the inquiry runs: «در حال استعلام بیمه…». Each insurer says whether this doctor takes it; one text button
+ * changes it (no pencil: the pencil on the card edits the person).
  */
 export function PatientInsuranceLine({
   slug,
   userId,
   nationalCode,
   isHolder,
-  selected,
 }: {
   slug?: unknown;
   userId: unknown;
   nationalCode?: string;
   isHolder?: boolean;
-  selected?: boolean;
 }) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
-  // the real doctor: once Luthuli's inquiry answers, it becomes this person's insurance (the factor and the quote read it)
-  const shown = shownVisitPrice(on, slug);
-  const realDoctorEarly = !!shown?.real;
-  const inquiredEarly =
-    realDoctorEarly && selected && userId != null && !st.ins[String(userId)]
-      ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]))
-      : undefined;
+  const p = shownVisitPrice(on, slug);
+  const { ins, pending, persist } = selectedPersonIns(st, p, userId, nationalCode, isHolder);
+  // what the line shows becomes this person's insurance (the quote at «ثبت نوبت» reads it from the store): the real
+  // inquiry, or the holder's search-page insurance
   useEffect(() => {
-    if (!inquiredEarly || inquiredEarly === 'failed' || userId == null || store.ins[String(userId)]) return;
-    emit({ ...store, ins: { ...store.ins, [String(userId)]: inquiredEarly as PersonIns } });
-  }, [inquiredEarly, userId]);
-  if (!(on || realDoctorEarly) || userId == null) return null;
+    if (!persist || userId == null || store.ins[String(userId)]) return;
+    emit({ ...store, ins: { ...store.ins, [String(userId)]: persist } });
+  }, [persist, userId]);
+  if (!p || userId == null || userId === '' || acceptsNoInsurance(p)) return null;
   const id = String(userId);
-  // no entry yet: «بیمه آزاد»; the holder starts from what they chose on the search page
-  // nobody is empty here: the automatic inquiry already ran (sample); the holder starts from the search choice
-  // the real doctor (visitFeeV2): Luthuli's real inquiry with the person's national code, kept as their insurance
-  const realDoctor = realDoctorEarly;
-  const inquired = realDoctor && selected && !st.ins[id] ? getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string])) : undefined;
-  const ins = st.ins[id] ?? (isHolder ? st.ins[SELF] : undefined) ?? (realDoctor ? (inquired && inquired !== 'failed' ? inquired : { base: 'none', supp: 'none' }) : inquiredIns(id));
   const set = (next: PersonIns) =>
     // the account holder's own insurance also prices search and the profile
     emit({ ...store, ins: { ...store.ins, [id]: next, ...(isHolder ? { [SELF]: next } : {}) } });
-  const p = shown;
-  const items: { label: string; accepted: boolean }[] = [];
-  if (p && ins && ins.base !== 'none') items.push({ label: BASE_LABEL[ins.base], accepted: p.base.includes(ins.base) });
-  if (p && ins && ins.supp !== 'none') items.push({ label: SUPP_LABEL[ins.supp], accepted: p.supp.includes(ins.supp) });
+  const items = ins ? insLine(p, ins) : [];
   return (
-    <div className="flex flex-col" data-testid="patient-insurance">
-      {/* no national code here (owner 2026-11-08); the selected card lists its insurances right below */}
-      {!selected && (
-        <div className="px-4 pb-3 -mt-2 ps-12">
-          <Text fontSize="xs" className="font-medium text-slate-700">
-            {insText(ins)}
-          </Text>
-        </div>
+    <div className="flex items-center justify-between w-full gap-2 min-h-[28px] text-xs" data-testid="patient-insurance">
+      {/* no «بیمه:» label — the insurer names already say «بیمه» (owner 2026-11-18); a shield icon marks the line, each
+          insurer a quiet capsule: noticed, since it changes what the patient pays, never louder than the amount */}
+      <span className="flex flex-wrap items-center gap-1 text-slate-700" aria-label="بیمهٔ مراجعه‌کننده">
+        <ShieldCheck size={16} strokeWidth={1.5} className="shrink-0 text-slate-500" aria-hidden />
+        {pending ? (
+          <span className="text-slate-500">در حال استعلام بیمه…</span>
+        ) : !ins ? (
+          <span className="text-slate-500">بیمه ثبت نشده</span>
+        ) : items.length ? (
+          items.map(it => (
+            <span
+              key={it.label}
+              data-insurer=""
+              data-accepted={it.accepted ? '' : undefined}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${
+                it.accepted ? 'bg-slate-100 text-slate-700' : 'bg-slate-50 text-slate-400 border border-dashed border-slate-200'
+              }`}
+            >
+              {it.label}
+              {!it.accepted && <span className="text-[10px]">· طرف قرارداد نیست</span>}
+            </span>
+          ))
+        ) : (
+          <span className="text-slate-500">بدون بیمه</span>
+        )}
+      </span>
+      {!pending && (
+        <button type="button" className="font-bold shrink-0 text-primary" onClick={() => setOpen(true)}>
+          {ins ? 'تغییر بیمه' : 'ثبت بیمه'}
+        </button>
       )}
-      {selected && (
-        <div className="px-4 pt-3 pb-4 mx-0 space-y-3 border-t border-slate-100" onClick={e => e.stopPropagation()}>
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex flex-wrap gap-1">
-              {items.length ? (
-                items.map(it => (
-                  <span
-                    key={it.label}
-                    data-accepted={it.accepted ? '' : undefined}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 text-xs border border-solid rounded-full ${
-                      it.accepted ? 'border-green-200 bg-green-50 text-green-800' : 'border-slate-200 bg-slate-100 text-slate-500'
-                    }`}
-                  >
-                    <span aria-hidden className="font-bold">
-                      {it.accepted ? '✓' : '✕'}
-                    </span>
-                    <span>{it.label}</span>
-                    <span className="sr-only">{it.accepted ? 'طرف قرارداد پزشک' : 'عدم قرارداد'}</span>
-                  </span>
-                ))
-              ) : (
-                <Text fontSize="xs" className="text-slate-500">
-                  بیمه آزاد
-                </Text>
-              )}
-            </div>
-            {ins ? (
-              <button
-                type="button"
-                aria-label="تغییر بیمه"
-                className="relative flex items-center justify-center w-6 h-6 shrink-0 text-primary before:absolute before:-inset-2 before:content-['']"
-                onClick={() => setOpen(!open)}
-              >
-                <EditIcon width={18} height={18} />
-              </button>
-            ) : (
-              <button type="button" className="text-xs font-bold shrink-0 text-primary" onClick={() => setOpen(!open)}>
-                ثبت بیمه
-              </button>
-            )}
-          </div>
-          {/* a sheet of its own: one button at a time, never under the step's «ادامه» (owner 2026-11-08) */}
-          <Modal name="vpp-patient-insurance" title="بیمهٔ مراجعه‌کننده" isOpen={open} onClose={() => setOpen(false)}>
-            <InsurancePicker value={ins ?? { base: 'none', supp: 'none' }} onChange={set} onDone={() => setOpen(false)} />
-          </Modal>
-        </div>
-      )}
+      {/* a sheet of its own: one button at a time, never under the step's «ادامه» (owner 2026-11-08) */}
+      <Modal name="vpp-patient-insurance" title="بیمهٔ مراجعه‌کننده" isOpen={open} onClose={() => setOpen(false)}>
+        <InsurancePicker value={ins ?? { base: 'none', supp: 'none' }} onChange={set} onDone={() => setOpen(false)} />
+      </Modal>
     </div>
   );
 }
 
 /**
  * Select-patient step: the amount for the chosen person sits next to «ادامه» at the bottom, as on the factor
- * (owner 2026-11-08). Null when the preview is off or nobody is chosen yet.
+ * (owner 2026-11-08). Null when the preview is off or nobody is chosen yet. While that person's insurance is still
+ * being looked up, a quiet placeholder of the same size: the list price would only drop a moment later.
  */
-export function SelectStepPayable({ slug }: { slug?: unknown }) {
+export function SelectStepPayable({ slug, nationalCode }: { slug?: unknown; nationalCode?: string }) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const p = shownVisitPrice(on, slug);
   if (!p || !st.selected || st.slug !== normaliseSlug(slug)) return null;
-  const ins = st.ins[st.selected] ?? personInsFallback(normaliseSlug(slug), st.selected);
+  const { pending } = selectedPersonIns(st, p, st.selected, nationalCode);
+  // the same insurance the quote at «ثبت نوبت» uses; a service with no insurance: the list price, no insurance note
+  const ins = bookingInsOf(st.ins, p, slug, st.selected);
   return (
-    <span className="flex flex-col items-start gap-1 shrink-0 text-start" data-testid="select-step-payable">
-      <span className="text-xs text-slate-500">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
+    // one row: what the number is on one side, the number on the other; the insurance line sits right under it
+    <span className="flex items-center justify-between w-full gap-2" data-testid="select-step-payable">
+      <span className="text-sm text-slate-700">{p.places[0] === 'office' ? 'مبلغ ویزیت (در مطب)' : 'مبلغ قابل پرداخت'}</span>
       <span className="text-base font-bold text-slate-900">
-        <BookingPrice p={p} ins={ins} />
+        {pending ? (
+          <span role="status" aria-label="در حال استعلام بیمه" className="inline-block w-24 h-6 rounded bg-slate-100 animate-pulse" />
+        ) : (
+          <BookingPrice p={p} ins={ins} />
+        )}
       </span>
     </span>
   );

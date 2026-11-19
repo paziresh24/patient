@@ -5,7 +5,6 @@
  * feed section is its own `data-preview` block. 404 unless SOKAN_PREVIEW=1.
  */
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { EnableNotificationsCard } from '@/modules/doctorHome/components/enableNotificationsCard';
 import { FeedAlertsSection } from '@/modules/doctorHome/components/feedAlertsSection';
 import { FeedGreeting } from '@/modules/doctorHome/components/feedGreeting';
 import { FeedGrowthPathSection, FeedGrowthPathSheets } from '@/modules/doctorHome/components/feedGrowthPathSection';
@@ -128,9 +127,6 @@ const DoctorHomePreview = () => {
       <DoctorHomeSheetLayoutProvider layout="mobile">
         <section data-preview="greeting">
           <FeedGreeting />
-        </section>
-        <section data-preview="notifications-card">
-          <EnableNotificationsCard />
         </section>
         <section data-preview="alerts">
           <FeedAlertsSection />

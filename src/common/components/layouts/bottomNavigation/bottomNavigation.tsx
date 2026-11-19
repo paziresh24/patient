@@ -1,6 +1,6 @@
 import haptic from '@/common/utils/haptics';
 import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
-import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
+import { useUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
 import { useChatsUnreadLiveSocket } from '@/common/apis/services/hami/chatsUnreadLiveSocket';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
@@ -54,8 +54,6 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const isLogin = useUserInfoStore(state => state.isLogin);
   const { handleOpenLoginModal } = useLoginModalContext();
   const turnsCount = useUserInfoStore(state => state.turnsCount);
-  const setTurnsCount = useUserInfoStore(state => state.setTurnsCount);
-  const getUserActiveTurnsCount = useGetUserActiveTurnsCount();
   const city = useSearchStore(state => state.city);
   const isApplication = useApplication();
   // New Android app (≥ 9100): floating pill bar like Telegram's (owner, 2026-10-13).
@@ -63,6 +61,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const customize = useCustomize(state => state.customize);
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(user, deviceCached);
+  // The badge only exists in the patient menu; doctors/secretaries never read it.
+  useUserActiveTurnsCount(isLogin && !isDoctor);
 
   const { isMobile } = useResponsive();
   // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
@@ -101,19 +101,11 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   };
 
   useEffect(() => {
-    isLogin && handleGetTurnsCount();
     // Reading chats is what clears the badge: refresh right after leaving them, not on every navigation.
     const inChats = router.pathname.startsWith('/_/chats');
     if (wasInChatsRef.current && !inChats && isLogin && isMobile) chatsUnread.refetch();
     wasInChatsRef.current = inChats;
   }, [router.asPath, isLogin]);
-
-  const handleGetTurnsCount = async () => {
-    const { data } = await getUserActiveTurnsCount.mutateAsync();
-    setTurnsCount({
-      ...data.result,
-    });
-  };
 
   const doctorFullName = `${user.name ?? ''} ${user.family ?? ''}`.trim();
   const doctorMenu = [

@@ -1,5 +1,7 @@
 import {
   isNativePushCapable,
+  isNativePushEnabled,
+  markNativePushEnabled,
   nativePushEnableUrl,
   rememberNativePushCapability,
   takeNativePushResult,
@@ -18,6 +20,16 @@ describe('native push bridge', () => {
     window.history.replaceState(null, '', '/apphome/?application=true&push=1');
     rememberNativePushCapability();
     expect(isNativePushCapable()).toBe(true);
+  });
+
+  it('drops the «on» flag when the app reports Android notifications turned off', () => {
+    markNativePushEnabled();
+    window.history.replaceState(null, '', '/apphome/?application=true&push=1&notif=1');
+    rememberNativePushCapability();
+    expect(isNativePushEnabled()).toBe(true);
+    window.history.replaceState(null, '', '/apphome/?application=true&push=1&notif=0');
+    rememberNativePushCapability();
+    expect(isNativePushEnabled()).toBe(false);
   });
 
   it('builds the app link with the return path', () => {
@@ -41,7 +53,9 @@ describe('inline capture before the doctor-home redirect', () => {
     // eslint-disable-next-line no-new-func
     new Function(require('./nativePush').NATIVE_PUSH_INLINE_SCRIPT)();
     expect(isNativePushCapable()).toBe(true);
-    expect(nativePushEnableUrl('/_/')).toBe('intent://enable?return=%2F_%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;end');
+    expect(nativePushEnableUrl('/_/')).toBe(
+      'intent://enable?return=%2F_%2F#Intent;scheme=p24push;package=com.paziresh24.paziresh24;S.browser_fallback_url=http%3A%2F%2Flocalhost%2Fapphome%2F%3Fapplication%3Dtrue%26push%3D1;end',
+    );
   });
 
   it('moves the app answer out of the URL before the redirect drops it', () => {
@@ -53,5 +67,14 @@ describe('inline capture before the doctor-home redirect', () => {
     window.history.replaceState(null, '', '/_/');
     expect(takeNativePushResult()).toEqual({ token: 'abc:1', granted: true });
     expect(takeNativePushResult()).toBeNull();
+  });
+
+  it('drops the «on» flag on the launch page when Android notifications are off', () => {
+    window.localStorage.clear();
+    markNativePushEnabled();
+    window.history.replaceState(null, '', '/apphome/?application=true&push=1&notif=0');
+    // eslint-disable-next-line no-new-func
+    new Function(require('./nativePush').NATIVE_PUSH_INLINE_SCRIPT)();
+    expect(isNativePushEnabled()).toBe(false);
   });
 });

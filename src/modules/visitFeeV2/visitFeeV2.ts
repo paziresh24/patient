@@ -17,7 +17,8 @@
  * قیمتِ واقعیِ همین نوبت برای صفحه‌های پیش‌نمایش (کارتِ مراجعه‌کننده، فاکتور، رسید) — به‌جای دادهٔ نمونه.
  * از خدمتِ انتخاب‌شده، و بعد از پیش‌فاکتور/جلسهٔ کتیبه با مبلغِ قطعی به‌روز می‌شود. sessionStorage: همین تب.
  */
-export type VisitFeeV2Price = { price_toman: number; cancel_hours?: number | null };
+/** price_toman = مبلغ نهایی که بیمار می‌پردازد (با مالیات کتیبه)؛ vat_toman = همان مالیات به‌تنهایی (اگر کتیبه گرفته باشد). */
+export type VisitFeeV2Price = { price_toman: number; vat_toman?: number; cancel_hours?: number | null };
 const PRICE_KEY = (slug: string) => `visit_fee_v2_price:${slug}`;
 const priceListeners = new Set<() => void>();
 
@@ -177,11 +178,27 @@ export type VisitFeeV2State = {
   slot_from: string;
   display?: Json;
   doctor?: { name?: string; slug?: string };
-  center?: { name?: string; address?: string };
+  /** type = center_typeِ پروفایل (۱ = مطبِ شخصی)؛ نگه‌داشت‌های قدیم آن را ندارند */
+  center?: { name?: string; address?: string; type?: number };
   service?: { title?: string };
   checkout?: { id: string; payment_url?: string; amount?: Json; expires_at?: string };
   /** زمانِ رفتن به درگاه؛ صفحهٔ برگشت با آن چند دقیقه وضعیت را دوباره می‌پرسد */
   paying_at?: number;
+};
+
+/**
+ * نامِ مرکز روی فاکتورِ نوبتِ نگه‌داشته، هم‌شکلِ فاکتورِ قدیم (center_nameِ سرویسِ جزئیاتِ نوبت): مطبِ شخصی ⇒
+ * «مطب دکتر <نام پزشک>»، چون نامِ خامِ رکوردِ مطب ممکن است هر چیزی باشد (live: «اتاق دیزاین محصول ۵۴۳-قانع»،
+ * یا مطبِ مشترک به نامِ پزشکِ دیگر)؛ مرکزِ دیگر یا نگه‌داشتِ قدیمیِ بی نوع ⇒ همان نامِ ذخیره‌شده.
+ * «دکتر» ثابت است حتی برای غیرپزشک، چون فاکتورِ قدیم هم همین را نشان می‌دهد: live 2026-11-17 برای
+ * «محمدابراهیم قانع» (طراح محصول) و «بهرام اردانی» (کارشناس ارشد) هر دو «مطب دکتر …» (patient/.shots/cmp543/old-06-invoice.png،
+ * .shots/cmp/old-07-invoice.png). داده از localStorage می‌آید: فقط رشته پذیرفته می‌شود.
+ */
+const str = (v: unknown) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '');
+export const visitFeeV2CenterName = (s: Pick<VisitFeeV2State, 'center' | 'doctor'>): string | undefined => {
+  const doctor = str(s?.doctor?.name).replace(/^(دکتر(\s+|$))+/, '').trim();
+  if (Number(s?.center?.type) === 1 && doctor) return `مطب دکتر ${doctor}`;
+  return str(s?.center?.name) || undefined;
 };
 
 const KEY = (bookId: string) => `visit_fee_v2:${bookId}`;
@@ -234,7 +251,7 @@ export const isVisitFeeV2Book = (bookId?: string | null) => !!bookId && (!!visit
 export type StartVisitFeeV2Input = {
   ownerId: string;
   serverId: string | number;
-  center: { id: string; user_center_id: string; name?: string; address?: string };
+  center: { id: string; user_center_id: string; name?: string; address?: string; center_type?: number };
   service: { id: string; alias_title?: string; duration?: string | null };
   from: number; // epoch seconds
   patient: VisitFeeV2Patient;
@@ -326,7 +343,9 @@ const runVisitFeeV2 = async (input: StartVisitFeeV2Input, stage: { at: 'input' |
   const holdToken: string | undefined = res.hold_token ?? res.order_ref_token;
   const claims = decodeJwtClaims(holdToken);
   const reservationId = String(res.reservation_id ?? res.receipt_id ?? '');
-  const bookIdRaw = claims?.metadata?.book_id ?? res.book_id ?? res.book_info?.id;
+  // کاربر کد پیگیریِ عددی (ref_id) را در آدرس و رسید می‌بیند؛ book_id (uuid) برای پیگیری‌های سیستمی است. پرداخت در مطب: بوکینگ فوراً تأیید می‌کند و reservation_id همان ref_id است.
+  const bookIdRaw =
+    claims?.metadata?.ref_id ?? res.ref_id ?? claims?.metadata?.book_id ?? res.book_id ?? res.book_info?.id ?? (res.status === 'confirmed' ? res.reservation_id : undefined);
   const bookId = bookIdRaw ? String(bookIdRaw) : '';
 
   // فاکتور و رسیدِ همین نوبت (حتی بعد از برگشت از درگاه) بدانند از مسیرِ تازه رفته و قیمتش از کدام مطب و خدمت است
@@ -357,7 +376,7 @@ const runVisitFeeV2 = async (input: StartVisitFeeV2Input, stage: { at: 'input' |
     slot_from: slotFrom,
     display: q.json?.display,
     doctor: input.doctor,
-    center: { name: center.name, address: center.address },
+    center: { name: center.name, address: center.address, ...(center.center_type != null ? { type: Number(center.center_type) } : {}) },
     service: { title: service.alias_title },
   });
   return { kind: 'held', bookId, reservationId, remembered };
@@ -373,7 +392,7 @@ export type VisitFeeV2Next =
  * - پیش‌فاکتور رد شد (مطب در rollout نیست، قیمت ندارد، ثبت‌نام نشده، لوتولی خطا داد) پیش از آزادسازیِ وقت ⇒ 'legacy':
  *   همان وقتِ معلق با مسیرِ امروز ثبت شود. فقط «دوباره وارد شوید» و نبودِ کدِ ملی پیام می‌مانند.
  * - بعد از آزادسازیِ وقت، نگه‌داشت رد شد (مثلاً commerce خاموش) ⇒ پیام و برگشت به انتخابِ زمان.
- * - قطعی و پرداخت در مطب ⇒ فاکتورِ «پرداخت در مطب» فقط اگر علامتِ نوبت ذخیره شد؛ وگرنه رسید (فاکتور بی علامت قدیمی می‌شد).
+ * - قطعی و پرداخت در مطب ⇒ رسید (کدِ پیگیری فاکتور ندارد؛ /factor «فاکتور پیدا نشد» می‌داد).
  */
 export const visitFeeV2Next = async (
   start: () => Promise<StartVisitFeeV2Result>,
@@ -381,8 +400,9 @@ export const visitFeeV2Next = async (
 ): Promise<VisitFeeV2Next> => {
   try {
     const r = await start();
-    if (r.kind === 'confirmed')
-      return { kind: 'go', url: `/${o.officePaid() && r.remembered ? 'factor' : 'receipt'}/${o.centerId}/${r.bookId}`, held: false, bookId: r.bookId };
+    // قطعی (پرداخت در مطب): شناسهٔ نوبت همان کدِ پیگیری (ref_id) است و برای آن فاکتوری وجود ندارد: صفحهٔ /factor آن را با getBooks
+    // می‌جوید و «فاکتور پیدا نشد» می‌دهد (چون state پرداخت فقط برای «نگه‌داشت» ذخیره می‌شود). رسید با ref_id باز می‌شود.
+    if (r.kind === 'confirmed') return { kind: 'go', url: `/receipt/${o.centerId}/${r.bookId}`, held: false, bookId: r.bookId };
     return { kind: 'go', url: `/factor/${o.centerId}/${r.bookId}`, held: true, bookId: r.bookId };
   } catch (error) {
     const e = error instanceof VisitFeeV2Error ? error : null;

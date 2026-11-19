@@ -16,7 +16,7 @@ const HIDE_GRACE_MS = 400;
  * its own hidden copy, so the selection pill could never slide reliably between tabs.
  * Layouts only say whether the visible page wants the nav (BottomNavigationSlot).
  */
-const useFloatingNavRequests = create<{
+export const useFloatingNavRequests = create<{
   count: number;
   add: (delta: number) => void;
   /** pages that explicitly have no nav (a chat): it goes at once, without the grace below */

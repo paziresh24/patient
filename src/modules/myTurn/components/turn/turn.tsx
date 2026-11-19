@@ -62,6 +62,9 @@ export const Turn: React.FC<TurnProps> = props => {
   // Canceled paid booking (pazireshe24 server): where the money went, from Katibe — same as the cancel SMS.
   const refundReceipt = useRefundReceipt({
     bookId: id,
+    // the booking id first (what the booking service stores as the settlement's book_id); the reference code only as a
+    // fallback for bookings stored under it
+    bookIds: [id, turnDetails.trackingCode],
     enabled: (isDelete || status === BookStatus.deleted) && serverId == 1 && PAID_STATUSES.includes(paymentStatus),
     page: 'appointments',
   });
