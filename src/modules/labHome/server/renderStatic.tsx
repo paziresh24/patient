@@ -71,7 +71,9 @@ export const renderAllStatic = (input: { path: string; flags: Record<string, boo
   for (const ns of NAMESPACES) {
     try {
       namespaces[ns] = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'locales', 'fa', `${ns}.json`), 'utf8'));
-    } catch {}
+    } catch {
+      // a missing namespace file only leaves its strings untranslated
+    }
   }
   const noop = () => undefined;
   const router = {

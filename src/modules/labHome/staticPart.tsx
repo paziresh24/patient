@@ -9,6 +9,7 @@ import { memo } from 'react';
 export type StaticPartName = 'logo' | 'shortcuts' | 'seo' | 'promote';
 
 type Store = Map<string, Record<string, string>>;
+// eslint-disable-next-line no-undef -- server-only per-process store
 export const labStaticStore = (): Store => ((globalThis as any).__labHomeStatic ??= new Map());
 
 export const StaticPart = memo(function StaticPart({
