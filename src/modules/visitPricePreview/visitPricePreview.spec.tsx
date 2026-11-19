@@ -40,6 +40,19 @@ jest.mock('@/common/apis/services/doctor/getDoctorCenterServices', () => ({
   getDoctorCenterServices: (...a: unknown[]) => mockServices(...a),
 }));
 
+const mockSaman = jest.fn();
+jest.mock('@/common/apis/services/booking/samanDoctorAvailabilityStatus', () => ({
+  samanDoctorAvailabilityStatus: (...a: unknown[]) => mockSaman(...a),
+}));
+const samanOf = (open: Record<string, boolean>) => ({
+  in_person_availability: { booking_available: true, nearest_time_slot: null, nearest_available_time: null },
+  online_visit_availability: { booking_available: true, nearest_time_slot: null, nearest_available_time: null },
+  centers: Object.entries(open).map(([id, ok]) => ({
+    id,
+    availability_status: { booking_available: ok, nearest_time_slot: null, nearest_available_time: null },
+  })),
+});
+
 const setUrl = (search: string) => window.history.replaceState({}, '', `/s/tehran/${search}`);
 
 beforeEach(() => {
@@ -47,6 +60,8 @@ beforeEach(() => {
   document.cookie = 'visit_price_preview=; path=/; max-age=0';
   delete process.env.NEXT_PUBLIC_VISIT_PRICE_PREVIEW;
   setUrl('');
+  mockSaman.mockReset();
+  mockSaman.mockRejectedValue(new Error('saman down'));
 });
 
 describe('visit price preview flag', () => {
@@ -751,6 +766,80 @@ describe('booking steps (preview on)', () => {
     });
     expect(push).toHaveBeenCalledWith(`/booking/${encodeURIComponent('دکتر-چندمرکزی')}?centerId=c2`);
     push.mockRestore();
+  });
+
+  describe('search card: only centres Saman calls open (owner 2026-11-19)', () => {
+    const tapCard = async (slug: string) => {
+      const fn = cardActionPrice(undefined, slug, true)!;
+      const r = render(
+        <div className="vpp-box">
+          {fn({ title: 'نوبت‌دهی', url: '/dr/x/' })}
+          <a href="/dr/x/">نوبت‌دهی</a>
+        </div>,
+      );
+      await act(async () => {});
+      await act(async () => {
+        fireEvent.click(within(r.container).getByRole('link'));
+      });
+      await act(async () => {});
+      return r;
+    };
+
+    it('Ghane: 543 open, همدست closed, online centre ignored ⇒ straight to 543', async () => {
+      mockCenters.mockResolvedValue([
+        { id: 'c543', name: 'اتاق ۵۴۳', user_center_id: 'u543' },
+        { id: '5532', name: 'ویزیت آنلاین' },
+        { id: 'chamdast', name: 'همدست', user_center_id: 'uh' },
+      ]);
+      mockSaman.mockResolvedValue(samanOf({ c543: true, '5532': true, chamdast: false }));
+      mockServices.mockResolvedValue([]);
+      const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+      await tapCard('ebrahimghane');
+      expect(screen.queryByTestId('vpp-centers')).toBeNull();
+      expect(push).toHaveBeenCalledWith('/booking/ebrahimghane?centerId=c543');
+      push.mockRestore();
+    });
+
+    it('two open + one closed ⇒ the sheet lists only the two open', async () => {
+      mockCenters.mockResolvedValue([
+        { id: 'a', name: 'مطب' },
+        { id: 'b', name: 'بیمارستان بسته' },
+        { id: 'c', name: 'درمانگاه' },
+      ]);
+      mockSaman.mockResolvedValue(samanOf({ a: true, b: false, c: true }));
+      const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+      await tapCard('dr-two-open');
+      const sheet = screen.getByTestId('vpp-centers');
+      expect(within(sheet).getAllByRole('button').map(b => b.querySelector('span')!.textContent)).toEqual(['مطب', 'درمانگاه']);
+      expect(push).not.toHaveBeenCalled();
+      push.mockRestore();
+    });
+
+    it('all closed (or unknown to Saman) ⇒ the booking page decides', async () => {
+      mockCenters.mockResolvedValue([
+        { id: 'a', name: 'مطب' },
+        { id: 'b', name: 'بیمارستان' },
+      ]);
+      mockSaman.mockResolvedValue(samanOf({ a: false }));
+      const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+      await tapCard('dr-all-closed');
+      expect(screen.queryByTestId('vpp-centers')).toBeNull();
+      expect(push).toHaveBeenCalledWith('/booking/dr-all-closed');
+      push.mockRestore();
+    });
+
+    it('Saman fails ⇒ exactly the old list (drprofile only)', async () => {
+      mockCenters.mockResolvedValue([
+        { id: 'a', name: 'مطب' },
+        { id: 'b', name: 'بیمارستان' },
+      ]);
+      mockSaman.mockRejectedValue(new Error('down'));
+      const push = jest.spyOn(require('next/router').default, 'push').mockImplementation(() => Promise.resolve(true));
+      await tapCard('dr-saman-down');
+      const sheet = screen.getByTestId('vpp-centers');
+      expect(within(sheet).getAllByRole('button')).toHaveLength(2);
+      push.mockRestore();
+    });
   });
 
   it('receipt «قوانین»: the factor refund lines lead the list for an online-paid sample; office-paid gets only the extra-services line', async () => {

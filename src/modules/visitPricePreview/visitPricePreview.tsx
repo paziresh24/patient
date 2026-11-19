@@ -566,6 +566,21 @@ async function bookingHref(slug: string, center: TapCenter): Promise<string> {
  * one in-person centre → straight to booking at that centre (and its service when it has one); several → the
  * same «انتخاب مرکز درمانی» sheet first. The online-visit centre never counts.
  */
+const SAMAN_TAP_WAIT_MS = 3000;
+/** Saman's per-centre availability for one doctor, or null when it fails or takes longer than SAMAN_TAP_WAIT_MS. */
+async function samanOrNull(slug: string) {
+  try {
+    const { samanDoctorAvailabilityStatus } = await import('@/common/apis/services/booking/samanDoctorAvailabilityStatus');
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>(res => (timer = setTimeout(() => res(null), SAMAN_TAP_WAIT_MS)));
+    const data = await Promise.race([samanDoctorAvailabilityStatus(slug).catch(() => null), late]);
+    clearTimeout(timer);
+    return data && Array.isArray(data.centers) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
 export function BookingTapMark({ slug }: { slug: unknown }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [centers, setCenters] = useState<TapCenter[] | null>(null);
@@ -627,7 +642,15 @@ export function BookingTapMark({ slug }: { slug: unknown }) {
       let list: TapCenter[];
       try {
         const { getDoctorCenters } = await import('@/common/apis/services/doctor/getDoctorCenters');
-        list = (await getDoctorCenters(s)).filter(c => String(c.id) !== CENTERS.CONSULT && c.active_booking !== false);
+        // Saman holds the turns: a centre it calls closed (full, booking off, not opened yet) is never offered — the
+        // booking page applies the same rule (owner 2026-11-19). Asked in parallel, only on a tap; if Saman fails or is
+        // slow the list stays as before rather than becoming a dead tap.
+        const [all, saman] = await Promise.all([getDoctorCenters(s), samanOrNull(s)]);
+        list = all.filter(c => String(c.id) !== CENTERS.CONSULT && c.active_booking !== false);
+        if (saman) {
+          const { isCenterBookingAvailable } = await import('@/modules/booking/functions/mapSamanAvailabilityToCenters');
+          list = list.filter(c => isCenterBookingAvailable(String(c.id), saman));
+        }
       } catch {
         list = [];
       }
