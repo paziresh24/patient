@@ -13,7 +13,7 @@
  * browser's mark (today's behaviour). The reference code is no signal any more: the core made new-payment codes digits
  * (p24core c507090959, 2026-11-18). `center.commerce_v2` (office in the rollout) is never read here: it must not widen
  * who sees the new receipt (owner 2026-11-19: «فعلا برای همه مطب ها نمیخوایم رول اوت کنیما»). The snapshot's
- * cancellation rule is never read: the deadline, refund and cancel sheet stay the backend's, as before (owner
+ * cancellation rule only feeds the deadline row (display); refunds and the cancel sheet stay the backend's, as before (owner
  * 2026-11-19: «من فقط نمایش میدم ... پشت لغو نوبت همون چیزی رو میزاریم که قبلا داشتیم»).
  */
 import { isVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
@@ -30,6 +30,28 @@ export const bookCommerceV2 = (turnData: any): CommerceV2Snapshot | null => {
   const c = turnData && typeof turnData === 'object' ? turnData.commerce_v2 : undefined;
   if (!c || typeof c !== 'object' || Array.isArray(c) || c.schema_version !== 1) return null;
   return { schema_version: 1, prepay: c.prepay === true, quote_jti: c.quote_jti, cancellation_rule: c.cancellation_rule };
+};
+
+/**
+ * Hours before the visit until which a prepaid booking gets all its money back, from the rule locked at booking
+ * (luthuli cancellation_rule: `[{ until_hours_before, refund_percent }]`, e.g. 5h→100%, 0h→0%). 0 = never refundable.
+ * Display only (the deadline row): refunds and the cancel sheet stay the backend's. null whenever the receipt cannot say it in one sentence: not prepaid, no or broken rule, or a partial-refund tier.
+ */
+export const lockedRefundHours = (turnData: any): number | null => {
+  const snap = bookCommerceV2(turnData);
+  const rule = snap?.prepay ? snap.cancellation_rule : null;
+  if (!Array.isArray(rule) || !rule.length) return null;
+  const tiers = rule.map((r: any) => ({ h: r?.until_hours_before, p: r?.refund_percent }));
+  if (tiers.some(t => typeof t.h !== 'number' || !Number.isFinite(t.h) || t.h < 0 || (t.p !== 0 && t.p !== 100))) return null;
+  const full = tiers.filter(t => t.p === 100).map(t => t.h);
+  const none = tiers.filter(t => t.p === 0).map(t => t.h);
+  if (!full.length) return 0;
+  const hours = Math.max(...full);
+  // 100% right up to the visit is «always refundable», which 0 (never) cannot say: leave it to today's behaviour
+  if (hours === 0) return null;
+  // every 100% tier must sit above every 0% tier, or the rule is not «all back until N hours, nothing after»
+  if (none.some(h => h >= Math.min(...full))) return null;
+  return hours;
 };
 
 /** true only for a booking made through the new payment: its reference code, or this browser's own mark. */

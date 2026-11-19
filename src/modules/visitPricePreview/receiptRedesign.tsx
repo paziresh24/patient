@@ -34,6 +34,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { downloadReceipt } from './receiptShare';
 import { ReceiptShareLink, ReceiptShareSheet } from './receiptShareSheet';
 import Modal from '@/common/components/atom/modal/modal';
+import { lockedRefundHours } from './receiptLuthuliRollout';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
@@ -365,7 +366,15 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   if (!pay || !t) return null;
   const visit = visitParts(t.book_time);
   const visitMs = Number(t.book_time) * (Number(t.book_time) < 1e12 ? 1000 : 1);
-  const deadline = pay.office || pay.live ? null : refundDeadlineAt(t.book_time, pay.hours);
+  // live: the deadline row shows the rule locked at booking (display only; the cancel sheet stays the backend's)
+  const lockedHours = pay.live ? lockedRefundHours(t) : null;
+  const deadline = pay.office
+    ? null
+    : pay.live
+    ? lockedHours != null && lockedHours > 0
+      ? refundDeadlineAt(t.book_time, lockedHours)
+      : null
+    : refundDeadlineAt(t.book_time, pay.hours);
   const visitPassed = Number.isFinite(visitMs) && now > visitMs;
   const freeCancel = !!deadline && now < deadline.ms;
   const justBooked = props.justBooked ?? wasJustBooked(props.bookId ?? t.book_id, now);
