@@ -444,29 +444,14 @@ export const LandingV0Top = () => {
   const specialtiesRow = (
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
       <div className={`p-4 bg-white rounded-xl shadow-card ${BLEED}`} data-testid="landing-specialties">
-        <div className="flex items-center justify-between gap-3">
-          <span className="flex items-center gap-1.5">
-            <AwardIcon className="w-4 h-4 text-primary shrink-0" />
-            <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
-              {SPECIALTIES_TITLE}
-            </Text>
-          </span>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className="flex items-center gap-0.5 text-xs font-medium shrink-0 text-primary"
-            onClick={() => {
-              expandOf('specialties')();
-              setSpecialtySheet(n => n + 1);
-            }}
-            data-testid="landing-see-all"
-          >
-            {`${SEE_ALL} (${specialtyAll.length.toLocaleString('fa-IR')})`}
-            <ChevronIcon dir="left" className="w-3.5 h-3.5" />
-          </button>
-        </div>
+        <span className="flex items-center gap-1.5">
+          <AwardIcon className="w-4 h-4 text-primary shrink-0" />
+          <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
+            {SPECIALTIES_TITLE}
+          </Text>
+        </span>
         <div className="mt-3">
-          <Scroller count={SPECIALTIES_VISIBLE} inner="flex items-center gap-2 overflow-x-auto no-scroll">
+          <Scroller count={SPECIALTIES_VISIBLE + 1} inner="flex items-center gap-2 overflow-x-auto no-scroll">
             {specialtyAll.slice(0, SPECIALTIES_VISIBLE).map((item, i) => (
               <Link
                 key={item.id}
@@ -484,6 +469,20 @@ export const LandingV0Top = () => {
                 {item.label}
               </Link>
             ))}
+            {/* «مشاهده همه» is the row's last chip (as live), the same small shape */}
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              className={`${TOP_PILL} !text-primary font-medium`}
+              onClick={() => {
+                expandOf('specialties')();
+                setSpecialtySheet(n => n + 1);
+              }}
+              data-testid="landing-see-all"
+            >
+              {`${SEE_ALL} (${specialtyAll.length.toLocaleString('fa-IR')})`}
+              <ChevronIcon dir="left" className="w-3 h-3" />
+            </button>
           </Scroller>
         </div>
         <ItemsSheet
@@ -936,25 +935,25 @@ export const LandingV0Top = () => {
       {preview ? (
         // Our design (owner 2026-11-19): one compact row — the question, and «راهنمای علائم» opening every symptom, searched
         <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
-          <div className="flex items-center justify-between gap-2 px-3 py-3 bg-white rounded-xl shadow-card" data-testid="landing-symptoms">
-            <span className="flex items-center min-w-0 gap-1">
-              <StethoscopeIcon className="w-4 h-4 text-primary shrink-0" />
-              <Text as="h2" fontWeight="bold" className="text-[13px] whitespace-nowrap text-slate-800">
-                {SYMPTOM_TITLE}
-              </Text>
-            </span>
+          <div data-testid="landing-symptoms">
+            {/* eighth round (owner 2026-11-19): the whole row is one tap (clean at 320px too), only an arrow at its end */}
             <button
               type="button"
               aria-haspopup="dialog"
-              className="flex items-center text-xs font-medium whitespace-nowrap shrink-0 text-primary"
+              className="flex items-center justify-between w-full gap-2 px-3 py-3 text-right bg-white rounded-xl shadow-card"
               onClick={() => {
                 expandOf('symptom')();
                 setSymptomAll(n => n + 1);
               }}
               data-testid="landing-see-all"
             >
-              راهنمای علائم
-              <ChevronIcon dir="left" className="w-3.5 h-3.5" />
+              <span className="flex items-center min-w-0 gap-1.5">
+                <StethoscopeIcon className="w-4 h-4 text-primary shrink-0" />
+                <Text as="h2" fontWeight="bold" className="text-[13px] whitespace-nowrap text-slate-800">
+                  {SYMPTOM_TITLE}
+                </Text>
+              </span>
+              <ChevronIcon dir="left" className="w-3.5 h-3.5 shrink-0 text-primary" />
             </button>
             <ItemsSheet
               title={SYMPTOM_TITLE}

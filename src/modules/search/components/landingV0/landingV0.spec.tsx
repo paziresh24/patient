@@ -212,7 +212,8 @@ describe('DR-56 landing v0 on the page', () => {
       expect(within(symptoms).queryAllByTestId('landing-chip')).toHaveLength(0);
       // one compact row: the question and «راهنمای علائم», no pills on the page
       expect(within(symptoms).queryAllByRole('link')).toHaveLength(0);
-      expect(within(symptoms).getByTestId('landing-see-all').textContent).toBe('راهنمای علائم');
+      // eighth round: the whole row is the one button
+      expect(within(symptoms).getByTestId('landing-see-all').textContent).toBe('نمی‌دانید پیش کدام متخصص بروید؟');
       // one search on the page, the header's: the symptoms have no field of their own (third round)
       expect(within(symptoms).queryByRole('textbox')).toBeNull();
       expect(symptoms.textContent).not.toContain('هرآنچه از بیماری خود می‌دانید بنویسید');
