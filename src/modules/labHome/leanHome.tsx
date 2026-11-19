@@ -72,10 +72,10 @@ const SearchSlot = memo(() => {
   return (
     <>
       <form id="lean-search" action="/s/" method="get" onSubmit={onSubmit} className="contents" role="search">
-        <input type="hidden" name="ref" value="search_suggestion_box" />
         <Suspense fallback={null}>
           <SearchIsland onReady={onReady} />
         </Suspense>
+        <input type="hidden" name="ref" value="search_suggestion_box" />
         <button type="submit" tabIndex={-1} aria-hidden className="sr-only">
           جستجو
         </button>
