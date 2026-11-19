@@ -10,6 +10,7 @@ import {
   universityCandidates,
   universityContext,
   universityContextOfCenter,
+  universityEmptyLink,
 } from './rank';
 
 // Real Isfahan (mui) centers from universityCenters.ts: 272 = Feiz eye hospital, 305 and 501 = other mui centers.
@@ -353,5 +354,20 @@ describe('wiring decisions (profile card, aside, partner sites)', () => {
   it('a doctor whose name contains «بخش» is still a doctor (no service-word false positive)', () => {
     const list = universityCandidates([hit('الله بخش کریمی', EYE, [FEIZ], { [FEIZ]: FUTURE })], ctx, expertisesOf({ expertises: EYE }), 'self', NOW, 'خودش');
     expect(list).toHaveLength(1);
+  });
+});
+
+describe('universityEmptyLink', () => {
+  it('links the doctor\'s own university center page, never an office', () => {
+    const centers = [
+      { id: OFFICE, slug: 'office-x', name: 'مطب' },
+      { id: FEIZ, slug: 'بیمارستان-فیض', name: 'بیمارستان فیض' },
+    ];
+    expect(universityEmptyLink(centers, ctx)).toEqual({
+      title: 'همهٔ پزشکان بیمارستان فیض',
+      href: `/center/${encodeURIComponent('بیمارستان-فیض')}/`,
+    });
+    expect(universityEmptyLink([{ id: OFFICE, slug: 'office-x' }], ctx)).toBeUndefined();
+    expect(universityEmptyLink(centers, null)).toBeUndefined();
   });
 });

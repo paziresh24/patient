@@ -19,6 +19,7 @@ import type { UniversityContext } from './rank';
  *                 `turn_check_error` | `no_real_turn` (open in Saman, no free time on this site)) + the counts —
  *                 how often there was nobody to suggest
  *   click-doctor  doctor (slug), position (1-based), tier, center_id, slot (the real turn shown), km, element
+ *   click-center  href — the profile card's «همهٔ پزشکان …» link, shown in the reserved place when nobody has a turn
  *   error         message, name (render error; the card is hidden)
  *
  * The suggested doctor's page is opened with `?ref=university_inperson_suggestion` so his later booking can
@@ -28,7 +29,7 @@ export const UNIVERSITY_SUGGESTION_EVENT_GROUP = 'university_inperson_suggestion
 export const UNIVERSITY_SUGGESTION_REF = 'university_inperson_suggestion';
 
 export type UniversitySuggestionPlacement = 'profile' | 'booking-full' | 'booking-queue';
-export type UniversitySuggestionEventType = 'view' | 'empty' | 'click-doctor' | 'error';
+export type UniversitySuggestionEventType = 'view' | 'empty' | 'click-doctor' | 'click-center' | 'error';
 
 export const buildUniversitySuggestionEvent = (
   type: UniversitySuggestionEventType,

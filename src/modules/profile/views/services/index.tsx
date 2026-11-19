@@ -24,7 +24,12 @@ import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
 import { getDemandLine, getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
 import { LocalPrivateSpecialistSuggestion } from '@/modules/samanBooking/localPrivateSpecialists/LocalPrivateSpecialists';
 import UniversityInPersonSuggestion from '@/modules/samanBooking/universityInPerson/UniversityInPersonSuggestion';
-import { profileSuggestionMode, universityCity as universityCityOf, universityContext } from '@/modules/samanBooking/universityInPerson/rank';
+import {
+  profileSuggestionMode,
+  universityCity as universityCityOf,
+  universityContext,
+  universityEmptyLink,
+} from '@/modules/samanBooking/universityInPerson/rank';
 import { useSamanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 import { bookRequestAvailability } from '@/common/apis/services/booking/bookRequestAvailability';
 import moment from 'jalali-moment';
@@ -557,6 +562,7 @@ export const Services = ({
             citySlug={universityCity}
             ownCenters={centers}
             placement="profile"
+            emptyLink={universityEmptyLink(centers, universityCtx)}
           />
         ) : (
           showOnlineVisitSuggestionBanner &&

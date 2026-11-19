@@ -58,6 +58,11 @@ interface Props {
    * of the component so that nothing is left on screen when nobody has a turn.
    */
   plain?: { title?: string; subtitle?: string };
+  /**
+   * Profile card: shown in the reserved place when nobody has a free turn (so nothing below moves), a link to the
+   * page of the doctor's own university center — its doctors only, never outside the university.
+   */
+  emptyLink?: { title: string; href: string };
 }
 
 /**
@@ -215,7 +220,9 @@ export const useUniversityInPersonSuggestion = ({ context, expertises, ownSlug, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  return { doctors, isLoading: !ready, track };
+  // the answer failed (not «nobody has a turn»): the profile box then claims nothing about the other doctors
+  const failed = ready && !doctors.length && (searchFailed || samanFailed || realFailed);
+  return { doctors, isLoading: !ready, failed, track };
 };
 
 /** The suggested doctor's page, tagged so a later booking can be traced to this suggestion. */
@@ -269,14 +276,66 @@ const placeLine = (doctor: UniversitySuggestion) => {
   return !doctor.sameCity && city && !name.includes(city) ? `${name}، ${city}` : name;
 };
 
+/**
+ * Profile card height, kept from the first paint to the answer (owner 2026-11-19: «جای کارد را رزرو کن … راهی که بطور
+ * معمول برای cls استفاده می‌کنند»): the card appeared ~4 s after the page and pushed the address down — CLS 0.12 on a
+ * 390 px phone (Dr. Afshar, live). Heading + one card measured 255 px; more doctors scroll sideways, so the height
+ * does not depend on how many are found.
+ */
+// 255 px measured with a one-line heading; the heading may take two lines (a hospital's long name) and narrower cards in
+// the sideways row wrap more — 312 px holds both.
+export const PROFILE_CARD_MIN_HEIGHT = 'min-h-[312px]';
+
+/** The profile box when there is no list: the same reserved height, so nothing below moves (never collapsed). */
+export const ProfileEmptyBox = ({ link, failed, onClick }: { link?: Props['emptyLink']; failed?: boolean; onClick?: () => void }) => (
+  <Card
+    className={`!rounded-none md:!rounded-lg space-y-3 ${PROFILE_CARD_MIN_HEIGHT} flex flex-col items-center justify-center text-center`}
+    data-testid="university-inperson-empty"
+  >
+    <Text fontWeight="bold" className="leading-6">
+      {failed ? 'پزشکان دیگرِ همین دانشگاه' : 'فعلاً پزشک دیگری از همین دانشگاه نوبت خالی ندارد'}
+    </Text>
+    {link && (
+      <a
+        href={link.href}
+        className="inline-block rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-primary hover:border-primary"
+        onClick={onClick}
+      >
+        {link.title}
+      </a>
+    )}
+  </Card>
+);
+
 const Suggestion = (props: Props) => {
-  const { doctors, isLoading, track } = useUniversityInPersonSuggestion(props);
-  if (isLoading) return props.plain ? <Skeleton w="100%" h="10rem" rounded="lg" /> : null;
-  if (!doctors.length) return null;
+  const { doctors, isLoading, failed, track } = useUniversityInPersonSuggestion(props);
+  const reserved = `!rounded-none md:!rounded-lg space-y-3 ${PROFILE_CARD_MIN_HEIGHT}`;
+  if (isLoading)
+    return props.plain ? (
+      <Skeleton w="100%" h="10rem" rounded="lg" />
+    ) : (
+      <Card className={reserved} data-testid="university-inperson-loading" aria-busy="true">
+        <Skeleton w="60%" h="1.25rem" rounded="md" />
+        <Skeleton w="100%" h="11.5rem" rounded="lg" />
+      </Card>
+    );
+  if (!doctors.length)
+    return props.plain ? null : (
+      <ProfileEmptyBox
+        link={props.emptyLink}
+        failed={failed}
+        onClick={() => track('click-center', { href: props.emptyLink?.href })}
+      />
+    );
 
   const heading = suggestionHeading(doctors);
+  const several = doctors.length > 1 && !props.plain;
   const list = (
-    <div className="flex flex-col gap-2.5">
+    // several doctors on the profile: side by side, swiped — one card's height whatever the count
+    <div
+      className={several ? 'flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-2 [scrollbar-width:thin]' : 'flex flex-col gap-2.5'}
+      {...(several ? { role: 'list', 'aria-label': heading, tabIndex: 0 } : {})}
+    >
       {doctors.map((doctor, index) => {
         const hit = doctor.hit ?? {};
         const name = [hit.prefix, hit.title ?? hit.display_name].filter(Boolean).join(' ');
@@ -297,7 +356,10 @@ const Suggestion = (props: Props) => {
           <div
             key={doctor.slug}
             data-testid="university-suggestion-card"
-            className="[&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&_[data-doctor-card-v2]_.grid-cols-2]:!grid-cols-1"
+            {...(several ? { role: 'listitem' } : {})}
+            className={`[&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!h-full [&_[data-doctor-card-v2]_.grid-cols-2]:!grid-cols-1${
+              several ? ' w-[88%] shrink-0 snap-start' : ''
+            }`}
           >
             <DoctorCardV2
               variant="stack"
@@ -341,7 +403,7 @@ const Suggestion = (props: Props) => {
       </div>
     );
   return (
-    <Card className="!rounded-none md:!rounded-lg space-y-3" data-testid="university-inperson-suggestion">
+    <Card className={reserved} data-testid="university-inperson-suggestion">
       <Text fontWeight="bold" className="leading-6">
         {heading}
       </Text>
@@ -353,6 +415,8 @@ const Suggestion = (props: Props) => {
 /** Hidden (and reported) on a render error instead of breaking the booking card around it. */
 export const UniversityInPersonSuggestion = (props: Props) => (
   <ErrorBoundary
+    // the profile's reserved place stays (a collapsing box would move the page); the booking page has none
+    fallback={props.plain ? null : <ProfileEmptyBox link={props.emptyLink} failed />}
     onError={(error: Error) =>
       splunkInstance('search').sendEvent(
         buildUniversitySuggestionEvent(
