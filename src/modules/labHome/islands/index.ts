@@ -2,7 +2,11 @@
 import { createIsland } from './island';
 import type { SessionHeaderProps } from './sessionHeader';
 
-export const ISLANDS = ['session-header', 'location', 'recent', 'health', 'consult', 'footer', 'bottom-nav'] as const;
+/**
+ * Idle order: the session (login/profile button, menus, `_app`'s per-page work) first, then the rest. A touch on any
+ * island opens it at once whatever its turn.
+ */
+export const ISLAND_STAGES = [['session-header'], ['location', 'recent', 'health', 'consult', 'footer', 'bottom-nav']];
 
 export const SessionHeaderIsland = createIsland<SessionHeaderProps>('session-header', () => import('./sessionHeader'));
 export const LocationScriptIsland = createIsland<{}>('location', () => import('./locationScript'));

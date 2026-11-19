@@ -167,13 +167,15 @@ const nextConfig = {
             name: 'app-shell',
             type: /javascript/,
             chunks: chunk => chunk.name !== 'pages/index' && chunk.name !== 'pages/_app',
+            // ...or in one of the lean home's lazy chunks (its islands load the same providers and header code the full
+            // app has; the lean home loads the full app in idle, so that code would otherwise come twice).
             // in the full app's own chunk (not its lazy chunks: through the header, the login modal… they reach
             // most of the app, and this chunk would become all of it) and in some page's initial chunk
             test: (module, { chunkGraph }) => {
               const chunks = Array.from(chunkGraph.getModuleChunksIterable(module));
               return (
                 chunks.some(chunk => chunk.name === 'full-app') &&
-                chunks.some(chunk => chunk.name !== 'pages/index' && chunk.canBeInitial())
+                chunks.some(chunk => (chunk.name !== 'pages/index' && chunk.canBeInitial()) || isLazyUnderHome(chunk))
               );
             },
             // above `commons`: a module both groups want would otherwise stay duplicated whenever a page is at
@@ -556,6 +558,27 @@ const nextConfig = {
 };
 
 const moduleExports = () => plugins.reduce((acc, next) => next(acc), nextConfig);
+
+
+
+// A lazy chunk of the home page (the lean home's islands, the full home) — next.config `appShell` group.
+const lazyUnderHome = new WeakMap();
+function isLazyUnderHome(chunk) {
+  if (chunk.canBeInitial()) return false;
+  if (lazyUnderHome.has(chunk)) return lazyUnderHome.get(chunk);
+  let found = false;
+  const seen = new Set();
+  const queue = Array.from(chunk.groupsIterable);
+  while (queue.length && !found) {
+    const group = queue.shift();
+    if (seen.has(group)) continue;
+    seen.add(group);
+    if (group.chunks.some(c => c.name === 'pages/index')) found = true;
+    else queue.push(...group.parentsIterable);
+  }
+  lazyUnderHome.set(chunk, found);
+  return found;
+}
 
 // Sentry (official setup, self-hosted https://sentry.p24cloud.ir). Source maps are uploaded only when
 // SENTRY_AUTH_TOKEN exists at build time (the production image build in CI); other builds skip it.

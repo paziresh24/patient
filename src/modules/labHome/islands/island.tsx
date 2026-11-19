@@ -69,19 +69,53 @@ export const whenPageIdle = (): Promise<void> => {
   return idlePromise;
 };
 
-/** Wires the gates: interactions recorded by the inline script (before and after this runs) and the idle point. */
-export const startIslands = (names: string[]) => {
+/** Resolves once the island hydrated (its root's effects ran). */
+const readyResolvers = new Map<string, { promise: Promise<void>; resolve: () => void }>();
+const readyEntry = (name: string) => {
+  let entry = readyResolvers.get(name);
+  if (!entry) {
+    let resolve = () => {};
+    const promise = new Promise<void>(r => (resolve = r));
+    entry = { promise, resolve };
+    readyResolvers.set(name, entry);
+  }
+  return entry;
+};
+export const whenIslandReady = (name: string) => readyEntry(name).promise;
+
+/** The browser's next idle moment (at most `timeout` ms later). */
+export const nextIdle = (timeout = 2000) =>
+  new Promise<void>(resolve => {
+    const ric = (window as any).requestIdleCallback as undefined | ((cb: () => void, o?: { timeout: number }) => number);
+    if (typeof ric === 'function') ric(() => resolve(), { timeout });
+    else setTimeout(resolve, Math.min(timeout, 300));
+  });
+
+/**
+ * Wires the gates: interactions recorded by the inline script (before and after this runs) open their island at
+ * once; the idle point opens `stages` one after the other (each stage after the previous one hydrated and the
+ * browser was idle again), so on a slow network the first stage does not share the bandwidth with the rest.
+ */
+export const startIslands = (stages: string[][]) => {
   if (isServer) return;
   const s = state();
   Object.keys(s.want).forEach(openIsland);
   window.addEventListener(ISLAND_WANT_EVENT, event => openIsland(String((event as CustomEvent).detail)));
-  void whenPageIdle().then(() => names.forEach(openIsland));
+  void whenPageIdle().then(async () => {
+    for (const stage of stages) {
+      stage.forEach(openIsland);
+      // an island that fails to hydrate must not hold back the next stage
+      await Promise.race([Promise.all(stage.map(whenIslandReady)), new Promise(r => setTimeout(r, 6000))]);
+      await nextIdle();
+    }
+  });
 };
 
 const IslandReady = ({ name }: { name: string }) => {
   useEffect(() => {
     const s = state();
     s.ready[name] = true;
+    readyEntry(name).resolve();
     document.querySelector(`[data-island="${name}"]`)?.setAttribute('data-island-ready', '');
     const target = s.pending[name];
     s.pending[name] = undefined;

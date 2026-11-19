@@ -23,12 +23,12 @@ import {
   ConsultIsland,
   FooterIsland,
   HealthAssistantsIsland,
-  ISLANDS,
+  ISLAND_STAGES,
   LocationScriptIsland,
   RecentIsland,
   SessionHeaderIsland,
 } from './islands';
-import { ISLAND_CAPTURE_JS, startIslands, whenPageIdle } from './islands/island';
+import { ISLAND_CAPTURE_JS, nextIdle, startIslands, whenIslandReady, whenPageIdle } from './islands/island';
 import { labHomeRootClass } from './labHomeStyles';
 import { StaticPart } from './staticPart';
 
@@ -92,16 +92,22 @@ const LeanHome = (props: LeanHomeProps) => {
 
   useEffect(() => {
     if (handOverAtBoot()) return;
-    startIslands([...ISLANDS]);
+    startIslands(ISLAND_STAGES);
     void import('./leanBoot').then(boot => boot.startLeanBoot());
     void whenPageIdle().then(async () => {
       const { sendHomePageLoad } = await import('./leanBoot');
       sendHomePageLoad({ healthAssistantsButton });
-      // what today's home does after hydration: the search page's chunks, the patient routes, and the full
-      // app's code (every other page renders inside it)
+      // What today's home does after hydration — the search page's chunks, the full app's code (every other page
+      // renders inside it), then the patient routes — once the islands are in, so they do not share the network.
+      await Promise.race([
+        Promise.all(ISLAND_STAGES.flat().filter(name => name !== 'health' || healthAssistantsButton).map(whenIslandReady)),
+        new Promise(resolve => setTimeout(resolve, 8000)),
+      ]);
+      await nextIdle();
       void router.prefetch('/s/[[...params]]');
+      await loadFullApp().catch(() => undefined);
+      await nextIdle();
       void import('@/common/utils/warmAppShell').then(m => m.warmAppShell(router));
-      void loadFullApp().catch(() => undefined);
     });
     // mount only: the islands, analytics and prefetches start once per page load
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -941,6 +941,18 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 - کلاینت، `requestFullPage()` (`layouts/leanPage.ts`): کد کامل اول لود می‌شه، بعد `_app` همون صفحه رو کامل رندر می‌کنه (بدون فریم خالی). موقع بوت (`handOverAtBoot.ts`): دستگاه پزشک (`data-doctor-device`؛ پزشک موبایل از قبل با اسکریپت `_document` به `/_/` رفته)، شل اپ جدید، web view اپ، PWA نصب‌شده. بعد از getMe (`handOver.tsx`): دقیقاً وقتی صفحه‌ی امروز چیزی غیر از بدنه‌ی بیمار می‌کشید — `DoctorViewSwitcher` (`useDoctorViewSwapActive`/`useIsNewDoctorLauncherLoading`)، لودینگ ریدایرکت پزشک، یا هر هویت پزشک واردشده.
 - صفحه‌ی کامل حالا `modules/home/views/fullHome.tsx`ه (همون `Home` + layout قبلی، پشت `next/dynamic`)؛ `fullApp` با شروع ناوبری به `/` chunkش رو موازی با chunk صفحه می‌گیره (`homeRouteWarmup.tsx`).
 
+**chunk ‏`app-shell` (next.config):** از وقتی `fullApp` یه chunk async ‏`_app` شد، صفحه‌ها (که فقط chunkهای initial ‏`_app` رو می‌شناسن) هر ماژولی که با `fullApp` مشترک داشتن رو دوباره در chunkهای خودشون می‌آوردن: در اسپایک `/s` ‏+۱۶۱KB، `/dr` ‏+۱۱۸KB، `/apphome` ‏+۹۲KB خام. گروه `appShell` ماژول‌هایی که هم در chunk خود `full-app` هستن و هم در chunk initial یه صفحه رو در یه chunk می‌ذاره (بالاتر از `commons`، با `enforce` چون `/s` و `/dr` به `maxInitialRequests` می‌رسن). صفحه‌ی lean و islandهاش بیرون می‌مونن. فقط chunk خود `full-app`، نه chunkهای lazy زیرش: با اون‌ها (هدر، مودال ورود…) نصف اپ توی یه chunk ‏1.6MB جمع می‌شد و همه‌ی صفحه‌ها بیشتر دانلود می‌کردن (امتحان شد و برگشت).
+
+| JS خام که HTML درخواست می‌کنه | فعلی (4512) | اسپایک | الان |
+|---|---|---|---|
+| `/` | 2054KB (58 فایل) | – | **575KB (12 فایل)** |
+| `/s/tehran/cardiovascular/` | 2433KB | 2594KB | 2492KB (+۵۹) |
+| `/dr/<slug>` | 2363KB | 2481KB | 2385KB (+۲۲) |
+| `/apphome` | 2073KB | 2165KB | 2081KB (+۸) |
+| `/booking/<slug>` | 2026KB | – | 2075KB (+۴۹) |
+
+باقی‌مونده‌ی چند ده KB، ماژول‌هاییه که بین chunkهای lazy زیر `fullApp` و صفحه‌ها مشترکن (قبلاً در initial ‏`_app` بودن).
+
 **باگ پیداشده در اسپایک:** مودال ورودِ lazy (`used`) وقتی برای اولین بار باز می‌شد، روی mount با effect ‏`pathname` خودش رو می‌بست — روی همه‌ی صفحه‌ها، نه فقط خانه. درست شد (`views/loginModal.tsx`).
 
 **گارد lint:** `no-restricted-imports` هر import از `src/pages/_app` رو خطا می‌کنه (اسپایک سه import ساکت `undefined` داشت). specهایی که `_app` رو mock می‌کردن حالا `@/common/growthbook/client` رو mock می‌کنن.
