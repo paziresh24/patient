@@ -7,6 +7,7 @@ import Loading from "@/common/components/atom/loading";
 import { Bell } from "lucide-react";
 import NotificationBell from "@/common/components/layouts/notificationBell";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { countUnreadChats, unreadTabComplete } from "../utils/unreadTab";
 import { getSessionCheck } from "../boot";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { flushSync } from "react-dom";
@@ -196,8 +197,6 @@ function mergeFirstPage(loaded, firstPage, sort) {
   return sort([...firstPage, ...loaded.filter((t) => !ids.has(t.id) && time(t) < oldest)]);
 }
 
-const countUnreadChats = (tickets) =>
-  tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
 
 // the list is paged: the server's count, moved by what changed here since it was read
 function formatUnreadBadge(tickets, announcementUnread = 0, server = null) {
@@ -401,6 +400,13 @@ export default function TicketsSidebar({
       ticket_status: 0,
     };
   }, [latestAnnouncement, announcementUnread]);
+
+  // The unread tab filters the loaded pages. With few or no unread chats near the top it used to page through the
+  // whole history (every next page, «loading» all along — minutes for a doctor with years of chats on a slow line).
+  // The server says how many unread chats there are: once that many are loaded, there is nothing more to look for.
+  const unreadAllLoaded = unreadTabComplete(betaListFilter, archiveView, serverUnreadChats, tickets);
+  const unreadAllLoadedRef = useRef(false);
+  unreadAllLoadedRef.current = unreadAllLoaded;
 
   const displayTickets = useMemo(() => {
     const base =
@@ -997,7 +1003,7 @@ export default function TicketsSidebar({
       if (anchor) saveTicketsListAnchor(anchor.ticketId, anchor.offset);
     }, 150);
     if (loading) return;
-    if (!hasMore || loadingNextRef.current || loadMoreFailedRef.current) return;
+    if (!hasMore || loadingNextRef.current || loadMoreFailedRef.current || unreadAllLoadedRef.current) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
     const nearBottom = scrollHeight - clientHeight <= scrollTop + SCROLL_LOAD_THRESHOLD;
     if (nearBottom) {
@@ -1006,7 +1012,7 @@ export default function TicketsSidebar({
   }, [hasMore, loading, fetchTickets]);
 
   useEffect(() => {
-    if (!isOpen || !hasMore || loading || loadMoreFailed || loadingNextRef.current) return;
+    if (!isOpen || !hasMore || loading || loadMoreFailed || loadingNextRef.current || unreadAllLoaded) return;
     let observer = null;
     const id = setTimeout(() => {
       const listEl = listRef.current;
@@ -1017,6 +1023,7 @@ export default function TicketsSidebar({
           const [e] = entries;
           if (!e?.isIntersecting) return;
           if (!hasMoreRef.current || loadingNextRef.current || loadMoreFailedRef.current) return;
+          if (unreadAllLoadedRef.current) return;
           fetchTickets(pageRef.current + 1);
         },
         { root: listEl, rootMargin: "200px 0px", threshold: 0 }
@@ -1027,7 +1034,7 @@ export default function TicketsSidebar({
       clearTimeout(id);
       if (observer) observer.disconnect();
     };
-  }, [isOpen, hasMore, loading, loadingMore, loadMoreFailed, tickets.length, fetchTickets]);
+  }, [isOpen, hasMore, loading, loadingMore, loadMoreFailed, tickets.length, fetchTickets, unreadAllLoaded]);
 
   const retryNextPage = useCallback(() => {
     markLoadMoreFailed(false);
@@ -1579,7 +1586,7 @@ export default function TicketsSidebar({
             loadMoreError={loadMoreFailed}
             onRetryMore={retryNextPage}
             // the unread tab filters what is loaded: with nothing to show yet, the next pages decide
-            moreRowsPending={betaListFilter !== "all" && hasMore && !loadMoreFailed}
+            moreRowsPending={betaListFilter !== "all" && hasMore && !loadMoreFailed && !unreadAllLoaded}
             emptyText={
               archiveView
                 ? "گفت‌وگوی بایگانی‌شده‌ای ندارید."
