@@ -31,7 +31,25 @@ export function replaceQuickChatTokensForListPreview(content) {
 }
 
 /** Format preview HTML with mentions and links styled (matches old front TicketList getFirstTwoLines) */
+const PREVIEW_CACHE_MAX = 600;
+const previewCache = new Map();
+
+/**
+ * The chats list asks for every row on every render; each call builds DOM and runs DOMPurify.
+ * The result depends only on the text, so it is kept (a bounded cache).
+ */
 export function formatPreviewForList(htmlContent) {
+  if (!htmlContent) return { html: "", isPlain: false };
+  const key = String(htmlContent);
+  const hit = previewCache.get(key);
+  if (hit) return hit;
+  const result = formatPreviewForListUncached(key);
+  if (previewCache.size >= PREVIEW_CACHE_MAX) previewCache.delete(previewCache.keys().next().value);
+  previewCache.set(key, result);
+  return result;
+}
+
+function formatPreviewForListUncached(htmlContent) {
   if (!htmlContent) return { html: "", isPlain: false };
   let processed = replaceQuickChatTokensForListPreview(htmlContent)
     .replace(/\[QUOTE_USER\]([\s\S]*?)\[\/QUOTE_USER\]/g, (_, c) => {
