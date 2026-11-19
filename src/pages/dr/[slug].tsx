@@ -68,7 +68,6 @@ import Head from 'next/head';
 import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
-import { ProviderRoleBadge } from '@/modules/profile/components/providerRoleBadge';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
 import { useProviderRoleStore } from '@/modules/profile/store/providerRole';
 import { NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
@@ -912,7 +911,6 @@ const DoctorProfile = (props: any) => {
                   }
                   rateArgs={profileData}
                   reserveRateHeight={isClientShell}
-                  roleBadge={providerRole ? <ProviderRoleBadge role={providerRole} /> : undefined}
                 />
               )}
             </div>

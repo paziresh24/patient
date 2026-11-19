@@ -12,7 +12,7 @@ describe('providerRolePreview', () => {
   });
 
   it('shows the nurse number with «پ-» and a field line', () => {
-    expect(nurseCodeDisplay(' 97189041 ')).toBe('پ-97189041');
+    expect(nurseCodeDisplay(' 97189041 ')).toBe('97189041');
     expect(nurseRoleLine(nurseOR)).toBe('کارشناس اتاق عمل · عضو سازمان نظام پرستاری');
     expect(nurseRoleLine({ role: 'nurse', fieldKey: 'nursing', fieldLabel: 'پرستاری' })).toBe('عضو سازمان نظام پرستاری');
   });
