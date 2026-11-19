@@ -1645,8 +1645,8 @@ function ChatsListContent({
           </button>
         </div>
       )}
-      {/* even with no row to show: the unread tab keeps paging until it finds some or the list ends */}
-      {!error && sentinelRef && <div ref={sentinelRef} className="pointer-events-none invisible h-px w-full shrink-0" aria-hidden />}
+      {/* only under rows, as in hami-front: an empty unread tab does not page back through the whole history */}
+      {!error && sentinelRef && tickets.length > 0 && <div ref={sentinelRef} className="pointer-events-none invisible h-px w-full shrink-0" aria-hidden />}
       <QuickChatInfoModal
         open={!!quickChatInfoTicket}
         onClose={() => setQuickChatInfoTicket(null)}
