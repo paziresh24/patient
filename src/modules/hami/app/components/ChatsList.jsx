@@ -1326,6 +1326,11 @@ function ChatsListContent({
                   toggleSelected(ticket.id);
                   return;
                 }
+                // the touch's own warm-up waits 90 ms (a scroll must not seed every row it starts on); a
+                // quicker tap would open the chat before it, empty until the API answered. A click is an
+                // open for sure: the list row's data goes in now, synchronously, before the chat renders.
+                clearTimeout(warmTimerRef.current);
+                seedTicketStubFromListItem(ticket, currentUserRemoteId);
                 onSelectTicket?.(ticket.id);
               }}
               onClickCapture={(e) => {
