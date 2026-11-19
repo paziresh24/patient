@@ -555,6 +555,7 @@ export const Services = ({
             ownSlug={slug}
             ownName={doctor?.display_name}
             citySlug={universityCity}
+            ownCenters={centers}
             placement="profile"
           />
         ) : (

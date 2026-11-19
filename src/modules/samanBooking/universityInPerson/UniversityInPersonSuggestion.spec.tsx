@@ -6,6 +6,8 @@ var mockRoutes: Record<string, any[]> = {}; // eslint-disable-line no-var
 var mockSaman: Record<string, any> = {}; // eslint-disable-line no-var
 var mockSendEvent = jest.fn(); // eslint-disable-line no-var
 var mockSearchCalls: any[] = []; // eslint-disable-line no-var
+var mockRealTurns: Record<string, any> = {}; // eslint-disable-line no-var
+var mockRealTurnCalls: any[] = []; // eslint-disable-line no-var
 
 jest.mock('@/common/apis/services/search/search', () => ({
   search: async (params: any) => {
@@ -21,22 +23,25 @@ jest.mock('@/common/apis/services/booking/samanDoctorAvailabilityStatus', () => 
   },
 }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: (...a: any[]) => mockSendEvent(...a) }) }));
-jest.mock('@/modules/booking/components/recommend/card/card', () => ({
-  __esModule: true,
-  default: ({ listOfDoctors, clickRecommendEvent }: any) => (
-    <div>
-      {listOfDoctors.map((doctor: any) => (
-        <div key={doctor.id} data-testid="card">
-          {doctor.displayName} | {doctor.displayAddress} | {doctor.url} | {doctor.action[0].title}
-          <button onClick={() => clickRecommendEvent(doctor.id, 'action_button')}>book {doctor.displayName}</button>
-        </div>
-      ))}
-    </div>
-  ),
+jest.mock('./realTurn', () => ({
+  firstRealTurn: async (request: any) => {
+    mockRealTurnCalls.push(request);
+    const turn = mockRealTurns[request.slug];
+    if (turn === 'down') throw new Error('booking down');
+    return turn ?? null;
+  },
 }));
+// next/dynamic loads synchronously here: the REAL new search card (DoctorCardV2), only its save/share chunk left out
+jest.mock('next/dynamic', () => (loader: () => unknown) =>
+  String(loader).includes('cardActionsV2')
+    ? () => null
+    : (props: any) =>
+        require('react').createElement(require('@/modules/search/components/productCard/doctorCardV2/doctorCardV2').DoctorCardV2, props),
+);
 
 import UniversityInPersonSuggestion from './UniversityInPersonSuggestion';
 import { universityContext } from './rank';
+import { slotText } from './UniversityInPersonSuggestion';
 
 const FEIZ = '272';
 const OTHER_MUI = '501';
@@ -47,12 +52,14 @@ const doctor = (slug: string, centers: string[]) => ({
   title: slug,
   url: `/dr/${slug}/`,
   expertises: EYE,
-  centers: centers.map(id => ({ id, name: id === FEIZ ? 'بیمارستان فیض' : 'مرکز دیگر' })),
+  centers: centers.map(id => ({ id, name: id === FEIZ ? 'بیمارستان فیض' : 'مرکز دیگر', city_name: 'اصفهان', user_center_id: `uc-${id}`, center_type: 2 })),
   freeturns_info: centers.map(center_id => ({ center_id, freeturn: future })),
 });
 const bookable = (center: string, ok = true) => ({
   centers: [{ id: center, availability_status: { booking_available: ok, nearest_time_slot: ok ? '2026-11-19T09:00:00+03:30' : null } }],
 });
+const SLOT = Math.floor(Date.now() / 1000) + 3 * 86_400;
+const realTurn = (serviceId = 'svc-1') => ({ from: SLOT, serviceId });
 const profileExpertises = {
   group_expertises: [{ name: 'چشم پزشکی', en_slug: 'ophthalmology' }],
   expertises: [{ expertise_name: 'چشم پزشکی', degree_name: 'متخصص', slug: 'ophthalmology' }],
@@ -66,18 +73,38 @@ beforeEach(() => {
   mockRoutes = {};
   mockSaman = {};
   mockSearchCalls = [];
+  mockRealTurns = {};
+  mockRealTurnCalls = [];
   mockSendEvent.mockClear();
 });
 
 it('shows bookable colleagues of the same center, links tagged, and reports view + click', async () => {
   mockRoutes[`center:${FEIZ}`] = [doctor('همکار-فیض', [FEIZ]), doctor('دکتر-خودش', [FEIZ])];
   mockSaman['همکار-فیض'] = bookable(FEIZ);
+  mockRealTurns['همکار-فیض'] = realTurn();
   renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" citySlug="isfahan" placement="profile" />);
 
-  expect(await screen.findByText('نوبت حضوری از پزشکان همین مرکز درمانی')).toBeTruthy();
-  const cards = screen.getAllByTestId('card');
+  expect(await screen.findByText('پزشکانی که در بیمارستان فیض نوبت خالی دارند')).toBeTruthy();
+  const cards = screen.getAllByTestId('university-suggestion-card');
   expect(cards).toHaveLength(1);
-  expect(cards[0].textContent).toContain('همکار-فیض | بیمارستان فیض | /dr/همکار-فیض/?ref=university_inperson_suggestion | دریافت نوبت');
+  // the real new card, design 2 («stack»), hospital state
+  const card = cards[0].querySelector('[data-doctor-card-v2]')!;
+  expect(card.getAttribute('data-doctor-card-v2')).toBe('stack');
+  expect(card.getAttribute('data-doctor-card-v2-kind')).toBe('hospital');
+  expect(card.textContent).toContain('ویزیت حضوری');
+  expect(card.textContent).toContain('اولین نوبت:');
+  expect(card.textContent).toContain(slotText(SLOT));
+  expect(card.textContent).toContain('بیمارستان فیض');
+  expect(card.textContent).not.toContain('نوبت اینترنتی ندارد');
+  // the in-person box opens booking at exactly the center and service whose free turn was found — no booking tap of
+  // the search card's own (it would pick a center from Saman, maybe an office outside the university)
+  const links = Array.from(card.querySelectorAll('a')).map(a => decodeURIComponent(a.getAttribute('href') ?? ''));
+  // (Next's Link drops the trailing slash in href; the site adds it back)
+  expect(links).toContain(`/booking/همکار-فیض?centerId=${FEIZ}&serviceId=svc-1&ref=university_inperson_suggestion`);
+  expect(links).toContain('/dr/همکار-فیض?ref=university_inperson_suggestion');
+  expect(card.querySelector('.vpp-box')).toBeNull();
+  // the real turn was read at that university center, with the center's booking id from the search hit
+  expect(mockRealTurnCalls).toEqual([{ slug: 'همکار-فیض', centerId: FEIZ, userCenterId: `uc-${FEIZ}` }]);
 
   // searched: own center, the university's expertise list (index filter), the city's hospital doctors
   expect(mockSearchCalls.map(c => [c.route, c.query.center ?? c.query.university ?? c.query.result_type])).toEqual(
@@ -91,26 +118,57 @@ it('shows bookable colleagues of the same center, links tagged, and reports view
     expect(mockSendEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         type: 'university_inperson_suggestion-view',
-        event: expect.objectContaining({ slug: 'دکتر-خودش', university: 'mui', shown_doctors: ['همکار-فیض'], shown_tiers: [1] }),
+        event: expect.objectContaining({ slug: 'دکتر-خودش', university: 'mui', shown_doctors: ['همکار-فیض'], shown_tiers: [1], shown_slots: [SLOT] }),
       }),
     ),
   );
-  fireEvent.click(screen.getByText('book همکار-فیض'));
+  const bookingBox = Array.from(card.querySelectorAll('a')).find(a => (a.getAttribute('href') ?? '').startsWith('/booking/'))!;
+  bookingBox.addEventListener('click', event => event.preventDefault()); // jsdom: no navigation
+  fireEvent.click(bookingBox);
   expect(mockSendEvent).toHaveBeenCalledWith(
     expect.objectContaining({
       type: 'university_inperson_suggestion-click-doctor',
-      event: expect.objectContaining({ doctor: 'همکار-فیض', tier: 1, center_id: FEIZ }),
+      event: expect.objectContaining({ doctor: 'همکار-فیض', position: 1, tier: 1, center_id: FEIZ, slot: SLOT, element: 'action-button' }),
       keepalive: true,
     }),
   );
 });
 
-it('falls back to other centers of the same university, with the university heading', async () => {
+it('falls back to other centers of the same university; the heading names the city', async () => {
   mockRoutes['ir/exp-ophthalmology'] = [doctor('همکار-دانشگاه', [OTHER_MUI])];
   mockSaman['همکار-دانشگاه'] = bookable(OTHER_MUI);
+  mockRealTurns['همکار-دانشگاه'] = realTurn();
   renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" citySlug="isfahan" placement="profile" />);
-  expect(await screen.findByText('نوبت حضوری از پزشکان همین دانشگاه')).toBeTruthy();
-  expect(screen.getAllByTestId('card')).toHaveLength(1);
+  expect(await screen.findByText('پزشکانی که در اصفهان نوبت خالی دارند')).toBeTruthy();
+  expect(screen.getAllByTestId('university-suggestion-card')).toHaveLength(1);
+});
+
+it('Saman says bookable but there is no real free time (Dr. Jamshidian) → nothing shown, «no_real_turn»', async () => {
+  mockRoutes[`center:${FEIZ}`] = [doctor('همکار-بی-وقت', [FEIZ])];
+  mockSaman['همکار-بی-وقت'] = bookable(FEIZ);
+  const { container } = renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" placement="profile" />);
+  await waitFor(() =>
+    expect(mockSendEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'university_inperson_suggestion-empty',
+        event: expect.objectContaining({ reason: 'no_real_turn', saman_open_count: 1, real_checked_count: 1 }),
+      }),
+    ),
+  );
+  expect(container.textContent).toBe('');
+});
+
+it('the real-turn read failing for everyone → nothing shown, «turn_check_error»', async () => {
+  mockRoutes[`center:${FEIZ}`] = [doctor('همکار-خطا', [FEIZ])];
+  mockSaman['همکار-خطا'] = bookable(FEIZ);
+  mockRealTurns['همکار-خطا'] = 'down';
+  const { container } = renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" placement="profile" />);
+  await waitFor(() =>
+    expect(mockSendEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'university_inperson_suggestion-empty', event: expect.objectContaining({ reason: 'turn_check_error' }) }),
+    ),
+  );
+  expect(container.textContent).toBe('');
 });
 
 it('nobody bookable at a university center → nothing on screen (not even the heading), and an «empty» event', async () => {
@@ -122,7 +180,7 @@ it('nobody bookable at a university center → nothing on screen (not even the h
       expertises={profileExpertises}
       ownSlug="دکتر-خودش"
       placement="booking-full"
-      plain={{ title: 'نوبت حضوری از پزشکان همین مرکز یا دانشگاه' }}
+      plain={{}}
     />,
   );
   await waitFor(() =>
@@ -136,12 +194,13 @@ it('nobody bookable at a university center → nothing on screen (not even the h
   expect(container.textContent).toBe('');
 });
 
-it('checks the next batch with Saman only when nobody in the first one is bookable', async () => {
+it('reads the next Saman batch only when nobody in the first one has a real turn', async () => {
   mockRoutes[`center:${FEIZ}`] = Array.from({ length: 10 }, (_, i) => doctor(`همکار${i}`, [FEIZ]));
   mockSaman['همکار9'] = bookable(FEIZ); // only the 10th candidate is bookable
+  mockRealTurns['همکار9'] = realTurn();
   renderWith(<UniversityInPersonSuggestion context={context} expertises={profileExpertises} ownSlug="دکتر-خودش" placement="profile" />);
-  expect(await screen.findByText('نوبت حضوری از پزشکان همین مرکز درمانی')).toBeTruthy();
-  expect(screen.getAllByTestId('card')[0].textContent).toContain('همکار9');
+  expect(await screen.findByText('پزشکانی که در بیمارستان فیض نوبت خالی دارند')).toBeTruthy();
+  expect(screen.getAllByTestId('university-suggestion-card')[0].textContent).toContain('همکار9');
   await waitFor(() =>
     expect(mockSendEvent).toHaveBeenCalledWith(
       expect.objectContaining({ type: 'university_inperson_suggestion-view', event: expect.objectContaining({ checked_count: 10 }) }),
@@ -162,4 +221,9 @@ it('Saman down for every candidate → nothing shown, «saman_error» (not «no_
     { timeout: 4000 },
   );
   expect(container.textContent).toBe('');
+});
+
+it('shows the time in Tehran, whatever the device clock zone', () => {
+  // 2026-12-05 05:10 UTC = 14 آذر 08:40 Tehran
+  expect(slotText(Date.UTC(2026, 11, 5, 5, 10) / 1000)).toMatch(/14 آذر ساعت 08:40|۱۴ آذر ساعت ۰۸:۴۰/);
 });
