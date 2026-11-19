@@ -654,6 +654,7 @@ const DoctorProfile = (props: any) => {
   // Rolled out to everyone (owner 2026-11-19): the Nursing Council registry confirms number + exact name.
   const { role: providerRole } = useVerifiedProviderRole({
     rollout: true,
+    initial: props?.providerRoleSsr,
     medicalCode: resolveCouncilMedicalCode(information?.councilMedicalCode, information?.employee_id),
     firstName: information?.name,
     lastName: information?.family,

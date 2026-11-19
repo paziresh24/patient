@@ -4,6 +4,8 @@ import { ThemeConfig } from '@/common/hooks/useCustomize';
 import { getAggregatedProfileData } from './getAggregatedProfileData'; // ۱. وارد کردن تابع مشترک
 import { getDoctorAreaLinks } from './getDoctorAreaLinks';
 import { getSimilarDoctorsInCity } from './getSimilarDoctorsInCity';
+import { getProviderRoleServer, type ProviderRoleSsr } from './getProviderRoleServer';
+import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import axios from 'axios';
 import { sanitizeObject } from '@/common/utils/sanitizeObject';
 import { handleSsrError } from '@/common/utils/handleSsrError';
@@ -218,9 +220,19 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
       // Bounded: per-pod cache per (city, specialty), hard 400 ms wait, null on any failure.
       const skipSeoLinks = university || !props.information;
       // DR-43: the neighbourhood listing link rides in the same block; asked in parallel, never longer than 400 ms.
-      const [similarBase, areaLinks] = skipSeoLinks
-        ? [null, []]
-        : await Promise.all([getSimilarDoctorsInCity(props), getDoctorAreaLinks(props)]);
+      // Nurse badge in the server HTML (owner 2026-11-19): asked once per profile, per-pod cache, hard 400 ms wait,
+      // in parallel with the SEO links. Unknown (timeout/failure) → the browser asks, exactly as before.
+      const providerRolePromise: Promise<ProviderRoleSsr> = getProviderRoleServer({
+        code: resolveCouncilMedicalCode(props.information?.councilMedicalCode, props.information?.employee_id),
+        firstName: props.information?.name,
+        lastName: props.information?.family,
+      }).catch(() => ({ resolved: false, role: null }));
+      const [[similarBase, areaLinks], providerRoleSsr] = await Promise.all([
+        skipSeoLinks
+          ? Promise.resolve([null, []] as [null, []])
+          : Promise.all([getSimilarDoctorsInCity(props), getDoctorAreaLinks(props)]),
+        providerRolePromise,
+      ]);
       const similarDoctors = similarBase && areaLinks.length ? { ...similarBase, areaLinks } : similarBase;
 
       const durationMs = Date.now() - ssrStartedAt;
@@ -250,6 +262,7 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
         props: sanitizeObject({
           ...finalProps?.props,
           similarDoctors,
+          providerRoleSsr,
           status: context.res.statusCode,
         }),
       };

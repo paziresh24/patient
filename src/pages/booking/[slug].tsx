@@ -56,6 +56,7 @@ const Booking = () => {
   // Rolled out to everyone (owner 2026-11-19): registry-verified nurse ring + label on the doctor card avatar.
   const { role: providerRole } = useVerifiedProviderRole({
     rollout: true,
+    viaServer: true,
     slug: router.query?.slug?.toString(),
     firstName: profileData?.name,
     lastName: profileData?.family,
