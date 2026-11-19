@@ -662,7 +662,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     // space rather than rules, which would crowd the page).
     // our link: 24px, the same rhythm as the boxes above (36px read as an empty grey band under a white box; mobile
     // review 2026-11-11)
-    <div className={`flex flex-col w-full ${preview ? 'space-y-6' : 'space-y-9'}`} data-testid="landing-rows">
+    <div className={`flex flex-col w-full ${preview ? 'space-y-4' : 'space-y-9'}`} data-testid="landing-rows">
       {/* Our link: neighbourhoods first, above the doctors (review 2026-11-11, second pass: between two doctor rows it read
           as an island; a visitor looks for «where» before «who»). */}
       {/* our design: the neighbourhoods are at the top of the page now, under the search box (landingV0, owner 2026-11-17) */}

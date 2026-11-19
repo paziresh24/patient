@@ -665,7 +665,8 @@ export const LandingV0Top = () => {
   const onlineHow = heroIndex >= 0 && (
     <Impression ctx={ctx} blockId="online_how" position={pos('services_paraclinic')}>
       <div
-        className="p-4 border rounded-xl md:p-5 bg-gradient-to-b from-white to-[#F0F7FF] border-[#DBEAFE]"
+        // ninth round: the one card of the page (white, rounded-xl, shadow), like every other box
+        className="p-4 bg-white rounded-xl shadow-card md:p-5"
         data-testid="landing-online-how"
       >
         {/* Mohammad's own words, exactly (2026-11-17, texts again in the fifth round). Phones: every title one line, every text at most two — the icon sits
@@ -1112,7 +1113,10 @@ export const LandingV0Bottom = ({ beforeSeo = false }: { beforeSeo?: boolean }) 
     <Impression key={`${template}:${citySlug}`} ctx={ctx} blockId="doctor_signup" position={99}>
       {/* Paziresh24's own palette, not a dark block (owner, 2026-10-29): a light primary tint, the brand navy for the
           title, and a hollow primary button so it never competes with a doctor card's filled one. */}
-      <Card className="space-y-2 border !bg-primary/5 !shadow-none border-primary/15 md:mx-4" data-testid="landing-doctor-signup">
+      <Card
+        className={own ? 'space-y-2 !rounded-xl !mt-4 md:mx-4' : 'space-y-2 border !bg-primary/5 !shadow-none border-primary/15 md:mx-4'}
+        data-testid="landing-doctor-signup"
+      >
         <Text fontWeight="bold" className="text-brand">
           {DOCTOR_SIGNUP.title}
         </Text>
