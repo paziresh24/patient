@@ -9,23 +9,24 @@ import "../styles/plasmic-project-globals.css";
 // شیت گارد ویزیت آنلاین (پورت نلسون‌فرانت) — pages-router ایمپورت CSS سراسری را فقط از _app می‌پذیرد
 import "../modules/doctorHome/components/onlineVisitGuardChats.css";
 import type { AppProps, NextWebVitalsMetric } from "next/app";
-import dynamic from "next/dynamic";
 import getConfig from "next/config";
 import Head from "next/head";
+import { FullApp, useFullPageRequested } from "@/common/components/layouts/leanPage";
 
 /**
- * Lean split (lab, perf-ref/rsc-home-plan.md): a page marked `Component.lean = true` gets only itself —
- * no GrowthBook client, react-query, Plasmic global contexts, login/doctor gates, toasts, keep-alive…
- * Every other page renders exactly the tree it had before, now in `fullApp` (loaded through next/dynamic:
- * rendered on the server and its chunk preloaded before hydration, so nothing changes for them).
+ * Lean split (docs/performance.md §۳.۳۰): a page whose `Component.lean(pageProps)` says yes gets only itself —
+ * no GrowthBook client, react-query, Plasmic global contexts, login/doctor gates, toasts, keep-alive… (the page
+ * mounts what it needs as islands). Every other page renders exactly the tree it had before, now in `fullApp`
+ * (next/dynamic: rendered on the server and its chunk preloaded before hydration, so nothing changes for them).
+ * A lean page may hand over to the full app at runtime (`requestFullPage`, leanPage.ts).
  */
-const FullApp = dynamic(() => import("@/common/components/layouts/fullApp"));
-
-type LeanComponent = AppProps["Component"] & { lean?: boolean };
+type LeanComponent = AppProps["Component"] & { lean?: (pageProps: any) => boolean };
 
 function MyApp(props: AppProps) {
   const Component = props.Component as LeanComponent;
-  if (Component.lean) {
+  const fullPageRequested = useFullPageRequested();
+  const lean = !!Component.lean?.(props.pageProps);
+  if (lean && !fullPageRequested) {
     return (
       <>
         <Head>
@@ -38,7 +39,9 @@ function MyApp(props: AppProps) {
       </>
     );
   }
-  return <FullApp {...(props as any)} />;
+  // A lean page handed over: same page, rendered the full way.
+  const pageProps = lean ? { ...props.pageProps, lean: false } : props.pageProps;
+  return <FullApp {...(props as any)} pageProps={pageProps} />;
 }
 
 export function reportWebVitals(metric: NextWebVitalsMetric) {

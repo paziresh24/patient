@@ -1,5 +1,5 @@
 /* Server only (see staticPart.tsx). Renders today's home components to plain HTML with the providers they
- * read on the server, so the lab page looks exactly like `/` without shipping their code. */
+ * read on the server, so the lean home looks exactly like the full one without shipping their code (docs/performance.md §۳.۳۰). */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime';
 import I18nProvider from 'next-translate/I18nProvider';
@@ -7,35 +7,25 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GrowthBook, GrowthBookProvider } from '@growthbook/growthbook-react';
 import { PlasmicRootProvider } from '@plasmicapp/react-web';
 import { ReactElement } from 'react';
-import Header from '@/common/components/layouts/header';
-import Footer from '@/common/components/layouts/footer';
-import { BottomNavigationSlot } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
 import Logo from '@/common/components/atom/logo';
 import Text from '@/common/components/atom/text';
 import Promote from '@/modules/home/components/promote';
 import { Fragment2 } from '@/common/fragment/fragment2';
-import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { LoginModalProvider } from '@/modules/login/context/loginModal';
 import GlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider';
 import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import PlasmicHomePageShortcuts from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicHomePageShortcuts';
 
-export type StaticPartName = 'header' | 'logo' | 'shortcuts' | 'seo' | 'promote' | 'footer' | 'bottomNav';
+export type StaticPartName = 'logo' | 'shortcuts' | 'seo' | 'promote';
 export interface StaticContext {
   lang: string;
   namespaces: Record<string, any>;
   router: any;
   flags: Record<string, boolean>;
 }
-export const STATIC_PARTS: StaticPartName[] = ['header', 'logo', 'shortcuts', 'seo', 'promote', 'footer', 'bottomNav'];
+export const STATIC_PARTS: StaticPartName[] = ['logo', 'shortcuts', 'seo', 'promote'];
 
 const parts: Record<StaticPartName, () => ReactElement> = {
-  // data-site-header: hidden by CSS before hydration in the new app (globals.css) — as in the layout.
-  header: () => (
-    <div data-site-header className="contents">
-      <Header shouldShowBrand={false} shouldShowPromoteApp />
-    </div>
-  ),
   logo: () => <Logo as="h1" home className="text-2xl md:text-3xl" width={55} />,
   shortcuts: () => (
     <SearchGlobalContextsProvider>
@@ -50,36 +40,26 @@ const parts: Record<StaticPartName, () => ReactElement> = {
     </div>
   ),
   promote: () => <Promote />,
-  footer: () => <Footer />,
-  bottomNav: () => <BottomNavigationSlot />,
 };
 
 export const renderStatic = (part: StaticPartName, ctx: StaticContext): string => {
   const growthbook = new GrowthBook({});
   growthbook.setForcedFeatures(new Map(Object.entries(ctx.flags)));
-  // An anonymous visitor: the header draws its «ورود» button, not the pre-session skeleton. Synchronous
-  // render, so the shared store is restored before any other request can read it.
-  const userState = useUserInfoStore.getState();
-  useUserInfoStore.setState({ pending: false, isLogin: false });
-  try {
-    return renderToStaticMarkup(
-      <RouterContext.Provider value={ctx.router}>
-        <I18nProvider lang={ctx.lang} namespaces={ctx.namespaces}>
-          <GrowthBookProvider growthbook={growthbook}>
-            <QueryClientProvider client={new QueryClient()}>
-              <LoginModalProvider>
-                <GlobalContextsProvider>
-                  <PlasmicRootProvider disableLoadingBoundary>{parts[part]()}</PlasmicRootProvider>
-                </GlobalContextsProvider>
-              </LoginModalProvider>
-            </QueryClientProvider>
-          </GrowthBookProvider>
-        </I18nProvider>
-      </RouterContext.Provider>,
-    );
-  } finally {
-    useUserInfoStore.setState({ pending: userState.pending, isLogin: userState.isLogin });
-  }
+  return renderToStaticMarkup(
+    <RouterContext.Provider value={ctx.router}>
+      <I18nProvider lang={ctx.lang} namespaces={ctx.namespaces}>
+        <GrowthBookProvider growthbook={growthbook}>
+          <QueryClientProvider client={new QueryClient()}>
+            <LoginModalProvider>
+              <GlobalContextsProvider>
+                <PlasmicRootProvider disableLoadingBoundary>{parts[part]()}</PlasmicRootProvider>
+              </GlobalContextsProvider>
+            </LoginModalProvider>
+          </QueryClientProvider>
+        </GrowthBookProvider>
+      </I18nProvider>
+    </RouterContext.Provider>,
+  );
 };
 
 const NAMESPACES = ['common', 'login', 'patient/common', 'search', 'home'];
@@ -95,11 +75,38 @@ export const renderAllStatic = (input: { path: string; flags: Record<string, boo
   }
   const noop = () => undefined;
   const router = {
-    pathname: '/', route: '/', asPath: '/', query: {}, basePath: '', locale: 'fa', locales: ['fa', 'en'],
-    defaultLocale: 'fa', isReady: true, isFallback: false, isPreview: false, isLocaleDomain: false,
-    push: async () => true, replace: async () => true, reload: noop, back: noop, forward: noop, prefetch: async () => undefined,
-    beforePopState: noop, events: { on: noop, off: noop, emit: noop },
+    pathname: '/',
+    route: '/',
+    asPath: '/',
+    query: {},
+    basePath: '',
+    locale: 'fa',
+    locales: ['fa', 'en'],
+    defaultLocale: 'fa',
+    isReady: true,
+    isFallback: false,
+    isPreview: false,
+    isLocaleDomain: false,
+    push: async () => true,
+    replace: async () => true,
+    reload: noop,
+    back: noop,
+    forward: noop,
+    prefetch: async () => undefined,
+    beforePopState: noop,
+    events: { on: noop, off: noop, emit: noop },
   };
   const ctx: StaticContext = { lang: 'fa', namespaces, router, flags: input.flags };
   return Object.fromEntries(STATIC_PARTS.map(part => [part, renderStatic(part, ctx)]));
+};
+
+/** Renders the static parts for this request and returns the key the page reads them back with (staticPart.tsx). */
+export const renderLeanStatic = (input: { path: string; flags: Record<string, boolean> }): string => {
+  const { labStaticStore } = require('../staticPart') as typeof import('../staticPart');
+  const store = labStaticStore();
+  const staticKey = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+  store.set(staticKey, renderAllStatic(input));
+  // the page renders right after getServerSideProps; a request that never renders must not leak
+  setTimeout(() => store.delete(staticKey), 30_000).unref?.();
+  return staticKey;
 };

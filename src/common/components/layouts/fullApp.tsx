@@ -1,38 +1,21 @@
 // The whole app tree every page had in _app until the lean-page split: _app now loads this through
 // next/dynamic (rendered on the server, its chunk preloaded before hydration) for every page except the
 // ones marked `Component.lean = true`. Body unchanged. perf-ref/rsc-home-plan.md
-import { syncClarityForPath } from '@/common/services/clarity/pauseOnPrivatePages';
 import dynamic from 'next/dynamic';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
 import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
 // Pending-payment sheet + visit-price preview bar, loaded only when they could show (tiny, no extra commit).
 import DeferredGlobalSheets from "@/common/components/layouts/deferredGlobalSheets";
-import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
-import { ensureBuildManifest } from "@/common/utils/buildManifestRecovery";
-import useApplication from "@/common/hooks/useApplication";
-import useCustomize from "@/common/hooks/useCustomize";
-import { useNetworkStatus } from "@/common/hooks/useNetworkStatus";
-import useServerQuery from "@/common/hooks/useServerQuery";
-import { splunkInstance } from "@/common/services/splunk";
 import Provider from "@/components/layouts/provider";
 import { GrowthBookProvider } from "@growthbook/growthbook-react";
 import { PlasmicRootProvider } from "@plasmicapp/react-web";
 import { Hydrate } from "@tanstack/react-query";
-import { getCookie } from "cookies-next";
 import type { AppProps as NextAppProps } from "next/app";
-import getConfig from "next/config";
 import { NextParsedUrlQuery } from "next/dist/server/request-meta";
 import Head from "next/head";
-import { useAppUpdate } from "@/common/hooks/useAppUpdate";
-import { NextRouter, useRouter } from "next/router";
-import Script from "next/script";
-import { useEffect, useMemo, useRef, useState } from "react";
-// The per-project plasmic.css files are not imported: components use the identical
-// plasmic.module.css; these are the only unhashed classes they reference. docs/performance.md §۳.۱۱
-// شیت گارد ویزیت آنلاین (پورت نلسون‌فرانت) — pages-router ایمپورت CSS سراسری را فقط از _app می‌پذیرد
+import { NextRouter } from "next/router";
+import { useMemo } from "react";
 import GlobalContextsProvider from "../../../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider";
-import { useUserInfoStore } from "@/modules/login/store/userInfo";
-import axios from "axios";
 import NavigationPerf from "@/common/components/layouts/NavigationPerf";
 import BookingUxIssueRum from "@/common/components/layouts/BookingUxIssueRum";
 import KeepAlivePages from "@/common/components/layouts/KeepAlivePages";
@@ -40,25 +23,13 @@ import GlobalAudioHost from "@/modules/hami/app/components/GlobalAudioHost";
 import { FloatingBottomNavigation } from "@/common/components/layouts/bottomNavigation/floatingBottomNavigation";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
-import { MetrikaScript } from "@/common/components/layouts/MetrikaScript";
-import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
 import useIsNewAppShell from "@/common/hooks/useIsNewAppShell";
-import { useNativePushAutoLink } from "@/modules/doctorHome/hooks/useNativePushAutoLink";
-import { useAppInstallReport } from "@/modules/doctorHome/hooks/useAppInstallReport";
 // Doctor settings queues: mounted only for a signed-in user, a doctor's device, or a change still waiting. §۳.۲۶
 import SettingsSyncGate from "@/modules/doctorHome/components/settingsSyncGate";
-import { setRumUser } from "@/common/services/rum/elastic/ids";
-import * as Sentry from "@sentry/nextjs";
-import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
-import { growthbook, isEnabledGrowthbook } from "@/common/growthbook/client";
-import { hideAppSplash } from "@/common/utils/appSplash";
+import { growthbook } from "@/common/growthbook/client";
+import { GtmScript, useAppGlobalEffects } from "@/common/components/layouts/appGlobals";
+import { HomeRouteWarmup } from "@/modules/home/views/homeRouteWarmup";
 
-
-
-const { publicRuntimeConfig } = getConfig();
-function updateGrowthBookURL() {
-  growthbook.setURL(window.location.href);
-}
 type withQueryProps = {
   query: NextParsedUrlQuery;
 };
@@ -75,185 +46,8 @@ type AppProps = Omit<
 };
 function MyApp(props: AppProps) {
   const { Component, pageProps, router } = props;
-  useNetworkStatus();
-  useAppUpdate(router);
-  const isApplication = useApplication();
+  const { isApplication, isAppCallScreen, isGtmDisabled, isGtmReady } = useAppGlobalEffects(router, pageProps);
   const isNewAppShell = useIsNewAppShell();
-  const { asPath } = useRouter();
-  const isLogin = useUserInfoStore(state => state.isLogin);
-  const user = useUserInfoStore(state => state.info);
-  const [isGtmReady, setIsGtmReady] = useState(false);
-  const gtmEnabledRef = useRef(false);
-  const gtmId = "GTM-P5RPLDP";
-  // The app's call screens over the lock screen (ringing, lock-screen call) talk to the app's bridge and may use the
-  // microphone: no third-party script runs there.
-  const isAppCallScreen = router.pathname === "/_/calls/ringing" || router.pathname === "/_/calls/lock";
-  const isGtmDisabled =
-    String(publicRuntimeConfig.DESABLED_GTM).toLowerCase() === "true" || isAppCallScreen;
-  // no session recording in the messenger and the call screens (private words, and it slows scrolling)
-  useEffect(() => {
-    syncClarityForPath(router.pathname);
-  }, [router.pathname]);
-  useEffect(() => {
-    void captureFirstTouchAttribution();
-    ensureBuildManifest();
-  }, []);
-  useEffect(() => {
-    if (isEnabledGrowthbook) {
-      growthbook.loadFeatures({
-        autoRefresh: true,
-        skipCache: router.query.skipFlagsCache === "true"
-      });
-      growthbook.setAttributes({
-        ...growthbook.getAttributes(),
-        id: getCookie("terminal_id")
-      });
-      router.events.on("routeChangeComplete", updateGrowthBookURL);
-    }
-    return () => {
-      if (growthbook.ready)
-        router.events.off("routeChangeComplete", updateGrowthBookURL);
-    };
-  }, [router.query]);
-  useEffect(() => {
-    growthbook.setAttributes({
-      ...growthbook.getAttributes(),
-      url: location.href,
-      host: location.host,
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone
-    });
-  }, [asPath]);
-  useEffect(() => {
-    useCustomize.getState().setCustomize(pageProps?.themeConfing);
-    useServerQuery.getState().setQueries(pageProps?.query);
-  }, [pageProps?.query, pageProps?.themeConfing]);
-  useEffect(() => {
-    // PERF (DR-08 §۱۱): این side-effect-only import قبلاً بالای فایل و استاتیک بود، یعنی همیشه در
-    // شاخه‌ی مشترکِ webpack هر صفحه bundle/execute می‌شد — حتی برای بازدیدهای غیر-PWA که
-    // src/firebase/analytics.ts هیچ‌وقت واقعاً از آن استفاده نمی‌کند. دینامیک+deferred کردنش (بعد از
-    // mount، نه در مسیرِ رندرِ بحرانی) هزینه‌ی main-thread را از مسیرِ بارگذاریِ اولیه‌ی هر صفحه حذف
-    // می‌کند؛ گیتِ داخلیِ isPWA()/IS_FIREBASE_ENABLE در خودِ ماژول حفظ شده (رفتار عوض نشده).
-    import("@/firebase/analytics");
-  }, []);
-  useEffect(() => {
-    let off: (() => void) | undefined;
-    // Dynamic so the Elastic RUM SDK stays out of the initial chunk.
-    if (isAppCallScreen) return undefined;
-    import("@/common/services/rum/elastic")
-      .then(rum => {
-        if (!rum.initElasticRum(router.pathname)) return;
-        const onStart = () => rum.startRouteChange();
-        const onDone = () => rum.endRouteChange(router.pathname);
-        const onError = () => rum.endRouteChange(router.pathname, true);
-        router.events.on("routeChangeStart", onStart);
-        router.events.on("routeChangeComplete", onDone);
-        router.events.on("routeChangeError", onError);
-        off = () => {
-          router.events.off("routeChangeStart", onStart);
-          router.events.off("routeChangeComplete", onDone);
-          router.events.off("routeChangeError", onError);
-        };
-      })
-      .catch(() => undefined);
-    return () => off?.();
-  }, []);
-  useEffect(() => {
-    // user.id on RUM events (APM is behind SSO + IP allowlist); queued until the agent starts.
-    setRumUser(isLogin ? user?.id : undefined);
-    Sentry.setUser(isLogin && user?.id ? { id: String(user.id) } : null);
-  }, [isLogin, user?.id]);
-  useEffect(() => {
-    // /apphome hides the app splash itself once its content chunk arrives; any other page
-    // the app lands on (e.g. the doctor-home redirect) is ready as soon as it mounts.
-    if (router.pathname !== "/apphome") hideAppSplash();
-  }, [router.pathname]);
-  useEffect(() => {
-    if (
-      isLogin &&
-      (isApplication ||
-        ("Notification" in window && Notification?.permission === "granted"))
-    ) {
-      window.najvaUserSubscribed = function (najva_user_token: string) {
-        axios.post(
-          `${publicRuntimeConfig.API_GATEWAY_BASE_URL}/v1/notification/subscribers`,
-          {
-            user_id: user.id,
-            subscriber_token: najva_user_token
-          }
-        );
-      };
-    }
-  }, [isLogin, isApplication]);
-
-  // Auto-subscribe نوتیفیکشن در صورت login و وجود دسترسی
-  useNativePushAutoLink(isLogin);
-  useAppInstallReport(isLogin);
-  useNotificationPermission({
-    autoSubscribe: isLogin // فقط وقتی login است auto-subscribe کند
-  });
-
-  // Silent gozargah_token RS256 refresh for sessions that still only have legacy cookies.
-  useEffect(() => {
-    if (!isLogin) return;
-    scheduleGozargahTokenUpgrade();
-  }, [isLogin]);
-
-  useEffect(() => {
-    if (isGtmDisabled || gtmEnabledRef.current) return;
-    const isDoctorPage =
-      router.pathname === "/dr/[slug]" || router.asPath.startsWith("/dr/");
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    let idleId: any;
-    const enable = () => {
-      if (gtmEnabledRef.current) return;
-      gtmEnabledRef.current = true;
-      setIsGtmReady(true);
-    };
-    const onInteract = () => enable();
-    const cleanup = () => {
-      if (timeoutId) clearTimeout(timeoutId);
-      if (idleId && typeof (window as any).cancelIdleCallback === "function")
-        (window as any).cancelIdleCallback(idleId);
-      window.removeEventListener("pointerdown", onInteract);
-      window.removeEventListener("keydown", onInteract);
-      window.removeEventListener("touchstart", onInteract);
-      window.removeEventListener("scroll", onInteract);
-    };
-    if (isDoctorPage) {
-      window.addEventListener("pointerdown", onInteract, {
-        passive: true,
-        once: true
-      });
-      window.addEventListener("keydown", onInteract, {
-        passive: true,
-        once: true
-      });
-      window.addEventListener("touchstart", onInteract, {
-        passive: true,
-        once: true
-      });
-      window.addEventListener("scroll", onInteract, {
-        passive: true,
-        once: true
-      });
-      timeoutId = setTimeout(enable, 10000);
-    } else {
-      const ric = (window as any).requestIdleCallback as
-        | undefined
-        | ((
-            cb: () => void,
-            opts?: {
-              timeout: number;
-            }
-          ) => any);
-      if (typeof ric === "function")
-        idleId = ric(enable, {
-          timeout: 2000
-        });
-      else timeoutId = setTimeout(enable, 1500);
-    }
-    return cleanup;
-  }, [router.pathname, router.asPath, isGtmDisabled]);
   const getLayout = Component.getLayout ?? (page => page);
   // The providers + page, memoized on exactly what they read from this component: the page, its props
   // and the router state. MyApp re-renders for reasons of its own — the GTM switch below, the login
@@ -269,6 +63,7 @@ function MyApp(props: AppProps) {
           <GlobalContextsProvider>
             <PlasmicRootProvider disableLoadingBoundary>
               <NavigationPerf />
+              <HomeRouteWarmup />
               <BookingUxIssueRum />
               <DeferredGlobalSheets />
               <SettingsSyncGate />
@@ -304,16 +99,7 @@ function MyApp(props: AppProps) {
           content={`viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=${isApplication ? "1.0" : "5.0"}`}
         />
       </Head>
-      {!isGtmDisabled && isGtmReady && (
-        <Script
-          id="gtm-script"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');`
-          }}
-        />
-      )}
-      {!isAppCallScreen && <MetrikaScript ready={!isGtmDisabled && isGtmReady} />}
+      <GtmScript isGtmDisabled={isGtmDisabled} isGtmReady={isGtmReady} isAppCallScreen={isAppCallScreen} />
     </ErrorBoundary>
   );
 }
@@ -324,3 +110,4 @@ const AppWaitSheet = dynamic(() => import('@/modules/doctorWait/components/appWa
 if (process.env.NEXT_PUBLIC_VISIT_PRICE_PREVIEW === '1') require('@/modules/visitPricePreview/visitPricePreview');
 
 export default MyApp;
+

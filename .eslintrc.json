@@ -19,7 +19,21 @@
     "react-hooks/exhaustive-deps": 0,
     "react/display-name": 0,
     "@next/next/no-img-element": 0,
-    "jsx-a11y/control-has-associated-label": 0
+    "jsx-a11y/control-has-associated-label": 0,
+    // `_app` is the page shell, not a library: importing from it pulls the app tree into a module, and since the
+    // lean split (docs/performance.md §۳.۳۰) it no longer exports `growthbook` — such imports were silently
+    // `undefined`. The GrowthBook singleton lives in @/common/growthbook/client.
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": ["**/pages/_app", "**/pages/_app.tsx", "@/pages/_app", "src/pages/_app"],
+            "message": "Do not import from src/pages/_app (it exports nothing shared). GrowthBook: @/common/growthbook/client."
+          }
+        ]
+      }
+    ]
   },
   "plugins": ["jest"]
 }

@@ -31,7 +31,8 @@ jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (selector
 jest.mock('@/modules/login/context/loginModal', () => ({ useLoginModalContext: () => ({ handleOpenLoginModal: jest.fn() }) }));
 jest.mock('@/modules/booking/views/factor/wrapper', () => ({ __esModule: true, default: () => <div data-testid="invoice" /> }));
 jest.mock('@growthbook/growthbook-react', () => ({ useFeatureValue: (_k: string, d: any) => d }));
-jest.mock('src/pages/_app', () => ({ growthbook: { setAttributes: jest.fn(), getAttributes: () => ({}) } }));
+jest.mock('@/common/growthbook/client', () => ({
+  isEnabledGrowthbook: false, growthbook: { setAttributes: jest.fn(), getAttributes: () => ({}) } }));
 jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEvent: jest.fn() }) }));
 jest.mock('@/common/components/layouts/seo', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/common/components/layouts/layoutWithHeaderAndFooter', () => ({ LayoutWithHeaderAndFooter: ({ children }: any) => children }));

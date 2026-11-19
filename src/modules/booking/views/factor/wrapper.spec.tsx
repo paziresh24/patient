@@ -23,7 +23,8 @@ jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureIsOn: () => false,
   useFeatureValue: () => '',
 }));
-jest.mock('src/pages/_app', () => ({ growthbook: { setAttributes: jest.fn(), getAttributes: () => ({}) } }));
+jest.mock('@/common/growthbook/client', () => ({
+  isEnabledGrowthbook: false, growthbook: { setAttributes: jest.fn(), getAttributes: () => ({}) } }));
 jest.mock('@/modules/login/context/loginModal', () => ({ useLoginModalContext: () => ({ handleOpenLoginModal: jest.fn() }) }));
 jest.mock('@/modules/booking/hooks/selectTime/useFirstFreeTime', () => ({
   __esModule: true,

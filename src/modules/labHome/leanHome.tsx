@@ -1,0 +1,141 @@
+/**
+ * The lean home page (docs/performance.md §۳.۳۰) — what `/` renders for a plain browser visit (leanEligibility.ts).
+ * Same markup as the full home, much less JS before it is interactive:
+ *
+ * - static, never hydrated (server HTML only, their code never reaches the browser — server/renderStatic.tsx):
+ *   the logo, the shortcuts, the app banner, the SEO line;
+ * - the search box: the page's own island, hydrated right away (searchIsland.tsx, Suspense + lazy);
+ * - deferred islands (islands/), hydrated after idle or at the first touch, with the click replayed: the header
+ *   with the session (getMe, profile menu, login modal, notifications, menus) and `_app`'s per-page work
+ *   (GrowthBook, RUM, GTM, attribution…), the city script, recent searches, consult promote, footer, bottom bar.
+ *
+ * Doctors, the app's web view, the new app shell and installed PWAs hand over to the full home (handOver.tsx).
+ * In idle the page also loads the full app's code and the search page's chunks, so home → /s does not wait for them.
+ */
+import { loadFullApp, onFullPage } from '@/common/components/layouts/leanPage';
+import { preloadFullHome } from '@/modules/home/views/fullHomeLoader';
+import { HomeSeo } from '@/modules/home/views/homeSeo';
+import { useRouter } from 'next/router';
+import { FormEvent, lazy, memo, Suspense, useCallback, useEffect, useRef } from 'react';
+import { handOverAtBoot } from './handOverAtBoot';
+import {
+  BottomNavIsland,
+  ConsultIsland,
+  FooterIsland,
+  HealthAssistantsIsland,
+  ISLANDS,
+  LocationScriptIsland,
+  RecentIsland,
+  SessionHeaderIsland,
+} from './islands';
+import { ISLAND_CAPTURE_JS, startIslands, whenPageIdle } from './islands/island';
+import { labHomeRootClass } from './labHomeStyles';
+import { StaticPart } from './staticPart';
+
+// Fetched as soon as this page's code runs (in parallel with hydration), not when hydration reaches it.
+const loadSearchIsland = () => import('./searchIsland');
+const searchIslandChunk = typeof window === 'undefined' ? null : loadSearchIsland();
+const SearchIsland = lazy(() => searchIslandChunk ?? loadSearchIsland());
+
+// The full home is what a hand-over renders: have its code before `_app` switches (leanPage.ts).
+onFullPage(preloadFullHome);
+
+/**
+ * Before any bundle: the form's field is named like the search URL wants it, and its action carries the visitor's
+ * city (the HTML is shared by the CDN, so the server cannot put it there).
+ */
+const PRE_JS = `(function(){var f=document.getElementById('lean-search');if(!f)return;f.querySelectorAll('input[name=searchInput]').forEach(function(i){i.name='text'});
+try{var m=document.cookie.match(/(?:^|; )new-city=([^;]*)/);if(m){var c=JSON.parse(decodeURIComponent(m[1]));if(c&&c.en_slug&&c.en_slug!=='ir'&&String(c.id)!=='-1')f.action='/s/'+encodeURIComponent(c.en_slug)+'/';}}catch(e){}})();`;
+
+export interface LeanHomeProps {
+  lean: true;
+  leanHome: {
+    staticKey: string;
+    healthAssistantsButton: boolean;
+    showConsultServices: boolean;
+  };
+  themeConfing?: Record<string, unknown>;
+  query?: Record<string, unknown>;
+  host?: string;
+}
+
+/** The search box slot: a real GET form before JS, the native box once its island hydrated. */
+const SearchSlot = memo(() => {
+  const islandReady = useRef(false);
+  const onReady = useCallback(() => {
+    islandReady.current = true;
+  }, []);
+  // Until the island runs, the browser submits the form itself; then the box navigates (client-side) on Enter.
+  const onSubmit = useCallback((event: FormEvent) => {
+    if (islandReady.current) event.preventDefault();
+  }, []);
+  return (
+    <>
+      <form id="lean-search" action="/s/" method="get" onSubmit={onSubmit} className="contents" role="search">
+        <input type="hidden" name="ref" value="search_suggestion_box" />
+        <Suspense fallback={null}>
+          <SearchIsland onReady={onReady} />
+        </Suspense>
+        <button type="submit" tabIndex={-1} aria-hidden className="sr-only">
+          جستجو
+        </button>
+      </form>
+      <script dangerouslySetInnerHTML={{ __html: PRE_JS }} />
+    </>
+  );
+});
+SearchSlot.displayName = 'SearchSlot';
+
+const LeanHome = (props: LeanHomeProps) => {
+  const router = useRouter();
+  const { staticKey, healthAssistantsButton, showConsultServices } = props.leanHome;
+
+  useEffect(() => {
+    if (handOverAtBoot()) return;
+    startIslands([...ISLANDS]);
+    void import('./leanBoot').then(boot => boot.startLeanBoot());
+    void whenPageIdle().then(async () => {
+      const { sendHomePageLoad } = await import('./leanBoot');
+      sendHomePageLoad({ healthAssistantsButton });
+      // what today's home does after hydration: the search page's chunks, the patient routes, and the full
+      // app's code (every other page renders inside it)
+      void router.prefetch('/s/[[...params]]');
+      void import('@/common/utils/warmAppShell').then(m => m.warmAppShell(router));
+      void loadFullApp().catch(() => undefined);
+    });
+    // mount only: the islands, analytics and prefetches start once per page load
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <>
+      <HomeSeo query={props.query} host={props.host} />
+      <script dangerouslySetInnerHTML={{ __html: ISLAND_CAPTURE_JS }} />
+      <div
+        data-app-layout=""
+        className={`${labHomeRootClass} min-h-screen w-full flex flex-col pb-[calc(4rem_+_env(safe-area-inset-bottom))] md:pb-0`}
+      >
+        <SessionHeaderIsland themeConfing={props.themeConfing} query={props.query} />
+        <div className="flex min-h-0 w-full flex-grow flex-col">
+          <LocationScriptIsland />
+          <main className="h-[92.3vh] md:mb-0 md:h-[92vh] flex flex-col !pb-44 justify-center items-center p-4 space-y-6 bg-white">
+            <StaticPart part="logo" staticKey={staticKey} />
+            <div className="flex flex-col items-center w-full gap-3">
+              <SearchSlot />
+              <RecentIsland />
+              {healthAssistantsButton && <HealthAssistantsIsland />}
+            </div>
+            {showConsultServices && <ConsultIsland />}
+            <StaticPart part="shortcuts" staticKey={staticKey} className="contents [&>*]:!mt-6" />
+          </main>
+          <StaticPart part="promote" staticKey={staticKey} className="contents md:hidden" />
+          <StaticPart part="seo" staticKey={staticKey} />
+        </div>
+        <FooterIsland />
+        <BottomNavIsland />
+      </div>
+    </>
+  );
+};
+
+export default LeanHome;

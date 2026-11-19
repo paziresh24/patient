@@ -13,7 +13,8 @@ jest.mock('next/config', () => ({
 }));
 jest.mock('uuid', () => ({ v4: () => 'id' }));
 jest.mock('next/dynamic', () => ({ __esModule: true, default: () => () => null }));
-jest.mock('../../pages/_app', () => ({ growthbook: { ready: true } }));
+jest.mock('@/common/growthbook/client', () => ({
+  isEnabledGrowthbook: false, growthbook: { ready: true } }));
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureValue: (key: string, fallback: unknown) => (key === 'search:use-front-end-search-view-event' ? { routes: ['*'] } : fallback),
   useFeatureIsOn: () => false,
