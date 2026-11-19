@@ -36,6 +36,7 @@ import {
 } from "../utils/ticketChatActions";
 import { formatChatListTime } from "../utils/persianDate.js";
 import { formatPreviewForList, getPreview } from "../utils/chatListPreview.js";
+import { readTicketsListAnchor } from "../utils/ticketsListScrollMemory";
 import { betaP24SenderEnabled, isPaziresh24SystemMessage } from "../utils/betaP24Sender";
 import "../utils/betaComposer"; // ظاهر طرح تازه، همان جای قبلی تا ترتیب CSS عوض نشود
 import GlassLoadIndicator from "./GlassLoadIndicator";
@@ -85,6 +86,21 @@ function shouldSkipTicketActionsMenuForEventTarget(target) {
   return !!(roleButton && !roleButton.hasAttribute("data-chat-row"));
 }
 const CHAT_LIST_AVATAR_SIZE = 52;
+
+// A doctor with years of chats keeps thousands of them loaded (2,327 on one phone). Drawing them all
+// at once froze the page for 5–9 s on «همه», and every «typing…» / online event drew them all again
+// (~180 ms each, back to back), so taps went unanswered. Rows are drawn in steps instead: the first
+// screenfuls at once, the next step just before the user scrolls to it.
+export const ROWS_FIRST_RENDER = 60;
+export const ROWS_RENDER_STEP = 60;
+
+/** rows to draw at first: enough to reach the row the user was reading before opening a chat */
+function rowsNeededForAnchor(tickets) {
+  const anchor = readTicketsListAnchor();
+  if (!anchor) return ROWS_FIRST_RENDER;
+  const i = tickets.findIndex((t) => String(t.id) === anchor.ticketId);
+  return i < 0 ? ROWS_FIRST_RENDER : Math.max(ROWS_FIRST_RENDER, i + ROWS_RENDER_STEP);
+}
 
 // Sizes live in CSS vars set on the list root (phone-first: 46 / 42 / 38px). Fallbacks keep the avatar
 // sane when it renders outside the list (the ChatPeek portal).
@@ -773,6 +789,8 @@ function ChatsListContent({
   externalAvatarImages = null,
   navigate = null,
   routePath = null,
+  // a new list (another tab, the archive) starts again from the first rows
+  rowsResetKey = null,
 }) {
   const canNavigate = typeof navigate === "function";
   const presence = usePresence();
@@ -956,6 +974,41 @@ function ChatsListContent({
   );
 
   const showInitialSkeleton = loading && tickets.length === 0 && !error;
+
+  const [rowLimit, setRowLimit] = useState(() => rowsNeededForAnchor(tickets));
+  const [rowLimitKey, setRowLimitKey] = useState(rowsResetKey);
+  if (rowLimitKey !== rowsResetKey) {
+    // during render, so the long list is never drawn whole even once
+    setRowLimitKey(rowsResetKey);
+    setRowLimit(ROWS_FIRST_RENDER);
+  }
+  // the list often arrives after the first render: still reach the remembered row
+  const anchorCheckedRef = useRef(false);
+  useLayoutEffect(() => {
+    if (anchorCheckedRef.current || tickets.length === 0) return;
+    anchorCheckedRef.current = true;
+    const need = rowsNeededForAnchor(tickets);
+    setRowLimit((n) => (need > n ? need : n));
+  }, [tickets]);
+  const visibleTickets = useMemo(
+    () => (tickets.length > rowLimit ? tickets.slice(0, rowLimit) : tickets),
+    [tickets, rowLimit]
+  );
+  const rowsPending = visibleTickets.length < tickets.length;
+  const growSentinelRef = useRef(null);
+  useEffect(() => {
+    if (!rowsPending || typeof IntersectionObserver === "undefined") return undefined;
+    const el = growSentinelRef.current;
+    if (!el) return undefined;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) setRowLimit((n) => n + ROWS_RENDER_STEP);
+      },
+      { root: listRef?.current || null, rootMargin: "1200px 0px", threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [rowsPending, rowLimit, listRef]);
 
   const warmTimerRef = useRef(null);
   useEffect(() => () => clearTimeout(warmTimerRef.current), []);
@@ -1142,6 +1195,8 @@ function ChatsListContent({
       ref={listRef}
       onScroll={onScroll}
       aria-busy={showInitialSkeleton || undefined}
+      // loaded rows not drawn yet: the next page from the server is not needed (TicketsSidebar reads this)
+      data-rows-pending={rowsPending ? "" : undefined}
     >
       {openMenuTicketId != null &&
         typeof document !== "undefined" &&
@@ -1233,7 +1288,7 @@ function ChatsListContent({
         </div>
       )}
       {!error && tickets.length > 0 &&
-        tickets.map((ticket) => {
+        visibleTickets.map((ticket) => {
           if (ticket.__isAnnouncement) {
             return (
               <AnnouncementTicketRow
@@ -1644,6 +1699,9 @@ function ChatsListContent({
             تلاش دوباره
           </button>
         </div>
+      )}
+      {!error && rowsPending && (
+        <div ref={growSentinelRef} data-rows-grow="" className="pointer-events-none invisible h-px w-full shrink-0" aria-hidden />
       )}
       {/* only under rows, as in hami-front: an empty unread tab does not page back through the whole history */}
       {!error && sentinelRef && tickets.length > 0 && <div ref={sentinelRef} className="pointer-events-none invisible h-px w-full shrink-0" aria-hidden />}

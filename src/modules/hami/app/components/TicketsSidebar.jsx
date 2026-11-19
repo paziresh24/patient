@@ -312,7 +312,8 @@ export default function TicketsSidebar({
   const [readInUnreadTab, setReadInUnreadTab] = useState(() => new Set());
   const switchListFilter = useCallback((next) => {
     setBetaListFilter(next);
-    setReadInUnreadTab(new Set());
+    // tapping the tab that is already on must not rebuild the list (a new Set did, ~5 s with thousands of chats)
+    setReadInUnreadTab((prev) => (prev.size ? new Set() : prev));
   }, []);
   // const [smartIntakeBannerDismissed, setSmartIntakeBannerDismissed] = useState(false);
   // /** null = هنوز چک نشده؛ true/false = وضعیت دستیار هوشمند */
@@ -1006,6 +1007,8 @@ export default function TicketsSidebar({
     }, 150);
     if (loading) return;
     if (!hasMore || loadingNextRef.current || loadMoreFailedRef.current || unreadAllLoadedRef.current) return;
+    // ChatsList still has loaded rows to draw: no next page yet
+    if (el.hasAttribute("data-rows-pending")) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
     const nearBottom = scrollHeight - clientHeight <= scrollTop + SCROLL_LOAD_THRESHOLD;
     if (nearBottom) {
@@ -1026,6 +1029,7 @@ export default function TicketsSidebar({
           if (!e?.isIntersecting) return;
           if (!hasMoreRef.current || loadingNextRef.current || loadMoreFailedRef.current) return;
           if (unreadAllLoadedRef.current) return;
+          if (listEl.hasAttribute("data-rows-pending")) return;
           fetchTickets(pageRef.current + 1);
         },
         { root: listEl, rootMargin: "200px 0px", threshold: 0 }
@@ -1618,6 +1622,7 @@ export default function TicketsSidebar({
             onArchiveBulk={betaArchiveEnabled ? handleArchiveBulk : null}
             archiveView={archiveView}
             topContent={listTopContent}
+            rowsResetKey={`${betaListFilter}|${archiveView ? "archive" : "main"}`}
           />
         )}
         </div>
