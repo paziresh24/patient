@@ -340,13 +340,20 @@ describe.each([
         await wait(100);
         await type('قلب');
         snap('typed');
-        await wait(1000);
+        // Not a fixed sleep: under CI load the typed suggestions can take longer than 1 s to render, and
+        // `suggestion_view` is debounced 2 s — wait for the rows, then past the debounce, in both runs.
+        await waitFor(() => expect($$('#suggestionContent [class*="searchContentSuggestion"]').length).toBeGreaterThan(0), {
+          timeout: 15000,
+        });
+        await wait(2100);
         snap('typed suggestions');
         fireEvent.click($('[class*="svg__iia8L"]')!); // ×
         await wait(20);
         snap('cleared');
         await type('zzz');
-        await wait(1000);
+        // same as above: wait for the row with the typed text, then past the 2 s suggestion_view debounce
+        await waitFor(() => expect($('#suggestionContent')?.textContent).toContain('zzz'), { timeout: 15000 });
+        await wait(2100);
         snap('no suggestion: the typed text is the row');
         fireEvent.click($$('[class*="svg__wUsh"]').pop()!); // back arrow of the open field
         await wait(50);
