@@ -80,3 +80,13 @@ export const toVerifiedRole = (body: ProfileRoleResponse | null | undefined): Ve
 /** Online-visit card line for a verified nurse: «… تماس با این پزشک …» → «… تماس با این پرستار …». Nothing else changes. */
 export const toNurseWording = (text: string): string =>
   text && text.includes('با این پزشک') ? text.split('با این پزشک').join('با این پرستار') : text;
+
+/**
+ * Claimed profile = not bulk, by the profile page's own rule (assembleProfile `isBulk`): every center inactive (status 2)
+ * or no service with working hours. Unknown centers → not claimed (no tick rather than a wrong one).
+ */
+export const isClaimedByCenters = (centers?: Array<{ status?: unknown; services?: Array<{ hours_of_work?: unknown }> }> | null) => {
+  if (!Array.isArray(centers) || centers.length === 0) return false;
+  const bulk = centers.every(c => c?.status === 2) || centers.every(c => (c?.services ?? []).every(s => !s?.hours_of_work));
+  return !bulk;
+};

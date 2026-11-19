@@ -11,6 +11,7 @@ import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import { useRouter } from 'next/router';
 import { useProviderRoleStore } from '@/modules/profile/store/providerRole';
 import { RoleAvatarFrame } from '@/modules/profile/components/roleAvatarFrame';
+import { isClaimedByCenters } from '@/modules/profile/utils/providerRolePreview';
 import {
   canPreviewDoctorProfileImage,
   displayedDoctorProfileImageUrl,
@@ -33,6 +34,9 @@ function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
   // role never shows during client navigation.
   const routeSlug = useRouter()?.query?.slug?.toString();
   const verifiedRole = useProviderRoleStore(state => (routeSlug && state.slug === routeSlug ? state.role : null));
+
+  const profileCenters = useProfileDataStore(state => state.centers);
+  const claimed = isClaimedByCenters(profileCenters as any);
 
   const displayImageUrl = displayedDoctorProfileImageUrl(imageUrl, gender, imageFailed);
   const lightboxSrc = displayImageUrl ? toDoctorProfileLightboxSrc(displayImageUrl) : '';
@@ -59,7 +63,7 @@ function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
         imageUrl={displayImageUrl}
         avatar={{
           wrap: avatarNode => {
-            const node = <RoleAvatarFrame role={verifiedRole}>{avatarNode}</RoleAvatarFrame>;
+            const node = <RoleAvatarFrame role={verifiedRole} claimed={claimed}>{avatarNode}</RoleAvatarFrame>;
             return canPreview ? (
               <button
                 type="button"
