@@ -1,0 +1,76 @@
+/* @plasmicapp/react-web/lib/plasmic.css for the home island, scoped to <body> (the island adds `.scope` to it): the
+   box's phone layer is portaled to <body>, outside the page root that carries the page's own scoped copy, and importing
+   the original from node_modules pulls the whole `plasmic` JS chunk. Zero specificity, as the original. §۳.۲۸ */
+
+:where(.scope) :global(:where(.__wab_flex-container)),
+:where(.scope) :global(:where(.ρfc)) {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  pointer-events: none;
+}
+
+:where(.scope) :global(:where(.__wab_flex-container > *)),
+:where(.scope) :global(:where(.ρfc > *)) {
+  pointer-events: auto;
+}
+
+:where(.scope) :global(:where(.__wab_slot)),
+:where(.scope) :global(:where(.ρs)) {
+  display: contents;
+}
+
+:where(.scope) :global(:where(.__wab_slot-string-wrapper)),
+:where(.scope) :global(:where(.ρsw)) {
+  position: relative;
+}
+
+:where(.scope) :global(:where(.__wab_passthrough)) {
+  display: contents;
+}
+
+:where(.scope) :global(:where(.__wab_img-wrapper)) {
+  position: relative;
+  display: inherit;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+:where(.scope) :global(:where(.__wab_slot > .__wab_img-wrapper)),
+:where(.scope) :global(:where(.ρs > .__wab_img-wrapper)) {
+  display: block;
+}
+
+:where(.scope) :global(:where(.__wab_passthrough > .__wab_img-wrapper)) {
+  display: block;
+}
+
+:where(.scope) :global(:where(.__wab_img-spacer-svg)) {
+  display: block;
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+
+:where(.scope) :global(:where(.__wab_img)) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: block;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  max-height: 100%;
+  box-sizing: border-box;
+}
+
+:where(.scope) :global(:where(.__wab_picture)) {
+  display: contents;
+}
