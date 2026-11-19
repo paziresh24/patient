@@ -1,6 +1,7 @@
 import { clinicClient } from '@/common/apis/client';
 import { formData } from '@/common/utils/formData';
 import { useMutation } from '@tanstack/react-query';
+import { useInvalidateUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 
 interface Params {
   center_id: string;
@@ -18,5 +19,6 @@ export const moveBook = (params: Params) => {
 };
 
 export const useMoveBook = () => {
-  return useMutation(moveBook);
+  const invalidateTurnsCount = useInvalidateUserActiveTurnsCount();
+  return useMutation(moveBook, { onSuccess: invalidateTurnsCount });
 };
