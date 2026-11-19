@@ -4,7 +4,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import { SettingsButton, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { Building2, HeartPulse, Pencil, RotateCw, ShieldCheck } from 'lucide-react';
+import { Building2, HeartPulse, RotateCw, ShieldCheck } from 'lucide-react';
 import { ComponentProps, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import {
@@ -12,6 +12,7 @@ import {
   type InsuranceAuthInsurer,
   type PrescriptionInsurancesPayload,
   type SalamatAuthRow,
+  type SakhadDoctorRecord,
   type SalamatDoctorRecord,
   type TaminDoctorRecord,
   buildSalamatAuthRows,
@@ -31,8 +32,10 @@ import {
   setOtpPanelOpen,
   shouldShowPrescriptionInsuranceUi,
   submitInsuranceAuthOtp,
+  submitSakhadInsuranceAuth,
   submitSalamatInsuranceAuth,
   submitTaminInsuranceAuth,
+  verifySakhadOtp,
 } from '../../apis/prescriptionInsurances';
 import { SavedPasswordGuide } from './SavedPasswordGuide';
 
@@ -46,12 +49,14 @@ type Props = { onClose: () => void };
 
 type TaminForm = { docId: string; nationalCode: string; mobileNo: string; username: string; password: string };
 type SalamatForm = { medicalCode: string; username: string; password: string };
+type SakhadForm = { username: string; mobile: string; medicalCode: string };
 type Defaults = { medicalCode: string; nationalCode: string; cell: string };
-type OtpState = { insurer: InsuranceAuthInsurer; sessionId: string; rowKey: string; identifier?: string; hint: string };
+type OtpState = { insurer: InsuranceAuthInsurer | 'sakhad'; sessionId: string; rowKey: string; identifier?: string; hint: string };
 
 const TAMIN_KEY = 'tamin';
+const SAKHAD_KEY = 'sakhad';
 const SAKHAD_LOGO = 'https://bimehnama.s3.ir-thr-at1.arvanstorage.ir/base%2Fniruhaye-mosalah-insurance.svg';
-const INSURANCES_URL = 'https://prescription.paziresh24.com/insurances';
+const OTP_TITLES = { tamin: 'کد پیامک تأمین اجتماعی', salamat: 'کد پیامک بیمه سلامت', sakhad: 'کد پیامک نیروهای مسلح' } as const;
 const LOAD_ERROR = 'ورود انجام شد، اما وضعیت بیمه بارگذاری نشد — دوباره تلاش کنید یا فرم احراز را پر کنید.';
 const CENTERS_ERROR = 'لیست مراکز از سرویس نسخه‌نویسی بارگذاری نشد. لطفاً دوباره تلاش کنید.';
 
@@ -125,6 +130,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
   const [otpError, setOtpError] = useState('');
   const [otpPending, setOtpPending] = useState(false);
   const [sakhadAuthed, setSakhadAuthed] = useState(false);
+  const [sakhadForm, setSakhadForm] = useState<SakhadForm>({ username: '', mobile: '', medicalCode: '' });
   const meRef = useRef<{ id: string; name: string; family: string }>({ id: '', name: '', family: '' });
   const enrolledRef = useRef(false);
 
@@ -144,6 +150,14 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
       mobileNo: String(record?.mobileNo || defs.cell || '').trim(),
       username: String(record?.username || nc || '').trim(),
       password: '',
+    });
+  };
+
+  const hydrateSakhad = (record: SakhadDoctorRecord | null, defs: Defaults) => {
+    setSakhadForm({
+      username: String(record?.username || defs.nationalCode || '').trim(),
+      mobile: toCell(record?.mobile || defs.cell),
+      medicalCode: String(record?.nomedicalSystem || record?.nomedical_system || defs.medicalCode || '').trim(),
     });
   };
 
@@ -207,12 +221,13 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
     const deduped = dedupeCentersByTitleAddress(centersResult.list, next.salamatRecords);
     setPayload(ins);
     setCenters(deduped);
-    if (isSakhadRegistered(pickSakhadRecord(ins)) && ins.sakhadPilot === true) {
+    if (isSakhadRegistered(pickSakhadRecord(ins))) {
       fetchSakhadAuthenticated()
         .then(setSakhadAuthed)
         .catch(() => setSakhadAuthed(false));
     }
     hydrateTamin(next.taminRecord, defs);
+    hydrateSakhad(pickSakhadRecord(ins), defs);
     buildSalamatAuthRows(deduped).forEach(row => hydrateSalamat(row, next.salamatRecords, defs));
     setLoading(false);
     void enrollIfEligible(next.hasTamin || next.hasSalamat || isAnyInsurerReady(ins, deduped));
@@ -319,6 +334,43 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
     }
   };
 
+  /** Reload the saved record and the live-session flag (the card is green only with both). */
+  const refreshSakhad = async () => {
+    try {
+      const next = await fetchPrescriptionInsurances();
+      setPayload(next);
+      const record = pickSakhadRecord(next);
+      hydrateSakhad(record, defaults);
+      setSakhadAuthed(isSakhadRegistered(record) ? await fetchSakhadAuthenticated().catch(() => false) : false);
+    } catch {
+      setSakhadAuthed(await fetchSakhadAuthenticated().catch(() => false));
+    }
+  };
+
+  const onSubmitSakhad = async () => {
+    if (pendingKey) return;
+    setPendingKey(SAKHAD_KEY);
+    setError(SAKHAD_KEY, '');
+    try {
+      const result = await submitSakhadInsuranceAuth({
+        username: plain(sakhadForm.username, 64),
+        mobile: sakhadForm.mobile,
+        nomedicalSystem: plain(sakhadForm.medicalCode, 64),
+        cid: pickSakhadRecord(payload)?.cid,
+      });
+      if (!result.ok) {
+        setError(SAKHAD_KEY, result.message);
+        toast.error(result.message);
+        if (result.saved) void refreshSakhad();
+        return;
+      }
+      openOtp({ insurer: 'sakhad', sessionId: '', rowKey: SAKHAD_KEY, hint: result.hint });
+      toast('کد پیامک ارسال شد؛ لطفاً کد را وارد کنید.');
+    } finally {
+      setPendingKey(null);
+    }
+  };
+
   const onSubmitSalamat = async (row: SalamatAuthRow, form: SalamatForm) => {
     if (pendingKey) return;
     setPendingKey(row.key);
@@ -367,6 +419,18 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
     setOtpPending(true);
     setOtpError('');
     try {
+      if (otp.insurer === 'sakhad') {
+        const verified = await verifySakhadOtp(otpCode);
+        if (!verified.ok) {
+          setOtpError(verified.message);
+          return;
+        }
+        await refreshSakhad();
+        closeOtp();
+        setOpenKey(null);
+        toast.success('هویت نیروهای مسلح تأیید شد');
+        return;
+      }
       const result = await submitInsuranceAuthOtp({
         insurer: otp.insurer,
         code: normalizeDigitInput(otpCode, 8),
@@ -397,7 +461,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
   const renderOtp = (o: OtpState) => (
     <>
       <SettingsSection
-        title={o.insurer === 'tamin' ? 'کد پیامک تأمین اجتماعی' : 'کد پیامک بیمه سلامت'}
+        title={OTP_TITLES[o.insurer]}
         footer={otpError ? <ErrorText>{otpError}</ErrorText> : o.hint || undefined}
       >
         <Field
@@ -431,6 +495,9 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
   const taminReady = evaluated.hasTamin;
   const taminOpen = openKey === TAMIN_KEY;
   const taminOtp = taminOpen && otp?.rowKey === TAMIN_KEY;
+
+  const sakhadOpen = openKey === SAKHAD_KEY;
+  const sakhadOtp = sakhadOpen && otp?.rowKey === SAKHAD_KEY;
 
   const openSalamatRow = salamatRows.find(row => row.key === openKey);
   const salamatOtp = !!openSalamatRow && otp?.rowKey === openSalamatRow.key;
@@ -628,7 +695,18 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
             ))}
         </>
       )}
-      <SettingsSection title="نیروهای مسلح">
+      <SettingsSection
+        title="نیروهای مسلح"
+        footer={
+          sakhadOpen && !sakhadOtp ? (
+            errors[SAKHAD_KEY] ? (
+              <ErrorText>{errors[SAKHAD_KEY]}</ErrorText>
+            ) : (
+              'کد ملی، موبایل و کد نظام از پروفایل شماست. با تأیید، کد پیامک نیروهای مسلح ارسال می‌شود.'
+            )
+          ) : undefined
+        }
+      >
         <SettingsRow
           iconSrc={SAKHAD_LOGO}
           title="احراز نیروهای مسلح"
@@ -636,14 +714,40 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
             sakhadReady ? 'احراز تکمیل شده' : sakhadSaved ? 'اطلاعات ثبت شده؛ تأیید احراز لازم است' : 'کدملی، موبایل و نظام پزشکی'
           }
           value={statusValue(sakhadReady)}
+          onClick={() => toggle(SAKHAD_KEY, () => hydrateSakhad(pickSakhadRecord(payload), defaults))}
         />
-        <SettingsRow
-          icon={Pencil}
-          tone="accent"
-          title="ویرایش"
-          onClick={() => window.open(INSURANCES_URL, '_blank', 'noopener')}
-        />
+        {sakhadOpen && !sakhadOtp && (
+          <>
+            <Field
+              label="کدملی / نام کاربری"
+              autoComplete="username"
+              value={sakhadForm.username}
+              onChange={e => setSakhadForm(f => ({ ...f, username: plain(e.target.value, 64) }))}
+            />
+            <Field
+              label="موبایل"
+              type="tel"
+              inputMode="tel"
+              maxLength={11}
+              value={sakhadForm.mobile}
+              onChange={e => setSakhadForm(f => ({ ...f, mobile: normalizeDigitInput(e.target.value, 11) }))}
+            />
+            <Field
+              label="کد نظام پزشکی"
+              placeholder="کد نظام پزشکی (مثلاً م-۳۷۴۵)"
+              {...lockedOrEditable(sakhadForm.medicalCode, v => setSakhadForm(f => ({ ...f, medicalCode: v })))}
+            />
+          </>
+        )}
       </SettingsSection>
+      {sakhadOpen &&
+        (sakhadOtp && otp ? (
+          renderOtp(otp)
+        ) : (
+          <SettingsButton loading={pendingKey === SAKHAD_KEY} onClick={() => void onSubmitSakhad()}>
+            {sakhadReady ? 'ذخیره تغییرات' : 'احراز و تأیید'}
+          </SettingsButton>
+        ))}
     </div>
   );
 };
