@@ -2,13 +2,13 @@
  * pages use: the same wrapper, the same box (lean runtime, see leanRuntime.tsx) with the same props, the same store /
  * cookie / hint / city / geolocation handling and the same effects in the same order.
  *  - The old suggestion API request and its `suggestion_view` event (only sent with a store text, i.e. after coming back
- *    from a search) run in a lazy part from idle / first contact on (homeSuggestionData.tsx).
+ *    from a search) run in a lazy part mounted with the real providers (homeSuggestionData.tsx).
  *  - Not here, because they never apply on the home page: `useSearch()` (on home it asked the search API for `/` just to
  *    read `selected_filters.text`, which `/` never has, and a city that only /apphome uses), route changes on a city
  *    change (only on /s and /apphome), the non-Plasmic SearchBar path.
  * §۳.۲۸ */
 import { getCookie } from 'cookies-next';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import ErrorBoundary from '@/common/components/layouts/errorBoundary';
 import useCustomize from '@/common/hooks/useCustomize';
 import { useSearchHint } from '../../../hooks/useSearchHint';
@@ -16,7 +16,8 @@ import { useSearchRouter } from '../../../hooks/useSearchRouter';
 import { useSearchStore } from '../../../store/search';
 import { SearchBoxRuntimeContext } from '../searchBox/runtime';
 import { SearchBoxView } from '../searchBox/searchBox';
-import { leanSearchBoxRuntime, onIslandWake } from './leanRuntime';
+import { PLACEHOLDER_ENV, useLeanEnv } from './leanEnv';
+import { leanSearchBoxRuntime } from './leanRuntime';
 
 /** `fragmentDataAttributes('SearchInput')` (fragment2.tsx, which loads GrowthBook): checked equal in the spec. */
 export const SEARCH_INPUT_FRAGMENT_ATTRIBUTES = {
@@ -51,8 +52,8 @@ export const HomeSuggestion = ({ defaultInputValue, setDefaultInputValue, wrappe
   const hint = useSearchHint({ scope: partnerKey ? 'keep' : 'home', paused: isOpenSuggestion || !!userSearchValue });
   const city = useSearchStore(state => state.city);
   const setCity = useSearchStore(state => state.setCity);
-  const [awake, setAwake] = useState(false);
-  useEffect(() => onIslandWake(() => setAwake(true)), []);
+  // the old-API part comes with the real providers (a quiet moment after the island woke up), not on the first tap
+  const providersReady = useLeanEnv() !== PLACEHOLDER_ENV;
 
   useEffect(() => {
     if (!router.pathname.startsWith('/s') && router.pathname !== '/apphome') return;
@@ -137,7 +138,7 @@ export const HomeSuggestion = ({ defaultInputValue, setDefaultInputValue, wrappe
           <SearchBoxView {...SEARCH_INPUT_FRAGMENT_ATTRIBUTES} {...args} hasOverlay={false} isFocus={isOpenSuggestion} />
         </ErrorBoundary>
       </SearchBoxRuntimeContext.Provider>
-      {awake && (
+      {providersReady && (
         <Suspense fallback={null}>
           <HomeSuggestionData />
         </Suspense>
