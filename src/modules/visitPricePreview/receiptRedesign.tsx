@@ -34,6 +34,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { downloadReceipt } from './receiptShare';
 import { ReceiptShareLink, ReceiptShareSheet } from './receiptShareSheet';
 import Modal from '@/common/components/atom/modal/modal';
+import { lockedRefundHours } from './receiptLuthuliRollout';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
@@ -340,7 +341,14 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   const sample = useReceiptPayment(props.live ? undefined : t?.doctor?.slug);
   // live: only what the backend says (paid online or not, the invoice amount); never a refund deadline or a report
   const pay: Pay | null = props.live
-    ? { paid: props.live.paidToman ?? 0, office: false, hours: NaN, live: true, paidOnline: props.live.isPaid, pending: !!props.live.paymentPending }
+    ? {
+        paid: props.live.paidToman ?? 0,
+        office: false,
+        hours: NaN,
+        live: true,
+        paidOnline: props.live.isPaid,
+        pending: !!props.live.paymentPending,
+      }
     : sample;
   const report = useSecondPaymentReport({
     paid: pay?.paid ?? 0,
@@ -358,7 +366,15 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   if (!pay || !t) return null;
   const visit = visitParts(t.book_time);
   const visitMs = Number(t.book_time) * (Number(t.book_time) < 1e12 ? 1000 : 1);
-  const deadline = pay.office || pay.live ? null : refundDeadlineAt(t.book_time, pay.hours);
+  // live: only the rule locked at booking (doctors!285 commerce_v2), never today's setting; none → no deadline row
+  const lockedHours = pay.live ? lockedRefundHours(t) : null;
+  const deadline = pay.office
+    ? null
+    : pay.live
+    ? lockedHours != null && lockedHours > 0
+      ? refundDeadlineAt(t.book_time, lockedHours)
+      : null
+    : refundDeadlineAt(t.book_time, pay.hours);
   const visitPassed = Number.isFinite(visitMs) && now > visitMs;
   const freeCancel = !!deadline && now < deadline.ms;
   const justBooked = props.justBooked ?? wasJustBooked(props.bookId ?? t.book_id, now);
@@ -687,7 +703,8 @@ function TimeFirstReceipt(d: Data) {
   }, [receiptKey]);
   useEffect(() => {
     if (d.receiptLink?.status === 'idle' && shareLink.status === 'ready') setShareLink({ status: 'loading' });
-    if (d.receiptLink?.status === 'ready' && d.receiptLink.url && shareLink.status !== 'ready') setShareLink({ status: 'ready', url: d.receiptLink.url });
+    if (d.receiptLink?.status === 'ready' && d.receiptLink.url && shareLink.status !== 'ready')
+      setShareLink({ status: 'ready', url: d.receiptLink.url });
     if (d.receiptLink?.status === 'error' && shareLink.status === 'loading') setShareLink({ status: 'error' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.receiptLink?.status, d.receiptLink?.url]);
@@ -983,7 +1000,6 @@ function TimeFirstReceipt(d: Data) {
         </a>
       )}
 
-
       {/* cancelling: the page's own flow (a logged-out link visitor is asked to log in); the money is told in the cancel sheet */}
       {d.actions?.onCancel && ahead && d.ready !== false && (
         <button
@@ -1014,7 +1030,9 @@ export function feeReportHref(d: { t: any; viewer?: 'owner' | 'link'; bookId?: u
   if (!Number.isFinite(d.visitMs) || d.now <= d.visitMs || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
   const ref = String(d.bookId ?? d.t?.book_id ?? '').slice(0, 64);
   const okRef = /^[A-Za-z0-9_.:-]{1,64}$/.test(ref);
-  return `/visit-fee-report/?tracking_code=${encodeURIComponent(String(code))}&source=receipt${okRef ? `&source_ref=${encodeURIComponent(ref)}` : ''}`;
+  return `/visit-fee-report/?tracking_code=${encodeURIComponent(String(code))}&source=receipt${
+    okRef ? `&source_ref=${encodeURIComponent(ref)}` : ''
+  }`;
 }
 
 function PayLine({ d }: { d: Data }) {
@@ -1090,15 +1108,21 @@ export function useReceiptCancelInfo(turnData: any, nowMs?: number, live?: boole
   // live: who and when only; the money is the backend policy's alone
   if (live || !pay)
     return live
-      ? {
-          live: true,
-          office: false,
-          amount: 0,
-          refundable: false,
-          deadline: null,
-          visit: visitParts(turnData.book_time),
-          doctor: oneDoctorTitle(turnData.doctor?.display_name),
-        }
+      ? (() => {
+          // the rule locked at booking, when the receipt API sends it; it decides the money sentence (cancelMoneyText)
+          const hours = lockedRefundHours(turnData);
+          const locked = hours == null ? null : hours > 0 ? refundDeadlineAt(turnData.book_time, hours) : null;
+          return {
+            live: true,
+            office: false,
+            amount: 0,
+            refundable: false,
+            lockedRefundable: hours == null ? undefined : !!locked && now < locked.ms,
+            deadline: null,
+            visit: visitParts(turnData.book_time),
+            doctor: oneDoctorTitle(turnData.doctor?.display_name),
+          };
+        })()
       : null;
   const deadline = pay.office ? null : refundDeadlineAt(turnData.book_time, pay.hours);
   return {
@@ -1152,7 +1176,10 @@ export function cancelMoneyText(
   let amount = '';
   if (policy) {
     if (!policy.isPaid) return null;
-    refundable = policy.refundable;
+    // a rule locked at booking wins over today's policy key (saman reads respite_to_refund_after_delete, not the
+    // delay_to_delete_book_refund that Luthuli locks)
+    const locked = info && 'lockedRefundable' in info ? info.lockedRefundable : undefined;
+    refundable = typeof locked === 'boolean' ? locked : policy.refundable;
   } else {
     if (!info || info.office || info.live) return null;
     refundable = info.refundable;

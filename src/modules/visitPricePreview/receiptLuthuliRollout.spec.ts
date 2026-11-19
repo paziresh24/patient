@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { rememberVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
-import { isNewPaymentBooking } from './receiptLuthuliRollout';
+import { bookCommerceV2, isNewPaymentBooking, lockedRefundHours } from './receiptLuthuliRollout';
 
 const UUID = '232617ab-e28c-11f1-b1c0-005056978c16';
 const REF = 'ce607f2ae04da9d'; // a real new-payment reference code (Ardani's office, 2026-11-17)
@@ -22,20 +22,32 @@ describe('receipt redesign = bookings made through the new payment (no request)'
     rememberVisitFeeV2Book('777001', BOOK);
     expect(isNewPaymentBooking({ book_id: UUID, reference_code: 'other' }, '777001')).toBe(true);
   });
-  it('on any device (no mark in this browser): the new payment\'s own reference code turns it on', () => {
-    expect(isNewPaymentBooking({ book_id: UUID, reference_code: REF }, UUID)).toBe(true); // «نوبت‌های من»
-    expect(isNewPaymentBooking({ book_id: UUID, reference_code: REF }, REF)).toBe(true); // SMS link / after payment
-    expect(isNewPaymentBooking({ book_id: UUID, reference_code: 'cfccdd403be6326' }, UUID)).toBe(true);
+  it('a reference code alone no longer turns it on (the core made new-payment codes digits, 2026-11-18)', () => {
+    expect(isNewPaymentBooking({ book_id: UUID, reference_code: REF }, UUID)).toBe(false);
+    expect(isNewPaymentBooking({ book_id: UUID, reference_code: REF }, REF)).toBe(false);
   });
-  it('every other booking (digit reference codes, other doctors): off — today\'s receipt', () => {
+  it("every other booking (not marked in this browser, no commerce_v2): off — today's receipt", () => {
     rememberVisitFeeV2Book(REF, BOOK);
-    for (const rc of ['1010338652', '1794901379343', 1010338652, '488461', 'bmtxg6', 'C' + 'e607f2ae04da9d', 'ce607f2ae04da9', 'ce607f2ae04da9d0', 'cg607f2ae04da9d', ''])
+    for (const rc of ['1010338652', '1794901379343', 1010338652, '488461', 'bmtxg6', ''])
       expect(isNewPaymentBooking({ book_id: 'another-uuid', reference_code: rc }, 'another-uuid')).toBe(false);
   });
-  it('the receipt API\'s own commerce_v2, once sent, decides both ways (reference-code format no longer matters)', () => {
+  it("the receipt API's commerce_v2 (doctors!285): a v1 snapshot or true turns it on, false turns it off", () => {
+    const snap = { schema_version: 1, prepay: true, quote_jti: 'q', cancellation_rule: null };
+    expect(isNewPaymentBooking({ book_id: UUID, reference_code: '1010338652', commerce_v2: snap }, UUID)).toBe(true);
     expect(isNewPaymentBooking({ book_id: UUID, reference_code: '1010338652', commerce_v2: true }, UUID)).toBe(true);
-    expect(isNewPaymentBooking({ book_id: UUID, reference_code: REF, commerce_v2: false }, REF)).toBe(false);
-    expect(isNewPaymentBooking({ book_id: UUID, reference_code: REF, commerce_v2: null }, REF)).toBe(true); // not a boolean: ignored
+    rememberVisitFeeV2Book('1010338652', BOOK);
+    expect(isNewPaymentBooking({ book_id: UUID, reference_code: '1010338652', commerce_v2: false }, UUID)).toBe(false);
+  });
+  it("null, absent or an unknown schema_version: only this browser's mark, as today", () => {
+    for (const c of [null, undefined, { schema_version: 2, prepay: true }, { prepay: true }, 'v2']) {
+      localStorage.clear();
+      expect(isNewPaymentBooking({ book_id: UUID, reference_code: '1010338652', commerce_v2: c }, UUID)).toBe(false);
+      rememberVisitFeeV2Book('1010338652', BOOK);
+      expect(isNewPaymentBooking({ book_id: UUID, reference_code: '1010338652', commerce_v2: c }, UUID)).toBe(true);
+    }
+  });
+  it('center.commerce_v2 never turns the new receipt on by itself (rollout stays as it is, owner 2026-11-19)', () => {
+    expect(isNewPaymentBooking({ book_id: UUID, reference_code: '1010338652', center: { commerce_v2: true } }, UUID)).toBe(false);
   });
   it('no data / broken storage: off, never throws', () => {
     expect(isNewPaymentBooking(undefined, undefined)).toBe(false);
@@ -53,7 +65,7 @@ describe('receipt redesign = bookings made through the new payment (no request)'
 // service uses the booking's own id, never the URL's (which holds the reference code after the new payment).
 describe('receipt page: services get the booking id, not the URL id', () => {
   const src = fs.readFileSync(path.join(__dirname, '../../pages/receipt/[centerId]/[bookId].tsx'), 'utf8');
-  it('the booking id is the receipt\'s own id once loaded', () => {
+  it("the booking id is the receipt's own id once loaded", () => {
     expect(src).toMatch(/const receiptBookId = receiptBookingId\(bookId, bookDetailsData\)/);
   });
   it('cancellation policy, cancel (both buttons) and share link use it', () => {
@@ -62,8 +74,73 @@ describe('receipt page: services get the booking id, not the URL id', () => {
     expect(src.match(/reference_code: bookDetailsData\.reference_code,\s*book_id: receiptBookId,/g)).toHaveLength(2);
     expect(src).not.toMatch(/book_id: bookId as string,\s*isBookRequest/);
   });
-  it('the redesign is decided from the new payment\'s mark, with no Luthuli request', () => {
+  it("the redesign is decided from the new payment's mark, with no Luthuli request", () => {
     expect(src).toMatch(/isNewPaymentBooking\(bookDetailsData, bookId\)/);
     expect(src).not.toMatch(/useReceiptLuthuliRollout/);
+  });
+});
+
+describe('the locked snapshot (doctors!285 commerce_v2, luthuli cancellation_rule)', () => {
+  const v1 = (rule: unknown, prepay = true) => ({ commerce_v2: { schema_version: 1, prepay, quote_jti: 'q', cancellation_rule: rule } });
+  it('only a v1 object is read', () => {
+    expect(bookCommerceV2(v1(null))?.prepay).toBe(true);
+    for (const c of [true, false, null, undefined, { schema_version: 2 }, []]) expect(bookCommerceV2({ commerce_v2: c })).toBeNull();
+    expect(bookCommerceV2(undefined)).toBeNull();
+  });
+  it('full refund until N hours, nothing after: N', () => {
+    expect(
+      lockedRefundHours(
+        v1([
+          { until_hours_before: 5, refund_percent: 100 },
+          { until_hours_before: 0, refund_percent: 0 },
+        ]),
+      ),
+    ).toBe(5);
+    expect(
+      lockedRefundHours(
+        v1([
+          { until_hours_before: 0, refund_percent: 0 },
+          { until_hours_before: 24, refund_percent: 100 },
+        ]),
+      ),
+    ).toBe(24);
+  });
+  it('no refund at all: 0', () => {
+    expect(lockedRefundHours(v1([{ until_hours_before: 0, refund_percent: 0 }]))).toBe(0);
+  });
+  it("a partial tier, a broken rule, no rule, not prepaid or no snapshot: null (today's behaviour)", () => {
+    expect(
+      lockedRefundHours(
+        v1([
+          { until_hours_before: 5, refund_percent: 100 },
+          { until_hours_before: 2, refund_percent: 50 },
+          { until_hours_before: 0, refund_percent: 0 },
+        ]),
+      ),
+    ).toBeNull();
+    expect(
+      lockedRefundHours(
+        v1([
+          { until_hours_before: 5, refund_percent: 100 },
+          { until_hours_before: 10, refund_percent: 0 },
+        ]),
+      ),
+    ).toBeNull();
+    expect(lockedRefundHours(v1([{ until_hours_before: -1, refund_percent: 100 }]))).toBeNull();
+    expect(lockedRefundHours(v1([{ until_hours_before: '5', refund_percent: 100 }]))).toBeNull();
+    expect(lockedRefundHours(v1([]))).toBeNull();
+    expect(lockedRefundHours(v1(null))).toBeNull();
+    expect(
+      lockedRefundHours(
+        v1(
+          [
+            { until_hours_before: 5, refund_percent: 100 },
+            { until_hours_before: 0, refund_percent: 0 },
+          ],
+          false,
+        ),
+      ),
+    ).toBeNull();
+    expect(lockedRefundHours({})).toBeNull();
   });
 });
