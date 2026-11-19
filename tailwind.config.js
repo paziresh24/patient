@@ -36,6 +36,11 @@ module.exports = {
         85: '85rem',
       },
       keyframes: {
+        // messenger: the chat's first frame (ChatsScreen's opening shell) shows only if the chat is slow to come
+        'chat-shell-in': {
+          'from': { 'opacity': '0' },
+          'to': { 'opacity': '1' },
+        },
         // messenger (src/modules/hami/app)
         'global-audio-player-bar-in': {
           'from': { 'opacity': '0', 'transform': 'translateY(-8px)' },
@@ -290,6 +295,7 @@ module.exports = {
         },
       },
       animation: {
+        'chat-shell-in': 'chat-shell-in 120ms ease-out 100ms both',
         'chat-bubble-in': 'chat-bubble-in 450ms cubic-bezier(0.2, 0.8, 0.2, 1) both',
         'typing-dot': 'typing-dot 1s ease-in-out infinite',
         'progress': 'progress 2s linear infinite',

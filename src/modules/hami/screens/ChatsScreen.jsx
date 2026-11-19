@@ -1,7 +1,7 @@
 // Client-only screen of the messenger: the chat list, a chat, or a chat setting — one page, so
 // moving between them never leaves it. The list stays mounted (hidden) while a chat is open, like
 // Telegram: going back shows it at once, where it was.
-import { useEffect, useMemo } from "react";
+import { useDeferredValue, useEffect, useMemo } from "react";
 import dynamic from "next/dynamic";
 import ChatsShell from "../app/components/ChatsShell";
 import ChatsListPage from "../app/components/ChatsListPage";
@@ -12,6 +12,7 @@ import { useDesktopSplitLayout } from "../app/hooks/useMediaQuery";
 import { CHATS_LIST_PAGE_TITLE, setDocumentTitle } from "../app/utils/pageTitle";
 import { isSupportMode } from "../app/support/mode";
 import { ChatsNotificationsSheet } from "@/modules/doctorHome/components/chatsNotificationsSheet";
+import { NativeChatsSkeleton } from "../components/nativeChatsSkeleton";
 
 const SupportNewRequest = dynamic(() => import("../app/support/SupportNewRequest"), { ssr: false });
 const SmartIntakePlaygroundPage = dynamic(() => import("../app/components/SmartIntakePlaygroundPage"), { ssr: false });
@@ -46,6 +47,30 @@ function SettingsScreen({ screen }) {
   return <Navigate to="/chats" replace />;
 }
 
+/**
+ * What a tap on a chat paints at once, in the same frame: the chat's own first frame (the very
+ * skeleton ChatPage shows while it loads, in its own .chat-page box). The real chat is rendered right
+ * after in a deferred, interruptible render and replaces it; on a fast phone that is under 100 ms, so
+ * the skeleton only fades in when the chat is really late — no flash.
+ */
+function ChatOpeningShell() {
+  return (
+    <div className="chat-page bg-[#f2f2f2]" dir="rtl">
+      <div className="absolute inset-0 animate-chat-shell-in">
+        <NativeChatsSkeleton chatDetail />
+      </div>
+    </div>
+  );
+}
+
+const chatOf = (path) =>
+  matchPath("/chats/settings/*", path) ||
+  matchPath("/chats/announcements/*", path) ||
+  matchPath("/chats/announcements", path) ||
+  (isSupportMode() && matchPath("/chats/new", path))
+    ? null
+    : matchPath("/chats/:id", path);
+
 export default function ChatsScreen() {
   const { pathname } = useLocation();
   const isDesktopSplit = useDesktopSplitLayout();
@@ -54,6 +79,12 @@ export default function ChatsScreen() {
   // support: /chats/new is the new-request form, not a chat with the id «new»
   const newRequest = isSupportMode() && !settings && !announcements ? matchPath("/chats/new", pathname) : null;
   const chat = settings || announcements || newRequest ? null : matchPath("/chats/:id", pathname);
+  // Opening a chat from the list: ChatPage is a big tree and mounting it took the whole tap on a slow
+  // phone (nothing moved until it was done). The tap now paints the shell at once and ChatPage mounts
+  // in the deferred render React does right after, which never blocks the screen. Chat to chat (the
+  // desktop pane) keeps the mounted page, so it is not touched.
+  const renderedPath = useDeferredValue(pathname);
+  const opening = Boolean(chat) && renderedPath !== pathname && !chatOf(renderedPath);
 
   const detail = newRequest ? (
     <div className={isDesktopSplit ? "absolute inset-0 overflow-hidden" : "fixed inset-0 z-10 overflow-hidden"}>
@@ -64,7 +95,7 @@ export default function ChatsScreen() {
   ) : announcements ? (
     <AnnouncementsScreen screen={announcements.params?.["*"] || ""} split={isDesktopSplit} />
   ) : chat ? (
-    <ChatPage />
+    opening ? <ChatOpeningShell /> : <ChatPage />
   ) : null;
   const onList = !detail;
 
