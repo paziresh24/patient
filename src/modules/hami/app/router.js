@@ -6,7 +6,7 @@
  * Paths given to these hooks and returned by them stay the messenger's own («/chats/12»);
  * the browser URL is the same path under the site's /_ mount («/_/chats/12/»).
  */
-import { forwardRef, useCallback, useEffect, useMemo } from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import NextLink from "next/link";
 import Router, { useRouter } from "next/router";
 import { fromBrowserPath, toBrowserPath } from "./utils/hamiPaths";
@@ -88,8 +88,34 @@ function isSamePage(href) {
   return pageOf(splitPath(href).pathname) === pageOf(splitPath(Router.asPath || "/").pathname);
 }
 
+// Where a navigation is going, set the moment it starts. Next renders every route change inside a
+// startTransition, so nothing on screen moves until the new page's whole tree is rendered; a screen
+// that wants to answer the tap at once (ChatsScreen's opening shell) reads this urgent value instead.
+let pendingPath = null;
+const pendingListeners = new Set();
+function setPendingPath(path) {
+  if (pendingPath === path) return;
+  pendingPath = path;
+  pendingListeners.forEach((listener) => listener());
+}
+const subscribePending = (listener) => {
+  pendingListeners.add(listener);
+  return () => pendingListeners.delete(listener);
+};
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => setPendingPath(null));
+  Router.events?.on?.("routeChangeComplete", () => setPendingPath(null));
+  Router.events?.on?.("routeChangeError", () => setPendingPath(null));
+}
+
+/** The messenger path a navigation started for and the screen has not rendered yet, or null. */
+export function usePendingPath() {
+  return useSyncExternalStore(subscribePending, () => pendingPath, () => null);
+}
+
 export function navigateTo(to, options = {}) {
   if (typeof to === "number") {
+    setPendingPath(null);
     navigationType = "POP";
     window.history.go(to);
     return;
@@ -98,6 +124,7 @@ export function navigateTo(to, options = {}) {
   if (options.state !== undefined) stateByHref.set(href, options.state);
   else stateByHref.delete(href);
   navigationType = options.replace ? "REPLACE" : "PUSH";
+  setPendingPath(fromBrowserPath(splitPath(href).pathname).replace(/\/+$/, "") || "/");
   const go = options.replace ? Router.replace : Router.push;
   go.call(Router, href, undefined, { scroll: false, shallow: isSamePage(href) });
 }
