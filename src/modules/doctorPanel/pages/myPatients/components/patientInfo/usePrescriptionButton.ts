@@ -180,6 +180,11 @@ export function usePrescriptionButton({
           setInsurancePickerOpen(true);
           return;
         }
+        // نیروهای مسلح: لوتولی این بیمه را نمی‌شناسد؛ استحقاق را مسیر نسخه‌نویسی سخاد با نشست پزشک می‌سنجد.
+        if (patientInsuranceType === 'sakhad') {
+          pendingEligibilityRef.current = false;
+          return;
+        }
         if ((next.action === 'prescribe' || next.action === 'view') && patientInsuranceType) {
           getCachedInsuranceType(nationalCode)
             .then(ins => {
