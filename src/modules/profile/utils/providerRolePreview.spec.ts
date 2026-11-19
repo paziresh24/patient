@@ -1,4 +1,5 @@
 import { isPlainCouncilNumber, isRoleBadgePreviewOn, nurseCodeDisplay, nurseRoleLine, toVerifiedRole, toNurseWording } from './providerRolePreview';
+import { isClaimedByCenters } from './providerRolePreview';
 import * as React from 'react';
 import { mapTextInNode } from './psychologistWording';
 
@@ -46,5 +47,15 @@ describe('providerRolePreview', () => {
     const out: any = mapTextInNode(node, toNurseWording);
     expect(out.props.children[0].props.children).toBe('امکان برقراری تماس با این پرستار وجود دارد.');
     expect(out.props.children[1]).toBe('ویزیت آنلاین');
+  });
+});
+
+describe('isClaimedByCenters', () => {
+  it('claimed only with an active center that has working hours', () => {
+    expect(isClaimedByCenters([{ status: 1, services: [{ hours_of_work: [1] }] }])).toBe(true);
+    expect(isClaimedByCenters([{ status: 2, services: [{ hours_of_work: [1] }] }])).toBe(false);
+    expect(isClaimedByCenters([{ status: 1, services: [{ hours_of_work: null }] }])).toBe(false);
+    expect(isClaimedByCenters([])).toBe(false);
+    expect(isClaimedByCenters(undefined)).toBe(false);
   });
 });

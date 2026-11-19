@@ -17,6 +17,7 @@ import { splunkInstance } from '@/common/services/splunk';
 import Link from 'next/link';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import { RoleAvatarFrame } from '@/modules/profile/components/roleAvatarFrame';
+import { isClaimedByCenters } from '@/modules/profile/utils/providerRolePreview';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import { isPsychologistProfile, sessionWordingFor } from '@/modules/profile/utils/psychologistWording';
@@ -59,7 +60,7 @@ const Booking = () => {
     lastName: profileData?.family,
   });
   const wrapAvatar = providerRole
-    ? (avatar: ReactNode) => <RoleAvatarFrame role={providerRole}>{avatar}</RoleAvatarFrame>
+    ? (avatar: ReactNode) => <RoleAvatarFrame role={providerRole} claimed={isClaimedByCenters(profileData?.centers as any)}>{avatar}</RoleAvatarFrame>
     : undefined;
   // Same preview: «نظام پرستاری: ۲۸۶۰۷۰» right under the name (owner 2026-11-19), «پرستاری» bold.
   const nurseLine =

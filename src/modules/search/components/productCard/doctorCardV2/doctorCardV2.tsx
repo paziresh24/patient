@@ -1384,7 +1384,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           >
             <div
               className={`w-[72px] h-[72px] md:w-[76px] md:h-[76px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
-                isNurse
+                isNurse && props.avatarVerifiedTick
                   ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
                   : props.avatarVerifiedTick
                   ? onLanding
@@ -1416,7 +1416,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
             {/* تیک آبی فقط برای پزشک تأییدشده. محمد 2026-11-09: «اون تیک زیاد از پروفایل رفته بیرون، باید بیاد داخل‌تر» —
                 مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
-            {isNurse && <NurseAvatarLabel size="sm" />}
+            {isNurse && <NurseAvatarLabel size="sm" tick={!!props.avatarVerifiedTick} />}
             {props.avatarVerifiedTick && !isNurse && (
               <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${onLanding || props.ringTone === 'blue' ? (isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]') : 'bg-[#94a3b8]'} text-white flex items-center justify-center border-2 border-white`}>
                 {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
