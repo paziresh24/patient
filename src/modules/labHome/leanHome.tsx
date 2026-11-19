@@ -11,7 +11,7 @@
  *
  * Doctors, the app's web view, the new app shell and installed PWAs hand over to the full home (handOver.tsx).
  * The full app's code and the search page's chunks are prefetched early at low priority and evaluated after the
- * islands or at the first key typed in the search box, so home → /s does not wait for them.
+ * islands or at the first touch of the search box, so home → /s does not wait for them.
  */
 import { loadFullApp, onFullPage } from '@/common/components/layouts/leanPage';
 import { preloadFullHome } from '@/modules/home/views/fullHomeLoader';
@@ -66,7 +66,7 @@ let searchRouteWarm: Promise<unknown> | null = null;
 /**
  * Everything a navigation to `/s` needs on the client: the full app's code (every page but the lean home renders in
  * it) and the search page's module, fetched *and evaluated* (`priority` → `loadPage`), so Enter or a shortcut only
- * fetches the page's data. Once per page load: in idle after the islands, or at the first key typed in the box.
+ * fetches the page's data. Once per page load: in idle after the islands, or at the first touch of the box.
  */
 const warmSearchRoute = (router: NextRouter) => {
   searchRouteWarm ??= Promise.all([
@@ -80,12 +80,13 @@ const warmSearchRoute = (router: NextRouter) => {
 const SearchSlot = memo(() => {
   const router = useRouter();
   const formRef = useRef<HTMLFormElement>(null);
-  // the first key in the box: whoever types is about to search and needs the search page now, not in idle (not on
-  // the tap that opens the panel: evaluating the full app then delays the panel and its rows)
+  // the first touch / focus / key in the box: whoever opens it is about to search and needs the search page now,
+  // not in idle. Measured: waiting for the first key left Enter → /s ~2.5 s slower than today (the full app was
+  // still being evaluated); starting at the tap keeps Enter as fast as today and the panel still opens earlier.
   useEffect(() => {
     const form = formRef.current;
     if (!form) return undefined;
-    const events = ['keydown', 'input'] as const;
+    const events = ['pointerdown', 'touchstart', 'focusin', 'keydown'] as const;
     const onIntent = () => {
       events.forEach(type => form.removeEventListener(type, onIntent, true));
       void warmSearchRoute(router);
