@@ -605,7 +605,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const onlineFirstTime = onlineReply ? onlineFirstTurn(props.consultFreeturn, nowMs) : null;
   const onlineTime = props.inPersonView
     ? null
-    : !onLanding && props.firstTurn
+    : props.firstTurn
     ? onlineFirstTime === 'now' || (!onlineFirstTime && onlineReply && /آنلاین و آماده مشاوره/.test(onlineReply.value))
       ? { label: '', value: READY }
       : { label: 'اولین نوبت: ', value: onlineFirstTime ?? onlineReply?.value ?? UNKNOWN }

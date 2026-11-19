@@ -328,13 +328,11 @@ describe('DoctorCardV2', () => {
     expect(screen.getAllByText('تا ۳ ساعت دیگر')).toHaveLength(2); // search's text (in-person box says the same here)
   });
 
-  it('DR-56 landing cards (cardDesign) keep «آخرین بازدید: …» from presence, untouched', () => {
-    const { rerender } = render(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" />);
-    expect(screen.getByText('آخرین بازدید:')).toBeInTheDocument();
-    expect(screen.getByText('۴ ساعت پیش')).toBeInTheDocument();
-    expect((document.body.textContent?.match(/اولین\s*نوبت:/g) ?? []).length).toBe(1); // the in-person box only
-    rerender(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" presence={{ resolved: false, presence: null }} />);
-    expect(screen.getByText('…')).toBeInTheDocument();
+  it('Mohammad 2026-11-19: DR-56 landing cards (cardDesign) show «اولین نوبت: …» too, not «آخرین بازدید»', () => {
+    // the phone's clock (no server `drawnAt` on the landing)
+    render(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" consultFreeturn={Date.now() / 1000 + 50 * 60} />);
+    expect(screen.queryByText(/آخرین بازدید/)).toBeNull();
+    expect(screen.getByText('تا ۱ ساعت دیگر')).toBeInTheDocument();
   });
 
   it('«پاسخ: آنلاین و آماده مشاوره» without a time: only «آماده شروع ویزیت», no label, even when presence says offline', () => {

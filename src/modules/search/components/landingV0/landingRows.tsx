@@ -340,6 +340,8 @@ const DoctorCards = ({
                   cardDesign: LANDING_CARD_DESIGN,
                   slug: card.slug,
                   centers: card.centers,
+                  // «اولین نوبت: …» in the online box, as on the search list (Mohammad 2026-11-19)
+                  consultFreeturn: card.consult_freeturn as number | string | undefined,
                   // the search list's own id (`_id`, e.g. doctor_<uuid>_1): risman looks the doctor up by it
                   searchCardId: card._id ?? card.id,
                   keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
