@@ -1,5 +1,5 @@
 import { cardKey } from './landingPick';
-import { blendCards, blendScore, onlineNowQualifies, onlineNowRow, randomRowTitle } from './landingMeasures';
+import { blendCards, blendScore, onlineNowQualifies, onlineNowRow, randomRowTitle, specialtyKey } from './landingMeasures';
 
 const now = 1_800_000_000;
 const card = (id: string, satisfaction: number, rates_count: number, inHours: number | null, online = true) => ({
@@ -68,5 +68,19 @@ describe('DR-56 v0m, «درمانگران آنلاین» (eleventh round)', () =
   it('at most two of one specialty, and only eligible doctors', () => {
     const cards = [doc('g1', 99, 900, 0), doc('g2', 99, 800, 0), doc('g3', 99, 700, 0), doc('m1', 98, 300, 0, 'مامایی'), doc('late', 99, 900, 45, 'قلب')];
     expect(onlineNowRow(cards as never, new Set(), 8, now).map(c => c.id)).toEqual(['g1', 'g2', 'm1']);
+  });
+});
+
+describe('DR-56 v0m, «two per specialty» key (twelfth round)', () => {
+  it('a resident and a specialist of one field are one group', () => {
+    expect(specialtyKey({ display_expertise: 'دانشجوی تخصص جراحی کلیه و مجاری ادراری تناسلی' } as never)).toBe(
+      specialtyKey({ display_expertise: 'دانشجوی فلوشیپ پیوند کلیه, متخصص جراحی کلیه و مجاری ادراری تناسلی'.split(', ')[1] } as never),
+    );
+    expect(specialtyKey({ display_expertise: 'کارشناس ارشد روانشناسی' } as never)).toBe(specialtyKey({ display_expertise: 'کارشناس روانشناسی' } as never));
+  });
+  it('uses the search group when the card has one', () => {
+    const urology = { expertises: [{ expertise_groups: [{ name: 'کلیه و مجاری ادراری' }] }] };
+    expect(specialtyKey({ ...urology, display_expertise: 'دانشجوی تخصص جراحی کلیه' } as never)).toBe('کلیه و مجاری ادراری');
+    expect(specialtyKey({ ...urology, display_expertise: 'متخصص جراحی کلیه' } as never)).toBe('کلیه و مجاری ادراری');
   });
 });

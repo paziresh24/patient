@@ -95,6 +95,20 @@ export const onlineNowQualifies = (card: LandingCard, nowSeconds: number) => {
  *  4. at most two doctors of one specialty, so the row is not all GPs.
  */
 export const ONLINE_NOW_PER_SPECIALTY = 2;
+/**
+ * The specialty a card counts under for «two per specialty» (twelfth round): the search's own group of its first expertise
+ * (`expertises[0].expertise_groups[0].name`, e.g. «کلیه و مجاری ادراری» for both a urologist and a urology resident);
+ * without one, its title without the degree («متخصص»، «دانشجوی تخصص»، «کارشناس ارشد» …), first one only.
+ */
+const DEGREE = /^(دانشجوی\s+)?(فوق\s+تخصص|فلوشیپ|متخصص|تخصص|دکترای\s+تخصصی|دکترای|دکتری|کارشناس\s+ارشد|کارشناس|پزشک)\s*/;
+export const specialtyKey = (card: LandingCard) => {
+  const expertises = (card as { expertises?: { expertise_groups?: { name?: string }[] }[] }).expertises;
+  const group = Array.isArray(expertises) ? expertises[0]?.expertise_groups?.[0]?.name : undefined;
+  if (group) return String(group).trim();
+  let title = String(card.display_expertise ?? '').split(/[,،]/)[0].trim();
+  for (let i = 0; i < 3 && DEGREE.test(title); i++) title = title.replace(DEGREE, '').trim();
+  return title.replace(/^(بیماریهای|بیماری‌های|بیماری های)\s+/, '');
+};
 const quality = (card: LandingCard) => {
   const count = Math.max(0, Number(card.rates_count) || 0);
   const raw = Number(card.satisfaction);
@@ -110,7 +124,7 @@ export const onlineNowRow = (cards: LandingCard[], exclude: Set<string>, size: n
     .sort((a, b) => b.q - a.q || a.at - b.at || a.i - b.i)
     .filter(({ card }) => {
       const key = cardKey(card);
-      const specialty = String(card.display_expertise ?? '');
+      const specialty = specialtyKey(card);
       const n = perSpecialty.get(specialty) ?? 0;
       if (taken.has(key) || n >= ONLINE_NOW_PER_SPECIALTY) return false;
       taken.add(key);

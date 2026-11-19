@@ -312,13 +312,13 @@ const DoctorCards = ({
           key={String(card.id ?? i)}
           // The card is a column with its buttons pushed to the bottom: every card of a row has them on one line
           // whatever it shows above (owner, 2026-10-30).
-          className={
+          className={`${onlineOnly ? 'self-start [&>*]:!h-auto ' : ''}${
             v2On(card)
               ? // the row's frame stays (a card the new design does not cover falls back to today's card inside it); the new
                 // card drops its own border and its search-list margins (-mx/-my), and keeps its own layout
                 'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*:not([data-doctor-card-v2])]:flex [&>*:not([data-doctor-card-v2])]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0'
               : 'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto'
-          }
+          }`}
           data-testid="landing-row-card"
           onClickCapture={cardClick(onClick, block, card, i + 1, extra)}
         >
