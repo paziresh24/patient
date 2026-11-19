@@ -142,5 +142,6 @@ describe('the locked snapshot (doctors!285 commerce_v2, luthuli cancellation_rul
       ),
     ).toBeNull();
     expect(lockedRefundHours({})).toBeNull();
+    expect(lockedRefundHours(v1([{ until_hours_before: 0, refund_percent: 100 }]))).toBeNull(); // always refundable
   });
 });

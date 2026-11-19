@@ -45,6 +45,8 @@ export const lockedRefundHours = (turnData: any): number | null => {
   const none = tiers.filter(t => t.p === 0).map(t => t.h);
   if (!full.length) return 0;
   const hours = Math.max(...full);
+  // 100% right up to the visit is «always refundable», which 0 (never) cannot say: leave it to today's behaviour
+  if (hours === 0) return null;
   // every 100% tier must sit above every 0% tier, or the rule is not «all back until N hours, nothing after»
   if (none.some(h => h >= Math.min(...full))) return null;
   return hours;

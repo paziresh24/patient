@@ -1117,7 +1117,7 @@ export function useReceiptCancelInfo(turnData: any, nowMs?: number, live?: boole
             office: false,
             amount: 0,
             refundable: false,
-            lockedRefundable: hours == null ? undefined : !!locked && now < locked.ms,
+            lockedRefundable: hours == null || (hours > 0 && !locked) ? undefined : !!locked && now < locked.ms,
             deadline: null,
             visit: visitParts(turnData.book_time),
             doctor: oneDoctorTitle(turnData.doctor?.display_name),
