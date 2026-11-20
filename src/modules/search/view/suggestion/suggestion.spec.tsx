@@ -47,20 +47,43 @@ describe('search box text follows the URL (owner, 2026-10-29)', () => {
   });
 });
 
+/** Like the Plasmic box: opens only on a tap on its input (its own state), never from the store. */
+const TapToOpenBox = ({ onFocusChange }: { onFocusChange?: (v: boolean) => void }) => {
+  const [open, setOpen] = useState(false);
+  return (
+    <div onClick={() => { setOpen(true); onFocusChange?.(true); }}>
+      <input data-testid="box" readOnly />
+      {open && <div data-testid="suggestions" />}
+    </div>
+  );
+};
+
 describe('?suggest=1 (the home-screen search widget)', () => {
-  it('drops the parameter first and opens the suggestions only after that route change (the page closes the sheet on a route change)', async () => {
+  it('drops the parameter first, then taps the box open with its input focused (the box ignores the store)', async () => {
     const { act } = await import('@testing-library/react');
-    const { useSearchStore } = await import('../../store/search');
-    useSearchStore.getState().setIsOpenSuggestion(false);
     let done: (v: boolean) => void = () => undefined;
     routerReplace = jest.fn(() => new Promise<boolean>(r => (done = r)));
     routerQuery = { suggest: '1', text: 'x' };
-    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={UncontrolledBox} />);
+    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={TapToOpenBox} />);
     expect(routerReplace).toHaveBeenCalledWith({ pathname: '/s/[[...params]]', query: { text: 'x' } }, undefined, { shallow: true, scroll: false });
-    expect(useSearchStore.getState().isOpenSuggestion).toBe(false);
-    await act(async () => { done(true); await Promise.resolve(); await Promise.resolve(); });
-    expect(useSearchStore.getState().isOpenSuggestion).toBe(true);
+    // nothing opens before the route change is done (the page closes the sheet on a route change)
+    expect(screen.queryByTestId('suggestions')).toBeNull();
+    await act(async () => { done(true); for (let i = 0; i < 5; i++) await Promise.resolve(); });
+    expect(screen.getByTestId('suggestions')).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByTestId('box'));
     routerQuery = {};
     routerReplace = jest.fn(() => Promise.resolve(true));
+  });
+
+  it('the old (non-Plasmic) box opens through the store', async () => {
+    const { act } = await import('@testing-library/react');
+    const { useSearchStore } = await import('../../store/search');
+    useSearchStore.getState().setIsOpenSuggestion(false);
+    routerQuery = { suggest: '1' };
+    routerReplace = jest.fn(() => Promise.resolve(true));
+    render(<Suggestion />);
+    await act(async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); });
+    expect(useSearchStore.getState().isOpenSuggestion).toBe(true);
+    routerQuery = {};
   });
 });
