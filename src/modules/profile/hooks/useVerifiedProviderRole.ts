@@ -59,7 +59,7 @@ export const useVerifiedProviderRole = (params: {
     ['provider-role-server', slug, firstName, lastName],
     () =>
       axios
-        .get<{ resolved?: boolean; role?: VerifiedProviderRole | null }>('/api/provider-role', {
+        .get<{ resolved?: boolean; role?: VerifiedProviderRole | null }>('/provider-role/', {
           params: { slug, first_name: firstName, last_name: lastName },
           timeout: 5000,
         })

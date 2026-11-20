@@ -9,7 +9,7 @@ import { HTMLElementRefOf } from '@plasmicapp/react-web';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import { useRouter } from 'next/router';
-import { useProviderRoleStore } from '@/modules/profile/store/providerRole';
+import { useCurrentProviderRole } from '@/modules/profile/store/providerRole';
 import { RoleAvatarFrame } from '@/modules/profile/components/roleAvatarFrame';
 import { isClaimedByCenters } from '@/modules/profile/utils/providerRolePreview';
 import {
@@ -33,7 +33,7 @@ function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
   // Registry-verified role (personal preview only), matched to this page's slug so a previous profile's
   // role never shows during client navigation.
   const routeSlug = useRouter()?.query?.slug?.toString();
-  const verifiedRole = useProviderRoleStore(state => (routeSlug && state.slug === routeSlug ? state.role : null));
+  const verifiedRole = useCurrentProviderRole(routeSlug);
 
   const profileCenters = useProfileDataStore(state => state.centers);
   const claimed = isClaimedByCenters(profileCenters as any);

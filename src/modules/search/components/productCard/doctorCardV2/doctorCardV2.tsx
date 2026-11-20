@@ -25,6 +25,7 @@ import type { DoctorCardV2Variant } from './config';
 import { ensureDesktopGrid } from './desktopGrid';
 import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
 import { markCardsReady } from './experiment';
+import { useCardRealPrice } from './realCardPrice';
 import { useCardNurseRole } from '@/modules/profile/hooks/useCardNurseRole';
 import { NurseAvatarLabel } from '@/modules/profile/components/roleAvatarFrame/roleAvatarFrame';
 import {
@@ -453,6 +454,8 @@ export interface DoctorCardV2Props {
   /** «پیشنهاد ویزیت آنلاین پذیرش۲۴»: برچسبِ بالای کارتِ پیشنهادی (کارتِ عادی ندارد). */
   topLabel?: string;
   viewerIns?: PersonIns;
+  /** `doctor_<owner>_<server>` نتیجه‌ی جستجو: قیمتِ واقعیِ حضوری (realCardPrice.ts) */
+  searchCardId?: string;
   /** نتیجه‌ی ریسمان برای حالتِ ۵ (فقط وقتی kind === 'external') */
   external?: RismanDoctor;
   /**
@@ -489,6 +492,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     if (!props.boxesLoading) markCardsReady();
   });
   const [openTip, setOpenTip] = useState<string | null>(null);
+  // قیمتِ واقعیِ حضوری (لوتولی، پزشکانِ rollout): فقط در مرورگر و بعد از نخستین نقاشی — realCardPrice.ts
+  const realInPerson = useCardRealPrice(slug, props.searchCardId, props.centers);
   // «اولین نوبت: تا نیم ساعت دیگر» depends on the clock: a page the server drew is first drawn with the server's time (the
   // same text, so hydration matches), then with this phone's (a CDN copy may be older than the visit).
   const [nowMs, setNowMs] = useState(() => props.drawnAt ?? Date.now());
@@ -784,12 +789,20 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
   // طرح: قیمتِ آزادِ خط‌خورده + «i» (تعرفه آزاد / سهم بیمه) + مبلغِ این بیمار. فقط در «پیش‌نمایشِ قیمت» داده دارد.
   const sample = props.pricePreview ? sampleVisitPrice(slug) : null;
+  // قیمتِ واقعی بیرون از پیش‌نمایش: فقط در همان ردیفِ تیترِ «ویزیت حضوری» (بی خطِ تازه، پس بی جابه‌جاییِ صفحه)، قیمتِ فهرست
+  // بی برآوردِ بیمه (هر کارت یک درخواستِ برآوردِ کوکی‌دار نمی‌فرستد).
+  const inlineSample = sample ?? realInPerson;
+  const inlineIns = sample ? props.viewerIns : undefined;
+  // محمد 2026-11-20: «بجز کارد قدیمی کنار هم هم براش بزار» — کادرِ حضوریِ کنارِ هم همان پانویسِ قیمت را می‌گیرد (فقط پزشکِ فلگ).
   const renderInPersonPriceFooter = (borderClass: string, priceColor: string) => {
-    if (!sample) return null;
-    const { share } = personShare(sample, props.viewerIns);
+    if (!inlineSample) return null;
+    const { share } = personShare(inlineSample, inlineIns);
     return (
-      <div className={`mt-1.5 pt-1 border-t ${borderClass} flex items-center justify-between px-0.5`}>
-        <div className="flex items-center gap-1 relative">{share < sample.price && discountInfo(sample.price, share, 'right')}</div>
+      <div
+        className={`mt-1.5 pt-1 border-t ${borderClass} flex items-center justify-between px-0.5`}
+        {...(sample ? {} : { 'data-real-visit-price': '' })}
+      >
+        <div className="flex items-center gap-1 relative">{share < inlineSample.price && discountInfo(inlineSample.price, share, 'right')}</div>
         <div className="flex items-center gap-1">
           <span className={`font-bold ${priceColor} text-[12.5px] md:text-[14px] tracking-tight`}>{faMoney(share)}</span>
           {tomanSign}
@@ -800,11 +813,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
   // باکسِ تکِ حضوری: قیمت در همان ردیفِ تیتر (فقط پیش‌نمایشِ قیمت)
   const inlineInPersonPrice = (() => {
-    if (!sample) return null;
-    const { share } = personShare(sample, props.viewerIns);
+    if (!inlineSample) return null;
+    const { share } = personShare(inlineSample, inlineIns);
     return (
-      <span className="relative flex items-center gap-1 shrink-0">
-        {share < sample.price && discountInfo(sample.price, share, 'left')}
+      <span className="relative flex items-center gap-1 shrink-0" {...(sample ? {} : { 'data-real-visit-price': '' })}>
+        {share < inlineSample.price && discountInfo(inlineSample.price, share, 'left')}
         <span className="font-bold text-[#0f172b] text-[12px] md:text-[13.5px] tracking-tight">{faMoney(share)}</span>
         {tomanSign}
       </span>
