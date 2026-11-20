@@ -13,7 +13,7 @@ const OS_KEY = 'p24-os-notifications';
 const LAUNCH_OS_KEY = 'p24-os-notifications-launch';
 /** sessionStorage: a silent link (no question asked) is waiting for the app's answer. */
 const AUTO_KEY = 'p24-native-push-auto';
-/** The app's launch URL: widget=1 a home-screen widget is placed; widget_pin=1 the launcher can add one (AppStatus). */
+/** The app's launch URL: widget=1 a home-screen widget is placed (newer builds: widgets=<count>); widget_pin=1 the launcher can add one (AppStatus). */
 const WIDGET_KEY = 'p24-app-widget';
 const WIDGET_PIN_KEY = 'p24-app-widget-pin';
 /** Fired on window when the app hands over its answer live (TWA message channel). */
@@ -45,7 +45,7 @@ const storage = {
  * New app builds instead post the answer over the TWA message channel without any navigation;
  * only source-less messages (the app's channel, not frames such as widgets) are accepted.
  */
-export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var n=/[?&]notif=([01])(&|$)/.exec(location.search);if(n){localStorage.setItem('${OS_KEY}',n[1]);sessionStorage.setItem('${LAUNCH_OS_KEY}','1');if(n[1]==='0')localStorage.removeItem('${ENABLED_KEY}')}var w=/[?&]widget=([01])(&|$)/.exec(location.search);if(w)localStorage.setItem('${WIDGET_KEY}',w[1]);var wp=/[?&]widget_pin=([01])(&|$)/.exec(location.search);if(wp)localStorage.setItem('${WIDGET_PIN_KEY}',wp[1]);var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
+export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var n=/[?&]notif=([01])(&|$)/.exec(location.search);if(n){localStorage.setItem('${OS_KEY}',n[1]);sessionStorage.setItem('${LAUNCH_OS_KEY}','1');if(n[1]==='0')localStorage.removeItem('${ENABLED_KEY}')}var w=/[?&]widget=([01])(&|$)/.exec(location.search);if(w)localStorage.setItem('${WIDGET_KEY}',w[1]);var wc=/[?&]widgets=(\d+)(&|$)/.exec(location.search);if(wc)localStorage.setItem('${WIDGET_KEY}',+wc[1]>0?'1':'0');var wp=/[?&]widget_pin=([01])(&|$)/.exec(location.search);if(wp)localStorage.setItem('${WIDGET_PIN_KEY}',wp[1]);var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
 
 /** Call once per page load: remembers that we run inside a push-capable app build. */
 export const rememberNativePushCapability = () => {
@@ -60,6 +60,9 @@ export const rememberNativePushCapability = () => {
     const v = query.get(param);
     if (v === '0' || v === '1') storage.set(key, v);
   }
+  // newer app builds say how many widgets are on the home screen
+  const count = query.get('widgets');
+  if (count !== null && /^\d+$/.test(count)) storage.set(WIDGET_KEY, Number(count) > 0 ? '1' : '0');
   const app = /^android-app:\/\/([\w.]+)/.exec(document.referrer)?.[1];
   if (app?.startsWith('com.paziresh24.paziresh24')) storage.set(PACKAGE_KEY, app);
 };
