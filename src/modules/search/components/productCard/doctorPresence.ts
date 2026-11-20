@@ -146,8 +146,10 @@ export function applyFirstTurn(card: HTMLElement | null, freeturn: unknown, nowM
   if (slug && card.dataset.doctorSlug !== slug) card.dataset.doctorSlug = slug;
   const nodes = card.querySelectorAll<HTMLElement>("[class*='wab_expr_html_text']");
   for (const node of Array.from(nodes)) {
+    // search's own text while it is there (also new props on a reused node); our written text never carries «پاسخ»
+    const live = node.textContent || '';
     const done = node.dataset[FIRST_TURN_APPLIED];
-    const source = done != null && done !== '' ? done : (node.textContent || '');
+    const source = live.includes(TOP_TITLE_NEEDLE) ? live : done || '';
     if (!source.includes(TOP_TITLE_NEEDLE)) continue;
     const html = firstTurnTopTitleHtml(source, freeturn, nowMs);
     if (!html) return;
