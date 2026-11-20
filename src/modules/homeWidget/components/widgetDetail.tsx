@@ -15,6 +15,7 @@ import { useRouter } from 'next/router';
 import { useMemo, useState } from 'react';
 import ActionsOrder from './actionsOrder';
 import { useCanPinWidget } from '../useCanPinWidget';
+import { rememberPin } from '../pendingPin';
 import { useWidgetGallery } from '../useWidgetGallery';
 import { WidgetKindItem, WidgetSetting, WidgetSize } from '../types';
 import { WALLPAPER, carry } from './controls';
@@ -77,10 +78,15 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
     setSaving(true);
     try {
       await onSave?.(kind.id, values);
-      // From a placed widget: that widget shows this kind with these settings; from inside the app: ask to pin it.
-      window.location.href = widgetId
-        ? nativeAppCommandUrl('widget-set', { id: widgetId, kind: kind.id, ...values })
-        : nativeAppCommandUrl('widget', { kind: kind.id });
+      // From a placed widget: that widget shows this kind with these settings. From inside the app: ask the launcher to
+      // add one, with the kind, size and settings chosen here (newer apps apply them when it lands; for older ones the
+      // page they reopen applies them, see pendingPin).
+      if (widgetId) {
+        window.location.href = nativeAppCommandUrl('widget-set', { id: widgetId, kind: kind.id, ...values });
+      } else {
+        rememberPin(kind.id, values);
+        window.location.href = nativeAppCommandUrl('widget', { kind: kind.id, size, ...values });
+      }
     } finally {
       setSaving(false);
     }
