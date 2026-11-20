@@ -13,6 +13,7 @@ import { nativeAppCommandUrl } from '@/modules/doctorHome/utils/nativePush';
 import { Building2, UserRound } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useMemo, useState } from 'react';
+import ActionsOrder from './actionsOrder';
 import { useWidgetGallery } from '../useWidgetGallery';
 import { WidgetKindItem, WidgetSetting, WidgetSize } from '../types';
 import { WALLPAPER, carry } from './controls';
@@ -40,6 +41,11 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
     Object.fromEntries(
       kind.settings.map(s => {
         const saved = query[s.id];
+        if (s.type === 'order') {
+          // kept as «a,b,c» (the app sends it back in the query the same way)
+          const picked = (saved ?? '').split(',').filter(id => s.options.some(o => o.id === id));
+          return [s.id, (picked.length ? picked : s.value).join(',')];
+        }
         if (saved === undefined) return [s.id, s.value];
         if (s.type === 'switch') return [s.id, saved === 'true' || saved === '1'];
         return [s.id, s.options.some(o => o.id === saved) ? saved : s.value];
@@ -50,7 +56,12 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
   const prefersDark = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches, []);
   // Every change asks the service again: the preview is drawn there with these settings (the last one stays meanwhile).
   const live = useWidgetGallery(
-    { center: values.center as string | undefined, patient_name: values.patient_name as boolean | undefined, theme: values.theme as string | undefined },
+    {
+      center: values.center as string | undefined,
+      patient_name: values.patient_name as boolean | undefined,
+      theme: values.theme as string | undefined,
+      actions: values.actions as string | undefined,
+    },
     sample,
   );
   const preview = live.data?.find(k => k.id === kind.id)?.preview ?? kind.preview;
@@ -74,10 +85,11 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
 
   const [sheet, setSheet] = useState<string | null>(null);
   const set = (id: string, v: string | boolean) => setValues(prev => ({ ...prev, [id]: v }));
-  const choices = kind.settings.filter(st => st.type !== 'switch' && st.id !== 'center');
+  const choices = kind.settings.filter(st => st.type !== 'switch' && st.type !== 'order' && st.id !== 'center');
+  const orders = kind.settings.filter((st): st is Extract<WidgetSetting, { type: 'order' }> => st.type === 'order');
   const rows = kind.settings.filter(st => st.type === 'switch' || st.id === 'center');
   const optionTitle = (st: WidgetSetting) =>
-    st.type === 'switch' ? undefined : st.options.find(o => o.id === values[st.id])?.title ?? '';
+    st.type === 'switch' || st.type === 'order' ? undefined : st.options.find(o => o.id === values[st.id])?.title ?? '';
 
   return (
     <div dir="rtl" className={classNames('flex min-h-screen flex-col', SETTINGS_PAGE_BG)}>
@@ -91,7 +103,7 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
       />
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-3 pb-2 pt-1">
         <SettingsSection footer={kind.about}>
-          <div className={`-mb-1 flex items-center justify-center ${WALLPAPER}`} style={{ height: 300 * scale + 48 }}>
+          <div className={`-mb-1 flex items-center justify-center ${WALLPAPER}`} style={{ height: box.height * scale + 64 }}>
             <div style={{ width: box.width * scale, height: box.height * scale }}>
               <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
                 <WidgetPreview spec={preview} size={size} theme={theme} />
@@ -121,11 +133,21 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
 
         {!widgetId && !givenSize && (
           <SettingsSection title="اندازه">
-            {(['small', 'medium', 'large'] as WidgetSize[]).map(sz => (
+            {(['small', 'square', 'medium', 'wide', 'large'] as WidgetSize[]).map(sz => (
               <SettingsRow key={sz} title={WIDGET_BOX[sz].label} onClick={() => setSize(sz)} end={<SettingsRadio checked={size === sz} />} />
             ))}
           </SettingsSection>
         )}
+
+        {orders.map(st => (
+          <ActionsOrder
+            key={st.id}
+            options={st.options}
+            max={st.max}
+            value={String(values[st.id] ?? '').split(',').filter(Boolean)}
+            onChange={ids => set(st.id, ids.join(','))}
+          />
+        ))}
 
         {choices.map(st =>
           st.type === 'switch' ? null : (

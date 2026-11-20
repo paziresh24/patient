@@ -5,7 +5,7 @@
 export type Themed = string | { light?: string; dark?: string };
 
 export type WidgetBlock = {
-  type: 'column' | 'row' | 'text' | 'chip' | 'spacer' | 'timer' | 'progress' | 'image';
+  type: 'column' | 'row' | 'text' | 'chip' | 'spacer' | 'timer' | 'progress' | 'image' | 'icon';
   children?: WidgetBlock[];
   text?: string;
   size?: number;
@@ -18,15 +18,25 @@ export type WidgetBlock = {
   until?: number | string;
   when?: string;
   unless?: string;
+  /** New design (frame «bare»): an icon of the app's family, growing rows, rounded surfaces, chip dots, **bold**. */
+  name?: string;
+  grow?: boolean;
+  shape?: 'r14' | 'r16' | 'pill';
+  gravity?: 'start' | 'center' | 'end' | 'middle';
+  dot?: Themed;
+  boldColor?: Themed;
+  description?: string;
 };
 
-export type WidgetSize = 'small' | 'medium' | 'large';
+export type WidgetSize = 'small' | 'medium' | 'large' | 'wide' | 'square';
 
 export type WidgetSpec = {
   v: 1;
   title?: string;
   url?: string;
   background?: string;
+  /** «bare»: the tree draws everything (header, padding); no frame header of the page's own */
+  frame?: 'bare';
   views: Partial<Record<WidgetSize, WidgetBlock>>;
 };
 
@@ -34,7 +44,8 @@ export type WidgetSpec = {
 export type WidgetSetting =
   | { id: string; type: 'select'; title: string; hint?: string; options: { id: string; title: string; description?: string }[]; value: string }
   | { id: string; type: 'switch'; title: string; hint?: string; value: boolean }
-  | { id: string; type: 'segment'; title: string; options: { id: string; title: string }[]; value: string };
+  | { id: string; type: 'segment'; title: string; options: { id: string; title: string }[]; value: string }
+  | { id: string; type: 'order'; title: string; options: { id: string; title: string; icon?: string }[]; value: string[]; max: number };
 
 /** A widget kind the user can pick, rendered for them now (`preview`), with its settings. */
 export type WidgetKindItem = {

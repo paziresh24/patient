@@ -6,6 +6,10 @@ import { WidgetKindItem, WidgetSetting, WidgetSpec } from './types';
 
 /** The service's setting → this page's control: the theme is a segment, other selects a dropdown. */
 const toSetting = (s: ServerWidgetItem['settings'][number]): WidgetSetting => {
+  if (s.type === 'order') {
+    const options = (s.options ?? []).map(o => ({ id: o.value, title: o.label, icon: o.icon }));
+    return { id: s.key, type: 'order', title: s.title, options, value: Array.isArray(s.default) ? s.default : [], max: s.max ?? 4 };
+  }
   if (s.type === 'switch') return { id: s.key, type: 'switch', title: s.title, hint: s.description, value: s.default === true || s.default === 'true' };
   const options = (s.options ?? []).map(o => ({ id: o.value, title: o.label, description: o.description || undefined }));
   const value = String(s.default ?? options[0]?.id ?? '');
@@ -28,7 +32,7 @@ export const toKindItem = (w: ServerWidgetItem): WidgetKindItem => ({
 export const useWidgetGallery = (settings: WidgetGallerySettings, sample?: 'done' | 'next', enabled = true) => {
   const useSample = !!sample && process.env.NODE_ENV !== 'production';
   return useQuery<WidgetKindItem[]>({
-    queryKey: ['widget-gallery', useSample ? sample : null, settings.center ?? '', String(settings.patient_name ?? ''), settings.theme ?? ''],
+    queryKey: ['widget-gallery', useSample ? sample : null, settings.center ?? '', String(settings.patient_name ?? ''), settings.theme ?? '', settings.actions ?? ''],
     queryFn: async () => (useSample ? sampleKinds(sample) : (await getWidgetGallery(settings, widgetDeviceToken())).map(toKindItem)),
     keepPreviousData: true,
     staleTime: 30_000,

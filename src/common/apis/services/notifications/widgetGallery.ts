@@ -4,11 +4,13 @@ import { notificationsApiBase, sessionRequest } from './inbox';
 /** One setting as the notifications service describes it (src/widgetSettings.ts there). */
 export type ServerWidgetSetting = {
   key: string;
-  type: 'select' | 'switch';
+  /** order: an ordered pick of up to `max` options (the quick-actions widget's shortcuts) */
+  type: 'select' | 'switch' | 'order';
   title: string;
   description?: string;
-  options?: { value: string; label: string; description?: string }[];
-  default: string | boolean;
+  options?: { value: string; label: string; description?: string; icon?: string }[];
+  default: string | boolean | string[];
+  max?: number;
 };
 
 export type ServerWidgetItem = {
@@ -19,7 +21,7 @@ export type ServerWidgetItem = {
   settings: ServerWidgetSetting[];
 };
 
-export type WidgetGallerySettings = { center?: string; patient_name?: boolean | string; theme?: string };
+export type WidgetGallerySettings = { center?: string; patient_name?: boolean | string; theme?: string; actions?: string };
 
 /**
  * The widget page's catalog, previews drawn with the user's own data and these settings.
@@ -27,10 +29,12 @@ export type WidgetGallerySettings = { center?: string; patient_name?: boolean | 
  * open a dev origin, where the site has no login) — as that phone (/devices/widget/gallery).
  */
 export async function getWidgetGallery(settings: WidgetGallerySettings = {}, deviceToken?: string | null): Promise<ServerWidgetItem[]> {
-  const params: Record<string, string> = {};
+  // ui=2: this page draws the widgets' new design (the same one the app draws), see homeWidget/widgetPreview
+  const params: Record<string, string> = { ui: '2' };
   if (settings.center) params.center = settings.center;
   if (settings.patient_name !== undefined) params.patient_name = settings.patient_name === true || settings.patient_name === 'true' || settings.patient_name === '1' ? '1' : '0';
   if (settings.theme) params.theme = settings.theme;
+  if (settings.actions) params.actions = settings.actions;
   const { data } = deviceToken
     ? await axios.get<{ widgets: ServerWidgetItem[] }>(`${notificationsApiBase()}/devices/widget/gallery`, {
         headers: { Authorization: `Bearer ${deviceToken}` },

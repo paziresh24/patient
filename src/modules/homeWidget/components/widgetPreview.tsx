@@ -1,15 +1,21 @@
 import classNames from '@/common/utils/classNames';
+import { Fragment, ReactNode } from 'react';
 import { Themed, WidgetBlock, WidgetSize, WidgetSpec } from '../types';
+import { WidgetIcon } from './widgetIcons';
 
 /** Sizes as the launcher gives them (dp = CSS px): the app picks small under 200dp wide, large from 180dp tall. */
 export const WIDGET_BOX: Record<WidgetSize, { width: number; height: number; label: string }> = {
-  small: { width: 150, height: 150, label: 'کوچک' },
-  medium: { width: 300, height: 150, label: 'متوسط' },
-  large: { width: 300, height: 300, label: 'بزرگ' },
+  small: { width: 176, height: 96, label: 'کوچک' },
+  medium: { width: 368, height: 96, label: 'متوسط' },
+  wide: { width: 368, height: 200, label: 'بزرگ، عریض' },
+  square: { width: 176, height: 184, label: 'مربع' },
+  large: { width: 272, height: 272, label: 'بزرگ' },
 };
 
 /** Same fallback as HomeWidget.viewFor: a missing size uses its neighbour. */
 const ORDER: Record<WidgetSize, WidgetSize[]> = {
+  wide: ['wide', 'large', 'medium', 'small'],
+  square: ['square', 'small', 'medium', 'large'],
   large: ['large', 'medium', 'small'],
   small: ['small', 'medium', 'large'],
   medium: ['medium', 'small', 'large'],
@@ -72,13 +78,133 @@ const Block = ({ block, theme, axis, now }: { block: WidgetBlock; theme: Theme; 
   }
 };
 
+/** «از **سارا** و ۲ بیمار دیگر» → the starred part bold (in boldColor). */
+const rich = (text: string | undefined, bold: string | undefined): ReactNode =>
+  (text ?? '').split('**').map((part, i) =>
+    i % 2 ? (
+      <b key={i} className="font-bold" style={{ color: bold }}>
+        {part}
+      </b>
+    ) : (
+      <Fragment key={i}>{part}</Fragment>
+    ),
+  );
+
+const RADIUS: Record<string, string> = { r14: '14px', r16: '16px', pill: '999px' };
+const pad = (p?: number[]) => (p ? `${p[1]}px ${p[2]}px ${p[3]}px ${p[0]}px` : undefined);
+
+/** The new design's blocks (frame «bare»), the same rules as the app's CustomLayout (ui=2). */
+const BlockV2 = ({ block, theme, axis }: { block: WidgetBlock; theme: Theme; axis: 'column' | 'row' }) => {
+  const grow = block.grow ? { flex: '1 1 0%', minWidth: 0, minHeight: 0 } : {};
+  switch (block.type) {
+    case 'column':
+    case 'row': {
+      const isRow = block.type === 'row';
+      const g = block.gravity;
+      return (
+        <div
+          className={classNames('flex', isRow ? 'flex-row items-center' : 'flex-col')}
+          style={{
+            ...grow,
+            ...(!isRow && !block.grow && axis === 'column' ? { alignSelf: 'stretch' } : {}),
+            ...(isRow && axis === 'column' ? { alignSelf: 'stretch' } : {}),
+            justifyContent: g === 'middle' || g === 'center' ? 'center' : undefined,
+            alignItems: !isRow ? (g === 'center' ? 'center' : 'flex-start') : 'center',
+            padding: pad(block.padding),
+            background: block.shape || block.background ? color(block.background, theme) : undefined,
+            borderRadius: block.shape ? RADIUS[block.shape] : undefined,
+            cursor: block.url ? 'pointer' : undefined,
+          }}
+        >
+          {block.children?.map((child, i) => <BlockV2 key={i} block={child} theme={theme} axis={block.type as 'column' | 'row'} />)}
+        </div>
+      );
+    }
+    case 'spacer':
+      return <div className="shrink-0" style={axis === 'column' ? { height: block.size ?? 8 } : { width: block.size ?? 8 }} />;
+    case 'icon': {
+      const size = block.size ?? 16;
+      const p = block.padding ?? [0, 0, 0, 0];
+      const surface = { padding: pad(p), background: color(block.background, theme), borderRadius: block.shape ? RADIUS[block.shape] : undefined };
+      if (block.name === 'dot')
+        return (
+          <span className="inline-flex shrink-0" style={{ padding: pad(p) }}>
+            <span className="rounded-full" style={{ width: size, height: size, background: color(block.color, theme) }} />
+          </span>
+        );
+      if (block.name === 'logo')
+        return (
+          <span className="inline-flex shrink-0" style={surface}>
+            <img src="/favicon.ico" alt="" className="rounded-full" style={{ width: size, height: size }} />
+          </span>
+        );
+      return (
+        <span className="inline-flex shrink-0" style={{ ...surface, color: color(block.color, theme) }} title={block.description}>
+          <WidgetIcon name={block.name} size={size} />
+        </span>
+      );
+    }
+    case 'text':
+      return (
+        <span
+          className={classNames('max-w-full truncate', { 'font-bold': block.bold })}
+          style={{ fontSize: block.size, lineHeight: 1.5, color: color(block.color, theme) }}
+        >
+          {rich(block.text, color(block.boldColor, theme))}
+        </span>
+      );
+    case 'chip': {
+      const [l, t, r, b] = block.padding ?? [9, 3, 9, 3];
+      const dot = color(block.dot, theme);
+      return (
+        <span
+          className="inline-flex shrink-0 items-center gap-[5px] whitespace-nowrap rounded-full font-medium"
+          style={{ fontSize: block.size, lineHeight: 1.5, color: color(block.color, theme), background: color(block.background, theme), padding: `${t}px ${r}px ${b}px ${l}px` }}
+        >
+          {dot && <span className="h-[6px] w-[6px] shrink-0 rounded-full" style={{ background: dot }} />}
+          {rich(block.text, color(block.boldColor, theme))}
+        </span>
+      );
+    }
+    default:
+      return null;
+  }
+};
+
 /**
  * The widget as the phone draws it (p24_widget.xml): rounded card, 14/10/14/12 padding, a header (icon + title)
  * when the widget is at least 100dp tall, the body vertically centred.
  */
-export const WidgetPreview = ({ spec, size, theme = 'light', now = Date.now() }: { spec: WidgetSpec; size: WidgetSize; theme?: Theme; now?: number }) => {
-  const box = WIDGET_BOX[size];
+export const WidgetPreview = ({
+  spec,
+  size,
+  theme = 'light',
+  now = Date.now(),
+  box: givenBox,
+}: {
+  spec: WidgetSpec;
+  size: WidgetSize;
+  theme?: Theme;
+  now?: number;
+  /** a kind's own cell size for this size (the quick actions' 2×2) */
+  box?: { width: number; height: number };
+}) => {
+  const box = givenBox ?? WIDGET_BOX[size];
   const view = ORDER[size].map(s => spec.views[s]).find(Boolean);
+  if (spec.frame === 'bare') {
+    // p24_widget_bare.xml: 24px corners, no padding or header of its own; the tree keeps the spacing grid
+    const surface = spec.background ?? (theme === 'dark' ? '#1C1C22' : '#FFFFFF');
+    return (
+      <div
+        dir="rtl"
+        className="flex flex-col overflow-hidden rounded-[24px] shadow-[0_6px_18px_rgba(0,0,0,0.25)]"
+        style={{ width: box.width, height: box.height, background: surface }}
+        aria-label={spec.title}
+      >
+        {view && <BlockV2 block={view} theme={theme} axis="column" />}
+      </div>
+    );
+  }
   const bg = theme === 'dark' ? '#1F2430' : spec.background ?? '#FFFFFF';
   return (
     <div

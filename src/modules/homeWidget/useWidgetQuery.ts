@@ -1,7 +1,7 @@
 import { useRouter } from 'next/router';
 import { WidgetSize } from './types';
 
-const SIZES: WidgetSize[] = ['small', 'medium', 'large'];
+const SIZES: WidgetSize[] = ['small', 'medium', 'large', 'wide', 'square'];
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /** The query both widget pages share: id (launcher widget), size (launcher size), sample (design data), kind. */
