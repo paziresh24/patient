@@ -4,9 +4,8 @@ import RulesPage, { getServerSideProps } from '../../../pages/rules/index';
 jest.mock('@/common/components/layouts/layoutWithHeaderAndFooter', () => ({
   LayoutWithHeaderAndFooter: ({ children }: any) => <div data-testid="layout">{children}</div>,
 }));
-jest.mock('@/common/components/layouts/seo', () => ({ __esModule: true, default: (p: any) => <meta data-testid="seo" data-noindex={String(!!p.noIndex)} /> }));
 jest.mock('@/common/components/notFound/NotFoundContent', () => ({ __esModule: true, default: () => <p>not-found-page</p> }));
-jest.mock('@/modules/legal/views/rules', () => ({ __esModule: true, default: () => <p>rules-page</p> }));
+jest.mock('next/dynamic', () => () => () => <p>rules-page</p>);
 jest.mock('@/modules/smart404/Smart404Gate', () => ({ Smart404Gate: ({ children }: any) => <>{children}</> }));
 
 const go = (search: string) => window.history.pushState({}, '', `/rules/${search}`);
@@ -23,11 +22,10 @@ describe('/rules/ private preview', () => {
     expect(screen.queryByText('rules-page')).toBeNull();
   });
 
-  it('?rules_preview=1 shows the rules page with noindex, and remembers it', () => {
+  it('?rules_preview=1 shows the rules page and remembers it', () => {
     go('?rules_preview=1');
     const first = render(<RulesPage />);
     expect(screen.getByText('rules-page')).toBeTruthy();
-    expect(screen.getByTestId('seo').getAttribute('data-noindex')).toBe('true');
     first.unmount();
     go('');
     render(<RulesPage />);

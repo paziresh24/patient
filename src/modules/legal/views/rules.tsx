@@ -60,7 +60,12 @@ export const Rules = () => {
 
   // a link like /rules/#online-visit opens that document
   useEffect(() => {
-    const hash = decodeURIComponent(window.location.hash.slice(1));
+    let hash = '';
+    try {
+      hash = decodeURIComponent(window.location.hash.slice(1));
+    } catch {
+      return; // a malformed #fragment just opens the default document
+    }
     if (hash && RULES_DOCS.some(d => d.id === hash)) {
       setOpenId(hash);
       requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ block: 'start' }));
