@@ -6,7 +6,7 @@ import {
   DefaultProductCardProps
 } from "./plasmic/paziresh_24_search/PlasmicProductCard";
 import { HTMLElementRefOf } from "@plasmicapp/react-web";
-import { applyDoctorPresence } from "@/modules/search/components/productCard/doctorPresence";
+import { applyFirstTurn } from "@/modules/search/components/productCard/doctorPresence";
 import { useDoctorPresence } from "@/modules/search/hooks/useDoctorPresence";
 import { useProgressiveMount } from "@/common/hooks/useProgressiveMount";
 import { getSpecialtyIcon } from "@/modules/search/functions/specialtyIcon";
@@ -139,7 +139,8 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
-  const presence = useDoctorPresence(inPersonView ? undefined : v2Slug);
+  // No presence request any more (Mohammad 2026-11-20): every card shows «اولین نوبت: …» from search's own time.
+  const presence = useDoctorPresence(undefined);
   // «اولین نوبت: …» instead of «آخرین بازدید» on the new card for 25% of doctors (Mohammad 2026-11-16). Presence is still read
   // as on main: a card that ends up drawn as today's card (factor modal, promoted in-person, render error) keeps it.
   const firstTurn = firstTurnDoctor(v2Slug);
@@ -169,7 +170,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   );
 
   React.useEffect(() => {
-    applyDoctorPresence(cardRef.current, presence, slug);
+    if (!inPersonView) applyFirstTurn(cardRef.current, (props as { consultFreeturn?: unknown }).consultFreeturn, Date.now(), slug);
   });
   // A design arm's list is hidden before the first paint; a card that stays today's card shows it at once
   // (the new card does so itself once drawn, DoctorCardV2).
