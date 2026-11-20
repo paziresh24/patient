@@ -698,6 +698,7 @@ const DoctorProfile = (props: any) => {
     useSamanAvailabilityStatus: ssrUseSamanAvailabilityStatus,
     profile_backend,
     providerRole,
+    credentialVerified: props?.credentialVerified === true,
   };
 
   if (isSsrErrorPage && !shouldFetchOnClient) {
