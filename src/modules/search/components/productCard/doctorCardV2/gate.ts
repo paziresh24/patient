@@ -17,6 +17,9 @@ export interface DoctorCardV2Center {
   name?: string;
   city_name?: string;
   center_type?: number;
+  /** مطبِ پزشک در این مرکز (فهرستِ قیمتِ لوتولی با همین کلید) */
+  user_center_id?: string;
+  server_id?: number | string;
 }
 
 /* ---------- کدام حالتِ طرح ---------- */
