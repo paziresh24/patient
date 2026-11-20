@@ -23,6 +23,8 @@ export const toKindItem = (w: ServerWidgetItem): WidgetKindItem => ({
   description: w.description,
   preview: w.preview as WidgetSpec,
   settings: (w.settings ?? []).map(toSetting),
+  section: w.section?.id && w.section.title ? w.section : { id: 'general', title: 'همه' },
+  order: Number.isFinite(w.order) ? Number(w.order) : 100,
 });
 
 /**

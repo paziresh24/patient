@@ -8,13 +8,15 @@ import { WidgetCatalog } from '@/modules/homeWidget';
 import { useWidgetGallery } from '@/modules/homeWidget/useWidgetGallery';
 import { useWidgetQuery } from '@/modules/homeWidget/useWidgetQuery';
 import { WidgetState } from '@/modules/homeWidget/components/widgetState';
+import { useCanPinWidget } from '@/modules/homeWidget/useCanPinWidget';
 
 const WidgetsPage = () => {
   const q = useWidgetQuery();
   const gallery = useWidgetGallery({ size: q.all.size }, q.sample, q.isReady);
+  const canPin = useCanPinWidget(q.widgetId);
   if (!q.isReady || gallery.isLoading) return <WidgetState><Loading /></WidgetState>;
   if (gallery.isError || !gallery.data) return <WidgetState error onRetry={() => gallery.refetch()} />;
-  return <WidgetCatalog kinds={gallery.data} query={q.carried} />;
+  return <WidgetCatalog kinds={gallery.data} query={q.carried} canPin={canPin} />;
 };
 
 export default WidgetsPage;

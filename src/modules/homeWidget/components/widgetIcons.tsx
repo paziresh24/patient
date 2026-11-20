@@ -15,8 +15,10 @@ export const WIDGET_ICON_PATHS: Record<string, string> = {
   search: 'M19 11a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM21 21l-2.5-2.5',
 };
 
-export const WidgetIcon = ({ name, size = 20, className }: { name?: string; size?: number; className?: string }) => {
-  const d = name ? WIDGET_ICON_PATHS[name] : undefined;
+/** A path the server sends (spec icon «path») wins; the local map is the fallback for older templates. */
+export const WidgetIcon = ({ name, path, size = 20, className }: { name?: string; path?: string; size?: number; className?: string }) => {
+  const safe = path && /^[MmLlHhVvCcSsQqTtAaZz0-9.,\s-]{1,4000}$/.test(path) ? path : undefined;
+  const d = safe ?? (name ? WIDGET_ICON_PATHS[name] : undefined);
   if (!d) return null;
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden className={className}>

@@ -140,7 +140,7 @@ const BlockV2 = ({ block, theme, axis }: { block: WidgetBlock; theme: Theme; axi
         );
       return (
         <span className="inline-flex shrink-0" style={{ ...surface, color: color(block.color, theme) }} title={block.description}>
-          <WidgetIcon name={block.name} size={size} />
+          <WidgetIcon name={block.name} path={block.path} size={size} />
         </span>
       );
     }

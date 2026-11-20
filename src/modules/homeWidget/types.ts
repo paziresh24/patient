@@ -26,6 +26,8 @@ export type WidgetBlock = {
   dot?: Themed;
   boldColor?: Themed;
   description?: string;
+  /** An icon drawn from the server's own path (24 grid), so a new icon needs no new site or app. */
+  path?: string;
 };
 
 export type WidgetSize = 'small' | 'medium' | 'large' | 'wide' | 'square';
@@ -56,4 +58,7 @@ export type WidgetKindItem = {
   about?: string;
   preview: WidgetSpec;
   settings: WidgetSetting[];
+  /** Its place on the page, from the server (the page keeps no list of its own). */
+  section: { id: string; title: string };
+  order: number;
 };

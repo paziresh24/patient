@@ -14,6 +14,7 @@ import { Building2, UserRound } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useMemo, useState } from 'react';
 import ActionsOrder from './actionsOrder';
+import { useCanPinWidget } from '../useCanPinWidget';
 import { useWidgetGallery } from '../useWidgetGallery';
 import { WidgetKindItem, WidgetSetting, WidgetSize } from '../types';
 import { WALLPAPER, carry } from './controls';
@@ -53,6 +54,8 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
     ),
   );
   const [saving, setSaving] = useState(false);
+  // outside the app a p24push link would only open Google Play: there the button sends to the app instead
+  const canPin = useCanPinWidget(widgetId);
   const prefersDark = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches, []);
   // Every change asks the service again: the preview is drawn there with these settings (the last one stays meanwhile).
   const live = useWidgetGallery(
@@ -160,9 +163,18 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
         )}
 
         <SettingsActionBar>
-          <SettingsButton loading={saving} onClick={save}>
-            {widgetId ? 'ذخیره' : 'افزودن به صفحهٔ خانه'}
-          </SettingsButton>
+          {canPin ? (
+            <SettingsButton loading={saving} onClick={save}>
+              {widgetId ? 'ذخیره' : 'افزودن به صفحهٔ اصلی'}
+            </SettingsButton>
+          ) : (
+            <>
+              <p className="px-4 pb-3 text-center text-[12.5px] leading-5 text-[#767c86]">
+                این ویجت را از داخل اپ اندروید پذیرش۲۴ به صفحهٔ اصلی گوشی اضافه کنید.
+              </p>
+              <SettingsButton onClick={() => window.location.assign('https://www.paziresh24.com/app')}>دریافت اپ</SettingsButton>
+            </>
+          )}
         </SettingsActionBar>
       </div>
 

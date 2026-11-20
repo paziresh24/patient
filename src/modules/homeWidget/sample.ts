@@ -128,6 +128,7 @@ export function sampleKinds(state: 'done' | 'next' = 'done', now = Date.now()): 
   return [
     {
       id: 'main', title: 'نوبت‌های امروز', description: 'نوبت‌های امروز شما و نوبت بعدی',
+      section: { id: 'doctor', title: 'ویجت‌های پزشک' }, order: 0,
       preview: fill(TEMPLATES.doctor, doctor),
       settings: [
         { id: 'center', type: 'select', title: 'مرکز', hint: 'نوبت‌های کدام مرکز دیده شود', value: 'all', options: CENTERS },
@@ -137,12 +138,14 @@ export function sampleKinds(state: 'done' | 'next' = 'done', now = Date.now()): 
     },
     {
       id: 'chats', title: 'گفتگوها', description: 'پیام‌های تازهٔ بیماران',
+      section: { id: 'general', title: 'همه' }, order: 100,
       about: 'تعداد پیام‌های خوانده‌نشده را نشان می‌دهد و با رسیدن هر پیام تازه، خودش به‌روز می‌شود.',
       preview: fill(TEMPLATES.chats, state === 'done' ? { no_unread: true } : { has_unread: true, unread_fa: '۳' }),
       settings: [THEME],
     },
     {
       id: 'patient', title: 'نوبت بعدی', description: 'وقتی خودتان نوبت دارید',
+      section: { id: 'patient', title: 'ویجت‌های شما' }, order: 0,
       preview: fill(TEMPLATES.patient, { has_next: true, next_doctor: 'دکتر رضایی', next_time: 'شنبه ۹:۳۰', next_center: 'مطب', next_soon: false, next_at: now + 3600_000 }),
       settings: [THEME],
     },

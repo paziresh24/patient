@@ -21,6 +21,9 @@ export type ServerWidgetItem = {
   settings: ServerWidgetSetting[];
   /** the sizes this kind is meant for */
   sizes?: string[];
+  /** where it sits on the widget page (spec.catalog on the server, else its audience) */
+  section?: { id: string; title: string };
+  order?: number;
 };
 
 /** size: the placed widget's size (the app opens the catalog with it); only the kinds meant for it come back. */
