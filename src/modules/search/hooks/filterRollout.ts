@@ -39,6 +39,26 @@ export const keepFilterArm = (fromProps: unknown): FilterArmInfo | null => {
   return kept;
 };
 /**
+ * The rollout is on for EVERYONE it matches (owner 2026-11-20: «برای همه روشن کن … فقط برای کاربرهای گوشی»): every rule forces
+ * `new` with no split (no `coverage` under 1). Then the server is no longer the only one who decides: a phone browser the server
+ * did not draw in an arm — a search reached by a navigation inside the app (no server props), a page the CDN kept, a visitor who
+ * is not logged in, a login lookup that was too slow — takes the new filters itself after hydration. Never while the rollout is
+ * a split (new / control): a comparison stays as the server drew it.
+ */
+export const isFilterRolloutForAll = (features: Record<string, { rules?: unknown[] } | undefined> | undefined | null): boolean => {
+  const rules = features?.[FILTER_ROLLOUT_FEATURE]?.rules;
+  if (!Array.isArray(rules) || rules.length === 0) return false;
+  return rules.every(r => {
+    const rule = r as { force?: unknown; coverage?: unknown; variations?: unknown } | null;
+    if (!rule || rule.force !== 'new' || rule.variations !== undefined) return false;
+    return rule.coverage === undefined || rule.coverage === null || Number(rule.coverage) >= 1;
+  });
+};
+
+/** The arm a phone browser takes itself when the rollout is on for everyone (see isFilterRolloutForAll). */
+export const ALL_PHONES_ARM: FilterArmInfo = { arm: 'new', device: 'mobile' };
+
+/**
  * Switched off in GrowthBook (owner 2026-11-12: «نمیخوام کش بشه و برای کاربر بمونه»): the CDN keeps a logged-in visitor's
  * search page ~15 minutes whatever the site says (measured: `Cache-Control: private, no-store` and still `x-cache: HIT`), and
  * the browser keeps the arm for the visit. So the browser checks GrowthBook itself (live, `autoRefresh`): once the feature
