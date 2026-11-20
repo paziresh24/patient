@@ -317,3 +317,18 @@ describe('on for everyone (100%): the browser takes the new filters itself', () 
     __resetKeptFilterArm();
   });
 });
+
+describe('a search page reached inside the app decides the filter arm in its first render (no old→new swap)', () => {
+  it('the page starts checked once the app has hydrated, and not on the server or the hydration render', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
+    expect(src).toMatch(/useState\(\(\) => typeof window !== 'undefined' && isAppHydrated\(\)\)/);
+    const { isAppHydrated, markHydrated, __resetProgressiveMount } = require('@/common/hooks/useProgressiveMount');
+    __resetProgressiveMount();
+    expect(isAppHydrated()).toBe(false);
+    markHydrated();
+    expect(isAppHydrated()).toBe(true);
+    __resetProgressiveMount();
+  });
+});
