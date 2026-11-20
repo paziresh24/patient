@@ -9,13 +9,15 @@ import {
   trackCardArmError,
   trackCardArmView,
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
-import { noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import { CARD_EXP_HOSTS, isPhoneUserAgent, noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
-import { gbAnonGlobal, gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
+import { gbAnonGlobal, gbCardArm, isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import {
   FILTER_ROLLOUT_FEATURE,
+  ALL_PHONES_ARM,
   FilterArmContext,
   filterArmTag,
+  isFilterRolloutForAll,
   isFilterRolloutStopped,
   keepFilterArm,
   setCurrentFilterArm,
@@ -129,10 +131,25 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   const [filterGbChecked, setFilterGbChecked] = useState(false);
   useEffect(() => setFilterGbChecked(true), []);
   const filterRolloutStopped = filterGbChecked && growthbook.ready && isFilterRolloutStopped(growthbook.getFeatures?.() as any);
+  // on for everyone (100%): a logged-in patient's phone browser the server did not draw takes the new filters itself
+  // (hooks/filterRollout.ts; owner 2026-11-20: «فقط کاربرهای لاگین‌شده و ۱۰۰ درصد»)
+  const filterUser = useUserInfoStore(state => state.info);
+  const filterForAllPhones =
+    filterGbChecked &&
+    !!filterUser?.id &&
+    !hasDoctorIdentity(filterUser) &&
+    !!growthbook.ready &&
+    isFilterRolloutForAll(growthbook.getFeatures?.() as any) &&
+    CARD_EXP_HOSTS.includes(window.location.host) &&
+    isPhoneUserAgent(navigator.userAgent) &&
+    !isAppWebViewUserAgent(navigator.userAgent);
   // a visitor in a card arm keeps their filter arm (owner 2026-11-16: the two rollouts run together, see getServerSideProps)
   const filterArmInfo: FilterArmInfo | null = useMemo(
-    () => (filterRolloutStopped ? stopFilterArm() : keepFilterArm(filterArm)),
-    [filterRolloutStopped, filterArm?.arm, filterArm?.device],
+    () =>
+      filterRolloutStopped
+        ? stopFilterArm()
+        : keepFilterArm(filterArm?.arm ? filterArm : filterForAllPhones ? ALL_PHONES_ARM : null),
+    [filterRolloutStopped, filterForAllPhones, filterArm?.arm, filterArm?.device],
   );
   setCurrentFilterArm(filterArmInfo);
   const filterGbReady = filterGbChecked && !!growthbook.ready;
@@ -146,7 +163,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
     } catch {
       cardArm = null;
     }
-    trackFilter('filter_exposure', { ...(cardArm && { doctor_card_arm: cardArm }) });
+    trackFilter('filter_exposure', { ...(cardArm && { doctor_card_arm: cardArm }), arm_source: filterArm?.arm ? 'server' : 'browser' });
     // page errors of a visitor in an arm (at most 3 per page view): a broken page in one arm shows up within minutes
     let sent = 0;
     const onError = (e: ErrorEvent) => {

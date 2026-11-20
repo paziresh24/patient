@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { GrowthBook } from '@growthbook/growthbook-react';
 import { inCardRollout, gbFilterArm } from './filterRolloutServer';
-import { FILTER_ROLLOUT_FEATURE, FilterArmContext, __resetKeptFilterArm, isFilterRolloutStopped, keepFilterArm, stopFilterArm, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter, filterArmTag } from './filterRollout';
+import { FILTER_ROLLOUT_FEATURE, FilterArmContext, __resetKeptFilterArm, ALL_PHONES_ARM, isFilterRolloutForAll, isFilterRolloutStopped, keepFilterArm, stopFilterArm, markFilterOpen, reportFilterReady, setCurrentFilterArm, trackFilter, filterArmTag } from './filterRollout';
 import { useFilterSheetPreview } from './useFilterSheetPreview';
 import { CARD_ROLLOUT_FEATURE, __resetMeBreaker, type MeUser } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 
@@ -266,19 +266,54 @@ describe('inCardRollout (kept as a helper; the search page no longer applies it)
     expect(src).toMatch(/const filterArm = await filterGbArm;/);
     expect(src).toMatch(/\.\.\.\(filterArm && \{ filterArm \}\)/);
     // the exposure carries the card arm, so a report can split the filter comparison by it
-    expect(src).toMatch(/trackFilter\('filter_exposure', \{ \.\.\.\(cardArm && \{ doctor_card_arm: cardArm \}\) \}\)/);
+    expect(src).toMatch(/trackFilter\('filter_exposure', \{ \.\.\.\(cardArm && \{ doctor_card_arm: cardArm \}\), arm_source: filterArm\?\.arm \? 'server' : 'browser' \}\)/);
   });
 
   it('in the browser a card arm no longer drops the filter arm; a stopped rollout still does, for the rest of the visit', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const src = require('fs').readFileSync(require('path').join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
     expect(src).not.toMatch(/inCardArm/);
-    expect(src).toMatch(/filterRolloutStopped \? stopFilterArm\(\) : keepFilterArm\(filterArm\)/);
+    expect(src).toMatch(/filterRolloutStopped\s*\?\s*stopFilterArm\(\)\s*:\s*keepFilterArm\(filterArm\?\.arm \? filterArm : filterForAllPhones \? ALL_PHONES_ARM : null\)/);
     // and a dropped arm is really gone for the rest of the visit: no events, nothing kept
     keepFilterArm({ arm: 'new', device: 'mobile' });
     setCurrentFilterArm({ arm: 'new', device: 'mobile' });
     stopFilterArm();
     expect(keepFilterArm(undefined)).toBeNull();
     expect(filterArmTag()).toBeNull();
+  });
+});
+
+describe('on for everyone (100%): the browser takes the new filters itself', () => {
+  it('only when every rule forces new with no split', () => {
+    const cond = { logged_in: true, is_doctor: false, device: 'mobile' };
+    expect(isFilterRolloutForAll({ [FILTER_ROLLOUT_FEATURE]: { rules: [{ condition: cond, force: 'new' }] } })).toBe(true);
+    expect(isFilterRolloutForAll({ [FILTER_ROLLOUT_FEATURE]: { rules: [{ force: 'new', coverage: 1 }] } })).toBe(true);
+    // a split (the A/B rounds): never decided in the browser
+    expect(isFilterRolloutForAll({ [FILTER_ROLLOUT_FEATURE]: { rules: ROLLOUT_RULES } })).toBe(false);
+    expect(isFilterRolloutForAll({ [FILTER_ROLLOUT_FEATURE]: { rules: [{ force: 'new', coverage: 0.5 }] } })).toBe(false);
+    expect(isFilterRolloutForAll({ [FILTER_ROLLOUT_FEATURE]: { rules: [{ force: 'new' }, { force: 'control', coverage: 1 }] } })).toBe(false);
+    // off
+    expect(isFilterRolloutForAll({ [FILTER_ROLLOUT_FEATURE]: { rules: [] } })).toBe(false);
+    expect(isFilterRolloutForAll({ [FILTER_ROLLOUT_FEATURE]: {} })).toBe(false);
+    expect(isFilterRolloutForAll(undefined)).toBe(false);
+    expect(isFilterRolloutForAll({})).toBe(false);
+  });
+  it('the search page takes it in the browser only for a logged-in patient on a phone of the main site, never a doctor', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const src = fs.readFileSync(path.join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
+    const block = src.slice(src.indexOf('const filterForAllPhones'), src.indexOf('const filterArmInfo'));
+    expect(block).toMatch(/!!filterUser\?\.id/);
+    expect(block).toMatch(/!hasDoctorIdentity\(filterUser\)/);
+    expect(block).toMatch(/isFilterRolloutForAll\(/);
+    expect(block).toMatch(/isPhoneUserAgent\(navigator\.userAgent\)/);
+    expect(block).toMatch(/!isAppWebViewUserAgent\(navigator\.userAgent\)/);
+    expect(block).toMatch(/CARD_EXP_HOSTS\.includes\(window\.location\.host\)/);
+  });
+  it('the browser arm is kept for the visit like a server arm', () => {
+    __resetKeptFilterArm();
+    expect(keepFilterArm(ALL_PHONES_ARM)).toEqual({ arm: 'new', device: 'mobile' });
+    expect(keepFilterArm(undefined)).toEqual({ arm: 'new', device: 'mobile' });
+    __resetKeptFilterArm();
   });
 });
