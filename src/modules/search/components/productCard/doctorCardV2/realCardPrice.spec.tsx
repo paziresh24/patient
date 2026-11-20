@@ -191,10 +191,20 @@ describe('کارتِ جستجو', () => {
     await settle();
     expect(calls).toHaveLength(0);
   });
-  it('کادرهای کنارِ هم (طرحِ اول): پانویسِ تازه نمی‌گیرد', async () => {
+  it('کادرهای کنارِ هم (طرحِ اول): همان قیمت در پانویسِ کادرِ حضوری', async () => {
     mockFetch(list(true));
+    const { container } = render(<DoctorCardV2 {...props({ variant: 'icon' })} />);
+    expect(priceOf(container)).toBeNull();
+    await settle();
+    expect(priceOf(container)).toContain('۱۵۰٬۰۰۰');
+    expect(container.querySelectorAll('[data-real-visit-price]')).toHaveLength(1);
+  });
+  it('کنارِ هم، پزشکِ بیرونِ فلگ: بی پانویس', async () => {
+    mockFetch(list(true));
+    flagValue = [ARDANI];
     const { container } = render(<DoctorCardV2 {...props({ variant: 'icon' })} />);
     await settle();
     expect(priceOf(container)).toBeNull();
+    expect(calls).toHaveLength(0);
   });
 });
