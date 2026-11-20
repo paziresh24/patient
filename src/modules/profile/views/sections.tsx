@@ -112,6 +112,8 @@ export const sections = (data: any) => {
   const providerRole = data.providerRole as VerifiedProviderRole | null | undefined;
   const councilMedicalCode = providerRole && rawCouncilMedicalCode ? nurseCodeDisplay(rawCouncilMedicalCode) : rawCouncilMedicalCode;
   const medicalCodeLabel = providerRole ? NURSE_NUMBER_LABEL : isPsychologist(expertises) ? MEMBERSHIP_NUMBER_LABEL : undefined;
+  // Tutu-verified credential (server flag PROFILE_CREDENTIAL_BADGE): never for a registry nurse — she keeps the Mohr line.
+  const credentialVerified = data.credentialVerified === true && !providerRole;
   const aboutBiography = stripCouncilMedicalCodeFromBiography(information?.biography);
   const hasAboutContent = Boolean(councilMedicalCode || aboutBiography);
 
@@ -125,7 +127,12 @@ export const sections = (data: any) => {
       isShowFallback: !hasAboutContent && editable,
       children: () => (
         <div className="text-sm tracking-normal leading-normal">
-          <ProfileAboutSection biography={aboutBiography} medicalCode={councilMedicalCode} medicalCodeLabel={medicalCodeLabel} />
+          <ProfileAboutSection
+            biography={aboutBiography}
+            medicalCode={councilMedicalCode}
+            medicalCodeLabel={medicalCodeLabel}
+            credentialVerified={credentialVerified}
+          />
         </div>
       ),
       fallback: (props: any) => (

@@ -420,6 +420,9 @@ const nextConfig = {
       // Nurse badge on booking (one call, server cache): www's /api/* goes to the old backend, so the route needs a public path.
       { source: '/provider-role', destination: '/api/provider-role' },
       { source: '/provider-role/', destination: '/api/provider-role' },
+      // «تأییدشده» next to the council number (browser asks after idle; same reason: a public path for the route).
+      { source: '/credential-badge', destination: '/api/credential-badge' },
+      { source: '/credential-badge/', destination: '/api/credential-badge' },
       // Googlebot and browsers request /favicon.ico at the hostname root.
       // Keep this rewrite even if public/favicon.ico is missing from a given image.
       // trailingSlash:true can send some crawlers to /favicon.ico/.
