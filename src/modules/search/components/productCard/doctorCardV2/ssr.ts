@@ -4,7 +4,7 @@ import type { GbArm } from './gbArm';
 import { mayBeExternal, type DoctorCardV2Action, type RismanDoctor } from './gate';
 import type { CardSsr } from './cardExperimentClient';
 import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
-import { plainSlug } from './ssrShared';
+import { firstTurnDoctor, plainSlug } from './ssrShared';
 
 /**
  * The server's reads for a page it draws in an arm: what the card would otherwise wait for in the browser, so the
@@ -98,7 +98,8 @@ export const cardSlugs = (searchData: unknown): string[] => {
   const slugs = new Set<string>();
   searchCards(searchData).forEach(item => {
     const slug = slugOf(item);
-    if (slug) slugs.add(slug);
+    // a doctor showing «اولین نوبت» needs no presence (today: every doctor, so no request)
+    if (slug && !firstTurnDoctor(slug)) slugs.add(slug);
   });
   return Array.from(slugs).slice(0, SSR_MAX_CARDS);
 };
