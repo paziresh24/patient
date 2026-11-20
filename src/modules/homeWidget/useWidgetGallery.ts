@@ -1,5 +1,6 @@
 import { getWidgetGallery, ServerWidgetItem, WidgetGallerySettings } from '@/common/apis/services/notifications/widgetGallery';
 import { useQuery } from '@tanstack/react-query';
+import { widgetDeviceToken } from './deviceToken';
 import { sampleKinds } from './sample';
 import { WidgetKindItem, WidgetSetting, WidgetSpec } from './types';
 
@@ -28,7 +29,7 @@ export const useWidgetGallery = (settings: WidgetGallerySettings, sample?: 'done
   const useSample = !!sample && process.env.NODE_ENV !== 'production';
   return useQuery<WidgetKindItem[]>({
     queryKey: ['widget-gallery', useSample ? sample : null, settings.center ?? '', String(settings.patient_name ?? ''), settings.theme ?? ''],
-    queryFn: async () => (useSample ? sampleKinds(sample) : (await getWidgetGallery(settings)).map(toKindItem)),
+    queryFn: async () => (useSample ? sampleKinds(sample) : (await getWidgetGallery(settings, widgetDeviceToken())).map(toKindItem)),
     keepPreviousData: true,
     staleTime: 30_000,
     retry: 1,
