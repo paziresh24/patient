@@ -37,6 +37,8 @@ interface HeadProps {
   shouldUseFragmentReviewCard?: boolean;
   profileData?: any;
   hideRates?: boolean;
+  /** `center` for hospital/clinic/lab pages (placeholder is a building, never a doctor). */
+  variant?: 'doctor' | 'center';
 }
 
 export const Head = (props: HeadProps) => {
@@ -59,6 +61,7 @@ export const Head = (props: HeadProps) => {
     children,
     shouldUseFragmentReviewCard,
     profileData,
+    variant,
   } = props;
 
   const { isLogin, userInfo } = useUserInfoStore(state => ({
@@ -87,6 +90,7 @@ export const Head = (props: HeadProps) => {
           subTitle={subTitle}
           editable={editable}
           editAction={infoEditAction}
+          variant={variant}
         />
       </div>
       {serviceList?.length === 0 && editable && (
