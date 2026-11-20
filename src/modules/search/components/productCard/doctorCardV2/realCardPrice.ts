@@ -77,18 +77,9 @@ export const cardRealPrice = (
   return office && cardOfficeIds(centers).includes(office) ? p : null;
 };
 
-const idle = (fn: () => void) => {
-  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number; cancelIdleCallback?: (id: number) => void };
-  if (w.requestIdleCallback) {
-    const id = w.requestIdleCallback(fn, { timeout: 2000 });
-    return () => w.cancelIdleCallback?.(id);
-  }
-  const t = window.setTimeout(fn, 200);
-  return () => window.clearTimeout(t);
-};
-
 /**
- * کارت: پس از mount و در زمانِ بیکاریِ مرورگر پزشک را ثبت می‌کند (فقط کارتِ واجدِ شرط؛ بقیه هیچ درخواست و هیچ رندرِ اضافه‌ای ندارند)
+ * کارت: همان لحظهٔ mount پزشک را ثبت می‌کند (2026-11-20: صبر برای بیکاریِ مرورگر قیمت را تا ~۱۰ ثانیه عقب می‌انداخت؛ صفحه تا
+ * ده‌ها ثانیه کارِ سنگین دارد) — فقط کارتِ واجدِ شرط (فقط کارتِ واجدِ شرط؛ بقیه هیچ درخواست و هیچ رندرِ اضافه‌ای ندارند)
  * و با رسیدنِ فهرست دوباره می‌سنجد. سرور و نخستین رندرِ مرورگر همیشه null.
  */
 export const useCardRealPrice = (slug: string, searchCardId?: string | null, centers?: CardCenter[] | null): VisitPrice | null => {
@@ -100,10 +91,8 @@ export const useCardRealPrice = (slug: string, searchCardId?: string | null, cen
   const owner = os?.owner;
   useEffect(() => {
     if (!owner || !slug) return;
-    return idle(() => {
-      registerVisitFeeV2Doctor(slug, owner, '1');
-      setReady(true);
-    });
+    registerVisitFeeV2Doctor(slug, owner, '1');
+    setReady(true);
   }, [slug, owner]);
   // the snapshot is a string (a new object every read would re-render forever); the object is rebuilt only when it changes
   const key = useSyncExternalStore(
