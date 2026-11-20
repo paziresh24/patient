@@ -49,6 +49,16 @@ interface SuggestionProps {
   searchHint?: 'home' | 'keep';
 }
 
+/** The Plasmic box loads lazily: wait (up to ~4s) for its input to be in the page. */
+export const waitForInput = async (box: { current: HTMLElement | null }, cancelled: () => boolean, tries = 40) => {
+  for (let i = 0; i < tries && !cancelled(); i++) {
+    const input = box.current?.querySelector('input');
+    if (input) return input;
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  return null;
+};
+
 export const Suggestion = (props: SuggestionProps) => {
   const {
     overlay = false,
@@ -131,12 +141,26 @@ export const Suggestion = (props: SuggestionProps) => {
   // `?suggest=1` (the home-screen search widget): drop the parameter (so Back and a reload do not open them again),
   // then open the suggestions ready to type. Open only once the replace is done: the search page closes the sheet on
   // every route change (routeChangeStart, the virtual back), which shut it right after it opened.
+  // The Plasmic box keeps its open state to itself (a private `isFocus`, read from the prop only when it mounts) and
+  // opens on a tap on its input, so the store alone never opened it (owner 2026-11-20): tap it the same way here.
+  const plasmicBoxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (router.query.suggest !== '1') return;
     const { suggest: _suggest, ...query } = router.query;
+    let cancelled = false;
     Promise.resolve(router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false }))
       .catch(() => undefined)
-      .then(() => openSuggestionContent());
+      .then(async () => {
+        if (cancelled) return;
+        if (!showPlasmicSuggestion) return openSuggestionContent();
+        const input = await waitForInput(plasmicBoxRef, () => cancelled);
+        if (!input || cancelled) return;
+        input.click();
+        input.focus();
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [router.query.suggest]);
 
   useEffect(() => {
@@ -270,7 +294,7 @@ export const Suggestion = (props: SuggestionProps) => {
   if (showPlasmicSuggestion) {
     const textFromQuery = typeof router.query.text === 'string' ? router.query.text : '';
     return (
-      <div className={classNames('w-full lg:w-[50rem] py-2 px-2 md:px-0', className)}>
+      <div ref={plasmicBoxRef} className={classNames('w-full lg:w-[50rem] py-2 px-2 md:px-0', className)}>
         <SearchGlobalContextsProvider>
           {/* Keyed on the URL's text: the Plasmic box reads `defaultValue` once, so after Back from «دیسک کمر» to a
               page without a text it kept «دیسک کمر», and the next search carried it (owner, 2026-10-29). */}
