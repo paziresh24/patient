@@ -42,7 +42,7 @@ function authToken(): string | undefined {
   return undefined;
 }
 
-function sessionRequest() {
+export function sessionRequest() {
   const headers: Record<string, string> = {};
   const token = authToken();
   if (token) headers.Authorization = `Bearer ${token}`;
