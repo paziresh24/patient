@@ -1,7 +1,6 @@
 import { TextEncoder, TextDecoder } from 'util';
 Object.assign(global, { TextEncoder, TextDecoder });
 import { act, render } from '@testing-library/react';
-// eslint-disable-next-line @typescript-eslint/no-var-requires
 const { renderToString } = require('react-dom/server');
 import { __resetRealPrice } from '@/modules/visitFeeV2/realPrice';
 import { DoctorCardV2 } from './doctorCardV2';
