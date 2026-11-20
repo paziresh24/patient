@@ -27,6 +27,21 @@ export const toKindItem = (w: ServerWidgetItem): WidgetKindItem => ({
   order: Number.isFinite(w.order) ? Number(w.order) : 100,
 });
 
+const ROLE_SECTIONS = ['doctor', 'patient'];
+/**
+ * One section per role, nothing shared: a kind the server still puts in a shared section ("general", or none) joins
+ * the viewer's own role section, and the kinds inside a section run by their order (most used on top).
+ */
+export const oneSectionPerRole = (kinds: WidgetKindItem[]): WidgetKindItem[] => {
+  const role = kinds.find(k => ROLE_SECTIONS.includes(k.section.id))?.section;
+  const placed = role ? kinds.map(k => (ROLE_SECTIONS.includes(k.section.id) ? k : { ...k, section: role })) : kinds;
+  const rank = (id: string) => (id === role?.id ? 0 : 1);
+  return placed
+    .map((k, i) => ({ k, i }))
+    .sort((a, b) => rank(a.k.section.id) - rank(b.k.section.id) || a.k.order - b.k.order || a.i - b.i)
+    .map(x => x.k);
+};
+
 /**
  * The widget kinds with previews from the notifications service (user's own data, these settings).
  * `sample` (development only) draws the page from local sample data instead.
@@ -35,7 +50,7 @@ export const useWidgetGallery = (settings: WidgetGallerySettings, sample?: 'done
   const useSample = !!sample && process.env.NODE_ENV !== 'production';
   return useQuery<WidgetKindItem[]>({
     queryKey: ['widget-gallery', useSample ? sample : null, settings.center ?? '', String(settings.patient_name ?? ''), settings.theme ?? '', settings.actions ?? '', settings.size ?? ''],
-    queryFn: async () => (useSample ? sampleKinds(sample) : (await getWidgetGallery(settings, widgetDeviceToken())).map(toKindItem)),
+    queryFn: async () => (useSample ? sampleKinds(sample) : oneSectionPerRole((await getWidgetGallery(settings, widgetDeviceToken())).map(toKindItem))),
     keepPreviousData: true,
     staleTime: 30_000,
     retry: 1,
