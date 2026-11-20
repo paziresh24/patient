@@ -35,6 +35,7 @@ import Text from '@/common/components/atom/text';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
+import { isAppHydrated } from '@/common/hooks/useProgressiveMount';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
 import useCustomize, { ThemeConfig } from '@/common/hooks/useCustomize';
 import useResponsive from '@/common/hooks/useResponsive';
@@ -128,7 +129,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   // …and dropped at once when the rollout is switched off in GrowthBook, also on a page the CDN kept (isFilterRolloutStopped).
   // Decided only after hydration, so the first paint always matches the server's HTML.
   useFeatureIsOn(FILTER_ROLLOUT_FEATURE); // re-render when the browser's GrowthBook features change (autoRefresh)
-  const [filterGbChecked, setFilterGbChecked] = useState(false);
+  // A page reached by a navigation inside the app has no server HTML to match: decide in its very first render, so a
+  // logged-in phone visitor never sees today's filters swap for the new ones (that swap was a layout shift, 20 Nov).
+  const [filterGbChecked, setFilterGbChecked] = useState(() => typeof window !== 'undefined' && isAppHydrated());
   useEffect(() => setFilterGbChecked(true), []);
   const filterRolloutStopped = filterGbChecked && growthbook.ready && isFilterRolloutStopped(growthbook.getFeatures?.() as any);
   // on for everyone (100%): a logged-in patient's phone browser the server did not draw takes the new filters itself

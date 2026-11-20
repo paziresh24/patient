@@ -29,6 +29,11 @@ export function markHydrated() {
   hydrated = true;
 }
 
+/** True once the app has hydrated: a page mounted after this came by a navigation inside the app (no server HTML to match). */
+export function isAppHydrated() {
+  return hydrated;
+}
+
 /** Test-only. */
 export function __resetProgressiveMount() {
   hydrated = false;
