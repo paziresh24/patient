@@ -143,24 +143,30 @@ export const Suggestion = (props: SuggestionProps) => {
   // every route change (routeChangeStart, the virtual back), which shut it right after it opened.
   // The Plasmic box keeps its open state to itself (a private `isFocus`, read from the prop only when it mounts) and
   // opens on a tap on its input, so the store alone never opened it (owner 2026-11-20): tap it the same way here.
+  // Cancelled only when the box goes away: dropping the parameter re-runs the effect below, and a cleanup there
+  // cancelled the very open it was waiting for (live site, 2026-11-20).
   const plasmicBoxRef = useRef<HTMLDivElement>(null);
+  const unmounted = useRef(false);
+  useEffect(
+    () => () => {
+      unmounted.current = true;
+    },
+    [],
+  );
   useEffect(() => {
     if (router.query.suggest !== '1') return;
     const { suggest: _suggest, ...query } = router.query;
-    let cancelled = false;
+    const gone = () => unmounted.current;
     Promise.resolve(router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false }))
       .catch(() => undefined)
       .then(async () => {
-        if (cancelled) return;
+        if (gone()) return;
         if (!showPlasmicSuggestion) return openSuggestionContent();
-        const input = await waitForInput(plasmicBoxRef, () => cancelled);
-        if (!input || cancelled) return;
+        const input = await waitForInput(plasmicBoxRef, gone);
+        if (!input || gone()) return;
         input.click();
         input.focus();
       });
-    return () => {
-      cancelled = true;
-    };
   }, [router.query.suggest]);
 
   useEffect(() => {

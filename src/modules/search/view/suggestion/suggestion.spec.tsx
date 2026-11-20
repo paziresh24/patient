@@ -64,10 +64,13 @@ describe('?suggest=1 (the home-screen search widget)', () => {
     let done: (v: boolean) => void = () => undefined;
     routerReplace = jest.fn(() => new Promise<boolean>(r => (done = r)));
     routerQuery = { suggest: '1', text: 'x' };
-    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={TapToOpenBox} />);
+    const { rerender } = render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={TapToOpenBox} />);
     expect(routerReplace).toHaveBeenCalledWith({ pathname: '/s/[[...params]]', query: { text: 'x' } }, undefined, { shallow: true, scroll: false });
     // nothing opens before the route change is done (the page closes the sheet on a route change)
     expect(screen.queryByTestId('suggestions')).toBeNull();
+    // the replace drops the parameter, as on the live site: that re-renders without `suggest` before it resolves
+    routerQuery = { text: 'x' };
+    rerender(<Suggestion showPlasmicSuggestion plasmicSearchComponent={TapToOpenBox} />);
     await act(async () => { done(true); for (let i = 0; i < 5; i++) await Promise.resolve(); });
     expect(screen.getByTestId('suggestions')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByTestId('box'));
