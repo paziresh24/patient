@@ -32,9 +32,6 @@ export const BLEED =
 export const FLAT = '!p-0 !bg-transparent !rounded-none !shadow-none';
 /** our design: the frame of a thing that is tapped (a doctor card, a row, a cell) */
 export const TAP_FRAME = 'bg-white border border-slate-200 rounded-lg';
-/** our design, the top's small chip (owner 2026-11-19, his mock): 32px, 13px, thin grey border, modest corners */
-export const TOP_PILL =
-  'flex items-center gap-1.5 h-8 px-2.5 shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 md:hover:border-primary/40 md:hover:text-primary';
 /**
  * Round 14 (owner 2026-11-20: «محله:» did not belong with the search box over it): the neighbourhood pills in the search box's
  * own tone — its 8px corners and #E5E5E5 line, 14px text, 36px tall.
