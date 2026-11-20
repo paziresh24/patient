@@ -1,5 +1,5 @@
-/** The home-screen look behind a preview (a wallpaper, not a flat card). */
-export const WALLPAPER = 'bg-gradient-to-br from-[#d9c7a3] via-[#c2a35f] to-[#4a5a92]';
+/** Behind a preview: a quiet home-screen grey, so the widget is seen as it sits on the phone, not on a painting. */
+export const WALLPAPER = 'bg-[#E9EBF0]';
 
 /** id / size / sample travel between the catalog and a widget's page. */
 export const carry = (query: Record<string, string | undefined>) => {

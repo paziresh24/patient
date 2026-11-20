@@ -3,9 +3,33 @@ import { SETTINGS_PAGE_BG, SettingsActionRow, SettingsSection } from '@/common/c
 import classNames from '@/common/utils/classNames';
 import { ChevronLeft, Download } from 'lucide-react';
 import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import { WidgetKindItem } from '../types';
 import { WALLPAPER, carry } from './controls';
-import WidgetPreview from './widgetPreview';
+import WidgetPreview, { WIDGET_BOX } from './widgetPreview';
+
+/** The card's preview: the medium widget (4×1) at its real proportions, exactly as wide as the card's text column. */
+const ScaledPreview = ({ kind }: { kind: WidgetKindItem }) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(326);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setWidth(el.clientWidth || 326);
+    read();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, []);
+  const scale = width / WIDGET_BOX.medium.width;
+  return (
+    <div ref={ref} className="pointer-events-none w-full" style={{ height: WIDGET_BOX.medium.height * scale }}>
+      <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
+        <WidgetPreview spec={kind.preview} size="medium" />
+      </div>
+    </div>
+  );
+};
 
 const APP_URL = 'https://www.paziresh24.com/app';
 
@@ -27,12 +51,8 @@ const KindCard = ({ kind, query }: { kind: WidgetKindItem; query: Record<string,
       data-kind={kind.id}
       className="-mb-1 block transition-colors active:bg-black/[0.06]"
     >
-      <div className={`flex h-[120px] items-center justify-center ${WALLPAPER}`}>
-        <div className="pointer-events-none" style={{ width: 221, height: 58 }}>
-          <div className="origin-top-right scale-[0.6]">
-            <WidgetPreview spec={kind.preview} size="medium" />
-          </div>
-        </div>
+      <div className={`px-4 py-4 ${WALLPAPER}`}>
+        <ScaledPreview kind={kind} />
       </div>
       <span className="flex min-h-[64px] items-center gap-3 px-4 py-2.5">
         <span className="flex min-w-0 flex-1 flex-col">

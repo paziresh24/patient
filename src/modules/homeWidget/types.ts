@@ -28,6 +28,18 @@ export type WidgetBlock = {
   description?: string;
   /** An icon drawn from the server's own path (24 grid), so a new icon needs no new site or app. */
   path?: string;
+  /** icon: the server's own SVG (notifications widgetAssets ICONS via forClient) */
+  svg?: { d: string; viewBox?: [number, number]; stroke?: number; fill?: boolean };
+  /** image: a picture by URL (the logo), cropped by this fraction on each side, optionally round */
+  src?: string;
+  crop?: number;
+  round?: boolean;
+  /** spacer: an explicit box (skeleton bars, tile gaps) */
+  width?: number;
+  height?: number;
+  indeterminate?: boolean;
+  /** text: centred in a fixed width (a tile's label) */
+  align?: 'start' | 'center' | 'end';
 };
 
 export type WidgetSize = 'small' | 'medium' | 'large' | 'wide' | 'square';
@@ -39,6 +51,8 @@ export type WidgetSpec = {
   background?: string;
   /** «bare»: the tree draws everything (header, padding); no frame header of the page's own */
   frame?: 'bare';
+  /** ui=2: the frame's own look from the server (background, corner radius, padding) */
+  frame_style?: { background?: Themed; radius?: number; padding?: number[] };
   views: Partial<Record<WidgetSize, WidgetBlock>>;
 };
 
