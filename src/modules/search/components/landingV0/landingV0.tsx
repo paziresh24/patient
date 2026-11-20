@@ -56,7 +56,7 @@ import {
 import { Areas, LandingRows, TrustLine } from './landingRows';
 import { useDoctorCardLiveFlag, useDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
 import { setLandingOwnArm, useLandingOwnDesign } from './landingDesign';
-import { BLEED, BoxItem, ItemsBox, ItemsSheet, Scroller, TOP_PILL } from './landingTiles';
+import { BLEED, BoxItem, ItemsBox, ItemsSheet, TAP_FRAME } from './landingTiles';
 import { TriageSheet } from './landingTriage';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
@@ -284,6 +284,8 @@ export const LandingV0Top = () => {
   const [serviceAll, setServiceAll] = useState([0, 0, 0]);
   const [symptomAll, setSymptomAll] = useState(0);
   const [specialtySheet, setSpecialtySheet] = useState(0);
+  // our design, thirteenth round: «ویزیت آنلاین چطور انجام می‌شود؟» starts folded (its steps a tap away)
+  const [howOpen, setHowOpen] = useState(false);
   const [triage, setTriage] = useState<{ symptom: string; href: string } | null>(null);
   const [recent, setRecent] = useState<{ name: string; url?: string | null; absolute_url?: boolean; image?: string | null }[]>([]);
   useEffect(() => {
@@ -439,51 +441,53 @@ export const LandingV0Top = () => {
       />
     </Impression>
   );
-  // Our design (owner 2026-11-19, seventh round: like his mock): a plain white card, «مشاهده همه» at the heading's end, and
-  // small compact chips — 32px, a thin grey border, modest corners, each with its tiny icon.
+  // Our design, thirteenth round (2026-11-20): the specialties are where most of his arm's online bookings start (Splunk, last
+  // block before an online booking since 11-16: 20 of 62; Mr. Ghane's tiles 31 of 64), and a sideways strip showed about
+  // three of them, the rest blind. Two rows of compact cells, every one in sight — a small icon over the name — and
+  // «مشاهده همه (N)» the last cell (never in the heading), opening the searchable sheet. Desktop: one row of eight.
+  const SPECIALTY_CELLS = 7;
+  const specialtyCell = `flex flex-col items-center justify-center gap-1 h-[4.25rem] px-1 min-w-0 text-center ${TAP_FRAME} md:hover:border-primary/40`;
   const specialtiesRow = (
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
-      <div className={`p-4 bg-white rounded-xl shadow-card ${BLEED}`} data-testid="landing-specialties">
+      <div data-testid="landing-specialties">
         <span className="flex items-center gap-1.5">
           <AwardIcon className="w-4 h-4 text-primary shrink-0" />
           <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
             {SPECIALTIES_TITLE}
           </Text>
         </span>
-        <div className="mt-3">
-          <Scroller count={SPECIALTIES_VISIBLE + 1} inner="flex items-center gap-2 overflow-x-auto no-scroll">
-            {specialtyAll.slice(0, SPECIALTIES_VISIBLE).map((item, i) => (
-              <Link
-                key={item.id}
-                href={item.href}
-                shallow
-                scroll
-                onClick={() => clickOf('specialties', 'specialty')(item, i + 1, false)}
-                className={TOP_PILL}
-                data-testid="landing-specialty"
-              >
-                {item.icon && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.icon} alt="" width={16} height={16} loading="lazy" decoding="async" className="object-contain w-4 h-4 shrink-0" />
-                )}
-                {item.label}
-              </Link>
-            ))}
-            {/* «مشاهده همه» is the row's last chip (as live), the same small shape */}
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              className={`${TOP_PILL} !text-primary font-medium`}
-              onClick={() => {
-                expandOf('specialties')();
-                setSpecialtySheet(n => n + 1);
-              }}
-              data-testid="landing-see-all"
+        <div className="grid grid-cols-4 gap-2 mt-3 md:grid-cols-8">
+          {specialtyAll.slice(0, SPECIALTY_CELLS).map((item, i) => (
+            <Link
+              key={item.id}
+              href={item.href}
+              shallow
+              scroll
+              onClick={() => clickOf('specialties', 'specialty')(item, i + 1, false)}
+              className={specialtyCell}
+              data-testid="landing-specialty"
             >
-              {`${SEE_ALL} (${specialtyAll.length.toLocaleString('fa-IR')})`}
-              <ChevronIcon dir="left" className="w-3 h-3" />
-            </button>
-          </Scroller>
+              {item.icon && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.icon} alt="" width={24} height={24} loading="lazy" decoding="async" className="object-contain w-6 h-6 shrink-0" />
+              )}
+              <span className="w-full text-[11px] leading-4 line-clamp-2 text-slate-700">{item.label}</span>
+            </Link>
+          ))}
+          {/* «مشاهده همه» is the last cell, the same shape */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            className={specialtyCell}
+            onClick={() => {
+              expandOf('specialties')();
+              setSpecialtySheet(n => n + 1);
+            }}
+            data-testid="landing-see-all"
+          >
+            <span className="text-[11px] font-medium leading-4 text-primary">{SEE_ALL}</span>
+            <span className="text-[11px] leading-4 text-primary">{`(${specialtyAll.length.toLocaleString('fa-IR')})`}</span>
+          </button>
         </div>
         <ItemsSheet
           title={SPECIALTIES_TITLE}
@@ -503,7 +507,7 @@ export const LandingV0Top = () => {
       // Our design (owner 2026-11-17, second round: the tabs and grey cells were «not good at all»; same size): one box, the
       // three groups as three calm rows (three columns on desktop) — a small line icon, the group's name and a line of what
       // is in it — each opening that group's whole list, searched. Nothing hidden behind a tab, no capsules.
-      <div className="bg-white rounded-xl shadow-card" data-testid="landing-services">
+      <div data-testid="landing-services">
         <div className="flex flex-col divide-y divide-slate-100 md:flex-row md:divide-y-0 md:divide-x md:divide-x-reverse">
           {serviceGroups.map((group, gi) => {
             const items: BoxItem[] = group.items.map((service, i) => ({
@@ -518,7 +522,7 @@ export const LandingV0Top = () => {
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    className="flex items-center w-full gap-3 px-4 py-3 text-right md:py-4 md:hover:bg-slate-50 md:rounded-xl"
+                    className="flex items-center w-full gap-3 py-3 text-right md:px-4 md:py-4 md:hover:bg-slate-50 md:rounded-xl"
                     onClick={() => {
                       expandOf(`services_${group.id}`)();
                       setServiceAll(n => n.map((v, i) => (i === gi ? v + 1 : v)));
@@ -600,7 +604,7 @@ export const LandingV0Top = () => {
   // Our link only, desktop (owner 2026-11-12: «تو دستاپ اون تا رو اون بالا انقد زشت نشون میدیم یا ندیم یا اگر میدیم درست
   // بدیم»): the quick actions as equal white cards across the width, icon beside the name, not four 72px icons in a corner.
   const qaItem = preview
-    ? 'flex items-center gap-2.5 min-w-0 p-2 pe-3 bg-white rounded-xl shadow-card text-start md:flex-1 md:justify-center md:p-3 [&>span:first-child]:w-10 [&>span:first-child]:h-10 [&>span:first-child]:shrink-0 [&_p]:text-sm'
+    ? `flex items-center gap-2.5 min-w-0 p-2 pe-3 ${TAP_FRAME} text-start md:flex-1 md:justify-center md:p-3 [&>span:first-child]:w-10 [&>span:first-child]:h-10 [&>span:first-child]:shrink-0 [&_p]:text-sm`
     : 'flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]';
 
   // Our link only (owner 2026-11-12, «اره بزن»): the online visit as the page's one strong entrance — a full-width card above
@@ -636,73 +640,92 @@ export const LandingV0Top = () => {
   // Our link (owner 2026-11-13: the services box in the middle of the doctor rows wants «یه جایگزین خیلی بهتر … یه کار مهمی»):
   // between the first doctor row and the rest, how an online visit goes, in three steps, and the way in. The services move
   // under the hospitals, where centres are.
+  // Thirteenth round (2026-11-20, a proposal for Mohammad): the box no longer stops the scroll between the doctor rows. Folded,
+  // it is his question, the money-back line and the way in; a tap on the question opens his three steps. Every text is his,
+  // word for word; nothing new is written.
+  const guarantee = (
+    // the online visit's own promise on paziresh24 (its consult pages: «ضمانت بازگشت وجه در صورت نارضایتی … پس از بررسی»)
+    <span className="flex items-center gap-1.5 text-xs text-slate-600">
+      <svg viewBox="0 0 24 24" className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
+        <path d="M9 12l2 2 4-4" />
+      </svg>
+      ضمانت بازگشت وجه در صورت نارضایتی
+    </span>
+  );
   const howCta = heroIndex >= 0 && (
-    <div className="space-y-2 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
-      {/* the online visit's own promise on paziresh24 (its consult pages: «ضمانت بازگشت وجه در صورت نارضایتی … پس از بررسی») */}
-      <p className="flex items-center gap-1.5 text-xs text-slate-600">
-        <svg viewBox="0 0 24 24" className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3z" />
-          <path d="M9 12l2 2 4-4" />
-        </svg>
-        ضمانت بازگشت وجه در صورت نارضایتی
-      </p>
-      <LandingLink
-        ctx={ctx}
-        // the doctors themselves, soonest free first (owner 2026-11-16): the bare `turn_type=consult` page is a landing
-        // of specialty groups, not «پزشکان آماده ویزیت»
-        href={landingUrl(base + actions[heroIndex].path, { ...actions[heroIndex].params, sortBy: 'clinic_first_freeturn' }, 'online_how', 1)}
-        block="online_how"
-        itemType="action"
-        itemId="online_visit"
-        position={1}
-        className="flex items-center justify-center w-full gap-1 py-3 text-sm font-bold text-white rounded-lg bg-primary md:w-auto md:px-6 md:py-2.5"
-      >
-        مشاهده پزشکان آماده ویزیت
-        <ChevronIcon dir="left" className="w-4 h-4" />
-      </LandingLink>
-    </div>
+    <LandingLink
+      ctx={ctx}
+      // the doctors themselves, soonest free first (owner 2026-11-16): the bare `turn_type=consult` page is a landing
+      // of specialty groups, not «پزشکان آماده ویزیت»
+      href={landingUrl(base + actions[heroIndex].path, { ...actions[heroIndex].params, sortBy: 'clinic_first_freeturn' }, 'online_how', 1)}
+      block="online_how"
+      itemType="action"
+      itemId="online_visit"
+      position={1}
+      className="flex items-center justify-center w-full gap-1 py-3 text-sm font-bold text-white rounded-lg bg-primary md:w-auto md:px-6 md:py-2.5"
+    >
+      مشاهده پزشکان آماده ویزیت
+      <ChevronIcon dir="left" className="w-4 h-4" />
+    </LandingLink>
   );
   const onlineHow = heroIndex >= 0 && (
     <Impression ctx={ctx} blockId="online_how" position={pos('services_paraclinic')}>
-      <div
-        // ninth round: the one card of the page (white, rounded-xl, shadow), like every other box
-        className="p-4 bg-white rounded-xl shadow-card md:p-5"
-        data-testid="landing-online-how"
-      >
-        {/* Mohammad's own words, exactly (2026-11-17, texts again in the fifth round). Phones: every title one line, every text at most two — the icon sits
-            beside the title only, so each text has the card's whole width (checked at 360px). */}
-        <div className="space-y-1">
-          <Text as="h2" fontSize="base" fontWeight="bold" className="whitespace-nowrap">
-            ویزیت آنلاین چطور انجام می‌شود؟
-          </Text>
-          <Text as="p" fontSize="xs" className="leading-5 text-slate-500">
-            ارتباط مستقیم و بدون معطلی با پزشکان متخصص
-          </Text>
-        </div>
-        <ol className="flex flex-col gap-3.5 mt-4 md:flex-row md:gap-0 md:mt-5">
-          {(
-            [
-              [SearchIcon, 'پزشک خود را انتخاب می‌کنید', 'بر اساس تخصص و تجربه مراجعین'],
-              [ChatIcon, 'با پزشک گفتگو می‌کنید', 'بیان علائم و ارسال تصویر آزمایش یا مدارک'],
-              [StethoscopeIcon, 'تشخیص و نسخه می‌گیرید', 'دریافت راهکار درمانی و نسخه الکترونیک'],
-            ] as const
-          ).map(([Icon, title, sub], i) => (
-            <li
-              key={title}
-              className="flex flex-col flex-1 min-w-0 gap-1 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-[#DBEAFE]"
-              data-testid="landing-online-how-step"
-            >
-              <span className="flex items-center min-w-0 gap-2">
-                <span className="flex items-center justify-center w-7 h-7 rounded-lg shrink-0 bg-[#EFF6FF] text-[#2563EB]">
-                  <Icon className="w-4 h-4" />
-                </span>
-                <span className="text-sm font-bold whitespace-nowrap text-slate-800">{`${'۱۲۳'[i]}. ${title}`}</span>
-              </span>
-              <span className="text-xs leading-5 text-slate-500">{sub}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="mt-4 md:mt-5 md:pt-4 md:border-t md:border-[#DBEAFE]">{howCta}</div>
+      <div className="space-y-3" data-testid="landing-online-how">
+        <button
+          type="button"
+          aria-expanded={howOpen}
+          className="flex items-start justify-between w-full gap-2 text-right"
+          onClick={() => {
+            if (!howOpen) expandOf('online_how')();
+            setHowOpen(open => !open);
+          }}
+          data-testid="landing-online-how-toggle"
+        >
+          {/* Mohammad's own words, exactly (2026-11-17, texts again in the fifth round) */}
+          <span className="flex flex-col min-w-0 gap-1">
+            <Text as="h2" fontSize="sm" fontWeight="bold" className="whitespace-nowrap text-slate-800">
+              ویزیت آنلاین چطور انجام می‌شود؟
+            </Text>
+            {howOpen ? (
+              <Text as="p" fontSize="xs" className="leading-5 text-slate-500">
+                ارتباط مستقیم و بدون معطلی با پزشکان متخصص
+              </Text>
+            ) : (
+              guarantee
+            )}
+          </span>
+          <ChevronIcon dir={howOpen ? 'top' : 'bottom'} className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
+        </button>
+        {howOpen && (
+          <>
+            <ol className="flex flex-col gap-3.5 md:flex-row md:gap-0">
+              {(
+                [
+                  [SearchIcon, 'پزشک خود را انتخاب می‌کنید', 'بر اساس تخصص و تجربه مراجعین'],
+                  [ChatIcon, 'با پزشک گفتگو می‌کنید', 'بیان علائم و ارسال تصویر آزمایش یا مدارک'],
+                  [StethoscopeIcon, 'تشخیص و نسخه می‌گیرید', 'دریافت راهکار درمانی و نسخه الکترونیک'],
+                ] as const
+              ).map(([Icon, title, sub], i) => (
+                <li
+                  key={title}
+                  className="flex flex-col flex-1 min-w-0 gap-1 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-slate-100"
+                  data-testid="landing-online-how-step"
+                >
+                  <span className="flex items-center min-w-0 gap-2">
+                    <span className="flex items-center justify-center w-7 h-7 rounded-lg shrink-0 bg-[#EFF6FF] text-[#2563EB]">
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <span className="text-sm font-bold whitespace-nowrap text-slate-800">{`${'۱۲۳'[i]}. ${title}`}</span>
+                  </span>
+                  <span className="text-xs leading-5 text-slate-500">{sub}</span>
+                </li>
+              ))}
+            </ol>
+            {guarantee}
+          </>
+        )}
+        {howCta}
       </div>
     </Impression>
   );
@@ -712,7 +735,15 @@ export const LandingV0Top = () => {
     // moves between the in-person and online landings (the component itself stays mounted).
     // md:px-4: the page container has no side padding from md up, so at a 1280px window the boxes touched both
     // edges and the strips' arrows stuck out 12px into a sideways page scroll (live 2026-10-29).
-    <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
+    <div
+      key={viewKey}
+      className={
+        preview
+          ? 'flex flex-col w-full space-y-6 md:px-4 bg-white shadow-[0_0_0_100vmax_#fff] [clip-path:inset(-1rem_-100vmax_-1.5rem)]'
+          : 'flex flex-col w-full space-y-4 md:px-4'
+      }
+      data-testid="landing-v0"
+    >
       {/* Our design (owner 2026-11-19): the neighbourhoods right under the search box, «همه» first */}
       {preview && !isConsult && !national && (
         <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />
@@ -875,7 +906,7 @@ export const LandingV0Top = () => {
           {/* compact, no white box: a strip under the trust line, so it never pushes the specialties below the fold */}
           {/* our design (owner 2026-11-17: no capsules at the top): a short list, one quiet line each, like the search box's own
               history; at most three so the doctors stay near */}
-          <div className="px-4 pt-3 pb-1 bg-white rounded-xl shadow-card md:hidden" data-testid="landing-recent">
+          <div className="md:hidden" data-testid="landing-recent">
             <div className="flex items-center justify-between">
               <Text fontSize="sm" fontWeight="bold" className="text-slate-800">
                 جستجوهای اخیر شما
@@ -941,7 +972,7 @@ export const LandingV0Top = () => {
             <button
               type="button"
               aria-haspopup="dialog"
-              className="flex items-center justify-between w-full gap-2 px-3 py-3 text-right bg-white rounded-xl shadow-card"
+              className={`flex items-center justify-between w-full gap-2 px-3 py-3 text-right ${TAP_FRAME}`}
               onClick={() => {
                 expandOf('symptom')();
                 setSymptomAll(n => n + 1);

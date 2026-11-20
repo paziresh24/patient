@@ -226,13 +226,22 @@ describe('DR-56 landing v0 on the page', () => {
       expect(names.length).toBeGreaterThan(4);
       // every specialty keeps its icon, small (third round: icons present but not loud)
       expect(names.every(a => a.querySelector('img'))).toBe(true);
-      // the specialties keep the tinted box with white chips (fifth round)
-      // seventh round: small chips with a thin border and modest corners, not capsules
-      expect(names.every(a => /rounded-lg/.test(a.className) && /h-8/.test(a.className))).toBe(true);
-      // the three steps in Mohammad's own words, exactly
+      // thirteenth round: two rows of framed cells, every one in sight (no sideways strip), «مشاهده همه (N)» the last cell
+      expect(names).toHaveLength(7);
+      expect(names.every(a => /rounded-lg/.test(a.className) && /border/.test(a.className))).toBe(true);
+      expect(within(specialties).queryByTestId('landing-scroller')).toBeNull();
+      const allCell = within(specialties).getByTestId('landing-see-all');
+      expect(allCell.previousElementSibling).toBe(names[6]);
+      expect(allCell.textContent).toMatch(/^مشاهده همه\([۰-۹]+\)$/);
+      // the three steps in Mohammad's own words, exactly — folded first (the question and the money-back line), a tap opens them
       const how = screen.getByTestId('landing-online-how');
       expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');
+      expect(how.textContent).toContain('ضمانت بازگشت وجه در صورت نارضایتی');
+      expect(how.textContent).toContain('مشاهده پزشکان آماده ویزیت');
+      expect(within(how).queryAllByTestId('landing-online-how-step')).toHaveLength(0);
+      fireEvent.click(within(how).getByTestId('landing-online-how-toggle'));
       expect(how.textContent).toContain('ارتباط مستقیم و بدون معطلی با پزشکان متخصص');
+      expect(how.textContent).toContain('ضمانت بازگشت وجه در صورت نارضایتی');
       expect(within(how).getAllByTestId('landing-online-how-step').map(step => step.textContent)).toEqual([
         '۱. پزشک خود را انتخاب می‌کنیدبر اساس تخصص و تجربه مراجعین',
         '۲. با پزشک گفتگو می‌کنیدبیان علائم و ارسال تصویر آزمایش یا مدارک',
