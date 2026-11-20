@@ -128,6 +128,15 @@ export const Suggestion = (props: SuggestionProps) => {
     if (text !== userSearchValue) setUserSearchValue(text);
   }, [router.pathname, router.query.text]);
 
+  // `?suggest=1` (the home-screen search widget): open the suggestions right away, ready to type, then drop the
+  // parameter so Back and a reload do not open them again.
+  useEffect(() => {
+    if (router.query.suggest !== '1') return;
+    openSuggestionContent();
+    const { suggest: _suggest, ...query } = router.query;
+    router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false });
+  }, [router.query.suggest]);
+
   useEffect(() => {
     if (city.is_aroundme) {
       navigator.geolocation.getCurrentPosition(position => {
