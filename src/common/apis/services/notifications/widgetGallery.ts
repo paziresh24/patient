@@ -19,9 +19,12 @@ export type ServerWidgetItem = {
   description?: string;
   preview: unknown;
   settings: ServerWidgetSetting[];
+  /** the sizes this kind is meant for */
+  sizes?: string[];
 };
 
-export type WidgetGallerySettings = { center?: string; patient_name?: boolean | string; theme?: string; actions?: string };
+/** size: the placed widget's size (the app opens the catalog with it); only the kinds meant for it come back. */
+export type WidgetGallerySettings = { center?: string; patient_name?: boolean | string; theme?: string; actions?: string; size?: string };
 
 /**
  * The widget page's catalog, previews drawn with the user's own data and these settings.
@@ -35,6 +38,7 @@ export async function getWidgetGallery(settings: WidgetGallerySettings = {}, dev
   if (settings.patient_name !== undefined) params.patient_name = settings.patient_name === true || settings.patient_name === 'true' || settings.patient_name === '1' ? '1' : '0';
   if (settings.theme) params.theme = settings.theme;
   if (settings.actions) params.actions = settings.actions;
+  if (settings.size && /^(small|medium|large|wide|square)$/.test(settings.size)) params.size = settings.size;
   const { data } = deviceToken
     ? await axios.get<{ widgets: ServerWidgetItem[] }>(`${notificationsApiBase()}/devices/widget/gallery`, {
         headers: { Authorization: `Bearer ${deviceToken}` },

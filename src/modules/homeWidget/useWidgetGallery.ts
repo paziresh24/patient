@@ -32,7 +32,7 @@ export const toKindItem = (w: ServerWidgetItem): WidgetKindItem => ({
 export const useWidgetGallery = (settings: WidgetGallerySettings, sample?: 'done' | 'next', enabled = true) => {
   const useSample = !!sample && process.env.NODE_ENV !== 'production';
   return useQuery<WidgetKindItem[]>({
-    queryKey: ['widget-gallery', useSample ? sample : null, settings.center ?? '', String(settings.patient_name ?? ''), settings.theme ?? '', settings.actions ?? ''],
+    queryKey: ['widget-gallery', useSample ? sample : null, settings.center ?? '', String(settings.patient_name ?? ''), settings.theme ?? '', settings.actions ?? '', settings.size ?? ''],
     queryFn: async () => (useSample ? sampleKinds(sample) : (await getWidgetGallery(settings, widgetDeviceToken())).map(toKindItem)),
     keepPreviousData: true,
     staleTime: 30_000,
