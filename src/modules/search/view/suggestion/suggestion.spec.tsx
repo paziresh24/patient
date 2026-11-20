@@ -2,8 +2,9 @@ import { render, screen } from '@testing-library/react';
 import { useState } from 'react';
 
 let routerQuery: Record<string, string> = {};
+let routerReplace: jest.Mock = jest.fn(() => Promise.resolve(true));
 jest.mock('../../hooks/useSearchRouter', () => ({
-  useSearchRouter: () => ({ pathname: '/s/[[...params]]', query: routerQuery, asPath: '/s/tehran/' }),
+  useSearchRouter: () => ({ pathname: '/s/[[...params]]', query: routerQuery, asPath: '/s/tehran/', replace: (...a: unknown[]) => routerReplace(...a) }),
 }));
 jest.mock('../../hooks/useSearchRouting', () => ({ useSearchRouting: () => ({ changeRoute: jest.fn() }) }));
 let selectedFilters: Record<string, string> = {};
@@ -12,6 +13,7 @@ jest.mock('@/common/apis/services/search/suggestion', () => ({ useSearchSuggesti
 jest.mock('@/common/hooks/useResponsive', () => ({ __esModule: true, default: () => ({ isMobile: true }) }));
 jest.mock('@/common/hooks/useVirtualBack', () => ({ __esModule: true, default: () => ({ neutralizeBack: jest.fn() }) }));
 jest.mock('@/common/hooks/useLockScroll', () => ({ __esModule: true, default: () => ({ lockScroll: jest.fn(), openScroll: jest.fn() }) }));
+jest.mock('../../functions/suggestionEvents', () => ({ __esModule: true, default: { open: jest.fn() } }));
 jest.mock('@growthbook/growthbook-react', () => ({ useFeatureIsOn: () => false }));
 jest.mock('@/common/fragment', () => ({ Fragment: () => null }));
 jest.mock('@/common/fragment/fragment2', () => ({
@@ -42,5 +44,23 @@ describe('search box text follows the URL (owner, 2026-10-29)', () => {
     selectedFilters = { text: 'دیسک کمر' };
     rerender(<Suggestion showPlasmicSuggestion plasmicSearchComponent={UncontrolledBox} />);
     expect((screen.getByTestId('box') as HTMLInputElement).value).toBe('');
+  });
+});
+
+describe('?suggest=1 (the home-screen search widget)', () => {
+  it('drops the parameter first and opens the suggestions only after that route change (the page closes the sheet on a route change)', async () => {
+    const { act } = await import('@testing-library/react');
+    const { useSearchStore } = await import('../../store/search');
+    useSearchStore.getState().setIsOpenSuggestion(false);
+    let done: (v: boolean) => void = () => undefined;
+    routerReplace = jest.fn(() => new Promise<boolean>(r => (done = r)));
+    routerQuery = { suggest: '1', text: 'x' };
+    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={UncontrolledBox} />);
+    expect(routerReplace).toHaveBeenCalledWith({ pathname: '/s/[[...params]]', query: { text: 'x' } }, undefined, { shallow: true, scroll: false });
+    expect(useSearchStore.getState().isOpenSuggestion).toBe(false);
+    await act(async () => { done(true); await Promise.resolve(); await Promise.resolve(); });
+    expect(useSearchStore.getState().isOpenSuggestion).toBe(true);
+    routerQuery = {};
+    routerReplace = jest.fn(() => Promise.resolve(true));
   });
 });

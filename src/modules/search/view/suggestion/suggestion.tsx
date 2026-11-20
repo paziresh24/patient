@@ -128,13 +128,15 @@ export const Suggestion = (props: SuggestionProps) => {
     if (text !== userSearchValue) setUserSearchValue(text);
   }, [router.pathname, router.query.text]);
 
-  // `?suggest=1` (the home-screen search widget): open the suggestions right away, ready to type, then drop the
-  // parameter so Back and a reload do not open them again.
+  // `?suggest=1` (the home-screen search widget): drop the parameter (so Back and a reload do not open them again),
+  // then open the suggestions ready to type. Open only once the replace is done: the search page closes the sheet on
+  // every route change (routeChangeStart, the virtual back), which shut it right after it opened.
   useEffect(() => {
     if (router.query.suggest !== '1') return;
-    openSuggestionContent();
     const { suggest: _suggest, ...query } = router.query;
-    router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false });
+    Promise.resolve(router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false }))
+      .catch(() => undefined)
+      .then(() => openSuggestionContent());
   }, [router.query.suggest]);
 
   useEffect(() => {
