@@ -22,7 +22,8 @@ import { getCookie } from 'cookies-next';
 import getConfig from 'next/config';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { ComponentType, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { ComponentType, ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { fitRows } from './landingMeasures';
 import { ChevronIcon } from '@/common/components/icons/chevron';
 import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import {
@@ -441,12 +442,11 @@ export const LandingV0Top = () => {
       />
     </Impression>
   );
-  // Our design, thirteenth round (2026-11-20): the specialties are where most of his arm's online bookings start (Splunk, last
-  // block before an online booking since 11-16: 20 of 62; Mr. Ghane's tiles 31 of 64), and a sideways strip showed about
-  // three of them, the rest blind. Two rows of compact cells, every one in sight — a small icon over the name — and
-  // «مشاهده همه (N)» the last cell (never in the heading), opening the searchable sheet. Desktop: one row of eight.
-  const SPECIALTY_CELLS = 7;
-  const specialtyCell = `flex flex-col items-center justify-center gap-1 h-[4.25rem] px-1 min-w-0 text-center ${TAP_FRAME} md:hover:border-primary/40`;
+  // Our design: the specialties are where most of his arm's online bookings start (Splunk, last block before an online
+  // booking since 11-16: 20 of 62; Mr. Ghane's tiles 31 of 64), and a sideways strip showed about three of them, the rest
+  // blind. Round 14 (owner 2026-11-20: the 2x4 icon cells were too loud at the top): quiet lines of small pills (three on a
+  // phone, two on a wide screen), tiny
+  // muted icons, as many as the two lines hold, «مشاهده همه (N)» always the last pill, opening the searchable sheet.
   const specialtiesRow = (
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
       <div data-testid="landing-specialties">
@@ -456,39 +456,15 @@ export const LandingV0Top = () => {
             {SPECIALTIES_TITLE}
           </Text>
         </span>
-        <div className="grid grid-cols-4 gap-2 mt-3 md:grid-cols-8">
-          {specialtyAll.slice(0, SPECIALTY_CELLS).map((item, i) => (
-            <Link
-              key={item.id}
-              href={item.href}
-              shallow
-              scroll
-              onClick={() => clickOf('specialties', 'specialty')(item, i + 1, false)}
-              className={specialtyCell}
-              data-testid="landing-specialty"
-            >
-              {item.icon && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.icon} alt="" width={24} height={24} loading="lazy" decoding="async" className="object-contain w-6 h-6 shrink-0" />
-              )}
-              <span className="w-full text-[11px] leading-4 line-clamp-2 text-slate-700">{item.label}</span>
-            </Link>
-          ))}
-          {/* «مشاهده همه» is the last cell, the same shape */}
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            className={specialtyCell}
-            onClick={() => {
-              expandOf('specialties')();
-              setSpecialtySheet(n => n + 1);
-            }}
-            data-testid="landing-see-all"
-          >
-            <span className="text-[11px] font-medium leading-4 text-primary">{SEE_ALL}</span>
-            <span className="text-[11px] leading-4 text-primary">{`(${specialtyAll.length.toLocaleString('fa-IR')})`}</span>
-          </button>
-        </div>
+        <SpecialtyPills
+          items={specialtyAll}
+          onItem={(item, i) => clickOf('specialties', 'specialty')(item, i, false)}
+          allLabel={`${SEE_ALL} (${specialtyAll.length.toLocaleString('fa-IR')})`}
+          onAll={() => {
+            expandOf('specialties')();
+            setSpecialtySheet(n => n + 1);
+          }}
+        />
         <ItemsSheet
           title={SPECIALTIES_TITLE}
           items={specialtyAll}
@@ -671,11 +647,14 @@ export const LandingV0Top = () => {
   );
   const onlineHow = heroIndex >= 0 && (
     <Impression ctx={ctx} blockId="online_how" position={pos('services_paraclinic')}>
-      <div className="space-y-3" data-testid="landing-online-how">
+      <div
+        className="space-y-3 md:space-y-0 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-center md:gap-x-6 md:gap-y-4"
+        data-testid="landing-online-how"
+      >
         <button
           type="button"
           aria-expanded={howOpen}
-          className="flex items-start justify-between w-full gap-2 text-right"
+          className="flex items-start justify-between w-full gap-2 text-right md:justify-start md:gap-3 md:w-auto"
           onClick={() => {
             if (!howOpen) expandOf('online_how')();
             setHowOpen(open => !open);
@@ -698,7 +677,7 @@ export const LandingV0Top = () => {
           <ChevronIcon dir={howOpen ? 'top' : 'bottom'} className="w-4 h-4 mt-0.5 shrink-0 text-slate-400" />
         </button>
         {howOpen && (
-          <>
+          <div className="space-y-3 md:col-span-2 md:row-start-2">
             <ol className="flex flex-col gap-3.5 md:flex-row md:gap-0">
               {(
                 [
@@ -723,9 +702,9 @@ export const LandingV0Top = () => {
               ))}
             </ol>
             {guarantee}
-          </>
+          </div>
         )}
-        {howCta}
+        <div className="md:col-start-2 md:row-start-1">{howCta}</div>
       </div>
     </Impression>
   );
@@ -739,7 +718,7 @@ export const LandingV0Top = () => {
       key={viewKey}
       className={
         preview
-          ? 'flex flex-col w-full space-y-6 md:px-4 bg-white shadow-[0_0_0_100vmax_#fff] [clip-path:inset(-1rem_-100vmax_-1.5rem)]'
+          ? `flex flex-col w-[calc(100%+0.5rem)] -mx-1 space-y-6 md:w-full md:mx-0 md:px-4 bg-white shadow-[0_0_0_100vmax_#fff] [clip-path:inset(-1rem_-100vmax_-1.5rem)] ${CARD_PRESENCE}`
           : 'flex flex-col w-full space-y-4 md:px-4'
       }
       data-testid="landing-v0"
@@ -972,7 +951,7 @@ export const LandingV0Top = () => {
             <button
               type="button"
               aria-haspopup="dialog"
-              className={`flex items-center justify-between w-full gap-2 px-3 py-3 text-right ${TAP_FRAME}`}
+              className={`flex items-center justify-between w-full gap-2 px-3 py-2 min-h-[3rem] text-right ${TAP_FRAME}`}
               onClick={() => {
                 expandOf('symptom')();
                 setSymptomAll(n => n + 1);
@@ -985,7 +964,10 @@ export const LandingV0Top = () => {
                   {SYMPTOM_TITLE}
                 </Text>
               </span>
-              <ChevronIcon dir="left" className="w-3.5 h-3.5 shrink-0 text-primary" />
+              {/* round 14 (owner 2026-11-20: the arrow was too big): a small arrow in a soft light-blue circle */}
+              <span className="flex items-center justify-center rounded-full w-7 h-7 shrink-0 bg-[#EEF3FF] text-primary">
+                <ChevronIcon dir="left" className="w-3 h-3" />
+              </span>
             </button>
             <ItemsSheet
               title={SYMPTOM_TITLE}
@@ -1067,6 +1049,91 @@ export const LandingV0Top = () => {
     </div>
   );
 };
+
+/**
+ * Our design, round 14: the doctor cards on the white canvas had a frame too faint to see (owner 2026-11-20); a slightly darker
+ * line and the faintest shadow, for his arm only — the shared card itself is untouched (Mr. Ghane's arm, the control and the
+ * card experiment draw the same card as before).
+ */
+const CARD_PRESENCE =
+  '[&_[data-testid=landing-row-card]]:!border-[#D5DCE6] [&_[data-testid=landing-row-card]]:shadow-[0_1px_3px_rgba(15,23,42,0.06)]';
+
+/** the layout effect on the client only (this part is drawn after the arm is known, never on the server) */
+const useClientLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+
+/**
+ * Round 14: the specialties as a few quiet lines of small pills (three on a phone, two wide) — as many as fit, «مشاهده همه (N)» always the last. Drawn
+ * whole first (clipped to two lines, so nothing jumps), measured once, then cut; a new width re-cuts from the same widths.
+ */
+const SpecialtyPills = ({
+  items,
+  onItem,
+  allLabel,
+  onAll,
+}: {
+  items: BoxItem[];
+  onItem: (item: BoxItem, position: number) => void;
+  allLabel: string;
+  onAll: () => void;
+}) => {
+  const ref = useRef<HTMLDivElement>(null);
+  const widths = useRef<number[] | null>(null);
+  const [fit, setFit] = useState<number | null>(null);
+  const GAP = 6;
+  useClientLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || fit !== null) return;
+    const kids = Array.from(el.children) as HTMLElement[];
+    widths.current = kids.map(kid => kid.getBoundingClientRect().width);
+    const all = widths.current.pop() ?? 0;
+    // three short lines on a phone (two held only five), two on a wide screen
+    const rows = window.matchMedia?.('(min-width: 768px)').matches ? 2 : 3;
+    setFit(fitRows(widths.current, all, el.clientWidth, GAP, rows));
+  }, [fit, items.length]);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    let last = el.clientWidth;
+    const observer = new ResizeObserver(() => {
+      if (!widths.current || el.clientWidth === last) return;
+      last = el.clientWidth;
+      setFit(null); // draw them all again and re-measure at the new width
+    });
+    observer.observe(el);
+    // the web font arrives after the first measure and changes every width
+    document.fonts?.ready?.then(() => setFit(null)).catch(() => undefined);
+    return () => observer.disconnect();
+  }, []);
+  const shown = fit === null ? items : items.slice(0, fit);
+  return (
+    <div ref={ref} className="flex flex-wrap gap-1.5 mt-3 overflow-hidden max-h-[6.75rem] md:max-h-[4.375rem]">
+      {shown.map((item, i) => (
+        <Link
+          key={item.id}
+          href={item.href}
+          shallow
+          scroll
+          onClick={() => onItem(item, i + 1)}
+          className={SPECIALTY_PILL}
+          data-testid="landing-specialty"
+        >
+          {item.icon && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={item.icon} alt="" width={14} height={14} loading="lazy" decoding="async" className="object-contain w-3.5 h-3.5 shrink-0 opacity-60 grayscale" />
+          )}
+          {item.label}
+        </Link>
+      ))}
+      {/* «مشاهده همه» is the last pill, the same shape */}
+      <button type="button" aria-haspopup="dialog" className={`${SPECIALTY_PILL} !text-primary font-medium`} onClick={onAll} data-testid="landing-see-all">
+        {allLabel}
+      </button>
+    </div>
+  );
+};
+/** round 14: the search box's own tone — its 8px corners, its #E5E5E5 line */
+const SPECIALTY_PILL =
+  'flex items-center gap-1 h-8 px-2.5 shrink-0 whitespace-nowrap rounded-lg border border-[#E5E5E5] bg-white text-[13px] text-slate-700 md:hover:border-primary/40 md:hover:text-primary';
 
 /**
  * All Iran: where the visitor wants an in-person visit. General landing: a box of chips under the trust line, whose

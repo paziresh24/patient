@@ -23,11 +23,11 @@ export const CHIP = '!py-2.5 !px-3.5 !text-sm';
  * start. Desktop: as before (its arrows sit on the box edge).
  */
 export const BLEED =
-  '[&_[data-testid=landing-scroller]]:-mx-3 [&_[data-testid=landing-scroller]]:px-3 [&_[data-testid=landing-scroller]]:scroll-px-3 md:[&_[data-testid=landing-scroller]]:mx-0 md:[&_[data-testid=landing-scroller]]:px-0';
+  '[&_[data-testid=landing-scroller]]:-mx-2 [&_[data-testid=landing-scroller]]:px-2 [&_[data-testid=landing-scroller]]:scroll-px-2 md:[&_[data-testid=landing-scroller]]:mx-0 md:[&_[data-testid=landing-scroller]]:px-0';
 /**
  * Our design, thirteenth round (2026-11-20): one white canvas, no card around a section — a section is its title and its
  * content, apart from the next by space; only what is tapped keeps a frame (1px border, 8px corners). The sections sit
- * flush with the page's own 12px side padding on phones, so a sideways strip (BLEED) runs to the screen's edge.
+ * flush with the search box's edges (8px from the screen) on phones, so a sideways strip (BLEED) runs to the screen's edge.
  */
 export const FLAT = '!p-0 !bg-transparent !rounded-none !shadow-none';
 /** our design: the frame of a thing that is tapped (a doctor card, a row, a cell) */
@@ -35,6 +35,12 @@ export const TAP_FRAME = 'bg-white border border-slate-200 rounded-lg';
 /** our design, the top's small chip (owner 2026-11-19, his mock): 32px, 13px, thin grey border, modest corners */
 export const TOP_PILL =
   'flex items-center gap-1.5 h-8 px-2.5 shrink-0 whitespace-nowrap rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 md:hover:border-primary/40 md:hover:text-primary';
+/**
+ * Round 14 (owner 2026-11-20: «محله:» did not belong with the search box over it): the neighbourhood pills in the search box's
+ * own tone — its 8px corners and #E5E5E5 line, 14px text, 36px tall.
+ */
+export const AREA_PILL =
+  'flex items-center h-9 px-3 shrink-0 whitespace-nowrap rounded-lg border border-[#E5E5E5] bg-white text-sm text-slate-700 md:hover:border-primary/40 md:hover:text-primary';
 
 const ALL_LINK = 'flex items-center gap-1 text-xs font-medium shrink-0 text-primary';
 /** The sheet's closing slide; a page change after it is not undone by the sheet's scroll restore. */

@@ -86,3 +86,21 @@ describe('DR-56 v0m, «two per specialty» key (twelfth round)', () => {
     expect(specialtyKey({ ...urology, display_expertise: 'متخصص جراحی کلیه' } as never)).toBe('کلیه و مجاری ادراری');
   });
 });
+
+describe('fitRows (round 14: two lines of specialty pills, «مشاهده همه» last)', () => {
+  const { fitRows } = jest.requireActual('./landingMeasures');
+  it('keeps as many as two lines hold with the last item still on them', () => {
+    // 100 wide, gap 10: line one 40+10+40, line two 30+10+30+10+20 («all»); a fifth pill would need a third line
+    expect(fitRows([40, 40, 30, 30, 30], 20, 100, 10)).toBe(4);
+    // «all» 30 wide no longer fits after two 30s: one pill fewer
+    expect(fitRows([40, 40, 30, 30, 30], 30, 100, 10)).toBe(3);
+    expect(fitRows([40, 40, 30], 20, 100, 10)).toBe(3);
+  });
+  it('shows them all when they fit (or cannot be measured)', () => {
+    expect(fitRows([0, 0, 0], 0, 0, 8)).toBe(3);
+    expect(fitRows([10, 10], 10, 1000, 8)).toBe(2);
+  });
+  it('one line only still ends with the last item', () => {
+    expect(fitRows([50, 50], 50, 100, 0, 1)).toBe(1);
+  });
+});

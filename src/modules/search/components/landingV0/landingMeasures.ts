@@ -134,3 +134,26 @@ export const onlineNowRow = (cards: LandingCard[], exclude: Set<string>, size: n
     .slice(0, size)
     .map(x => x.card);
 };
+
+/**
+ * How many items fit in `rows` wrapped lines when one more item (`last`, «مشاهده همه») must still close the last line:
+ * lines are filled in order, an item that does not fit starts the next line. Our design, round 14 (2026-11-20): the
+ * specialties as two quiet lines of small pills, every one in sight, «مشاهده همه (N)» always the last.
+ */
+export const fitRows = (widths: number[], last: number, width: number, gap: number, rows = 2): number => {
+  const lines = (list: number[]) => {
+    let line = 1;
+    let x = 0;
+    for (const w of list) {
+      if (x === 0) x = w;
+      else if (x + gap + w <= width) x += gap + w;
+      else {
+        line += 1;
+        x = w;
+      }
+    }
+    return line;
+  };
+  for (let k = widths.length; k > 0; k -= 1) if (lines([...widths.slice(0, k), last]) <= rows) return k;
+  return 0;
+};
