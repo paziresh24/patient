@@ -5,8 +5,6 @@ import { getAggregatedProfileData } from './getAggregatedProfileData'; // ۱. و
 import { getDoctorAreaLinks } from './getDoctorAreaLinks';
 import { getSimilarDoctorsInCity } from './getSimilarDoctorsInCity';
 import { getProviderRoleServer, type ProviderRoleSsr } from './getProviderRoleServer';
-import { getCredentialVerificationServer } from './getCredentialVerificationServer';
-import { isCredentialBadgeEnabled } from '@/modules/profile/utils/credentialBadge';
 import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import axios from 'axios';
 import { sanitizeObject } from '@/common/utils/sanitizeObject';
@@ -229,23 +227,12 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
         firstName: props.information?.name,
         lastName: props.information?.family,
       }).catch(() => ({ resolved: false, role: null }));
-      // «تأییدشده» next to the council number: Tutu, asked by the server in parallel, per-pod cache, soft 600 ms wait,
-      // late answers fill the cache for the next request. Flag PROFILE_CREDENTIAL_BADGE (off by default).
-      const credentialPromise: Promise<boolean> =
-        isCredentialBadgeEnabled() && !university && props.information
-          ? getCredentialVerificationServer({ ownerId: props.information.id, serverId: props.information.server_id })
-              .then(result => result.verified)
-              .catch(() => false)
-          : Promise.resolve(false);
-      const [[similarBase, areaLinks], providerRoleSsr, credentialVerifiedRaw] = await Promise.all([
+      const [[similarBase, areaLinks], providerRoleSsr] = await Promise.all([
         skipSeoLinks
           ? Promise.resolve([null, []] as [null, []])
           : Promise.all([getSimilarDoctorsInCity(props), getDoctorAreaLinks(props)]),
         providerRolePromise,
-        credentialPromise,
       ]);
-      // A registry nurse keeps the Mohr line; Tutu is not her source.
-      const credentialVerified = credentialVerifiedRaw && !providerRoleSsr.role;
       const similarDoctors = similarBase && areaLinks.length ? { ...similarBase, areaLinks } : similarBase;
 
       const durationMs = Date.now() - ssrStartedAt;
@@ -276,7 +263,6 @@ export const getProfileServerSideProps: GetServerSideProps = withServerUtils(
           ...finalProps?.props,
           similarDoctors,
           providerRoleSsr,
-          credentialVerified,
           status: context.res.statusCode,
         }),
       };

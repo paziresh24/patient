@@ -3,17 +3,18 @@ import { createBoundedCache } from './boundedCache';
 import { isCredentialVerified, type TutuCredentialsResponse } from '@/modules/profile/utils/credentialBadge';
 
 /**
- * «Is this provider's credential fully verified?», asked by the SERVER (Tutu has no CORS, ~0.4–0.5 s cold).
+ * «Is this provider's credential fully verified?», asked by OUR API route /api/credential-badge (Tutu has no CORS,
+ * ~0.4–0.5 s cold). Never called from SSR: the profile HTML is CDN-cached and must not wait on it.
  *
  * Same shape as getProviderRoleServer:
  * - Per-pod cache: a verified answer 6 h (and served stale up to 24 h while one background call refreshes it);
  *   «not verified» / 404 / failure 5 min, so a pending claim that turns verified shows up soon and a down Tutu
  *   is not waited on by every request. A REJECTED call (5xx, network) keeps serving an older verified answer.
- * - Hard wait CREDENTIAL_TIMEOUT_MS; a timed-out call still fills the cache in the background, so the NEXT request
- *   gets the badge. Unknown → no badge (the page never waits longer and never shows a wrong badge).
+ * - Hard wait CREDENTIAL_TIMEOUT_MS (the browser is already past first paint); a timed-out call still fills the cache in
+ *   the background, so the NEXT request gets the badge. Unknown → no badge (never a wrong badge).
  */
 export const TUTU_CREDENTIALS_BASE = 'https://tutu.paziresh24.com/v1/subjects/p24-owner-server';
-export const CREDENTIAL_TIMEOUT_MS = 600;
+export const CREDENTIAL_TIMEOUT_MS = 1500;
 
 export type CredentialBadgeSsr = { verified: boolean };
 

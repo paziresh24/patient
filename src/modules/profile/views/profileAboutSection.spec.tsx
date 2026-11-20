@@ -3,23 +3,33 @@ import ProfileAboutSection from './profileAboutSection';
 
 jest.mock('@/modules/profile/views/biography', () => ({ __esModule: true, default: () => <div data-testid="bio" /> }));
 
-describe('ProfileAboutSection code row', () => {
-  it("flag off / not verified: the old plain line, no mark (today's behaviour)", () => {
+describe('ProfileAboutSection: the council number is always shown; only the badge is conditional', () => {
+  it("no badge: exactly today's code line, no mark", () => {
     render(<ProfileAboutSection biography="<p>x</p>" medicalCode="142069" />);
     expect(screen.getByTestId('locked-council-medical-code')).toHaveTextContent('کدنظام پزشکی: 142069');
-    expect(screen.queryByTestId('verified-council-medical-code')).toBeNull();
+    expect(screen.queryByTestId('credential-badge')).toBeNull();
     expect(screen.queryByText(/تأییدشده/)).toBeNull();
   });
 
-  it('verified: the separate row with the mark replaces the plain line', () => {
-    render(<ProfileAboutSection biography="<p>x</p>" medicalCode="142069" credentialVerified />);
-    expect(screen.getByTestId('verified-council-medical-code')).toBeInTheDocument();
-    expect(screen.queryByTestId('locked-council-medical-code')).toBeNull();
+  it('verified: the same code line stays AND a plain-text badge (no link) joins it on the same row', () => {
+    const { container } = render(<ProfileAboutSection biography="<p>x</p>" medicalCode="142069" credentialVerified />);
+    const code = screen.getByTestId('locked-council-medical-code');
+    expect(code).toHaveTextContent('کدنظام پزشکی: 142069');
+    const badge = screen.getByTestId('credential-badge');
+    expect(badge).toHaveTextContent('تأییدشده');
+    expect(code.parentElement).toBe(badge.parentElement);
+    expect(container.querySelector('a')).toBeNull();
     expect(screen.getByTestId('bio')).toBeInTheDocument();
   });
 
-  it('verified but no code: nothing is shown for the code', () => {
+  it('psychologist label is kept next to the badge', () => {
+    render(<ProfileAboutSection biography="" medicalCode="55" medicalCodeLabel="شماره عضویت" credentialVerified />);
+    expect(screen.getByTestId('locked-council-medical-code')).toHaveTextContent('شماره عضویت: 55');
+    expect(screen.getByTestId('credential-badge')).toBeInTheDocument();
+  });
+
+  it('verified but no code: nothing for the code, no orphan badge', () => {
     render(<ProfileAboutSection biography="<p>x</p>" medicalCode="" credentialVerified />);
-    expect(screen.queryByTestId('verified-council-medical-code')).toBeNull();
+    expect(screen.queryByTestId('credential-badge')).toBeNull();
   });
 });

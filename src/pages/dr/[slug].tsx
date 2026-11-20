@@ -69,6 +69,7 @@ import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiogr
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
+import { useCredentialBadge } from '@/modules/profile/hooks/useCredentialBadge';
 import { ProviderRoleContext, useProviderRoleStore } from '@/modules/profile/store/providerRole';
 import { NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
 import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
@@ -660,6 +661,10 @@ const DoctorProfile = (props: any) => {
     lastName: information?.family,
   });
 
+  // «تأییدشده» next to the council number: the browser asks our own route after idle (server flag PROFILE_CREDENTIAL_BADGE, off by
+  // default); never in SSR. A registry nurse is Mohr's, not Tutu's.
+  const credentialVerified = useCredentialBadge({ ownerId: information?.id, serverId: information?.server_id, skip: !!providerRole });
+
   // hand the verified role to the Plasmic service cards (online visit: «تماس با این پرستار»)
   const setProviderRole = useProviderRoleStore(state => state.setRole);
   useEffect(() => {
@@ -698,7 +703,7 @@ const DoctorProfile = (props: any) => {
     useSamanAvailabilityStatus: ssrUseSamanAvailabilityStatus,
     profile_backend,
     providerRole,
-    credentialVerified: props?.credentialVerified === true,
+    credentialVerified,
   };
 
   if (isSsrErrorPage && !shouldFetchOnClient) {
