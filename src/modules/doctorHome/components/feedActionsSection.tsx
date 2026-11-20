@@ -27,6 +27,7 @@ import { formatOvLockUntil, lockedUntilMessage } from '../utils/ovLockUntil';
 import { DOCTOR_PANEL_URLS } from '../utils/doctorPanelUrls';
 import { formatDoctorCenterAddressHint, formatDoctorCenterName, getType1ClinicCenters, hasOnlineVisitCenter, isType1Center, ONLINE_VISIT_CENTER_ID, shouldShowClinicSection, shouldShowOnlineVisitSection, getOnlineVisitCenter } from '../utils/centers';
 import { buildDoctorPanelUrl } from '../utils/iframeUrl';
+import { notifyWidgetsChanged } from '../utils/nativePush';
 import { useNativeDoctorPanel } from '@/modules/doctorPanel/hooks';
 import { nativePanelHref, NativePanelKey } from '@/modules/doctorPanel/constants';
 import { dsFocusRing } from '../utils/a11y';
@@ -322,6 +323,8 @@ export const FeedActionsSection = ({
   const bookingSettingsSheet = useSheetRoute('bookingSettings');
   const notificationsSheet = useSheetRoute('notifications');
   const onlineDrawerProps = useSheetDrawerProps(onlineSheet);
+  const ovConfirmSheet = useSheetRoute('online-visit');
+  const ovConfirmDrawerProps = useSheetDrawerProps(ovConfirmSheet);
   const clinicDrawerProps = useSheetDrawerProps(clinicSheet);
 
   const selectedCenterId = useSelectedCenterStore(state => state.selectedCenterId);
@@ -544,7 +547,136 @@ export const FeedActionsSection = ({
     [activeClinic],
   );
 
-  if (!showOnlineVisit && !showClinicRow) return null;
+  // --- the online-visit widget's button (/_/?sheets=online-visit&set=on|off|activate): one question, then the very
+  // switch above (handleToggle: the unanswered-chats guard, the read-back, the future-books question) ---
+  const ovConfirm = (() => {
+    const set = typeof router.query.set === 'string' ? router.query.set : '';
+    const activate = set === 'activate' || !onlineVisit.hasOnlineVisitCenter;
+    const wantOn = set === 'on';
+    const already = !activate && !isOnlineVisitInitialLoading && (wantOn ? isActive : !isActive);
+    const close = () => ovConfirmSheet.closeSheet();
+    const confirm = () => {
+      close();
+      sendDoctorHomeEvent(userId, 'online_visit_widget_confirm', { set: activate ? 'activate' : set });
+      if (activate) {
+        openActivationPage();
+        return;
+      }
+      handleToggle(wantOn).then(() => notifyWidgetsChanged());
+    };
+    const copy = activate
+      ? { title: 'ویزیت آنلاین ندارید', body: 'با فعال‌سازی ویزیت آنلاین، بیماران از راه دور نوبت می‌گیرند.', action: 'فعال‌سازی' }
+      : already
+        ? { title: wantOn ? 'ویزیت آنلاین روشن است' : 'ویزیت آنلاین خاموش است', body: wantOn ? 'بیماران همین حالا نوبت آنلاین می‌گیرند.' : 'نوبت آنلاین تازه گرفته نمی‌شود.', action: '' }
+        : wantOn
+          ? { title: 'ویزیت آنلاین روشن شود؟', body: 'در ساعت کاری‌ای که تعریف کرده‌اید نوبت آنلاین گرفته می‌شود. لطفاً سر وقت نوبت بیمار پاسخ‌گو باشید.', action: 'روشن‌کردن' }
+          : { title: 'ویزیت آنلاین خاموش شود؟', body: 'بیماران دیگر نوبت آنلاین تازه نمی‌گیرند. نوبت‌هایی که گرفته‌اند سر جایشان می‌ماند.', action: 'خاموش‌کردن' };
+    return (
+      <DsDrawer {...ovConfirmDrawerProps} title={copy.title}>
+        <div dir="rtl" data-preview="online-visit-confirm" className="px-4 pb-4">
+          <p className="text-sm leading-6 text-slate-600">{copy.body}</p>
+          <div className="mt-4 flex gap-2">
+            {copy.action && (
+              <DsButton
+                variant="primary"
+                className={classNames('h-11 flex-1', !activate && !wantOn && '!border-red-500 !bg-red-500 hover:!bg-red-600')}
+                onClick={confirm}
+              >
+                {copy.action}
+              </DsButton>
+            )}
+            <DsButton variant="secondary" className="h-11 flex-1" onClick={close}>
+              {copy.action ? 'انصراف' : 'بستن'}
+            </DsButton>
+          </div>
+        </div>
+      </DsDrawer>
+    );
+  })();
+
+  const ovOverlays = (
+    <>
+      {ovConfirm}
+      {/* گارد لوتولی — شیت چت‌های بی‌پاسخ (فقط پزشکان فلگ‌خورده؛ read-back یعنی هیچ تغییری نکرده‌ایم).
+          ظاهر عین شیت «مراجعین من» نلسون‌فرانت: handle + هدر با آیکون هشدار و × + ردیف‌های کامل‌لینک
+          (مارک‌آپ و CSS پورت‌شده — تصمیم owner 2026-10-12). */}
+      {guardBlocked !== null &&
+        createPortal(
+          <div className="ov-guard-sheet-root" dir="rtl">
+            <button
+              type="button"
+              className="ov-guard-sheet-backdrop"
+              aria-label="بستن"
+              onClick={handleDismissGuardBlock}
+            />
+            <section
+              className="ov-guard-sheet"
+              role="dialog"
+              aria-modal="true"
+              aria-label="فعال‌سازی ویزیت آنلاین ممکن نیست"
+            >
+              <div className="ov-guard-sheet-handle" aria-hidden />
+              <header className="ov-guard-sheet-header">
+                <h3 className="ov-guard-sheet-title">
+                  <span className="online-visit-guard-title-icon" aria-hidden="true">
+                    <GuardWarningIcon />
+                  </span>
+                  فعال‌سازی ویزیت آنلاین ممکن نیست
+                </h3>
+                <button
+                  type="button"
+                  className="ov-guard-sheet-close"
+                  aria-label="بستن"
+                  onClick={handleDismissGuardBlock}
+                >
+                  <GuardCloseIcon />
+                </button>
+              </header>
+              <div className="ov-guard-sheet-body">
+                {guardLockLabel ? (
+                  <p className="online-visit-guard-lead" dir="rtl">
+                    {lockedUntilMessage(guardLockLabel)}
+                  </p>
+                ) : (
+                  <OnlineVisitGuardChats
+                    chats={guardBlocked.chats}
+                    openCount={guardBlocked.openCount}
+                    onChatClick={handleGuardChatClick}
+                  />
+                )}
+              </div>
+            </section>
+          </div>,
+          document.body,
+        )}
+
+      <Modal
+        isOpen={futureBooks !== null}
+        onClose={() => setFutureBooks(null)}
+        title="نوبت‌دهی ویزیت آنلاین شما غیرفعال شد"
+      >
+        <div dir="rtl" className="space-y-3">
+          <p className="text-sm leading-6 text-slate-600">
+            {futureBooks === 1
+              ? '۱ نوبت ویزیت آنلاین برای شما ثبت شده که مربوط به ساعات آینده است و هنوز ویزیت نشده‌است.'
+              : `${(futureBooks ?? 0).toLocaleString('fa-IR')} نوبت ویزیت آنلاین برای شما ثبت شده که مربوط به ساعات آینده است و هنوز ویزیت نشده‌اند.`}
+          </p>
+          <p className={ds.type.cardTitle}>آیا مایل به لغو این نوبت‌ها هستید؟</p>
+          <p className={ds.type.caption}>در صورت لغو نوبت برای بیمار(ان) پیامک ارسال خواهد شد.</p>
+          <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+            <DsButton variant="primary" className="!min-h-[2.5rem]" onClick={handleCancelFutureBooks}>
+              لغو نوبت
+            </DsButton>
+            <DsButton variant="secondary" className="!min-h-[2.5rem]" onClick={() => setFutureBooks(null)}>
+              {futureBooks === 1 ? 'نوبت را ویزیت خواهم کرد' : 'نوبت‌ها را ویزیت خواهم کرد'}
+            </DsButton>
+          </div>
+        </div>
+      </Modal>
+    </>
+  );
+
+  if (!showOnlineVisit && !showClinicRow) return ovOverlays;
 
   const rows = (
     <>
@@ -663,82 +795,9 @@ export const FeedActionsSection = ({
         />
       </DsDrawer>
 
-      {/* گارد لوتولی — شیت چت‌های بی‌پاسخ (فقط پزشکان فلگ‌خورده؛ read-back یعنی هیچ تغییری نکرده‌ایم).
-          ظاهر عین شیت «مراجعین من» نلسون‌فرانت: handle + هدر با آیکون هشدار و × + ردیف‌های کامل‌لینک
-          (مارک‌آپ و CSS پورت‌شده — تصمیم owner 2026-10-12). */}
-      {guardBlocked !== null &&
-        createPortal(
-          <div className="ov-guard-sheet-root" dir="rtl">
-            <button
-              type="button"
-              className="ov-guard-sheet-backdrop"
-              aria-label="بستن"
-              onClick={handleDismissGuardBlock}
-            />
-            <section
-              className="ov-guard-sheet"
-              role="dialog"
-              aria-modal="true"
-              aria-label="فعال‌سازی ویزیت آنلاین ممکن نیست"
-            >
-              <div className="ov-guard-sheet-handle" aria-hidden />
-              <header className="ov-guard-sheet-header">
-                <h3 className="ov-guard-sheet-title">
-                  <span className="online-visit-guard-title-icon" aria-hidden="true">
-                    <GuardWarningIcon />
-                  </span>
-                  فعال‌سازی ویزیت آنلاین ممکن نیست
-                </h3>
-                <button
-                  type="button"
-                  className="ov-guard-sheet-close"
-                  aria-label="بستن"
-                  onClick={handleDismissGuardBlock}
-                >
-                  <GuardCloseIcon />
-                </button>
-              </header>
-              <div className="ov-guard-sheet-body">
-                {guardLockLabel ? (
-                  <p className="online-visit-guard-lead" dir="rtl">
-                    {lockedUntilMessage(guardLockLabel)}
-                  </p>
-                ) : (
-                  <OnlineVisitGuardChats
-                    chats={guardBlocked.chats}
-                    openCount={guardBlocked.openCount}
-                    onChatClick={handleGuardChatClick}
-                  />
-                )}
-              </div>
-            </section>
-          </div>,
-          document.body,
-        )}
 
-      <Modal
-        isOpen={futureBooks !== null}
-        onClose={() => setFutureBooks(null)}
-        title="نوبت‌دهی ویزیت آنلاین شما غیرفعال شد"
-      >
-        <div dir="rtl" className="space-y-3">
-          <p className="text-sm leading-6 text-slate-600">
-            {futureBooks === 1
-              ? '۱ نوبت ویزیت آنلاین برای شما ثبت شده که مربوط به ساعات آینده است و هنوز ویزیت نشده‌است.'
-              : `${(futureBooks ?? 0).toLocaleString('fa-IR')} نوبت ویزیت آنلاین برای شما ثبت شده که مربوط به ساعات آینده است و هنوز ویزیت نشده‌اند.`}
-          </p>
-          <p className={ds.type.cardTitle}>آیا مایل به لغو این نوبت‌ها هستید؟</p>
-          <p className={ds.type.caption}>در صورت لغو نوبت برای بیمار(ان) پیامک ارسال خواهد شد.</p>
-          <div className="flex flex-col gap-2 pt-1 sm:flex-row">
-            <DsButton variant="primary" className="!min-h-[2.5rem]" onClick={handleCancelFutureBooks}>
-              لغو نوبت
-            </DsButton>
-            <DsButton variant="secondary" className="!min-h-[2.5rem]" onClick={() => setFutureBooks(null)}>
-              {futureBooks === 1 ? 'نوبت را ویزیت خواهم کرد' : 'نوبت‌ها را ویزیت خواهم کرد'}
-            </DsButton>
-          </div>
-        </div>
-      </Modal>
+
+
 
       {SUB_ACTIONS.map(action => (
         <PanelIframeDrawer
@@ -764,6 +823,7 @@ export const FeedActionsSection = ({
       <>
         {rows}
         {drawers}
+        {ovOverlays}
       </>
     );
   }
@@ -775,6 +835,7 @@ export const FeedActionsSection = ({
         {rows}
       </DsCard>
       {drawers}
+      {ovOverlays}
     </section>
   );
 };
