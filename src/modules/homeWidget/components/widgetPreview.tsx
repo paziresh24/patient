@@ -120,8 +120,30 @@ const BlockV2 = ({ block, theme, axis }: { block: WidgetBlock; theme: Theme; axi
         </div>
       );
     }
-    case 'spacer':
-      return <div className="shrink-0" style={axis === 'column' ? { height: block.size ?? 8 } : { width: block.size ?? 8 }} />;
+    case 'spacer': {
+      const box = block.width !== undefined || block.height !== undefined;
+      if (!box) return <div className="shrink-0" style={axis === 'column' ? { height: block.size ?? 8 } : { width: block.size ?? 8 }} />;
+      return <div className="shrink-0" style={{ width: block.width ?? (axis === 'row' ? block.size : undefined), height: block.height ?? (axis === 'column' ? block.size : undefined) }} />;
+    }
+    case 'image': {
+      const size = block.size ?? 16;
+      const crop = Math.min(0.45, Math.max(0, block.crop ?? 0));
+      const inner = size / (1 - 2 * crop);
+      if (!block.src) return null;
+      return (
+        <span className={classNames('inline-flex shrink-0 overflow-hidden', block.round && 'rounded-full')} style={{ width: size, height: size, padding: 0 }}>
+          <img src={block.src} alt="" style={{ width: inner, height: inner, maxWidth: 'none', margin: -inner * crop }} />
+        </span>
+      );
+    }
+    case 'progress':
+      return (
+        <span
+          className="inline-block shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
+          style={{ width: block.size ?? 13, height: block.size ?? 13, color: color(block.color, theme) }}
+          aria-label="در حال به‌روزرسانی"
+        />
+      );
     case 'icon': {
       const size = block.size ?? 16;
       const p = block.padding ?? [0, 0, 0, 0];
@@ -140,7 +162,20 @@ const BlockV2 = ({ block, theme, axis }: { block: WidgetBlock; theme: Theme; axi
         );
       return (
         <span className="inline-flex shrink-0" style={{ ...surface, color: color(block.color, theme) }} title={block.description}>
-          <WidgetIcon name={block.name} path={block.path} size={size} />
+          {block.svg?.d ? (
+            <svg width={size} height={size} viewBox={`0 0 ${block.svg.viewBox?.[0] ?? 24} ${block.svg.viewBox?.[1] ?? 24}`} fill="none" aria-hidden>
+              <path
+                d={block.svg.d}
+                fill={block.svg.fill ? 'currentColor' : 'none'}
+                stroke={block.svg.fill ? 'none' : 'currentColor'}
+                strokeWidth={block.svg.stroke ?? 1.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          ) : (
+            <WidgetIcon name={block.name} path={block.path} size={size} />
+          )}
         </span>
       );
     }
@@ -148,7 +183,13 @@ const BlockV2 = ({ block, theme, axis }: { block: WidgetBlock; theme: Theme; axi
       return (
         <span
           className={classNames('max-w-full truncate', { 'font-bold': block.bold })}
-          style={{ fontSize: block.size, lineHeight: 1.5, color: color(block.color, theme) }}
+          style={{
+            fontSize: block.size,
+            lineHeight: 1.5,
+            color: color(block.color, theme),
+            ...(block.width ? { width: block.width, flexShrink: 0 } : {}),
+            ...(block.align ? { textAlign: block.align === 'center' ? 'center' : block.align === 'end' ? 'left' : 'right' } : {}),
+          }}
         >
           {rich(block.text, color(block.boldColor, theme))}
         </span>
@@ -193,12 +234,14 @@ export const WidgetPreview = ({
   const view = ORDER[size].map(s => spec.views[s]).find(Boolean);
   if (spec.frame === 'bare') {
     // p24_widget_bare.xml: 24px corners, no padding or header of its own; the tree keeps the spacing grid
-    const surface = spec.background ?? (theme === 'dark' ? '#1C1C22' : '#FFFFFF');
+    const fs = spec.frame_style;
+    const surface = color(fs?.background, theme) ?? spec.background ?? (theme === 'dark' ? '#1C1C22' : '#FFFFFF');
+    const clear = /^#[0-9a-f]{6}00$/i.test(surface);
     return (
       <div
         dir="rtl"
-        className="flex flex-col overflow-hidden rounded-[24px] shadow-[0_6px_18px_rgba(0,0,0,0.25)]"
-        style={{ width: box.width, height: box.height, background: surface }}
+        className={classNames('flex flex-col overflow-hidden', !clear && 'shadow-[0_1px_3px_rgba(0,0,0,0.12)]')}
+        style={{ width: box.width, height: box.height, background: clear ? 'transparent' : surface, borderRadius: fs?.radius ?? 24, padding: pad(fs?.padding) }}
         aria-label={spec.title}
       >
         {view && <BlockV2 block={view} theme={theme} axis="column" />}
