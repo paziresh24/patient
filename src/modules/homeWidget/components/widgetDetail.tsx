@@ -1,12 +1,22 @@
-import Button from '@/common/components/atom/button';
-import Text from '@/common/components/atom/text';
 import AppBar from '@/common/components/layouts/appBar';
+import {
+  SETTINGS_PAGE_BG,
+  SettingsActionBar,
+  SettingsButton,
+  SettingsRadio,
+  SettingsRow,
+  SettingsSection,
+} from '@/common/components/settings/settingsList';
+import classNames from '@/common/utils/classNames';
+import { RowSwitch } from '@/modules/doctorHome/components/profileSettings/chatSettingsUi';
 import { nativeAppCommandUrl } from '@/modules/doctorHome/utils/nativePush';
+import { Building2, UserRound } from 'lucide-react';
 import { useRouter } from 'next/router';
 import { useMemo, useState } from 'react';
 import { useWidgetGallery } from '../useWidgetGallery';
-import { WidgetKindItem, WidgetSize } from '../types';
-import { Row, Segment, SettingRow, WALLPAPER, carry } from './controls';
+import { WidgetKindItem, WidgetSetting, WidgetSize } from '../types';
+import { WALLPAPER, carry } from './controls';
+import CenterSheet from './centerSheet';
 import WidgetPreview, { WIDGET_BOX } from './widgetPreview';
 
 export type WidgetDetailProps = {
@@ -62,43 +72,91 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
     }
   };
 
+  const [sheet, setSheet] = useState<string | null>(null);
+  const set = (id: string, v: string | boolean) => setValues(prev => ({ ...prev, [id]: v }));
+  const choices = kind.settings.filter(st => st.type !== 'switch' && st.id !== 'center');
+  const rows = kind.settings.filter(st => st.type === 'switch' || st.id === 'center');
+  const optionTitle = (st: WidgetSetting) =>
+    st.type === 'switch' ? undefined : st.options.find(o => o.id === values[st.id])?.title ?? '';
+
   return (
-    <div dir="rtl" className="min-h-screen bg-white pb-28">
+    <div dir="rtl" className={classNames('flex min-h-screen flex-col', SETTINGS_PAGE_BG)}>
       <AppBar
         title={kind.title}
         backButton
         onBackClick={() => (window.history.length > 1 ? router.back() : router.replace(`/_/widgets/${carry(query)}`))}
         notification={false}
         largeTitle
-        className="!shadow-none"
+        className="shrink-0 !bg-[#F2F2F2] !shadow-none"
       />
-      <div className={`flex items-center justify-center ${WALLPAPER}`} style={{ height: 300 * scale + 64 }}>
-        <div style={{ width: box.width * scale, height: box.height * scale }}>
-          <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
-            <WidgetPreview spec={preview} size={size} theme={theme} />
+      <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-3 pb-2 pt-1">
+        <SettingsSection footer={kind.about}>
+          <div className={`-mb-1 flex items-center justify-center ${WALLPAPER}`} style={{ height: 300 * scale + 48 }}>
+            <div style={{ width: box.width * scale, height: box.height * scale }}>
+              <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
+                <WidgetPreview spec={preview} size={size} theme={theme} />
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
-      <div className="px-4 pt-2">
-        {kind.about && <Text as="p" fontSize="sm" className="py-3 leading-6 text-slate-600">{kind.about}</Text>}
-        {!widgetId && !givenSize && (
-          <Row title="اندازه">
-            <Segment
-              options={(['small', 'medium', 'large'] as WidgetSize[]).map(s => ({ id: s, title: WIDGET_BOX[s].label }))}
-              value={size}
-              onChange={s => setSize(s as WidgetSize)}
-            />
-          </Row>
+        </SettingsSection>
+
+        {rows.length > 0 && (
+          <SettingsSection title="نمایش">
+            {rows.map(st =>
+              st.type === 'switch' ? (
+                <SettingsRow
+                  key={st.id}
+                  icon={UserRound}
+                  title={st.title}
+                  subtitle={st.hint}
+                  onClick={() => set(st.id, !values[st.id])}
+                  end={<RowSwitch checked={Boolean(values[st.id])} label={st.title} onChange={on => set(st.id, on)} />}
+                />
+              ) : (
+                <SettingsRow key={st.id} icon={Building2} title={st.title} value={optionTitle(st)} onClick={() => setSheet(st.id)} />
+              ),
+            )}
+          </SettingsSection>
         )}
-        {kind.settings.map(s => (
-          <SettingRow key={s.id} setting={s} value={values[s.id]} onChange={v => setValues(prev => ({ ...prev, [s.id]: v }))} />
-        ))}
+
+        {!widgetId && !givenSize && (
+          <SettingsSection title="اندازه">
+            {(['small', 'medium', 'large'] as WidgetSize[]).map(sz => (
+              <SettingsRow key={sz} title={WIDGET_BOX[sz].label} onClick={() => setSize(sz)} end={<SettingsRadio checked={size === sz} />} />
+            ))}
+          </SettingsSection>
+        )}
+
+        {choices.map(st =>
+          st.type === 'switch' ? null : (
+            <SettingsSection key={st.id} title={st.title}>
+              {st.options.map(o => (
+                <SettingsRow key={o.id} title={o.title} onClick={() => set(st.id, o.id)} end={<SettingsRadio checked={values[st.id] === o.id} />} />
+              ))}
+            </SettingsSection>
+          ),
+        )}
+
+        <SettingsActionBar>
+          <SettingsButton loading={saving} onClick={save}>
+            {widgetId ? 'ذخیره' : 'افزودن به صفحهٔ خانه'}
+          </SettingsButton>
+        </SettingsActionBar>
       </div>
-      <div className="fixed inset-x-0 bottom-0 border-t border-slate-100 bg-white p-4">
-        <Button block loading={saving} onClick={save}>
-          {widgetId ? 'ذخیره' : 'افزودن به صفحهٔ خانه'}
-        </Button>
-      </div>
+
+      {kind.settings.map(st =>
+        st.type === 'select' && st.id === 'center' ? (
+          <CenterSheet
+            key={st.id}
+            open={sheet === st.id}
+            onOpenChange={open => setSheet(open ? st.id : null)}
+            title={st.title}
+            options={st.options}
+            value={String(values[st.id])}
+            onChange={id => set(st.id, id)}
+          />
+        ) : null,
+      )}
     </div>
   );
 };

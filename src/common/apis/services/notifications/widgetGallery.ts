@@ -7,7 +7,7 @@ export type ServerWidgetSetting = {
   type: 'select' | 'switch';
   title: string;
   description?: string;
-  options?: { value: string; label: string }[];
+  options?: { value: string; label: string; description?: string }[];
   default: string | boolean;
 };
 

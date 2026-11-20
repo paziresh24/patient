@@ -32,7 +32,7 @@ export type WidgetSpec = {
 
 /** One setting of a widget kind, as the server describes it (so a new setting needs no new page). */
 export type WidgetSetting =
-  | { id: string; type: 'select'; title: string; hint?: string; options: { id: string; title: string }[]; value: string }
+  | { id: string; type: 'select'; title: string; hint?: string; options: { id: string; title: string; description?: string }[]; value: string }
   | { id: string; type: 'switch'; title: string; hint?: string; value: boolean }
   | { id: string; type: 'segment'; title: string; options: { id: string; title: string }[]; value: string };
 

@@ -7,7 +7,7 @@ import { WidgetKindItem, WidgetSetting, WidgetSpec } from './types';
 /** The service's setting → this page's control: the theme is a segment, other selects a dropdown. */
 const toSetting = (s: ServerWidgetItem['settings'][number]): WidgetSetting => {
   if (s.type === 'switch') return { id: s.key, type: 'switch', title: s.title, hint: s.description, value: s.default === true || s.default === 'true' };
-  const options = (s.options ?? []).map(o => ({ id: o.value, title: o.label }));
+  const options = (s.options ?? []).map(o => ({ id: o.value, title: o.label, description: o.description || undefined }));
   const value = String(s.default ?? options[0]?.id ?? '');
   if (s.key === 'theme') return { id: s.key, type: 'segment', title: s.title, options, value };
   return { id: s.key, type: 'select', title: s.title, hint: s.description, options, value };

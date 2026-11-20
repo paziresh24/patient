@@ -111,8 +111,10 @@ export function fill<T>(value: T, vars: Vars): T {
 
 const CENTERS = [
   { id: 'all', title: 'همهٔ مراکز' },
-  { id: 'office', title: 'مطب' },
-  { id: 'online', title: 'ویزیت آنلاین' },
+  { id: 'office', title: 'مطب ونک', description: 'تهران، ونک، خیابان ملاصدرا، پلاک ۱۲' },
+  { id: 'clinic', title: 'کلینیک شبانه‌روزی', description: 'تهران، سعادت‌آباد، بلوار پاک‌نژاد، نبش خیابان سی‌وسوم، ساختمان پزشکان سپید، طبقهٔ چهارم، واحد ۱۲، روبه‌روی داروخانهٔ شبانه‌روزی' },
+  { id: 'nomap', title: 'مطب قدیم' },
+  { id: '5532', title: 'ویزیت آنلاین' },
 ];
 const THEME = { id: 'theme', type: 'segment' as const, title: 'ظاهر', value: 'auto', options: [
   { id: 'light', title: 'روشن' }, { id: 'dark', title: 'تیره' }, { id: 'auto', title: 'خودکار' },
