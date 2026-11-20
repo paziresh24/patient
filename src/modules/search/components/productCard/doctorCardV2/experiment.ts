@@ -879,6 +879,9 @@ export const markCardsReady = () => {
 export const cardRingOf = (view: CardView): CardRing | null =>
   view.arm === 'design1' || view.arm === 'design2' ? docRing : null;
 
+/** The clinic page's share of the rollout (centerCardChoice); off since 2026-11-20 (Mohammad). */
+export const CENTER_CARD_ROLLOUT_ON = false;
+
 /** A clinic page (`/center/<slug>`): its doctors list draws the same ProductCard as search. */
 export const isCenterPath = (pathname: string) => pathname.startsWith('/center/');
 
@@ -907,6 +910,8 @@ export const centerCardChoice = (e: {
   /** whole-platform mode (`globalCardOfRules` on the browser's rules) and a phone on the mobile layout */
   globalArm?: GlobalCard | null;
   phone?: boolean;
+  /** tests only: the clinic page's rollout switch (default CENTER_CARD_ROLLOUT_ON) */
+  rolloutOn?: boolean;
 }): { arm: CardArm; ring: CardRing | null; qa: boolean } | null => {
   if (!isCenterPath(e.pathname)) return null;
   const q = /[?&]dcard_qa=([^&#]*)/.exec(e.search);
@@ -917,6 +922,9 @@ export const centerCardChoice = (e: {
     const r = /[?&]dcard_qa_ring=([^&#]*)/.exec(e.search);
     return { arm: qa, ring: qa !== 'control' && r && isCardRing(r[1]) ? r[1] : null, qa: true };
   }
+  // Mohammad 2026-11-20: «فعلا رول اوت رو روی صفحه مراکز بیار پایین فقط، بقیه بجز صفحه مراکز» — the clinic page draws today's
+  // card for every visitor (search keeps its rollout); only a QA look above still shows a design. Turn back on: true.
+  if (!(e.rolloutOn ?? CENTER_CARD_ROLLOUT_ON)) return null;
   // whole-platform mode (owner 2026-11-19: the clinic page is part of the pack): every phone visitor on the mobile layout
   // who is not a doctor — logged out, or logged in and known not to be a doctor — sees the mode's card
   const g = e.globalArm;

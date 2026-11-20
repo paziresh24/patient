@@ -314,7 +314,7 @@ describe('a search inside the app (no pre-paint decision on this page load)', ()
 });
 
 describe('the clinic page in whole-platform mode', () => {
-  const base = { pathname: '/center/x/', search: '', doctorDevice: false, preview: false, phone: true, phoneUa: true, gbLive: true, globalArm: { arm: 'design1' as const, ring: 'blue' as const } };
+  const base = { pathname: '/center/x/', search: '', doctorDevice: false, preview: false, phone: true, phoneUa: true, gbLive: true, globalArm: { arm: 'design1' as const, ring: 'blue' as const }, rolloutOn: true };
   it('a logged-out phone, and a logged-in patient, see the mode’s card', () => {
     expect(centerCardChoice({ ...base })).toEqual({ arm: 'design1', ring: 'blue', qa: false });
     expect(centerCardChoice({ ...base, userId: 5, userDoctor: false })).toEqual({ arm: 'design1', ring: 'blue', qa: false });
