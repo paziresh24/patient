@@ -61,19 +61,26 @@ const TapToOpenBox = ({ onFocusChange }: { onFocusChange?: (v: boolean) => void 
 describe('?suggest=1 (the home-screen search widget)', () => {
   it('drops the parameter first, then taps the box open with its input focused (the box ignores the store)', async () => {
     const { act } = await import('@testing-library/react');
-    let done: (v: boolean) => void = () => undefined;
-    routerReplace = jest.fn(() => new Promise<boolean>(r => (done = r)));
+    jest.useFakeTimers();
+    window.history.replaceState({}, '', '/s/?suggest=1&text=x');
+    // a slow phone: the replace promise does not resolve while this test runs
+    routerReplace = jest.fn(() => new Promise<boolean>(() => undefined));
     routerQuery = { suggest: '1', text: 'x' };
-    const { rerender } = render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={TapToOpenBox} />);
+    const first = render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={TapToOpenBox} />);
     expect(routerReplace).toHaveBeenCalledWith({ pathname: '/s/[[...params]]', query: { text: 'x' } }, undefined, { shallow: true, scroll: false });
-    // nothing opens before the route change is done (the page closes the sheet on a route change)
+    // nothing opens while the parameter is still in the address (the page closes the sheet on a route change)
+    await act(async () => { jest.advanceTimersByTime(1000); });
     expect(screen.queryByTestId('suggestions')).toBeNull();
-    // the replace drops the parameter, as on the live site: that re-renders without `suggest` before it resolves
+    // the page remounts the box while the parameter drops; the open still comes, on the box that is there now
+    first.unmount();
     routerQuery = { text: 'x' };
-    rerender(<Suggestion showPlasmicSuggestion plasmicSearchComponent={TapToOpenBox} />);
-    await act(async () => { done(true); for (let i = 0; i < 5; i++) await Promise.resolve(); });
+    render(<Suggestion showPlasmicSuggestion plasmicSearchComponent={TapToOpenBox} />);
+    window.history.replaceState({}, '', '/s/?text=x');
+    await act(async () => { jest.advanceTimersByTime(300); });
     expect(screen.getByTestId('suggestions')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByTestId('box'));
+    jest.useRealTimers();
+    window.history.replaceState({}, '', '/');
     routerQuery = {};
     routerReplace = jest.fn(() => Promise.resolve(true));
   });
