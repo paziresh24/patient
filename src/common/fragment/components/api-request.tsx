@@ -16,6 +16,15 @@ import { getInbox, isLegacyInboxUrl, toLegacyInboxBody } from '@/common/apis/ser
  */
 const UNIVERSITY_SCOPED_URL = /\/seapi\/v1\/(search|suggestion)|\/qs\/index\//;
 
+/**
+ * The search -> profile navigation preview and then the real page each mount a ProfileHead (so two ApiRequest
+ * for the same bookmark lookup) ~0.3s apart. The first one is already done by then, so with the default
+ * staleTime of 0 the second sent the request again. A short staleTime lets the second mount reuse the result;
+ * it is limited to this one idempotent lookup, and `refresh()` (refetch) ignores it, so a toggle still updates.
+ */
+const REMOUNT_REUSE_URL = /\/api\/isBookmark(\?|$)/;
+const REMOUNT_REUSE_MS = 10_000;
+
 type ApiRequestType = {
   method: 'GET' | 'POST' | 'DELETE' | 'PUT' | 'PATCH';
   url: string;
@@ -90,6 +99,7 @@ export const ApiRequest = forwardRef((props: ApiRequestType, ref): any => {
         onSuccess?.(data?.data);
       },
       keepPreviousData: false,
+      staleTime: typeof url === 'string' && REMOUNT_REUSE_URL.test(url) ? REMOUNT_REUSE_MS : 0,
       refetchOnWindowFocus: false,
       retry: false,
     },
