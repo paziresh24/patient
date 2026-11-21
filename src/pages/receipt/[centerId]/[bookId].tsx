@@ -1180,7 +1180,10 @@ const Receipt = () => {
   const refundChoice = useRefundDestinationChoice({
     // Katibe finds the booking only by the core's reference code (tbl_transfer metadata.book_id; the UUID from «نوبت‌های من»
     // answers 404 and the choice never shows). The live receipt (server-1 offices only) asks with it; others as before.
-    bookId: (receiptLive && bookDetailsData?.reference_code ? String(bookDetailsData.reference_code) : bookId) as string,
+    // only for a new-payment booking: an older one keeps its UUID, as before the receipt was widened
+    bookId: (receiptLive && isNewPaymentBooking(bookDetailsData, bookId) && bookDetailsData?.reference_code
+      ? String(bookDetailsData.reference_code)
+      : bookId) as string,
     isOpen: removeModalProps.isOpen,
     // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
     // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
