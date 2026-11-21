@@ -26,6 +26,11 @@ export type OpeningQueueWindow = {
   result_at: string;
   /** the doctor's next opening (ISO), when known */
   next_opening?: string | null;
+  /**
+   * true once the queue service itself texts every entry its result (booked or not). Until the service says so the
+   * page asks the patient to keep it open; with it, the page says the result comes by SMS too.
+   */
+  result_sms?: boolean;
 };
 
 export type OpeningQueueBook = {

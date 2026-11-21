@@ -8,7 +8,6 @@ import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstit
 import type { DabbehEntryProps } from '@/modules/dabbeh/components/dabbehEntry/dabbehEntry';
 import DemandLine from '@/modules/samanBooking/localPrivateSpecialists/DemandLine';
 import type { OpeningCountdownLineProps } from '@/modules/booking/components/bookingOpening/openingCountdownLine';
-import type { OpeningQueueEntryProps } from '@/modules/booking/components/openingQueue/openingQueueEntry';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 
@@ -20,11 +19,6 @@ const OpeningCountdownLine = dynamic<OpeningCountdownLineProps>(
   () => import('@/modules/booking/components/bookingOpening/openingCountdownLine'),
   { ssr: false },
 );
-
-// Opening queue (flag `booking-opening-queue`): only flagged doctors get `queue`, so nobody else downloads it.
-const OpeningQueueEntry = dynamic<OpeningQueueEntryProps>(() => import('@/modules/booking/components/openingQueue/openingQueueEntry'), {
-  ssr: false,
-});
 
 interface BulkServiceProps {
   displayName: string;
@@ -44,11 +38,6 @@ interface BulkServiceProps {
   closedText?: string;
   /** Opening countdown flag on: the release-time line becomes a live countdown within the hour before it. */
   opening?: Omit<OpeningCountdownLineProps, 'onShownChange'>;
-  /**
-   * Opening queue flag on: within the hour before the opening, the «ended» line and the release time give way to
-   * a box that says when the queue opens and leads to its page.
-   */
-  queue?: Omit<OpeningQueueEntryProps, 'onShownChange'>;
 }
 
 export const BulkService = ({
@@ -63,32 +52,26 @@ export const BulkService = ({
   closedCenterName,
   closedText,
   opening,
-  queue,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
   // Modal/button only when doctor has no booking now and no future available_time
   const shouldShowSubstitute = showSubstituteDoctor && !availableTime;
   const [countdownShown, setCountdownShown] = useState(false);
-  const [queueEntryShown, setQueueEntryShown] = useState(false);
-  const queueStandsIn = !!availableTime && !!queue && queueEntryShown;
 
   return (
     <Card className="space-y-3 !rounded-none md:!rounded-lg">
-      {!queueStandsIn && (
-        <Alert severity="error" className="flex items-center p-3 text-red-500 space-s-2">
-          <Text className="text-sm font-medium">
-            {availableTime
+      <Alert severity="error" className="flex items-center p-3 text-red-500 space-s-2">
+        <Text className="text-sm font-medium">
+          {availableTime
+            ? closedText
               ? closedText
-                ? closedText
-                : closedCenterName
-                ? `زمان نوبت دهی پزشک در ${closedCenterName} به پایان رسیده است.`
-                : 'زمان نوبت دهی پزشک به پایان رسیده است.'
-              : `درحال حاضر نوبت جدیدی برای ${displayName} تعریف نشده است.`}
-          </Text>
-        </Alert>
-      )}
-      {availableTime && !(opening && countdownShown) && !queueStandsIn && <AvailableTimeLine availableTime={availableTime} />}
-      {availableTime && queue && <OpeningQueueEntry {...queue} onShownChange={setQueueEntryShown} />}
+              : closedCenterName
+              ? `زمان نوبت دهی پزشک در ${closedCenterName} به پایان رسیده است.`
+              : 'زمان نوبت دهی پزشک به پایان رسیده است.'
+            : `درحال حاضر نوبت جدیدی برای ${displayName} تعریف نشده است.`}
+        </Text>
+      </Alert>
+      {availableTime && !(opening && countdownShown) && <AvailableTimeLine availableTime={availableTime} />}
       {availableTime && opening && <OpeningCountdownLine {...opening} onShownChange={setCountdownShown} />}
       {availableTime && !dabbeh && <DemandLine text={demandLine} />}
       {availableTime && dabbeh && <DabbehEntry {...dabbeh} />}
