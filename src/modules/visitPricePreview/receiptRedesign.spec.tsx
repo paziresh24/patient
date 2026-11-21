@@ -549,6 +549,26 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(screen.queryByTestId('receipt-office-note')).toBeNull();
   });
 
+  it('doctor photo: a first dead address (404) then the right one — the photo shows (the img must not stay hidden); none at all: a person icon', async () => {
+    const el = (src?: string) => (
+      <ReceiptRedesign design="mine" live={{ isPaid: false }} turnData={real(NOW + 30 * HOUR)} centerId="1" nowMs={NOW} doctor={{ name: 'دکتر الف', avatar: src }} actions={{ onCancel: jest.fn() }} />
+    );
+    const { container, rerender } = render(el('https://pic.example/api/image/1?p=thumb'));
+    const img = await waitFor(() => {
+      const i = container.querySelector('img[src*="/image/1"]');
+      expect(i).not.toBeNull();
+      return i as HTMLImageElement;
+    });
+    fireEvent.error(img);
+    expect(screen.getAllByTestId('receipt-avatar-fallback').length).toBeGreaterThan(0);
+    rerender(el('https://pic.example/api/image/3646107?p=thumb'));
+    const good = container.querySelector('img[src*="/image/3646107"]') as HTMLImageElement | null;
+    expect(good).not.toBeNull();
+    expect(good!.style.display).not.toBe('none');
+    rerender(el(undefined));
+    expect(screen.getAllByTestId('receipt-avatar-fallback').length).toBeGreaterThan(0);
+  });
+
   const RULE5 = {
     schema_version: 1,
     prepay: true,

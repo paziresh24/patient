@@ -53,7 +53,8 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
-import { isNewPaymentBooking, officeVisitBook } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { bookCommerceV2, isNewPaymentBooking, officeVisitBook } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { fetchQuotePayableToman } from '@/modules/visitFeeV2/visitFeeV2';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
@@ -1161,9 +1162,7 @@ const Receipt = () => {
   );
   // the redesign's doctor photo, the same in the ticket and in its cancel sheet (receiptDoctorAvatar is empty when
   // the URL holds the reference code)
-  const redesignDoctorAvatar = !widgetDoctorUserId && (rolloutDoctorUserId || doctorUserId)
-    ? picUserImageUrl((rolloutDoctorUserId || doctorUserId) as string | number)
-    : receiptDoctorAvatar;
+  const redesignDoctorAvatar = !widgetDoctorUserId && rolloutDoctorUserId ? picUserImageUrl(rolloutDoctorUserId) : receiptDoctorAvatar;
   // the redesign's «نوبت دوباره»: the canonical slug only once its resolution belongs to this booking
   const redesignDoctorSlug: string | undefined = (rolloutSlugResolved && bookSlugForRollout ? resolvedDoctorSlug : null) ?? bookDetailsData?.doctor?.slug ?? undefined;
   const receiptRedesign = useReceiptRedesign(
@@ -1209,6 +1208,19 @@ const Receipt = () => {
   // (not logged in) stops: ask with the reference code first, then the booking's own id, then the URL's
   const liveInvoiceIds = useMemo(() => receiptKatibeInvoiceIds(bookDetailsData, bookId), [bookDetailsData, bookId]);
   const liveInvoice = useGetBookingInvoiceAny(liveInvoiceIds, liveOwner);
+  // «پرداخت در مطب» روی دستگاهی که نوبت را نگرفته: مبلغ را از پیش‌فاکتورِ لوتولی بخوان (quote_jti در پاسخ رسید است)
+  const officeBookNow = officeVisitBook(bookDetailsData, bookId);
+  const officeQuoteId = bookCommerceV2(bookDetailsData)?.quote_jti;
+  const officeQuote = useQuery(
+    ['receiptOfficeQuote', bookDetailsData?.doctor?.id, bookDetailsData?.doctor?.server_id, officeQuoteId],
+    () => fetchQuotePayableToman(bookDetailsData?.doctor?.id, bookDetailsData?.doctor?.server_id, officeQuoteId),
+    {
+      enabled: liveOwner && officeBookNow.office && officeBookNow.toman == null && typeof officeQuoteId === 'string',
+      staleTime: 10 * 60 * 1000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  );
   const receiptLiveMoney = useMemo(() => {
     if (!receiptLive) return undefined;
     const policy = livePolicyTrusted ? getCancellationPolicyStatus.data?.data : undefined;
@@ -1218,13 +1230,13 @@ const Receipt = () => {
     const officeBook = officeVisitBook(bookDetailsData, bookId);
     return {
       office: officeBook.office && !invPaid && !policy?.is_paid,
-      officeToman: officeBook.toman,
+      officeToman: officeBook.toman ?? officeQuote.data ?? null,
       isPaid: policy ? !!policy.is_paid : invPaid ? true : undefined,
       paidToman: invPaid ? Math.round(Number(inv!.paid_amount) / 10) : null,
       // recorded but not confirmed yet; a booking with no online payment (no invoice, or a cancelled one) is not «pending»
       paymentPending: !invPaid && !bookDetailsData?.is_deleted && isPaymentSettling(inv),
     };
-  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data, bookDetailsData, bookId]);
+  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data, bookDetailsData, bookId, officeQuote.data]);
   const statusText = useMemo(() => {
     if (turnStatus.deletedTurn && turnStatus.requestedTurn) return 'درخواست شما لغو شده است';
     if (turnStatus.deletedTurn) return 'نوبت شما لغو شده است';

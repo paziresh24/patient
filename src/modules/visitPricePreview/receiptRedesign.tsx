@@ -25,6 +25,7 @@ import {
   Navigation,
   Phone,
   Share2,
+  User,
   Wallet,
   XCircle,
 } from 'lucide-react';
@@ -568,6 +569,24 @@ function GeminiReceipt(d: Data) {
  * - icons: one family (lucide, already in patient), one size (16), one stroke (1.75), one grey;
  * - one card, cut like a ticket: the visit on top, the money in the middle, the code at the stub.
  */
+/**
+ * The doctor's photo inside its round frame. A doctor with no photo (profile `user_id` null, so the photo address
+ * is dead: pic.paziresh24.com answers 404) or a photo that fails to load shows a plain person icon, never an
+ * empty circle (owner 2026-11-21: «عکس دکتر رو نشون نداد»).
+ */
+function DoctorAvatarImg({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (!src || failed)
+    return (
+      <span className="flex items-center justify-center w-full h-full text-slate-400" data-testid="receipt-avatar-fallback">
+        <User size={22} strokeWidth={1.5} aria-hidden />
+      </span>
+    );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" className="object-cover w-full h-full" onError={() => setFailed(true)} />;
+}
+
 const IC = { 'size': 16, 'strokeWidth': 1.75, 'aria-hidden': true } as const;
 
 /** The tear between the parts of the ticket: a dashed line with a notch on each side. */
@@ -812,15 +831,7 @@ function TimeFirstReceipt(d: Data) {
           {d.doctor?.name && (
             <>
               <span className="w-11 h-11 overflow-hidden rounded-full shrink-0 bg-slate-100">
-                {d.doctor.avatar && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={d.doctor.avatar}
-                    alt=""
-                    className="object-cover w-full h-full"
-                    onError={e => (e.currentTarget.style.display = 'none')}
-                  />
-                )}
+                <DoctorAvatarImg src={d.doctor.avatar} />
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-[15px] font-semibold truncate text-slate-900">{oneDoctorTitle(d.doctor.name)}</p>
@@ -1085,7 +1096,7 @@ function PayLine({ d }: { d: Data }) {
         <span>
           حق ویزیت را روز مراجعه در مطب می‌پردازید.
           {pay.paid > 0 && <> مبلغ واقعی پرداخت شما همین است</>}
-          {pay.paid > 0 ? ' و' : ' '}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
+          {pay.paid > 0 ? ' و ' : ' '}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
         </span>
       </p>
     );
@@ -1258,15 +1269,7 @@ export function ReceiptCancelSheet(props: {
       {(info?.doctor || when) && (
         <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50" data-testid="receipt-cancel-visit">
           <span className="w-10 h-10 overflow-hidden rounded-full shrink-0 bg-slate-200">
-            {props.avatar && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={props.avatar}
-                alt=""
-                className="object-cover w-full h-full"
-                onError={e => (e.currentTarget.style.display = 'none')}
-              />
-            )}
+            <DoctorAvatarImg src={props.avatar} />
           </span>
           <div className="min-w-0">
             {info?.doctor && <p className="text-sm font-semibold truncate text-slate-900">{info.doctor}</p>}

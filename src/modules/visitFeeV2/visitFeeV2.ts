@@ -140,6 +140,24 @@ const request = async (url: string, init: { method?: string; body?: Json } = {})
   return { status: res.status, json };
 };
 
+/**
+ * مبلغِ پیش‌فاکتورِ یک نوبتِ مطبی (تومان) از خودِ لوتولی: `GET …/quotes/{quote_id}` با ورودِ خودِ بیمار.
+ * برای رسیدی که روی دستگاهی باز می‌شود که نوبت را نگرفته (علامتِ مرورگر نیست). هر خطا/جوابِ ناجور ⇒ null: عددی ساخته نمی‌شود.
+ */
+export const fetchQuotePayableToman = async (ownerId: unknown, serverId: unknown, quoteId: unknown): Promise<number | null> => {
+  if (!ownerId || serverId == null || !quoteId || !/^[\w.-]{1,80}$/.test(String(quoteId))) return null;
+  try {
+    const r = await request(
+      `${VISIT_FEE_V2_BASES.luthuli}/providers/p24-owner-server/${encodeURIComponent(String(ownerId))}_${encodeURIComponent(String(serverId))}/quotes/${encodeURIComponent(String(quoteId))}`,
+    );
+    if (r.status !== 200) return null;
+    const rial = Number(r.json?.display?.payable?.amount ?? r.json?.data?.display?.payable?.amount);
+    return Number.isFinite(rial) && rial > 0 ? Math.round(rial / 10) : null;
+  } catch {
+    return null;
+  }
+};
+
 const codeOf = (json: Json | null) => String(json?.code ?? json?.error ?? '');
 
 const MESSAGES: Record<string, string> = {
