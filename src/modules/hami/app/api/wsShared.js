@@ -5,7 +5,6 @@
 
 import { getWebSocketUrl } from "./client";
 import { canUse } from "../support/capabilities";
-import { refreshMyWidgets } from "@/common/apis/services/notifications/widgetRefresh";
 
 /** @type {WebSocket | null} */
 let ws = null;
@@ -749,22 +748,6 @@ export function sendMarkRead(ticketId) {
   if (!id || isNaN(id)) return;
   ensureConnected(getWebSocketUrl());
   sendPayload({ type: "mark_read", ticketId: id });
-  scheduleWidgetRefresh();
-}
-
-/** @type {ReturnType<typeof setTimeout> | null} */
-let widgetRefreshTimer = null;
-/**
- * گفتگویی سین شد: ویجت گفتگوهای گوشی همین حالا فهرست نخوانده‌ها را تازه بخواند، نه در تازه‌سازی ۱۵ دقیقه‌ای بعدی.
- * کمی صبر می‌کند تا حامی خواندن را ثبت کند، و چند سین پشت‌سرهم را یک تازه‌سازی می‌کند.
- */
-function scheduleWidgetRefresh() {
-  if (typeof window === "undefined") return;
-  if (widgetRefreshTimer) clearTimeout(widgetRefreshTimer);
-  widgetRefreshTimer = setTimeout(() => {
-    widgetRefreshTimer = null;
-    refreshMyWidgets();
-  }, 1500);
 }
 
 /**
