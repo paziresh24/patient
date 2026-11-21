@@ -642,7 +642,11 @@ export const LandingV0Top = () => {
   // between the first doctor row and the rest, how an online visit goes, in three steps, and the way in. The services move
   // under the hospitals, where centres are.
   const howCta = heroIndex >= 0 && (
-    <div className="space-y-2 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
+    <div
+      // round 15 (owner 2026-11-21: the texts and the button did not sit together): the money-back line right over a 40px
+      // button as wide as the steps on a phone; on a wide screen the two side by side at the start, no gap between them
+      className="space-y-2 md:space-y-0 md:flex md:items-center md:justify-start md:gap-5"
+    >
       {/* the online visit's own promise on paziresh24 (its consult pages: «ضمانت بازگشت وجه در صورت نارضایتی … پس از بررسی») */}
       <p className="flex items-center gap-1.5 text-xs text-slate-600">
         <svg viewBox="0 0 24 24" className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -660,7 +664,7 @@ export const LandingV0Top = () => {
         itemType="action"
         itemId="online_visit"
         position={1}
-        className="flex items-center justify-center w-full gap-1 py-3 text-sm font-bold text-white rounded-lg bg-primary md:w-auto md:px-6 md:py-2.5"
+        className="flex items-center justify-center w-full h-10 gap-1 text-sm font-bold text-white rounded-lg bg-primary md:w-auto md:px-6"
       >
         مشاهده پزشکان آماده ویزیت
         <ChevronIcon dir="left" className="w-4 h-4" />
@@ -674,40 +678,33 @@ export const LandingV0Top = () => {
         className="md:py-1"
         data-testid="landing-online-how"
       >
-        {/* Mohammad's own words, exactly (2026-11-17, texts again in the fifth round). Phones: every title one line, every text at most two — the icon sits
-            beside the title only, so each text has the card's whole width (checked at 360px). */}
-        <div className="space-y-1">
-          <Text as="h2" fontSize="base" fontWeight="bold" className="whitespace-nowrap">
-            ویزیت آنلاین چطور انجام می‌شود؟
-          </Text>
-          <Text as="p" fontSize="xs" className="leading-5 text-slate-500">
-            ارتباط مستقیم و بدون معطلی با پزشکان متخصص
-          </Text>
-        </div>
-        <ol className="flex flex-col gap-3.5 mt-4 md:flex-row md:gap-0 md:mt-5">
+        {/* Mohammad's own words, exactly (2026-11-17). Round 15 (owner 2026-11-21: «less text» — live, a 3s median pause and
+            36% staying 5s, people skimmed it): words only removed, none rewritten — the title, the three step titles, the
+            money-back line and the button; the subtitle and the three step texts are gone. */}
+        <Text as="h2" fontSize="sm" fontWeight="bold" className="whitespace-nowrap text-slate-800">
+          ویزیت آنلاین چطور انجام می‌شود؟
+        </Text>
+        <ol className="flex flex-col gap-1.5 mt-2.5 md:flex-row md:gap-0 md:mt-3">
           {(
             [
-              [SearchIcon, 'پزشک خود را انتخاب می‌کنید', 'بر اساس تخصص و تجربه مراجعین'],
-              [ChatIcon, 'با پزشک گفتگو می‌کنید', 'بیان علائم و ارسال تصویر آزمایش یا مدارک'],
-              [StethoscopeIcon, 'تشخیص و نسخه می‌گیرید', 'دریافت راهکار درمانی و نسخه الکترونیک'],
+              [SearchIcon, 'پزشک خود را انتخاب می‌کنید'],
+              [ChatIcon, 'با پزشک گفتگو می‌کنید'],
+              [StethoscopeIcon, 'تشخیص و نسخه می‌گیرید'],
             ] as const
-          ).map(([Icon, title, sub], i) => (
+          ).map(([Icon, title], i) => (
             <li
               key={title}
-              className="flex flex-col flex-1 min-w-0 gap-1 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-slate-100"
+              className="flex items-center flex-1 min-w-0 gap-2 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-slate-100"
               data-testid="landing-online-how-step"
             >
-              <span className="flex items-center min-w-0 gap-2">
-                <span className="flex items-center justify-center w-7 h-7 rounded-lg shrink-0 bg-[#EFF6FF] text-[#2563EB]">
-                  <Icon className="w-4 h-4" />
-                </span>
-                <span className="text-sm font-bold whitespace-nowrap text-slate-800">{`${'۱۲۳'[i]}. ${title}`}</span>
+              <span className="flex items-center justify-center w-5 h-5 rounded shrink-0 bg-[#EFF6FF] text-[#2563EB]">
+                <Icon className="w-3 h-3" />
               </span>
-              <span className="text-xs leading-5 text-slate-500">{sub}</span>
+              <span className="text-sm font-medium whitespace-nowrap text-slate-700">{`${'۱۲۳'[i]}. ${title}`}</span>
             </li>
           ))}
         </ol>
-        <div className="mt-4 md:mt-5 md:pt-4 md:border-t md:border-slate-100">{howCta}</div>
+        <div className="mt-3 md:mt-4">{howCta}</div>
       </div>
     </Impression>
   );
@@ -947,31 +944,22 @@ export const LandingV0Top = () => {
       {/* our design (owner 2026-11-19): «تخصص‌های پرتقاضا» above the symptoms */}
       {preview && specialtiesRow}
       {preview ? (
-        // Our design (owner 2026-11-19): one compact row — the question, and «راهنمای علائم» opening every symptom, searched
+        // Round 15 (owner 2026-11-21: the people must SEE the symptoms, not as capsules — live, the one-line row had 0 taps from
+        // 349, Mr. Ghane's strip of symptoms 19 from 368): the question, then the first symptoms as quiet rows, «مشاهده همه (N)»
+        // the last. A symptom opens the same «پیش کدام متخصص» sheet as before; «مشاهده همه» the searchable list.
         <Impression ctx={ctx} blockId="symptom" position={pos('symptom')}>
           <div data-testid="landing-symptoms">
-            {/* eighth round (owner 2026-11-19): the whole row is one tap (clean at 320px too), only an arrow at its end */}
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              className={`flex items-center justify-between w-full gap-2 px-3 py-2 min-h-[3rem] text-right ${TAP_FRAME}`}
-              onClick={() => {
+            <SymptomList
+              items={symptomItems}
+              onItem={(item, position) => {
+                clickOf('symptom', 'symptom')(item, position, false);
+                setTriage({ symptom: item.label, href: item.href });
+              }}
+              onAll={() => {
                 expandOf('symptom')();
                 setSymptomAll(n => n + 1);
               }}
-              data-testid="landing-see-all"
-            >
-              <span className="flex items-center min-w-0 gap-1.5">
-                <StethoscopeIcon className="w-4 h-4 text-primary shrink-0" />
-                <Text as="h2" fontWeight="bold" className="text-[13px] whitespace-nowrap text-slate-800">
-                  {SYMPTOM_TITLE}
-                </Text>
-              </span>
-              {/* round 14 (owner 2026-11-20: the arrow was too big): a small arrow in a soft light-blue circle */}
-              <span className="flex items-center justify-center rounded-full w-7 h-7 shrink-0 bg-[#EEF3FF] text-primary">
-                <ChevronIcon dir="left" className="w-3 h-3" />
-              </span>
-            </button>
+            />
             <ItemsSheet
               title={SYMPTOM_TITLE}
               items={symptomItems}
@@ -1049,6 +1037,40 @@ export const LandingV0Top = () => {
         afterFirst={preview ? onlineHow : undefined}
         afterHospitals={preview ? servicesBoxes : undefined}
       />
+    </div>
+  );
+};
+
+/**
+ * Round 15 (owner 2026-11-21, «طرح الف»): one framed card — the question, then four symptoms as quiet rows with a hairline
+ * and a small arrow, the last row «مشاهده همه (N)».
+ */
+const SymptomList = ({ items, onItem, onAll }: { items: BoxItem[]; onItem: (item: BoxItem, position: number) => void; onAll: () => void }) => {
+  // no symptoms to show (none listed for this page): no card at all, never an empty one with «مشاهده همه (۰)»
+  if (!items.length) return null;
+  const row = 'flex items-center justify-between w-full gap-2 px-3 min-h-[2.75rem] text-right';
+  return (
+    <div className="bg-white border rounded-lg border-slate-200">
+      <div className="px-3 pt-3 pb-1">
+        <span className="flex items-center min-w-0 gap-1.5">
+          <StethoscopeIcon className="w-4 h-4 text-primary shrink-0" />
+          <Text as="h2" fontSize="sm" fontWeight="bold" className="whitespace-nowrap text-slate-800">
+            {SYMPTOM_TITLE}
+          </Text>
+        </span>
+      </div>
+      <div className="flex flex-col divide-y divide-slate-100">
+        {items.slice(0, 4).map((item, i) => (
+          <button type="button" key={item.id} aria-haspopup="dialog" className={row} onClick={() => onItem(item, i + 1)} data-testid="landing-symptom">
+            <span className="text-sm truncate text-slate-700">{item.label}</span>
+            <ChevronIcon dir="left" className="w-3 h-3 shrink-0 text-slate-400" />
+          </button>
+        ))}
+        <button type="button" aria-haspopup="dialog" className={row} onClick={onAll} data-testid="landing-see-all">
+          <span className="text-sm font-medium text-primary">{`${SEE_ALL} (${items.length.toLocaleString('fa-IR')})`}</span>
+          <ChevronIcon dir="left" className="w-3 h-3 shrink-0 text-primary" />
+        </button>
+      </div>
     </div>
   );
 };

@@ -210,13 +210,16 @@ describe('DR-56 landing v0 on the page', () => {
       expect(order.indexOf('landing-specialties')).toBeLessThan(order.indexOf('landing-symptoms'));
       const symptoms = screen.getByTestId('landing-symptoms');
       expect(within(symptoms).queryAllByTestId('landing-chip')).toHaveLength(0);
-      // one compact row: the question and «راهنمای علائم», no pills on the page
+      // round 15: the symptoms shown as quiet rows (never capsules, never links), «مشاهده همه (N)» the last
       expect(within(symptoms).queryAllByRole('link')).toHaveLength(0);
-      // eighth round: the whole row is the one button
-      expect(within(symptoms).getByTestId('landing-see-all').textContent).toBe('نمی‌دانید پیش کدام متخصص بروید؟');
+      expect(symptoms.textContent).toContain('نمی‌دانید پیش کدام متخصص بروید؟');
+      const symptomRows = within(symptoms).getAllByTestId('landing-symptom');
+      expect(symptomRows.length).toBeGreaterThanOrEqual(4);
+      expect(within(symptoms).getByTestId('landing-see-all').textContent).toMatch(/^مشاهده همه \([۰-۹]+\)$/);
       // one search on the page, the header's: the symptoms have no field of their own (third round)
       expect(within(symptoms).queryByRole('textbox')).toBeNull();
       expect(symptoms.textContent).not.toContain('هرآنچه از بیماری خود می‌دانید بنویسید');
+      // (a symptom's tap opens «پیش کدام متخصص»: checked in the browser — this render has no query client for that sheet)
       fireEvent.click(within(symptoms).getByTestId('landing-see-all'));
       expect(await screen.findByTestId('landing-symptoms-all')).toBeTruthy();
       const specialties = screen.getByTestId('landing-specialties');
@@ -238,14 +241,15 @@ describe('DR-56 landing v0 on the page', () => {
       // the three steps in Mohammad's own words, exactly — open, never folded (final round)
       const how = screen.getByTestId('landing-online-how');
       expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');
-      expect(how.textContent).toContain('ارتباط مستقیم و بدون معطلی با پزشکان متخصص');
+      // round 15: fewer words, none rewritten — no subtitle, no step texts
+      expect(how.textContent).not.toContain('ارتباط مستقیم و بدون معطلی با پزشکان متخصص');
       expect(how.textContent).toContain('ضمانت بازگشت وجه در صورت نارضایتی');
       expect(how.textContent).toContain('مشاهده پزشکان آماده ویزیت');
       expect(within(how).queryByTestId('landing-online-how-toggle')).toBeNull();
       expect(within(how).getAllByTestId('landing-online-how-step').map(step => step.textContent)).toEqual([
-        '۱. پزشک خود را انتخاب می‌کنیدبر اساس تخصص و تجربه مراجعین',
-        '۲. با پزشک گفتگو می‌کنیدبیان علائم و ارسال تصویر آزمایش یا مدارک',
-        '۳. تشخیص و نسخه می‌گیریددریافت راهکار درمانی و نسخه الکترونیک',
+        '۱. پزشک خود را انتخاب می‌کنید',
+        '۲. با پزشک گفتگو می‌کنید',
+        '۳. تشخیص و نسخه می‌گیرید',
       ]);
       // services: the three groups as rows (no tabs, no capsules); a row opens its group's whole list
       const services = screen.getByTestId('landing-services');
