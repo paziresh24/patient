@@ -446,7 +446,7 @@ export const verifySakhadOtp = async (code: string): Promise<{ ok: true } | { ok
     const raw = extractApiErrorMessage(err, 'تأیید کد پیامک ناموفق بود.');
     return {
       ok: false,
-      message: SAKHAD_OTP_INVALID_RE.test(raw) ? 'کد پیامک نامعتبر است. فقط کد جدید پیامک را وارد کنید.' : raw,
+      message: SAKHAD_OTP_INVALID_RE.test(raw) ? 'سخاد اطلاعات ورود شما (نام کاربری، موبایل یا مرکز) را نپذیرفت. اطلاعات را بررسی و دوباره ارسال کد را بزنید؛ اگر ادامه داشت با پشتیبانی تماس بگیرید.' : raw,
     };
   }
 };
