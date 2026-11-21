@@ -63,7 +63,7 @@ describe('Sakhad insurance auth', () => {
     expect(await verifySakhadOtp('۱۲۳۴۵۶')).toEqual({ ok: true });
     expect(post).toHaveBeenCalledWith('/prescription-v2/V1/sakhad/verify-otp', { answer: '123456' }, expect.anything());
     post.mockRejectedValueOnce(axiosError({ message: 'خطای 1010' }));
-    expect(await verifySakhadOtp('1')).toMatchObject({ ok: false, message: expect.stringContaining('نامعتبر') });
+    expect(await verifySakhadOtp('1')).toMatchObject({ ok: false, message: expect.stringContaining('نپذیرفت') });
     expect(await verifySakhadOtp('')).toMatchObject({ ok: false });
   });
 });
