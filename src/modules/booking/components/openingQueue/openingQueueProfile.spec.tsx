@@ -294,9 +294,8 @@ describe('the opening of an in-person center on the doctor profile', () => {
     expect(screen.getByText('این بار موفق به دریافت نوبت نشدید')).toBeTruthy();
     // the turn was asked for someone else of the account: named
     expect(screen.getByText('برای علی رضایی')).toBeTruthy();
-    expect(
-      screen.getByText('تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود و نوبت‌ها به ترتیب زمان ثبت درخواست به مراجعان داده شد.'),
-    ).toBeTruthy();
+    expect(screen.getByText('تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود.')).toBeTruthy();
+    expect(screen.getByText('در نوبت‌دهی بعدی این پزشک، درخواست شما با اولویت بررسی می‌شود.')).toBeTruthy();
     expect(box()?.textContent).toContain('زمان اعلام نوبت‌های جدید: شنبه ۳۰ آبان، ساعت ۸:۰۰');
     expect(screen.getByText('هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.')).toBeTruthy();
     expect(screen.getByTestId('substitute')).toBeTruthy();

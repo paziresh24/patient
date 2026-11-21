@@ -471,7 +471,9 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
         top: status('warning', 'این بار موفق به دریافت نوبت نشدید', mine ? undefined : `برای ${ticket.patient.name}`),
         body: {
           description: [
-            'تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود و نوبت‌ها به ترتیب زمان ثبت درخواست به مراجعان داده شد.',
+            'تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود.',
+            // the service moves a patient who got nothing a few seconds up in this doctor's next openings
+            'در نوبت‌دهی بعدی این پزشک، درخواست شما با اولویت بررسی می‌شود.',
             nextKnown ? announced(tehranDayAndClock(nextAt)) : undefined,
             'هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.',
           ].filter(Boolean),
