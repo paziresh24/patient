@@ -94,7 +94,7 @@ const ENTRY_ERRORS: Record<string, string> = {
  *   waiting  the request is registered, no turn yet: the time left to the result
  *   closed   whoever is not in: registering is over, turns that are left show here at result_at
  *   booked   straight to the turn's receipt (the factor when the center takes a payment first)
- *   not_booked  said in the site's own words, with when new turns are announced and a substitute doctor
+ *   not_booked  why no turn came and what helps next time, with when new turns are announced and a substitute doctor
  *
  * The wording is the site's (owner 2026-11-21): no «صف» anywhere — a queue promises a turn or says there is none, and
  * this does neither: the patient registers a request and is answered at result_at.
@@ -281,7 +281,7 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
   };
 
   /** the card's first line: what has happened, in the colours the profile's own cards say it with */
-  const status = (severity: 'info' | 'success' | 'error', title: string, sub?: string) => (
+  const status = (severity: 'info' | 'success' | 'warning' | 'error', title: string, sub?: string) => (
     <Alert severity={severity} className="flex flex-col gap-1 p-3">
       <Text
         fontSize="sm"
@@ -289,6 +289,7 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
         className={classNames({
           'text-blue-800': severity === 'info',
           'text-green-800': severity === 'success',
+          'text-amber-800': severity === 'warning',
           'text-red-500': severity === 'error',
         })}
       >
@@ -463,9 +464,18 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
 
     if (phase === 'not_booked') {
       const mine = !ticket || String(ticket.patient.id) === String(accountId ?? '');
+      const nextKnown = Number.isFinite(nextAt) && nextAt > resultAt;
+      // Not a dead end and not a bare «full» (owner 2026-11-21): the patient is told why no turn came (more requests
+      // than turns, given in the order the requests were registered) and what helps next time, when that is.
       return frame({
-        top: status('error', `ظرفیت نوبت‌های پزشک تکمیل شد و نوبتی برای ${mine ? 'شما' : ticket.patient.name} ثبت نشد.`),
-        body: Number.isFinite(nextAt) && nextAt > resultAt ? { description: [announced(tehranDayAndClock(nextAt))] } : undefined,
+        top: status('warning', 'این بار موفق به دریافت نوبت نشدید', mine ? undefined : `برای ${ticket.patient.name}`),
+        body: {
+          description: [
+            'تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود و نوبت‌ها به ترتیب زمان ثبت درخواست به مراجعان داده شد.',
+            nextKnown ? announced(tehranDayAndClock(nextAt)) : undefined,
+            'هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.',
+          ].filter(Boolean),
+        },
         footer: substitute ? { component: substitute } : undefined,
       });
     }

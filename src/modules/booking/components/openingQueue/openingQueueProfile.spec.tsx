@@ -287,18 +287,23 @@ describe('the opening of an in-person center on the doctor profile', () => {
     expect(screen.queryByTestId('usual-card')).toBeNull();
   });
 
-  it('no turn: in the site’s words, with when new turns are announced and a substitute doctor', () => {
+  it('no turn: why, when new turns are announced, what helps next time, and a substitute doctor', () => {
     const none = ticket('t-no', { state: 'not_booked', next_opening: WINDOW.next_opening });
     queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: none }) };
     const view = render(draw());
+    expect(screen.getByText('این بار موفق به دریافت نوبت نشدید')).toBeTruthy();
     // the turn was asked for someone else of the account: named
-    expect(screen.getByText('ظرفیت نوبت‌های پزشک تکمیل شد و نوبتی برای علی رضایی ثبت نشد.')).toBeTruthy();
+    expect(screen.getByText('برای علی رضایی')).toBeTruthy();
+    expect(
+      screen.getByText('تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود و نوبت‌ها به ترتیب زمان ثبت درخواست به مراجعان داده شد.'),
+    ).toBeTruthy();
     expect(box()?.textContent).toContain('زمان اعلام نوبت‌های جدید: شنبه ۳۰ آبان، ساعت ۸:۰۰');
+    expect(screen.getByText('هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.')).toBeTruthy();
     expect(screen.getByTestId('substitute')).toBeTruthy();
-    // asked for the account's own owner: «شما»
+    // asked for the account's own owner: no name needed
     accountId = 'u2';
     view.rerender(draw());
-    expect(screen.getByText('ظرفیت نوبت‌های پزشک تکمیل شد و نوبتی برای شما ثبت نشد.')).toBeTruthy();
+    expect(screen.queryByText('برای علی رضایی')).toBeNull();
   });
 
   it('a second center without an opening keeps its usual card while the first is in its own', () => {
