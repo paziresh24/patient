@@ -19,6 +19,8 @@ import queryStirng from 'querystring';
 import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
+import SubstituteDoctorButton from '@/modules/samanBooking/SubstituteDoctorButton';
+import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstituteDoctorButton';
 import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '@/modules/booking/functions/bookingOpeningFlag';
 import { getClosedTextOverride } from './closedTextOverride';
 import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
@@ -205,7 +207,33 @@ export const Services = ({
   // `card` is given the centers a queue holds now (none without the flag) and draws the in-person card of the others.
   const withQueue = (card: (held: string[]) => React.ReactNode) =>
     queueCenters.length ? (
-      <OpeningQueueProfile key="opening-queue" slug={slug} centers={queueCenters} onRelease={() => samanQuery.refetch()}>
+      <OpeningQueueProfile
+        key="opening-queue"
+        slug={slug}
+        centers={queueCenters}
+        onRelease={() => samanQuery.refetch()}
+        // a patient who got no turn is offered what the «ended» card offers: a substitute doctor
+        substitute={
+          customize?.partnerKey ? (
+            <PartnerSubstituteDoctorButton
+              displayName={doctor.display_name}
+              expertises={expertises}
+              doctorCity={doctor?.city_en_slug ?? ''}
+              buttonId="opening-queue-partner-substitute-button"
+              buttonText="دریافت نوبت از پزشک جایگزین"
+            />
+          ) : (
+            <SubstituteDoctorButton
+              displayName={doctor.display_name}
+              expertises={expertises}
+              doctorCity={doctor?.city_en_slug ?? ''}
+              inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
+              buttonId="opening-queue-substitute-button"
+              autoOpenDelay={0}
+            />
+          )
+        }
+      >
         {card}
       </OpeningQueueProfile>
     ) : (

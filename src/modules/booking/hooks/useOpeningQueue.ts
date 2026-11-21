@@ -10,8 +10,7 @@ import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import { useUserInfoStore, type UserInfo } from '@/modules/login/store/userInfo';
 import { getCookie } from 'cookies-next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'react-hot-toast';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   RESULT_RETRY_MS,
   openingQueuePhase,
@@ -192,20 +191,6 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
     ready &&
     !(released && current?.state !== 'waiting') &&
     (windowQuery.isLoading || (active && !windowQuery.isError) || !!current || asksMine);
-
-  // someone who came after entry closed waits on «closed»; at result_at the page turns into the usual time step on
-  // its own. Testers did not see why the page changed: one line says it.
-  // only a «closed» that was on screen: while this account's ticket is still being asked the bare phase reads
-  // «closed» for a moment, and a patient with a result who then asks for the turns left was told «صف تمام شد»
-  const wasClosed = useRef(false);
-  useEffect(() => {
-    if (holds && !asksMine && phase === 'closed') wasClosed.current = true;
-    if (current) wasClosed.current = false;
-    if (!holds && wasClosed.current) {
-      wasClosed.current = false;
-      toast('صف تمام شد. اگر نوبتی مانده باشد، همین‌جا می‌بینید.', { duration: 6000 });
-    }
-  }, [holds, phase, asksMine, current]);
 
   return {
     /**

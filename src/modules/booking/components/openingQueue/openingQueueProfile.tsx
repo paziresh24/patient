@@ -1,38 +1,35 @@
 import { useDoctorCenterServices } from '@/common/apis/services/doctor/getDoctorCenterServices';
+import Alert from '@/common/components/atom/alert';
 import Button from '@/common/components/atom/button';
 import Card from '@/common/components/atom/card';
 import Loading from '@/common/components/atom/loading';
 import Modal from '@/common/components/atom/modal';
 import Skeleton from '@/common/components/atom/skeleton';
 import Text from '@/common/components/atom/text';
+import PresenceIcon from '@/common/components/icons/presence';
 import useApplication from '@/common/hooks/useApplication';
 import useModal from '@/common/hooks/useModal';
 import useWebView from '@/common/hooks/useWebView';
 import classNames from '@/common/utils/classNames';
 import { useLoginModalContext } from '@/modules/login/context/loginModal';
 import { useUserInfoStore, type UserInfo } from '@/modules/login/store/userInfo';
+import ServiceCard from '@/modules/profile/components/serviceCard/serviceCard';
 import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { mapDoctorCenterServices } from '../../functions/mapDoctorCenterServices';
 import {
-  formatEntryLength,
   formatLeft,
   formatUntil,
-  openingProgress,
   queueNeedsNationalCode,
   tehranClock,
-  tehranClockShort,
-  tehranDayAndClockShort,
+  tehranDayAndClock,
   tehranDaysAway,
 } from '../../functions/openingQueue';
 import useOpeningQueue, { QUEUE_ANY_SERVICE } from '../../hooks/useOpeningQueue';
 import SelectUser from '../../views/selectUser/selectUser';
 import CountdownDigits from './countdownDigits';
-import QueueMarch from './queueMarch';
-import QueueTimeline, { type QueueTimelineMark } from './queueTimeline';
-import ResultMark from './resultMark';
 
 /** an in-person center of the doctor, as the profile holds it */
 export interface OpeningQueueCenter {
@@ -52,6 +49,8 @@ export interface OpeningQueueProfileProps {
    * its way the card's place stays a skeleton: what Saman said before the opening («نوبت‌دهی به پایان رسیده») is stale.
    */
   onRelease?: () => unknown;
+  /** what a patient who got no turn is offered next (the profile's own «پزشک جایگزین» button) */
+  substitute?: React.ReactNode;
   /**
    * The usual in-person card. It is given the centers whose queue holds now and draws the others: none held is the
    * card as always, and a doctor with a second center keeps that one's booking while the first is in its queue.
@@ -61,7 +60,6 @@ export interface OpeningQueueProfileProps {
 
 type CenterState = { holds: boolean; live: boolean };
 
-const enterClass = 'animate-opening-queue-in motion-reduce:animate-none';
 /** the last seconds before the button lights: the countdown takes the primary colour */
 const LAST_SECONDS_MS = 10_000;
 
@@ -74,34 +72,38 @@ const watchedTickets = new Set<string>();
 const receiptPath = (book: { requires_payment?: boolean; center_id: string; book_id: string }) =>
   `/${book.requires_payment ? 'factor' : 'receipt'}/${book.center_id}/${book.book_id}`;
 
-const Row = ({ label, value }: { label: string; value: string }) => (
-  <div className="flex items-center justify-between gap-4 py-3 border-b border-slate-100 last:border-none">
-    <Text fontSize="sm" className="text-slate-500 shrink-0">
-      {label}
-    </Text>
-    <Text fontSize="sm" fontWeight="semiBold" align="end">
-      {value}
-    </Text>
-  </div>
-);
+/** a value on its way into a line of the card that is set as HTML (ServiceCard body): never markup */
+const plain = (value: unknown) => String(value ?? '').replace(/[<>&"]/g, '');
+
+/** what the patient is told when the request was not taken (the service's own messages are not shown) */
+const ENTRY_ERRORS: Record<string, string> = {
+  not_open: 'نوبت‌دهی پزشک هنوز شروع نشده است.',
+  national_code: 'کد ملی مراجعه‌کننده ثبت نشده است.',
+  duplicate: 'برای این مراجعه‌کننده قبلاً درخواست نوبت ثبت شده است.',
+  login: 'برای ثبت درخواست نوبت، وارد حساب کاربری شوید.',
+};
 
 /**
- * /dr, queue flag on (`booking-opening-queue`): the whole opening queue of an in-person center, on the profile itself.
- * There is no page of its own any more (owner 2026-11-21: «صفحات اضافه دیزاین رو میخوایم حذف کنیم»):
+ * /dr, flag `booking-opening-queue` on: the opening of an in-person center, on the profile itself, in the profile's
+ * own card (ServiceCard, the frame of «نوبت اینترنتی و مراجعه حضوری»). There is no page of its own.
  *
- *   before   the countdown and the three times, the button grey (a visitor who is not signed in is asked to sign in now)
- *   open     «دریافت نوبت» lights up; it asks who the turn is for (signing in first when needed) and that one
- *            press enters the queue
- *   waiting  in the queue, no turn yet: the row of people, the time left to the result
- *   closed   everyone who is not in: the row of people, and that entry is over
+ *   before   when the new turns are announced, a countdown, the button grey (a visitor who is not signed in is
+ *            asked to sign in now)
+ *   open     «دریافت نوبت» is lit; it asks who the turn is for (signing in first when needed) and «ثبت درخواست نوبت»
+ *            there registers the request
+ *   waiting  the request is registered, no turn yet: the time left to the result
+ *   closed   whoever is not in: registering is over, turns that are left show here at result_at
  *   booked   straight to the turn's receipt (the factor when the center takes a payment first)
- *   not_booked  said plainly, with the next opening
+ *   not_booked  said in the site's own words, with when new turns are announced and a substitute doctor
+ *
+ * The wording is the site's (owner 2026-11-21): no «صف» anywhere — a queue promises a turn or says there is none, and
+ * this does neither: the patient registers a request and is answered at result_at.
  *
  * Client-only (the caller loads it with ssr:false): the /dr HTML is cached at the CDN for hours, so no time of an
  * opening is ever rendered by the server. The usual in-person card is its `children`: drawn for the centers no queue holds.
  * The page is never told a place, a count of turns or of people, nor how the turns are shared out.
  */
-export const OpeningQueueProfile = ({ slug, centers, onRelease, children }: OpeningQueueProfileProps) => {
+export const OpeningQueueProfile = ({ slug, centers, onRelease, substitute, children }: OpeningQueueProfileProps) => {
   // until a center has answered it holds the card's place (a skeleton): the usual button must not flash before the box
   const [states, setStates] = useState<Record<string, CenterState>>({});
   const held = centers.map(center => String(center.id)).filter(id => states[id]?.holds ?? true);
@@ -146,6 +148,7 @@ export const OpeningQueueProfile = ({ slug, centers, onRelease, children }: Open
           slug={slug}
           center={center}
           named={centers.length > 1}
+          substitute={substitute}
           onState={next =>
             setStates(prev => {
               const old = prev[String(center.id)];
@@ -168,17 +171,19 @@ export const OpeningQueueProfile = ({ slug, centers, onRelease, children }: Open
 interface CenterQueueProps {
   slug: string;
   center: OpeningQueueCenter;
-  /** several in-person centers: the box says whose queue it is */
+  /** several in-person centers: the card says whose opening it is */
   named: boolean;
+  substitute?: React.ReactNode;
   onState: (state: CenterState) => void;
 }
 
-const CenterQueue = ({ slug, center, named, onState }: CenterQueueProps) => {
+const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueueProps) => {
   const router = useRouter();
   const isWebView = useWebView();
   const isApplication = useApplication();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const userPending = useUserInfoStore(state => state.pending);
+  const accountId = useUserInfoStore(state => state.info?.id);
   const { handleOpenLoginModal } = useLoginModalContext();
   const centerId = String(center.id);
 
@@ -199,7 +204,7 @@ const CenterQueue = ({ slug, center, named, onState }: CenterQueueProps) => {
     onStateRef.current({ holds, live });
   }, [holds, live]);
 
-  // the center's services (drprofile, as the booking page reads them), only while its queue is on
+  // the center's services (drprofile, as the booking page reads them), only while its opening is on
   const servicesQuery = useDoctorCenterServices(slug, centerId, { enabled: queue.active });
   const services = useMemo(() => {
     const fromProfile = () =>
@@ -217,14 +222,14 @@ const CenterQueue = ({ slug, center, named, onState }: CenterQueueProps) => {
   const [selected, setSelected] = useState<UserInfo>({});
   const selectedName = [selected?.name, selected?.family].filter(Boolean).join(' ');
 
-  // the sheet belongs to the open minute: once entry is over (or this account is in) it goes
+  // the sheet belongs to the open minute: once registering is over (or this account is in) it goes
   useEffect(() => {
     if (sheetProps.isOpen && phase !== 'open' && phase !== 'loading') closeSheet();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, sheetProps.isOpen]);
 
   // A turn that comes while the patient is watching goes straight to its receipt. Someone who opens the profile
-  // later, with the result already there, is not carried away from the page: the box shows it with a button.
+  // later, with the result already there, is not carried away from the page: the card shows it with a button.
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     if (!ticket) return;
@@ -238,28 +243,10 @@ const CenterQueue = ({ slug, center, named, onState }: CenterQueueProps) => {
 
   if (!holds) return null;
 
-  const card = (body: React.ReactNode, tone: 'queue' | 'plain' = 'queue') => (
-    <Card className="!rounded-none md:!rounded-lg" data-testid="opening-queue-profile" data-phase={phase}>
-      <div
-        className={classNames('flex flex-col gap-4 p-4 border rounded-2xl', {
-          'border-primary/20 bg-primary/5': tone === 'queue',
-          'border-slate-200 bg-slate-50': tone === 'plain',
-        })}
-      >
-        {named && center.name && (
-          <Text fontSize="xs" className="text-center text-slate-500">
-            {center.name}
-          </Text>
-        )}
-        {body}
-      </div>
-    </Card>
-  );
-
   if (phase === 'loading' || !window) {
     return (
       <Card className="!rounded-none md:!rounded-lg" data-testid="opening-queue-profile" data-phase="loading">
-        <Skeleton w="100%" h="220px" rounded="lg" />
+        <Skeleton w="100%" h="180px" rounded="lg" />
       </Card>
     );
   }
@@ -271,27 +258,10 @@ const CenterQueue = ({ slug, center, named, onState }: CenterQueueProps) => {
   const opens = tehranClock(times.opens_at);
   const closes = tehranClock(times.closes_at);
   const result = tehranClock(times.result_at);
-  const opensShort = tehranClockShort(times.opens_at);
-  const marks: [QueueTimelineMark, QueueTimelineMark, QueueTimelineMark] = [
-    { time: opens, label: 'شروع نوبت‌دهی' },
-    { time: closes, label: 'بسته شدن صف' },
-    { time: result, label: 'اعلام نتیجه' },
-  ];
-  const timeline = (
-    <QueueTimeline
-      progress={openingProgress(times, now)}
-      reached={[opensAt, closesAt, resultAt].filter(at => now >= at).length}
-      marks={marks}
-    />
-  );
   const nextOpening = ticket?.next_opening ?? window.next_opening;
   const nextAt = nextOpening ? Date.parse(nextOpening) : NaN;
-  const nextLine = Number.isFinite(nextAt) && nextAt > resultAt && (
-    <Text fontSize="xs" className="text-center text-slate-600">
-      {'نوبت‌دهی بعدی: '}
-      <b>{tehranDayAndClockShort(nextAt)}</b>
-    </Text>
-  );
+  // the site's own line for when a doctor's turns come («زمان اعلام نوبت های جدید» on the usual card)
+  const announced = (at: string) => `زمان اعلام نوبت‌های جدید: <strong style="white-space:nowrap">${plain(at)}</strong>`;
 
   const start = () => {
     if (isLogin) return openSheet();
@@ -300,23 +270,68 @@ const CenterQueue = ({ slug, center, named, onState }: CenterQueueProps) => {
   };
   const submit = async () => {
     if (!selected?.id) return toast.error('لطفاً مراجعه‌کننده مورد نظر خود را انتخاب کنید');
-    if (!serviceId) return toast.error('خدمت را انتخاب کنید.');
+    if (!serviceId) return toast.error('لطفاً خدمت مورد نظر خود را انتخاب کنید');
     try {
       const next = await queue.enter(selected, { isWebView: !!(isWebView || isApplication), serviceId });
       closeSheet();
-      if (!next) toast('صف بسته شد.');
+      if (!next) toast('زمان ثبت درخواست نوبت به پایان رسیده است.');
     } catch (error: any) {
-      toast.error(error?.response?.data?.message ?? 'وارد صف نشدید. دوباره دکمه را بزنید.');
+      toast.error(ENTRY_ERRORS[error?.response?.data?.code] ?? 'درخواست نوبت ثبت نشد. لطفاً دوباره تلاش کنید.');
     }
   };
 
+  /** the card's first line: what has happened, in the colours the profile's own cards say it with */
+  const status = (severity: 'info' | 'success' | 'error', title: string, sub?: string) => (
+    <Alert severity={severity} className="flex flex-col gap-1 p-3">
+      <Text
+        fontSize="sm"
+        fontWeight="medium"
+        className={classNames({
+          'text-blue-800': severity === 'info',
+          'text-green-800': severity === 'success',
+          'text-red-500': severity === 'error',
+        })}
+      >
+        {title}
+      </Text>
+      {sub && (
+        <Text fontSize="xs" className="text-slate-600">
+          {sub}
+        </Text>
+      )}
+    </Alert>
+  );
+  const counter = (ms: number, caption: string) => (
+    <div className="flex flex-col items-center gap-2 p-3 border rounded-lg border-slate-200">
+      <CountdownDigits size="md" value={formatUntil(ms)} label={`${formatLeft(ms)} ${caption}`} urgent={ms <= LAST_SECONDS_MS} />
+      <Text fontSize="xs" className="text-slate-500">
+        {caption}
+      </Text>
+    </div>
+  );
+  const frame = (content: Omit<React.ComponentProps<typeof ServiceCard>, 'header'>) => (
+    <div data-testid="opening-queue-profile" data-phase={phase} aria-live="polite">
+      <ServiceCard
+        header={{
+          icon: <PresenceIcon />,
+          title: 'نوبت اینترنتی و مراجعه حضوری',
+          badge:
+            named && center.name ? (
+              <span className="px-2 py-0.5 text-xs rounded-full bg-slate-100 text-slate-600">{center.name}</span>
+            ) : undefined,
+        }}
+        {...content}
+      />
+    </div>
+  );
+
   // drawn in every phase and closed by its own state: it never goes by being unmounted while open
   const sheet = (
-    <Modal name="opening-queue-who" title="نوبت برای چه کسی است؟" {...sheetProps} bodyClassName="flex flex-col gap-4">
+    <Modal name="opening-queue-who" title="انتخاب مراجعه‌کننده" {...sheetProps} bodyClassName="flex flex-col gap-4">
       {services.length > 1 && (
         <div className="flex flex-col gap-2" data-testid="opening-queue-services">
           <Text fontSize="sm" fontWeight="bold">
-            کدام خدمت؟
+            انتخاب خدمت
           </Text>
           {services.map(service => {
             const chosen = String(service.id) === serviceId;
@@ -350,230 +365,117 @@ const CenterQueue = ({ slug, center, named, onState }: CenterQueueProps) => {
         {/* the service turns this person away at the button (422 national_code): said here, while there is time */}
         {queueNeedsNationalCode(selected) && (
           <span className="px-3 py-2 text-xs font-medium leading-5 rounded-lg text-amber-800 bg-amber-50" role="alert">
-            {`کد ملی ${selectedName || 'این بیمار'} ثبت نشده است. با «ویرایش» در کارت بیمار اضافه کنید؛ بدون آن نمی‌توانید وارد صف شوید.`}
+            {`کد ملی ${selectedName || 'مراجعه‌کننده'} ثبت نشده است. برای ادامه، از گزینهٔ «ویرایش» کد ملی را وارد کنید.`}
           </span>
         )}
-        <Text fontSize="xs" align="center" className="text-slate-600 tabular-nums" aria-live="polite">
-          {queue.entering ? 'در حال فرستادن… صفحه را نبندید و دوباره نزنید.' : `${formatLeft(closesAt - now)} تا بسته شدن صف`}
-        </Text>
         <Button block loading={queue.entering} onClick={submit} data-testid="opening-queue-enter">
-          {selectedName ? `ثبت در صف برای ${selectedName}` : 'ثبت در صف'}
+          ثبت درخواست نوبت
         </Button>
-        <span className="text-xs leading-5 text-center text-slate-500">
-          {'با ثبت در صف '}
-          <a className="underline" href="/home/rules/" target="_blank" rel="noreferrer">
-            شرایط استفاده از پذیرش۲۴
-          </a>
-          {' را می‌پذیرید.'}
-        </span>
       </div>
     </Modal>
   );
 
   const screen = () => {
     if (phase === 'before') {
-      const untilOpening = opensAt - now;
-      return card(
-        <div key="before" className={`flex flex-col gap-4 ${enterClass}`}>
-          <Text fontWeight="bold" align="center">
-            {['نوبت‌دهی', tehranDaysAway(opensAt, now), `ساعت ${opensShort} شروع می‌شود`].filter(Boolean).join(' ')}
-          </Text>
-          <CountdownDigits
-            value={formatUntil(untilOpening)}
-            label={`${formatLeft(untilOpening)} تا شروع نوبت‌دهی`}
-            urgent={untilOpening <= LAST_SECONDS_MS}
-          />
-          {timeline}
-          <Text fontSize="sm" align="center" className="leading-6 text-slate-700">
-            {`ساعت ${opensShort} دکمهٔ «دریافت نوبت» همین‌جا روشن می‌شود و فقط ${formatEntryLength(closesAt - opensAt)} فرصت دارید.`}
-          </Text>
-          <Button block disabled>
-            {`دریافت نوبت، ساعت ${opensShort}`}
-          </Button>
-          {/* entry is one minute long: signing in (a code by SMS) is better done before it than inside it */}
-          {!isLogin && !userPending && (
-            <div className="flex items-center justify-between gap-3 px-3 py-2 bg-white border rounded-lg border-slate-100">
-              <span className="text-xs leading-5 text-slate-600">
-                {`وارد حساب نشده‌اید. از همین حالا وارد شوید تا ساعت ${opensShort} معطل نمانید.`}
-              </span>
-              <Button
-                size="sm"
-                variant="secondary"
-                className="shrink-0"
-                onClick={() => handleOpenLoginModal({ state: true })}
-                data-testid="opening-queue-login"
-              >
-                ورود به حساب
-              </Button>
-            </div>
-          )}
-        </div>,
-      );
+      const day = tehranDaysAway(opensAt, now);
+      return frame({
+        body: {
+          description: [
+            announced([day, `ساعت ${opens}`].filter(Boolean).join(' ')),
+            `ثبت درخواست از ${opens} تا ${closes} انجام می‌شود و نتیجه ساعت ${result} اعلام خواهد شد.`,
+          ],
+        },
+        alert: counter(opensAt - now, 'تا شروع نوبت‌دهی'),
+        footer: {
+          actions: [{ text: 'دریافت نوبت', onClick: () => undefined, disabled: true }],
+          // registering is one minute long: signing in (a code by SMS) is better done before it than inside it
+          component: !isLogin && !userPending && (
+            <Button
+              block
+              variant="secondary"
+              className="mt-3"
+              onClick={() => handleOpenLoginModal({ state: true })}
+              data-testid="opening-queue-login"
+            >
+              ورود به حساب کاربری
+            </Button>
+          ),
+        },
+      });
     }
 
     if (phase === 'open') {
-      return card(
-        <div key="open" className={`flex flex-col gap-4 ${enterClass}`}>
-          <div className="flex flex-col items-center gap-2 text-center">
-            <span className="inline-flex items-center gap-2 px-3 py-1 text-xs font-bold rounded-full bg-primary/10 text-primary">
-              <span className="relative flex w-2 h-2" aria-hidden>
-                <span className="absolute inline-flex w-full h-full rounded-full opacity-75 bg-primary animate-ping motion-reduce:animate-none" />
-                <span className="relative inline-flex w-2 h-2 rounded-full bg-primary" />
-              </span>
-              نوبت‌دهی شروع شد
-            </span>
-            <Text fontSize="xl" fontWeight="bold" aria-live="polite">
-              {`تا ساعت ${closes} فرصت دارید`}
-            </Text>
-            <Text fontSize="sm" className="text-slate-700 tabular-nums" aria-hidden>
-              {`${formatLeft(closesAt - now)} مانده`}
-            </Text>
-          </div>
-          {timeline}
-          <Button
-            block
-            onClick={start}
-            className={sheetProps.isOpen ? undefined : 'animate-opening-queue-nudge motion-reduce:animate-none'}
-            data-testid="opening-queue-get"
-          >
-            دریافت نوبت
-          </Button>
-        </div>,
-      );
+      return frame({
+        top: status('info', 'نوبت‌دهی پزشک شروع شد'),
+        body: { description: [`امکان ثبت درخواست تا ساعت ${closes} فعال است.`] },
+        footer: { actions: [{ text: 'دریافت نوبت', onClick: start, bookingCta: true }] },
+      });
     }
 
     if (phase === 'waiting' && ticket) {
       const untilResult = resultAt - now;
-      const step = now < closesAt ? 'entry' : untilResult > 0 ? 'giving' : 'result';
-      return card(
-        <div key="waiting" className={`flex flex-col gap-4 ${enterClass}`}>
-          {/* being in the queue is not having a turn: the first thing read here says so */}
-          <div className="flex flex-col items-center gap-2 text-center">
-            <span className="inline-flex items-center px-3 py-1 text-xs font-bold rounded-full bg-amber-50 text-amber-800">
-              نوبت هنوز ثبت نشده
-            </span>
-            <Text fontSize="xl" fontWeight="bold">
-              در صف هستید
-            </Text>
-            <Text fontSize="sm" className="text-slate-700">{`برای ${ticket.patient.name}`}</Text>
-          </div>
-          <QueueMarch moving={step !== 'entry'} />
-          <div className="flex flex-col items-center gap-3 p-4 text-center bg-white border rounded-xl border-slate-100">
-            <Text key={step} fontSize="sm" fontWeight="semiBold" className={`leading-6 ${enterClass}`} aria-live="polite">
-              {step === 'entry' && `درخواست‌تان رسید. نتیجه ساعت ${result} همین‌جا اعلام می‌شود.`}
-              {step === 'giving' && `صف بسته شد. نتیجه ساعت ${result} همین‌جا اعلام می‌شود.`}
-              {step === 'result' && 'نتیجه همین حالا می‌رسد…'}
-            </Text>
-            {untilResult > 0 ? (
-              <>
-                <CountdownDigits size="md" value={formatUntil(untilResult)} label={`${formatLeft(untilResult)} تا اعلام نتیجه`} />
-                <Text fontSize="xs" className="text-slate-500">
-                  تا اعلام نتیجه
-                </Text>
-              </>
-            ) : (
+      return frame({
+        top: status('info', 'درخواست نوبت شما ثبت شد', `برای ${ticket.patient.name}`),
+        body: {
+          description: [
+            // the service says when it texts the result itself; until then the page is where the answer comes
+            window.result_sms
+              ? `نتیجهٔ درخواست شما ساعت ${result} در همین صفحه اعلام و از طریق پیامک نیز ارسال می‌شود.`
+              : `نتیجهٔ درخواست شما ساعت ${result} در همین صفحه اعلام می‌شود.`,
+          ],
+        },
+        alert:
+          untilResult > 0 ? (
+            counter(untilResult, 'تا اعلام نتیجه')
+          ) : (
+            <div className="flex justify-center p-3">
               <Loading className="w-8 h-5 fill-primary" />
-            )}
-          </div>
-          <Text fontSize="xs" align="center" className="leading-6 text-slate-600">
-            {/* the service says when it texts the result itself; until then the page is where the answer comes */}
-            {window.result_sms
-              ? 'نوبت‌ها محدود است و ممکن است به همه نرسد. نتیجه با پیامک هم برایتان می‌آید.'
-              : 'نوبت‌ها محدود است و ممکن است به همه نرسد. این صفحه را باز نگه دارید؛ اگر بسته شد، دوباره بازش کنید.'}
-          </Text>
-        </div>,
-      );
+            </div>
+          ),
+      });
     }
 
     if (phase === 'booked' && ticket?.book) {
       const { book } = ticket;
-      return card(
-        <div key="booked" className="flex flex-col items-center gap-4" aria-live="polite">
-          <ResultMark tone="booked" />
-          <Text fontSize="xl" fontWeight="bold">
-            نوبت ثبت شد
-          </Text>
-          {leaving ? (
-            <>
-              <Text fontSize="sm" className="text-slate-700">
-                در حال رفتن به قبض نوبت…
-              </Text>
+      if (leaving) {
+        return frame({
+          top: status('success', 'نوبت شما با موفقیت ثبت شد'),
+          alert: (
+            <div className="flex justify-center p-3">
               <Loading className="w-8 h-5 fill-primary" />
-            </>
-          ) : (
-            <>
-              <div className="flex flex-col w-full px-4 bg-white rounded-xl">
-                <Row label="برای" value={ticket.patient.name} />
-                <Row
-                  label="زمان نوبت"
-                  value={[tehranDayAndClockShort(book.from * 1000), tehranDaysAway(book.from * 1000, now)].filter(Boolean).join(' • ')}
-                />
-                {book.ref_id && <Row label="کد پیگیری" value={digitsEnToFa(book.ref_id)} />}
-              </div>
-              <Button block onClick={() => router.push(receiptPath(book))}>
-                {book.requires_payment ? 'پرداخت' : 'مشاهدهٔ قبض نوبت'}
-              </Button>
-            </>
-          )}
-        </div>,
-        'plain',
-      );
+            </div>
+          ),
+        });
+      }
+      return frame({
+        top: status('success', 'نوبت شما با موفقیت ثبت شد', `برای ${ticket.patient.name}`),
+        body: {
+          description: [
+            `زمان نوبت: <strong style="white-space:nowrap">${plain(tehranDayAndClock(book.from * 1000))}</strong>`,
+            book.ref_id ? `کد پیگیری: <strong>${plain(digitsEnToFa(String(book.ref_id)))}</strong>` : undefined,
+          ].filter(Boolean),
+        },
+        footer: {
+          actions: [{ text: book.requires_payment ? 'پرداخت' : 'مشاهده قبض نوبت', onClick: () => router.push(receiptPath(book)) }],
+        },
+      });
     }
 
     if (phase === 'not_booked') {
-      return card(
-        <div key="not_booked" className="flex flex-col items-center gap-4 text-center" aria-live="polite">
-          <ResultMark tone="ended" />
-          <Text fontSize="xl" fontWeight="bold" className={enterClass}>
-            {`این بار نوبتی برای ${ticket?.patient.name ?? 'شما'} ثبت نشد`}
-          </Text>
-          <Text fontSize="sm" className={`leading-7 text-slate-700 ${enterClass}`}>
-            نوبت‌های این نوبت‌دهی تمام شد. لازم نیست منتظر بمانید.
-          </Text>
-          {nextLine}
-          <Button variant="secondary" block onClick={() => queue.release()}>
-            دیدن نوبت‌های خالی مانده
-          </Button>
-        </div>,
-        'plain',
-      );
+      const mine = !ticket || String(ticket.patient.id) === String(accountId ?? '');
+      return frame({
+        top: status('error', `ظرفیت نوبت‌های پزشک تکمیل شد و نوبتی برای ${mine ? 'شما' : ticket.patient.name} ثبت نشد.`),
+        body: Number.isFinite(nextAt) && nextAt > resultAt ? { description: [announced(tehranDayAndClock(nextAt))] } : undefined,
+        footer: substitute ? { component: substitute } : undefined,
+      });
     }
 
-    // closed: entry is over and this account is not in. Everyone sees the queue at work and that nobody gets in now;
-    // whatever is left is booked the usual way from result_at (the hook lets go of the card then).
-    const untilLeftover = resultAt - now;
-    return card(
-      <div key="closed" className={`flex flex-col gap-4 ${enterClass}`}>
-        <div className="flex flex-col items-center gap-1 text-center">
-          <Text fontSize="xl" fontWeight="bold">
-            صف بسته شد
-          </Text>
-          <Text fontSize="sm" className="leading-6 text-slate-700">
-            ورود به این نوبت‌دهی تمام شده است و دیگر نمی‌شود وارد صف شد.
-          </Text>
-        </div>
-        <QueueMarch moving />
-        {timeline}
-        <div className="flex flex-col items-center gap-2 p-4 text-center bg-white border rounded-xl border-slate-100" aria-live="polite">
-          {untilLeftover > 0 ? (
-            <>
-              <Text fontSize="sm" className="leading-6 text-slate-700">
-                {`اگر نوبتی بماند، از ساعت ${result} همین‌جا می‌توانید بگیرید.`}
-              </Text>
-              <CountdownDigits size="md" value={formatUntil(untilLeftover)} label={`${formatLeft(untilLeftover)} تا ساعت ${result}`} />
-            </>
-          ) : (
-            <>
-              <Text fontSize="sm" fontWeight="semiBold" className="leading-6">
-                نتیجه همین حالا می‌رسد…
-              </Text>
-              <Loading className="w-8 h-5 fill-primary" />
-            </>
-          )}
-        </div>
-        {nextLine}
-      </div>,
-    );
+    // closed: registering is over and this account is not in. Whatever is left is booked the usual way from result_at
+    // (the hook lets go of the card then, and the usual card is back).
+    return frame({
+      top: status('error', 'زمان ثبت درخواست نوبت به پایان رسیده است.'),
+      body: { description: [`در صورت باقی ماندن نوبت خالی، ساعت ${result} در همین صفحه نمایش داده می‌شود.`] },
+    });
   };
 
   return (

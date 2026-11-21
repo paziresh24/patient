@@ -6,6 +6,7 @@ const push = jest.fn();
 const handleOpenLoginModal = jest.fn();
 const toastError = jest.fn();
 let isLogin = true;
+let accountId: string | undefined;
 let queues: Record<string, any> = {};
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push }) }));
@@ -14,7 +15,7 @@ jest.mock('@/common/hooks/useWebView', () => ({ __esModule: true, default: () =>
 jest.mock('@/common/hooks/useApplication', () => ({ __esModule: true, default: () => false }));
 jest.mock('@/modules/login/context/loginModal', () => ({ useLoginModalContext: () => ({ handleOpenLoginModal }) }));
 jest.mock('@/modules/login/store/userInfo', () => ({
-  useUserInfoStore: (pick: (state: any) => unknown) => pick({ isLogin, pending: false, info: {} }),
+  useUserInfoStore: (pick: (state: any) => unknown) => pick({ isLogin, pending: false, info: { id: accountId } }),
 }));
 jest.mock('@/common/apis/services/doctor/getDoctorCenterServices', () => ({
   // drprofile does not answer here: the box falls back to the services the profile already holds
@@ -36,8 +37,6 @@ jest.mock('../../views/selectUser/selectUser', () => ({
     return <div data-testid="select-user" />;
   },
 }));
-jest.mock('./queueMarch', () => ({ __esModule: true, default: () => <div data-testid="march" /> }));
-jest.mock('./resultMark', () => ({ __esModule: true, default: () => <div data-testid="mark" /> }));
 jest.mock('../../hooks/useOpeningQueue', () => ({
   __esModule: true,
   QUEUE_ANY_SERVICE: 'any',
@@ -82,11 +81,12 @@ const CENTER = {
 };
 const usual = jest.fn((held: string[]) => (held.length ? null : <div data-testid="usual-card" />));
 const draw = (centers: any[] = [CENTER], onRelease?: () => unknown) => (
-  <OpeningQueueProfile slug="dr-a" centers={centers} onRelease={onRelease}>
+  <OpeningQueueProfile slug="dr-a" centers={centers} onRelease={onRelease} substitute={<div data-testid="substitute" />}>
     {usual}
   </OpeningQueueProfile>
 );
 const box = () => screen.queryByTestId('opening-queue-profile');
+const getTurn = () => screen.getByRole('button', { name: 'دریافت نوبت' }) as HTMLButtonElement;
 
 beforeAll(() => {
   // the sheet asks whether this is a phone (useModal → isMobileViewport); jsdom has no matchMedia
@@ -101,11 +101,12 @@ beforeAll(() => {
 beforeEach(() => {
   jest.clearAllMocks();
   isLogin = true;
+  accountId = undefined;
   queues = {};
 });
 
-describe('the opening queue on the doctor profile', () => {
-  it('no queue for the center: the usual in-person card, untouched', () => {
+describe('the opening of an in-person center on the doctor profile', () => {
+  it('no opening for the center: the usual in-person card, untouched', () => {
     queues = { '200': queue({ holdsTimeStep: false, active: false, window: { active: false }, phase: 'loading' }) };
     render(draw());
     expect(box()).toBeNull();
@@ -113,33 +114,63 @@ describe('the opening queue on the doctor profile', () => {
     expect(usual).toHaveBeenLastCalledWith([]);
   });
 
-  it('before the opening: the countdown and a grey button stand in for the card', () => {
+  it('before the opening: when the turns are announced, how it goes, and a grey button, in the profile card', () => {
     queues = { '200': queue() };
     render(draw());
     expect(box()?.getAttribute('data-phase')).toBe('before');
-    expect(screen.getByText(/ساعت ۸ شروع می‌شود/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'دریافت نوبت، ساعت ۸' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('نوبت اینترنتی و مراجعه حضوری')).toBeTruthy();
+    expect(box()?.textContent).toContain('زمان اعلام نوبت‌های جدید: امروز ساعت ۸:۰۰');
+    expect(screen.getByText('ثبت درخواست از ۸:۰۰ تا ۸:۰۱ انجام می‌شود و نتیجه ساعت ۸:۰۲ اعلام خواهد شد.')).toBeTruthy();
+    expect(screen.getByText('تا شروع نوبت‌دهی')).toBeTruthy();
+    expect(getTurn().disabled).toBe(true);
     expect(screen.queryByTestId('usual-card')).toBeNull();
     expect(usual).toHaveBeenLastCalledWith(['200']);
     expect(screen.queryByTestId('opening-queue-login')).toBeNull();
+  });
+
+  it('nowhere does the card call this a queue', () => {
+    const book = { book_id: 'b0', center_id: '200', ref_id: '4821', from: at(86_400) / 1000 };
+    const phases = [
+      queue(),
+      queue({ phase: 'open', now: at(3) }),
+      queue({
+        phase: 'waiting',
+        now: at(70),
+        ticket: ticket('t-words', { result_at: WINDOW.result_at }),
+        window: { ...WINDOW, result_sms: true },
+      }),
+      queue({ phase: 'closed', now: at(75) }),
+      queue({ phase: 'not_booked', now: at(125), ticket: ticket('t-words-2', { state: 'not_booked' }) }),
+      queue({ active: false, phase: 'booked', now: at(600), ticket: ticket('t-words-3', { state: 'booked', book }) }),
+    ];
+    for (const q of phases) {
+      queues = { '200': q };
+      const view = render(draw());
+      // «صفحه» is a page, not a queue
+      expect(view.container.textContent).not.toMatch(/صف(?!حه)/);
+      view.unmount();
+    }
   });
 
   it('before the opening, not signed in: asked to sign in now, so the open minute is not spent on it', () => {
     isLogin = false;
     queues = { '200': queue() };
     render(draw());
+    expect(screen.getByTestId('opening-queue-login').textContent).toBe('ورود به حساب کاربری');
     fireEvent.click(screen.getByTestId('opening-queue-login'));
     expect(handleOpenLoginModal).toHaveBeenCalledWith({ state: true });
   });
 
-  it('open: the button asks who the turn is for, and that one press enters the queue', async () => {
+  it('open: the button asks who the turn is for, and «ثبت درخواست نوبت» there registers the request', async () => {
     const q = queue({ phase: 'open', now: at(3) });
     queues = { '200': q };
     render(draw());
+    expect(screen.getByText('نوبت‌دهی پزشک شروع شد')).toBeTruthy();
+    expect(screen.getByText('امکان ثبت درخواست تا ساعت ۸:۰۱ فعال است.')).toBeTruthy();
     expect(screen.queryByTestId('sheet')).toBeNull();
-    fireEvent.click(screen.getByTestId('opening-queue-get'));
-    expect(screen.getByTestId('sheet').getAttribute('aria-label')).toBe('نوبت برای چه کسی است؟');
-    expect(screen.getByTestId('opening-queue-enter').textContent).toBe('ثبت در صف برای علی رضایی');
+    fireEvent.click(getTurn());
+    expect(screen.getByTestId('sheet').getAttribute('aria-label')).toBe('انتخاب مراجعه‌کننده');
+    expect(screen.getByTestId('opening-queue-enter').textContent).toBe('ثبت درخواست نوبت');
     await act(async () => {
       fireEvent.click(screen.getByTestId('opening-queue-enter'));
     });
@@ -152,7 +183,7 @@ describe('the opening queue on the doctor profile', () => {
     isLogin = false;
     queues = { '200': queue({ phase: 'open', now: at(3) }) };
     const view = render(draw());
-    fireEvent.click(screen.getByTestId('opening-queue-get'));
+    fireEvent.click(getTurn());
     expect(screen.queryByTestId('sheet')).toBeNull();
     expect(handleOpenLoginModal).toHaveBeenCalledWith(expect.objectContaining({ state: true, postLogin: expect.any(Function) }));
     isLogin = true;
@@ -170,13 +201,13 @@ describe('the opening queue on the doctor profile', () => {
       { id: 's2', alias_title: 'آندوسکوپی', can_booking: 1 },
     ];
     render(draw([{ ...CENTER, services }]));
-    fireEvent.click(screen.getByTestId('opening-queue-get'));
+    fireEvent.click(getTurn());
     expect(screen.getByTestId('opening-queue-services')).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByTestId('opening-queue-enter'));
     });
     expect(q.enter).not.toHaveBeenCalled();
-    expect(toastError).toHaveBeenCalledWith('خدمت را انتخاب کنید.');
+    expect(toastError).toHaveBeenCalledWith('لطفاً خدمت مورد نظر خود را انتخاب کنید');
     fireEvent.click(screen.getByRole('button', { name: 'آندوسکوپی' }));
     await act(async () => {
       fireEvent.click(screen.getByTestId('opening-queue-enter'));
@@ -184,11 +215,37 @@ describe('the opening queue on the doctor profile', () => {
     expect(q.enter).toHaveBeenCalledWith(expect.objectContaining({ id: 'u2' }), { isWebView: false, serviceId: 's2' });
   });
 
+  it('a request the service does not take is explained in the page’s own words, not the service’s', async () => {
+    const q = queue({
+      phase: 'open',
+      now: at(3),
+      enter: jest.fn().mockRejectedValue({ response: { status: 409, data: { code: 'duplicate', message: 'متن سرویس' } } }),
+    });
+    queues = { '200': q };
+    render(draw());
+    fireEvent.click(getTurn());
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('opening-queue-enter'));
+    });
+    expect(toastError).toHaveBeenCalledWith('برای این مراجعه‌کننده قبلاً درخواست نوبت ثبت شده است.');
+  });
+
+  it('the request is registered: said so, with whose it is and when and how the result comes', () => {
+    queues = { '200': queue({ phase: 'waiting', now: at(70), ticket: ticket('t-wait'), window: { ...WINDOW, result_sms: true } }) };
+    const view = render(draw());
+    expect(screen.getByText('درخواست نوبت شما ثبت شد')).toBeTruthy();
+    expect(screen.getByText('برای علی رضایی')).toBeTruthy();
+    expect(screen.getByText('تا اعلام نتیجه')).toBeTruthy();
+    expect(screen.getByText('نتیجهٔ درخواست شما ساعت ۸:۰۲ در همین صفحه اعلام و از طریق پیامک نیز ارسال می‌شود.')).toBeTruthy();
+    // the SMS is promised only when the service says it sends one
+    queues = { '200': queue({ phase: 'waiting', now: at(70), ticket: ticket('t-wait') }) };
+    view.rerender(draw());
+    expect(screen.getByText('نتیجهٔ درخواست شما ساعت ۸:۰۲ در همین صفحه اعلام می‌شود.')).toBeTruthy();
+  });
+
   it('a turn that comes while the patient waits goes straight to its receipt', () => {
     queues = { '200': queue({ phase: 'waiting', now: at(70), ticket: ticket('t-watch') }) };
     const view = render(draw());
-    expect(screen.getByText('در صف هستید')).toBeTruthy();
-    expect(screen.getByText('نوبت هنوز ثبت نشده')).toBeTruthy();
     queues = {
       '200': queue({
         phase: 'booked',
@@ -198,7 +255,7 @@ describe('the opening queue on the doctor profile', () => {
     };
     view.rerender(draw());
     expect(push).toHaveBeenCalledWith('/receipt/200/b1');
-    expect(screen.getByText('در حال رفتن به قبض نوبت…')).toBeTruthy();
+    expect(screen.getByText('نوبت شما با موفقیت ثبت شد')).toBeTruthy();
   });
 
   it('a center that takes a payment first: the factor, not the receipt', () => {
@@ -215,43 +272,43 @@ describe('the opening queue on the doctor profile', () => {
     queues = { '200': queue({ active: false, phase: 'booked', now: at(600), ticket: ticket('t-late', { state: 'booked', book }) }) };
     render(draw());
     expect(push).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'مشاهدهٔ قبض نوبت' }));
+    expect(box()?.textContent).toContain('کد پیگیری: ۴۸۲۱');
+    fireEvent.click(screen.getByRole('button', { name: 'مشاهده قبض نوبت' }));
     expect(push).toHaveBeenCalledWith('/receipt/200/b3');
   });
 
-  it('entry is over and this account is not in: the queue at work, and no way in', () => {
+  it('registering is over and this account is not in: said so, and no button to get a turn', () => {
     queues = { '200': queue({ phase: 'closed', now: at(75) }) };
     render(draw());
     expect(box()?.getAttribute('data-phase')).toBe('closed');
-    expect(screen.getByText('صف بسته شد')).toBeTruthy();
-    expect(screen.getByText(/دیگر نمی‌شود وارد صف شد/)).toBeTruthy();
-    expect(screen.getByTestId('march')).toBeTruthy();
-    expect(screen.queryByTestId('opening-queue-get')).toBeNull();
+    expect(screen.getByText('زمان ثبت درخواست نوبت به پایان رسیده است.')).toBeTruthy();
+    expect(screen.getByText('در صورت باقی ماندن نوبت خالی، ساعت ۸:۰۲ در همین صفحه نمایش داده می‌شود.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'دریافت نوبت' })).toBeNull();
     expect(screen.queryByTestId('usual-card')).toBeNull();
   });
 
-  it('no turn this time: said plainly, and the turns left are one press away', () => {
-    const q = queue({
-      phase: 'not_booked',
-      now: at(125),
-      ticket: ticket('t-no', { state: 'not_booked', next_opening: WINDOW.next_opening }),
-    });
-    queues = { '200': q };
-    render(draw());
-    expect(screen.getByText('این بار نوبتی برای علی رضایی ثبت نشد')).toBeTruthy();
-    expect(screen.getByText(/نوبت‌دهی بعدی/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'دیدن نوبت‌های خالی مانده' }));
-    expect(q.release).toHaveBeenCalledTimes(1);
+  it('no turn: in the site’s words, with when new turns are announced and a substitute doctor', () => {
+    const none = ticket('t-no', { state: 'not_booked', next_opening: WINDOW.next_opening });
+    queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: none }) };
+    const view = render(draw());
+    // the turn was asked for someone else of the account: named
+    expect(screen.getByText('ظرفیت نوبت‌های پزشک تکمیل شد و نوبتی برای علی رضایی ثبت نشد.')).toBeTruthy();
+    expect(box()?.textContent).toContain('زمان اعلام نوبت‌های جدید: شنبه ۳۰ آبان، ساعت ۸:۰۰');
+    expect(screen.getByTestId('substitute')).toBeTruthy();
+    // asked for the account's own owner: «شما»
+    accountId = 'u2';
+    view.rerender(draw());
+    expect(screen.getByText('ظرفیت نوبت‌های پزشک تکمیل شد و نوبتی برای شما ثبت نشد.')).toBeTruthy();
   });
 
-  it('a second center without a queue keeps its usual card while the first is in its queue', () => {
+  it('a second center without an opening keeps its usual card while the first is in its own', () => {
     queues = {
       '200': queue({ phase: 'open', now: at(3) }),
       '300': queue({ holdsTimeStep: false, active: false, window: { active: false }, phase: 'loading' }),
     };
     render(draw([CENTER, { ...CENTER, id: '300', name: 'درمانگاه' }]));
     expect(screen.getAllByTestId('opening-queue-profile')).toHaveLength(1);
-    // with a second center the box says whose queue it is
+    // with a second center the card says whose opening it is
     expect(screen.getByText('مطب')).toBeTruthy();
     expect(usual).toHaveBeenLastCalledWith(['200']);
   });
