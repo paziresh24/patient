@@ -79,12 +79,18 @@ export const officeVisitBook = (turnData: any, urlBookId?: unknown): { office: b
 
 const PREVIEW_KEY = 'receipt_preview';
 
+/** accounts allowed to turn the preview on (Mohammad's test account); everyone else: the parameter does nothing */
+export const RECEIPT_PREVIEW_USER_IDS = ['23489442'];
+
 /**
  * «فقط برای خودم» preview of the new receipt on every in-person booking: `?receipt_preview=1` turns it on in this
- * browser (localStorage), `?receipt_preview=0` off. Client only, so the server HTML is the same for every visitor.
+ * browser (localStorage), `?receipt_preview=0` off, only for a logged-in account in RECEIPT_PREVIEW_USER_IDS (a shared
+ * link must not switch anyone else). Client only, so the server HTML is the same for every visitor.
  */
-export function isReceiptPreviewOn(): boolean {
+export function isReceiptPreviewOn(userId?: unknown): boolean {
   if (typeof window === 'undefined') return false;
+  const id = userId == null ? '' : String(userId);
+  if (!id || !RECEIPT_PREVIEW_USER_IDS.includes(id)) return false;
   try {
     const q = new URLSearchParams(window.location.search).get(PREVIEW_KEY);
     if (q === '1') window.localStorage.setItem(PREVIEW_KEY, '1');
@@ -94,6 +100,12 @@ export function isReceiptPreviewOn(): boolean {
     return false;
   }
 }
+
+/** the logged-in account owns this booking (a sub-user's booking carries the main account's user_id) */
+export const isBookingOwner = (turnData: any, userId?: unknown): boolean => {
+  const owner = turnData && typeof turnData === 'object' ? turnData.user_id : undefined;
+  return owner != null && userId != null && String(owner) !== '' && String(owner) === String(userId);
+};
 
 /** GrowthBook flag that widens the new receipt to every in-person booking (off by default). */
 export const RECEIPT_REDESIGN_ALL_FLAG = 'receipt-redesign-all';

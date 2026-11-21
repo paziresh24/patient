@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { rememberVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
-import { isReceiptPreviewOn, bookCommerceV2, isNewPaymentBooking, lockedRefundHours, officeVisitBook } from './receiptLuthuliRollout';
+import { isBookingOwner, isReceiptPreviewOn, bookCommerceV2, isNewPaymentBooking, lockedRefundHours, officeVisitBook } from './receiptLuthuliRollout';
 
 const UUID = '232617ab-e28c-11f1-b1c0-005056978c16';
 const REF = 'ce607f2ae04da9d'; // a real new-payment reference code (Ardani's office, 2026-11-17)
@@ -164,20 +164,42 @@ describe('officeVisitBook — «پرداخت در مطب»: the receipt knows it
   it('an online-paid mark without office flag: not office', () => {
     rememberVisitFeeV2Book('777001', BOOK);
     expect(officeVisitBook(T, '777001')).toEqual({ office: false, toman: null });
-    });
   });
+});
 
-describe('isReceiptPreviewOn (this browser only)', () => {
+describe('isReceiptPreviewOn (allowed account only)', () => {
   const at = (q: string) => window.history.replaceState({}, '', `/receipt/1/2/${q}`);
   beforeEach(() => window.localStorage.clear());
-  it('off by default; ?receipt_preview=1 turns it on and it stays; ?receipt_preview=0 turns it off', () => {
+  it('allowed account: off by default; ?receipt_preview=1 on and stays; ?receipt_preview=0 off', () => {
     at('');
-    expect(isReceiptPreviewOn()).toBe(false);
+    expect(isReceiptPreviewOn('23489442')).toBe(false);
     at('?receipt_preview=1');
-    expect(isReceiptPreviewOn()).toBe(true);
+    expect(isReceiptPreviewOn('23489442')).toBe(true);
     at('');
-    expect(isReceiptPreviewOn()).toBe(true);
+    expect(isReceiptPreviewOn(23489442)).toBe(true);
     at('?receipt_preview=0');
-    expect(isReceiptPreviewOn()).toBe(false);
+    expect(isReceiptPreviewOn('23489442')).toBe(false);
+  });
+  it('anyone else (or logged out): the parameter does nothing and nothing is stored', () => {
+    at('?receipt_preview=1');
+    for (const id of [undefined, null, '', '999', 1]) expect(isReceiptPreviewOn(id)).toBe(false);
+    expect(window.localStorage.getItem('receipt_preview')).toBeNull();
+  });
+  it('a stored mark does not turn it on for another account on the same browser', () => {
+    window.localStorage.setItem('receipt_preview', '1');
+    at('');
+    expect(isReceiptPreviewOn('999')).toBe(false);
+  });
+});
+
+describe('isBookingOwner', () => {
+  it('true only when the booking user_id is the logged-in account (sub-user bookings carry the main account)', () => {
+    expect(isBookingOwner({ user_id: 23489442 }, '23489442')).toBe(true);
+    expect(isBookingOwner({ user_id: '23489442' }, 23489442)).toBe(true);
+    expect(isBookingOwner({ user_id: '1' }, '23489442')).toBe(false);
+    expect(isBookingOwner({}, '23489442')).toBe(false);
+    expect(isBookingOwner({ user_id: '' }, '')).toBe(false);
+    expect(isBookingOwner({ user_id: 5 }, undefined)).toBe(false);
+    expect(isBookingOwner(undefined, '5')).toBe(false);
   });
 });

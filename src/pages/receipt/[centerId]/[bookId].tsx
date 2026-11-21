@@ -53,7 +53,7 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
-import { bookCommerceV2, isNewPaymentBooking, isReceiptPreviewOn, officeVisitBook, RECEIPT_REDESIGN_ALL_FLAG } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { bookCommerceV2, isBookingOwner, isNewPaymentBooking, isReceiptPreviewOn, officeVisitBook, RECEIPT_REDESIGN_ALL_FLAG } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import { fetchQuotePayableToman } from '@/modules/visitFeeV2/visitFeeV2';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
@@ -1152,7 +1152,7 @@ const Receipt = () => {
   // widening to every in-person booking: the GrowthBook flag (off by default) or this browser's own preview
   const receiptRedesignAll = useFeatureIsOn(RECEIPT_REDESIGN_ALL_FLAG);
   const [receiptPreview, setReceiptPreview] = useState(false);
-  useEffect(() => setReceiptPreview(isReceiptPreviewOn()), []);
+  useEffect(() => setReceiptPreview(isLogin && isReceiptPreviewOn(user?.id)), [isLogin, user?.id]);
   const receiptRolloutOn = useMemo(
     () =>
       !!bookDetailsData &&
@@ -1206,7 +1206,8 @@ const Receipt = () => {
   // live: whether it was paid online and how much, only from the backend and only for the patient's own session
   // (like the invoice page: never for a ?pincode= link visitor). The cancellation policy speaks only where this page
   // already trusts it (server_id ≠ 1); otherwise Katibe's invoice (paid and consistent) is the only «paid» signal.
-  const liveOwner = receiptLive && isLogin && !pincode;
+  // only the account that owns the booking (sub-users included) asks Katibe and the policy for its money
+  const liveOwner = receiptLive && isLogin && !pincode && isBookingOwner(bookDetailsData, user?.id);
   const livePolicyTrusted = liveOwner && bookDetailsData?.doctor?.server_id != 1;
   useEffect(() => {
     if (livePolicyTrusted && !getCancellationPolicyStatus.isFetched && !getCancellationPolicyStatus.isFetching) getCancellationPolicyStatus.refetch();
