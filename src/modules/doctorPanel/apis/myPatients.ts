@@ -27,6 +27,7 @@ import {
 import { dayStartTimestamp, formatDateForApi } from '../pages/myPatients/utils/dates';
 import { isBookListOnlineVisitCenter, resolveOnlineVisitTypeId } from '../pages/myPatients/utils/centerStatus';
 import type { BookingStatus, CenterWithBookingStatus } from '../pages/myPatients/utils/centerStatus';
+import { refreshMyWidgets } from '@/common/apis/services/notifications/widgetRefresh';
 import { normalizeVisitChannels } from '../pages/myPatients/utils/visitChannels';
 
 /** Mirrors nelson's services/bookListApi.ts — same endpoints, payloads and fallbacks (backend is shared). */
@@ -207,6 +208,7 @@ export async function toggleCanBooking(userCenterId: string | number, canBooking
     can_booking: String(canBooking),
     user_center_id: userCenterId,
   });
+  refreshMyWidgets();
   const rows = unwrapItems<{ can_booking?: number }>(res.data);
   return Number(rows[0]?.can_booking ?? 0);
 }
