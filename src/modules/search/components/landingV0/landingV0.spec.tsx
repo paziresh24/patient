@@ -226,13 +226,22 @@ describe('DR-56 landing v0 on the page', () => {
       expect(names.length).toBeGreaterThan(4);
       // every specialty keeps its icon, small (third round: icons present but not loud)
       expect(names.every(a => a.querySelector('img'))).toBe(true);
-      // the specialties keep the tinted box with white chips (fifth round)
-      // seventh round: small chips with a thin border and modest corners, not capsules
+      // seventh round: small chips with a thin border and modest corners, not capsules — one sideways strip («کشویی», final
+      // round), «مشاهده همه (N)» its last chip, opening the searchable sheet
       expect(names.every(a => /rounded-lg/.test(a.className) && /h-8/.test(a.className))).toBe(true);
-      // the three steps in Mohammad's own words, exactly
+      expect(within(specialties).getByTestId('landing-scroller')).toBeTruthy();
+      const allChip = within(specialties).getByTestId('landing-see-all');
+      expect(allChip.previousElementSibling).toBe(names[names.length - 1]);
+      expect(allChip.textContent).toMatch(/^مشاهده همه \([۰-۹]+\)$/);
+      fireEvent.click(allChip);
+      expect(await screen.findByTestId('landing-specialties-all')).toBeTruthy();
+      // the three steps in Mohammad's own words, exactly — open, never folded (final round)
       const how = screen.getByTestId('landing-online-how');
       expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');
       expect(how.textContent).toContain('ارتباط مستقیم و بدون معطلی با پزشکان متخصص');
+      expect(how.textContent).toContain('ضمانت بازگشت وجه در صورت نارضایتی');
+      expect(how.textContent).toContain('مشاهده پزشکان آماده ویزیت');
+      expect(within(how).queryByTestId('landing-online-how-toggle')).toBeNull();
       expect(within(how).getAllByTestId('landing-online-how-step').map(step => step.textContent)).toEqual([
         '۱. پزشک خود را انتخاب می‌کنیدبر اساس تخصص و تجربه مراجعین',
         '۲. با پزشک گفتگو می‌کنیدبیان علائم و ارسال تصویر آزمایش یا مدارک',

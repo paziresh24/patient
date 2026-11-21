@@ -56,7 +56,7 @@ import {
 import { Areas, LandingRows, TrustLine } from './landingRows';
 import { useDoctorCardLiveFlag, useDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
 import { setLandingOwnArm, useLandingOwnDesign } from './landingDesign';
-import { BLEED, BoxItem, ItemsBox, ItemsSheet, Scroller, TOP_PILL } from './landingTiles';
+import { BLEED, BoxItem, ItemsBox, ItemsSheet, Scroller, TAP_FRAME } from './landingTiles';
 import { TriageSheet } from './landingTriage';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
 import { LANDING_HTML_ATTR } from './landingSlot';
@@ -439,11 +439,13 @@ export const LandingV0Top = () => {
       />
     </Impression>
   );
-  // Our design (owner 2026-11-19, seventh round: like his mock): a plain white card, «مشاهده همه» at the heading's end, and
-  // small compact chips — 32px, a thin grey border, modest corners, each with its tiny icon.
+  // Our design (owner 2026-11-19, seventh round: like his mock): small compact chips — 32px, a thin border, modest corners,
+  // each with its tiny icon — in one sideways strip, «مشاهده همه (N)» its last chip. Final round (owner 2026-11-20, the
+  // «کشویی» strip again): no card around it on the white canvas, the strip runs to the screen's edge, the chips in the
+  // search box's tone.
   const specialtiesRow = (
     <Impression ctx={ctx} blockId="specialties" position={pos('specialties')}>
-      <div className={`p-4 bg-white rounded-xl shadow-card ${BLEED}`} data-testid="landing-specialties">
+      <div className={BLEED} data-testid="landing-specialties">
         <span className="flex items-center gap-1.5">
           <AwardIcon className="w-4 h-4 text-primary shrink-0" />
           <Text as="h2" fontSize="sm" fontWeight="bold" className="text-slate-800">
@@ -459,7 +461,7 @@ export const LandingV0Top = () => {
                 shallow
                 scroll
                 onClick={() => clickOf('specialties', 'specialty')(item, i + 1, false)}
-                className={TOP_PILL}
+                className={SPECIALTY_PILL}
                 data-testid="landing-specialty"
               >
                 {item.icon && (
@@ -473,7 +475,7 @@ export const LandingV0Top = () => {
             <button
               type="button"
               aria-haspopup="dialog"
-              className={`${TOP_PILL} !text-primary font-medium`}
+              className={`${SPECIALTY_PILL} !text-primary font-medium`}
               onClick={() => {
                 expandOf('specialties')();
                 setSpecialtySheet(n => n + 1);
@@ -503,7 +505,7 @@ export const LandingV0Top = () => {
       // Our design (owner 2026-11-17, second round: the tabs and grey cells were «not good at all»; same size): one box, the
       // three groups as three calm rows (three columns on desktop) — a small line icon, the group's name and a line of what
       // is in it — each opening that group's whole list, searched. Nothing hidden behind a tab, no capsules.
-      <div className="bg-white rounded-xl shadow-card" data-testid="landing-services">
+      <div data-testid="landing-services">
         <div className="flex flex-col divide-y divide-slate-100 md:flex-row md:divide-y-0 md:divide-x md:divide-x-reverse">
           {serviceGroups.map((group, gi) => {
             const items: BoxItem[] = group.items.map((service, i) => ({
@@ -518,7 +520,7 @@ export const LandingV0Top = () => {
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    className="flex items-center w-full gap-3 px-4 py-3 text-right md:py-4 md:hover:bg-slate-50 md:rounded-xl"
+                    className="flex items-center w-full gap-3 py-3 text-right md:px-4 md:py-4 md:hover:bg-slate-50 md:rounded-xl"
                     onClick={() => {
                       expandOf(`services_${group.id}`)();
                       setServiceAll(n => n.map((v, i) => (i === gi ? v + 1 : v)));
@@ -600,7 +602,7 @@ export const LandingV0Top = () => {
   // Our link only, desktop (owner 2026-11-12: «تو دستاپ اون تا رو اون بالا انقد زشت نشون میدیم یا ندیم یا اگر میدیم درست
   // بدیم»): the quick actions as equal white cards across the width, icon beside the name, not four 72px icons in a corner.
   const qaItem = preview
-    ? 'flex items-center gap-2.5 min-w-0 p-2 pe-3 bg-white rounded-xl shadow-card text-start md:flex-1 md:justify-center md:p-3 [&>span:first-child]:w-10 [&>span:first-child]:h-10 [&>span:first-child]:shrink-0 [&_p]:text-sm'
+    ? `flex items-center gap-2.5 min-w-0 p-2 pe-3 ${TAP_FRAME} text-start md:flex-1 md:justify-center md:p-3 [&>span:first-child]:w-10 [&>span:first-child]:h-10 [&>span:first-child]:shrink-0 [&_p]:text-sm`
     : 'flex flex-col items-center flex-1 min-w-0 space-y-1 text-center md:flex-none md:w-[4.5rem]';
 
   // Our link only (owner 2026-11-12, «اره بزن»): the online visit as the page's one strong entrance — a full-width card above
@@ -636,6 +638,9 @@ export const LandingV0Top = () => {
   // Our link (owner 2026-11-13: the services box in the middle of the doctor rows wants «یه جایگزین خیلی بهتر … یه کار مهمی»):
   // between the first doctor row and the rest, how an online visit goes, in three steps, and the way in. The services move
   // under the hospitals, where centres are.
+  // Our link (owner 2026-11-13: the services box in the middle of the doctor rows wants «یه جایگزین خیلی بهتر … یه کار مهمی»):
+  // between the first doctor row and the rest, how an online visit goes, in three steps, and the way in. The services move
+  // under the hospitals, where centres are.
   const howCta = heroIndex >= 0 && (
     <div className="space-y-2 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
       {/* the online visit's own promise on paziresh24 (its consult pages: «ضمانت بازگشت وجه در صورت نارضایتی … پس از بررسی») */}
@@ -665,8 +670,8 @@ export const LandingV0Top = () => {
   const onlineHow = heroIndex >= 0 && (
     <Impression ctx={ctx} blockId="online_how" position={pos('services_paraclinic')}>
       <div
-        // ninth round: the one card of the page (white, rounded-xl, shadow), like every other box
-        className="p-4 bg-white rounded-xl shadow-card md:p-5"
+        // final round (owner 2026-11-20: open, as he wrote it): on the white canvas a section like the others — no card frame
+        className="md:py-1"
         data-testid="landing-online-how"
       >
         {/* Mohammad's own words, exactly (2026-11-17, texts again in the fifth round). Phones: every title one line, every text at most two — the icon sits
@@ -689,7 +694,7 @@ export const LandingV0Top = () => {
           ).map(([Icon, title, sub], i) => (
             <li
               key={title}
-              className="flex flex-col flex-1 min-w-0 gap-1 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-[#DBEAFE]"
+              className="flex flex-col flex-1 min-w-0 gap-1 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-slate-100"
               data-testid="landing-online-how-step"
             >
               <span className="flex items-center min-w-0 gap-2">
@@ -702,7 +707,7 @@ export const LandingV0Top = () => {
             </li>
           ))}
         </ol>
-        <div className="mt-4 md:mt-5 md:pt-4 md:border-t md:border-[#DBEAFE]">{howCta}</div>
+        <div className="mt-4 md:mt-5 md:pt-4 md:border-t md:border-slate-100">{howCta}</div>
       </div>
     </Impression>
   );
@@ -712,7 +717,15 @@ export const LandingV0Top = () => {
     // moves between the in-person and online landings (the component itself stays mounted).
     // md:px-4: the page container has no side padding from md up, so at a 1280px window the boxes touched both
     // edges and the strips' arrows stuck out 12px into a sideways page scroll (live 2026-10-29).
-    <div key={viewKey} className="flex flex-col w-full space-y-4 md:px-4" data-testid="landing-v0">
+    <div
+      key={viewKey}
+      className={
+        preview
+          ? `flex flex-col w-[calc(100%+0.5rem)] -mx-1 space-y-3.5 md:space-y-6 md:w-full md:mx-0 md:px-4 bg-white shadow-[0_0_0_100vmax_#fff] [clip-path:inset(-1rem_-100vmax_-1.5rem)] ${CARD_PRESENCE}`
+          : 'flex flex-col w-full space-y-4 md:px-4'
+      }
+      data-testid="landing-v0"
+    >
       {/* Our design (owner 2026-11-19): the neighbourhoods right under the search box, «همه» first */}
       {preview && !isConsult && !national && (
         <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />
@@ -875,7 +888,7 @@ export const LandingV0Top = () => {
           {/* compact, no white box: a strip under the trust line, so it never pushes the specialties below the fold */}
           {/* our design (owner 2026-11-17: no capsules at the top): a short list, one quiet line each, like the search box's own
               history; at most three so the doctors stay near */}
-          <div className="px-4 pt-3 pb-1 bg-white rounded-xl shadow-card md:hidden" data-testid="landing-recent">
+          <div className="md:hidden" data-testid="landing-recent">
             <div className="flex items-center justify-between">
               <Text fontSize="sm" fontWeight="bold" className="text-slate-800">
                 جستجوهای اخیر شما
@@ -941,7 +954,7 @@ export const LandingV0Top = () => {
             <button
               type="button"
               aria-haspopup="dialog"
-              className="flex items-center justify-between w-full gap-2 px-3 py-3 text-right bg-white rounded-xl shadow-card"
+              className={`flex items-center justify-between w-full gap-2 px-3 py-2 min-h-[3rem] text-right ${TAP_FRAME}`}
               onClick={() => {
                 expandOf('symptom')();
                 setSymptomAll(n => n + 1);
@@ -954,7 +967,10 @@ export const LandingV0Top = () => {
                   {SYMPTOM_TITLE}
                 </Text>
               </span>
-              <ChevronIcon dir="left" className="w-3.5 h-3.5 shrink-0 text-primary" />
+              {/* round 14 (owner 2026-11-20: the arrow was too big): a small arrow in a soft light-blue circle */}
+              <span className="flex items-center justify-center rounded-full w-7 h-7 shrink-0 bg-[#EEF3FF] text-primary">
+                <ChevronIcon dir="left" className="w-3 h-3" />
+              </span>
             </button>
             <ItemsSheet
               title={SYMPTOM_TITLE}
@@ -1036,6 +1052,18 @@ export const LandingV0Top = () => {
     </div>
   );
 };
+
+/**
+ * Our design, round 14: the doctor cards on the white canvas had a frame too faint to see (owner 2026-11-20); a slightly darker
+ * line and the faintest shadow, for his arm only — the shared card itself is untouched (Mr. Ghane's arm, the control and the
+ * card experiment draw the same card as before).
+ */
+const CARD_PRESENCE =
+  '[&_[data-testid=landing-row-card]]:!border-[#D5DCE6] [&_[data-testid=landing-row-card]]:shadow-[0_1px_3px_rgba(15,23,42,0.06)]';
+
+/** the search box's own tone — its 8px corners, its #E5E5E5 line (the specialty chips) */
+const SPECIALTY_PILL =
+  'flex items-center gap-1 h-8 px-2.5 shrink-0 whitespace-nowrap rounded-lg border border-[#E5E5E5] bg-white text-[13px] text-slate-700 md:hover:border-primary/40 md:hover:text-primary';
 
 /**
  * All Iran: where the visitor wants an in-person visit. General landing: a box of chips under the trust line, whose

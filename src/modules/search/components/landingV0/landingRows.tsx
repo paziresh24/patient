@@ -80,7 +80,7 @@ import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
 import { useLandingOwnArm, useLandingOwnDesign } from './landingDesign';
-import { TOP_PILL } from './landingTiles';
+import { AREA_PILL } from './landingTiles';
 import { useCardView } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 
 export interface RowsProps {
@@ -208,8 +208,8 @@ const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean
 
 /** Our design: the neighbourhood line at the top while its sources load (same height, nothing moves when it arrives). */
 const AreasBarSkeleton = () => (
-  <div className="flex items-center gap-3 bg-white h-11 rounded-xl shadow-card ps-4" data-testid="landing-box-pending" aria-busy>
-    <Text as="h2" fontSize="xs" fontWeight="bold" className="shrink-0">
+  <div className="flex items-center gap-2.5 h-11 -me-2 md:me-0" data-testid="landing-box-pending" aria-busy>
+    <Text as="h2" fontSize="sm" fontWeight="bold" className="shrink-0">
       {AREAS_LINE_LABEL}
     </Text>
     <span aria-hidden className="w-px h-5 shrink-0 bg-slate-200" />
@@ -705,7 +705,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     // space rather than rules, which would crowd the page).
     // our link: 24px, the same rhythm as the boxes above (36px read as an empty grey band under a white box; mobile
     // review 2026-11-11)
-    <div className={`flex flex-col w-full ${preview ? 'space-y-4' : 'space-y-9'}`} data-testid="landing-rows">
+    <div className={`flex flex-col w-full ${preview ? 'space-y-6' : 'space-y-9'}`} data-testid="landing-rows">
       {/* Our link: neighbourhoods first, above the doctors (review 2026-11-11, second pass: between two doctor rows it read
           as an island; a visitor looks for «where» before «who»). */}
       {/* our design: the neighbourhoods are at the top of the page now, under the search box (landingV0, owner 2026-11-17) */}
@@ -1236,11 +1236,11 @@ export const Areas = ({
       <Impression ctx={ctx} blockId="areas" position={position}>
         <nav
           aria-label={AREAS_TITLE_PREVIEW}
-          className="flex items-center gap-3 bg-white h-11 rounded-xl shadow-card ps-4"
+          className="flex items-center gap-2.5 h-11 -me-2 md:me-0"
           data-testid="landing-row-areas"
         >
-          <h2 className="flex items-center gap-1 text-xs font-bold shrink-0 text-slate-800">
-            <LocationIcon className="w-3.5 h-3.5 text-primary" />
+          <h2 className="flex items-center gap-1 text-sm font-bold shrink-0 text-slate-800">
+            <LocationIcon className="w-4 h-4 text-primary" />
             {AREAS_LINE_LABEL}
           </h2>
           <div className="flex-1 min-w-0">
@@ -1248,7 +1248,7 @@ export const Areas = ({
               {/* «همه»: the city as a whole — the page already is that (no neighbourhood filter), so it is the chosen state */}
               <span
                 aria-current="true"
-                className="flex items-center h-8 px-2.5 text-[13px] font-medium text-white border rounded-lg shrink-0 bg-primary border-primary"
+                className="flex items-center h-9 px-3 text-sm font-medium border rounded-lg shrink-0 bg-[#EEF3FF] border-primary/40 text-primary"
                 data-testid="landing-area-all"
               >
                 همه
@@ -1257,7 +1257,7 @@ export const Areas = ({
                 <button
                   type="button"
                   key={a.value}
-                  className={TOP_PILL}
+                  className={AREA_PILL}
                   aria-haspopup="dialog"
                   onClick={() => choose(a, i + 1, false)}
                   data-testid="landing-area"
@@ -1269,7 +1269,7 @@ export const Areas = ({
                 type="button"
                 aria-haspopup="dialog"
                 onClick={openAll}
-                className="flex items-center h-8 gap-0.5 px-2 text-[13px] font-medium whitespace-nowrap shrink-0 text-primary"
+                className="flex items-center h-9 gap-0.5 px-2 text-sm font-medium whitespace-nowrap shrink-0 text-primary"
                 data-testid="landing-areas-see-all"
               >
                 {SEE_ALL}
