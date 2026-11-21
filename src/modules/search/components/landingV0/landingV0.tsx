@@ -642,11 +642,8 @@ export const LandingV0Top = () => {
   // between the first doctor row and the rest, how an online visit goes, in three steps, and the way in. The services move
   // under the hospitals, where centres are.
   const howCta = heroIndex >= 0 && (
-    <div
-      // round 15 (owner 2026-11-21: the texts and the button did not sit together): the money-back line right over a 40px
-      // button as wide as the steps on a phone; on a wide screen the two side by side at the start, no gap between them
-      className="space-y-2 md:space-y-0 md:flex md:items-center md:justify-start md:gap-5"
-    >
+    // round 16 (owner 2026-11-21: «جای دکمه در دسکتاپ خیلی خوب بود»): the round-14 layout, as on the site with !1037
+    <div className="space-y-2 md:space-y-0 md:flex md:items-center md:justify-between md:gap-4">
       {/* the online visit's own promise on paziresh24 (its consult pages: «ضمانت بازگشت وجه در صورت نارضایتی … پس از بررسی») */}
       <p className="flex items-center gap-1.5 text-xs text-slate-600">
         <svg viewBox="0 0 24 24" className="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -664,7 +661,7 @@ export const LandingV0Top = () => {
         itemType="action"
         itemId="online_visit"
         position={1}
-        className="flex items-center justify-center w-full h-10 gap-1 text-sm font-bold text-white rounded-lg bg-primary md:w-auto md:px-6"
+        className="flex items-center justify-center w-full gap-1 py-3 text-sm font-bold text-white rounded-lg bg-primary md:w-auto md:px-6 md:py-2.5"
       >
         مشاهده پزشکان آماده ویزیت
         <ChevronIcon dir="left" className="w-4 h-4" />
@@ -681,10 +678,11 @@ export const LandingV0Top = () => {
         {/* Mohammad's own words, exactly (2026-11-17). Round 15 (owner 2026-11-21: «less text» — live, a 3s median pause and
             36% staying 5s, people skimmed it): words only removed, none rewritten — the title, the three step titles, the
             money-back line and the button; the subtitle and the three step texts are gone. */}
-        <Text as="h2" fontSize="sm" fontWeight="bold" className="whitespace-nowrap text-slate-800">
+        {/* round 16 (owner 2026-11-21: round 15 was too cramped): the fewer words stay, the round-14 sizes and air come back */}
+        <Text as="h2" fontSize="base" fontWeight="bold" className="whitespace-nowrap">
           ویزیت آنلاین چطور انجام می‌شود؟
         </Text>
-        <ol className="flex flex-col gap-1.5 mt-2.5 md:flex-row md:gap-0 md:mt-3">
+        <ol className="flex flex-col gap-3.5 mt-4 md:flex-row md:gap-0 md:mt-5">
           {(
             [
               [SearchIcon, 'پزشک خود را انتخاب می‌کنید'],
@@ -694,17 +692,17 @@ export const LandingV0Top = () => {
           ).map(([Icon, title], i) => (
             <li
               key={title}
-              className="flex items-center flex-1 min-w-0 gap-2 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-slate-100"
+              className="flex items-center flex-1 min-w-0 gap-2.5 md:px-4 md:first:ps-0 md:[&:not(:last-child)]:border-e md:border-slate-100"
               data-testid="landing-online-how-step"
             >
-              <span className="flex items-center justify-center w-5 h-5 rounded shrink-0 bg-[#EFF6FF] text-[#2563EB]">
-                <Icon className="w-3 h-3" />
+              <span className="flex items-center justify-center w-8 h-8 rounded-lg shrink-0 bg-[#EFF6FF] text-[#2563EB]">
+                <Icon className="w-4 h-4" />
               </span>
-              <span className="text-sm font-medium whitespace-nowrap text-slate-700">{`${'۱۲۳'[i]}. ${title}`}</span>
+              <span className="text-sm font-bold whitespace-nowrap text-slate-800">{`${'۱۲۳'[i]}. ${title}`}</span>
             </li>
           ))}
         </ol>
-        <div className="mt-3 md:mt-4">{howCta}</div>
+        <div className="mt-5 md:mt-5 md:pt-4 md:border-t md:border-slate-100">{howCta}</div>
       </div>
     </Impression>
   );
