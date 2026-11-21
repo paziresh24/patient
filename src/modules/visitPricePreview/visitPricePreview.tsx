@@ -337,6 +337,8 @@ export const placesText = (places: PayPlace[]) => placeText[places[0]];
 export interface PersonIns {
   base: BaseIns;
   supp: SuppIns;
+  /** only on an entry that came from the automatic inquiry: the national code it was asked with (a changed code makes it stale) */
+  nc?: string;
 }
 type Store = { selected?: string; slug?: string; ins: Record<string, PersonIns> };
 let store: Store = { ins: {} };
@@ -1036,7 +1038,10 @@ function bookingInsOf(
 ): PersonIns | undefined {
   if (personId == null || (p && acceptsNoInsurance(p))) return undefined;
   // nothing on the card yet: a real booking never takes the preview's sample inquiry, whatever the price list says now
-  return ins[String(personId)] ?? (realBooking ? { base: 'none', supp: 'none' } : personInsFallback(normaliseSlug(slug), personId));
+  const saved = ins[String(personId)];
+  // the quote and the amount know only the insurance itself, not which national code its inquiry was asked with
+  if (saved) return { base: saved.base, supp: saved.supp };
+  return realBooking ? { base: 'none', supp: 'none' } : personInsFallback(normaliseSlug(slug), personId);
 }
 
 /** {@link bookingInsOf} for the selected person at this doctor, read at «ثبت نوبت» for Luthuli's quote. */
@@ -1771,14 +1776,17 @@ function selectedPersonIns(
 ): { ins?: PersonIns; pending: boolean; persist?: PersonIns } {
   if (!p || userId == null || userId === '' || acceptsNoInsurance(p)) return { pending: false };
   const id = String(userId);
-  if (st.ins[id]) return { ins: st.ins[id], pending: false };
+  // an inquiry result is only valid for the national code it was asked with: the code edited (same person id) → ask again
+  const saved = st.ins[id];
+  const ncNow = String(nationalCode ?? '').trim();
+  if (saved && !(saved.nc && saved.nc !== ncNow)) return { ins: saved, pending: false };
   // the holder's search-page insurance: shown, and kept on their own card so the quote at «ثبت نوبت» carries it too
   if (isHolder && st.ins[SELF]) return { ins: st.ins[SELF], pending: false, persist: st.ins[SELF] };
   if (!p.real) return { ins: inquiredIns(id), pending: false }; // the preview's sample inquiry
   const q = getRealInquiry(nationalCode, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]));
   if (q === undefined) return { pending: true };
   if (q === 'failed') return { pending: false };
-  return { ins: q as PersonIns, pending: false, persist: q as PersonIns };
+  return { ins: q as PersonIns, pending: false, persist: { ...(q as PersonIns), nc: ncNow } };
 }
 
 const insLine = (p: VisitPrice, ins: PersonIns) => {
@@ -1813,9 +1821,22 @@ export function PatientInsuranceLine({
   // what the line shows becomes this person's insurance (the quote at «ثبت نوبت» reads it from the store): the real
   // inquiry, or the holder's search-page insurance
   useEffect(() => {
-    if (!persist || userId == null || store.ins[String(userId)]) return;
+    if (!persist || userId == null) return;
+    const have = store.ins[String(userId)];
+    // an inquiry-made entry of an older national code is replaced; a manual one (no `nc`) always stays
+    if (have && !(have.nc && persist.nc && have.nc !== persist.nc)) return;
     emit({ ...store, ins: { ...store.ins, [String(userId)]: persist } });
   }, [persist, userId]);
+  // the national code of this person was edited: drop the insurance the old code's inquiry made at once, so «ادامه»
+  // never quotes it while the new inquiry runs
+  const ncNow = String(nationalCode ?? '').trim();
+  useEffect(() => {
+    if (userId == null || userId === '') return;
+    const have = store.ins[String(userId)];
+    if (!have?.nc || have.nc === ncNow) return;
+    const { [String(userId)]: _stale, ...rest } = store.ins;
+    emit({ ...store, ins: rest });
+  }, [userId, ncNow]);
   if (!p || userId == null || userId === '' || acceptsNoInsurance(p)) return null;
   const id = String(userId);
   const set = (next: PersonIns) =>

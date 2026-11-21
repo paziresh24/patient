@@ -1239,6 +1239,24 @@ describe('rolled-out office (visitFeeV2, Luthuli rollout key): the same screens 
       fireEvent.click(screen.getByText('تأیید'));
     };
 
+    it('a family member whose national code is edited (same person id) is inquired again: the quote follows the new code', async () => {
+      const base = (global.fetch as jest.Mock).getMockImplementation()!;
+      (global.fetch as jest.Mock).mockImplementation((url: any, init: any) => {
+        if (!String(url).includes('/insurance-inquiries')) return base(url, init);
+        const nc = JSON.parse(String(init?.body)).national_code;
+        return Promise.resolve({ ok: true, json: () => Promise.resolve({ Insurance: nc === '0011112222' ? 'تامین اجتماعی' : 'مسلح' }) });
+      });
+      await bookAt('office');
+      const { rerender } = render(<PatientInsuranceLine slug={slug} userId="u-nc-edit" nationalCode="0011112222" />);
+      await act(async () => {});
+      await act(flush);
+      expect(quoteIns('u-nc-edit')).toEqual({ base: 'tamin', supp: 'none' });
+      rerender(<PatientInsuranceLine slug={slug} userId="u-nc-edit" nationalCode="0033334444" />);
+      await act(async () => {});
+      await act(flush);
+      expect(quoteIns('u-nc-edit')).toEqual({ base: 'mosalah', supp: 'none' });
+    });
+
     it('the patient corrected the inquired insurance with the pencil: the quote carries the correction, not the inquiry', async () => {
       withInquiry('تامین اجتماعی');
       await bookAt('office');

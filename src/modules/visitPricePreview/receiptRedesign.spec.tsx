@@ -525,6 +525,50 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
   });
 
+  it('paid in the office (live): the real amount on the «حق ویزیت» row, and the note that nothing else is due', async () => {
+    live({ office: true, officeToman: 150000 });
+    expect((await screen.findByTestId('receipt-office-fee')).textContent).toMatch(/۱۵۰٬۰۰۰.*پرداخت در مطب/);
+    const note = screen.getByTestId('receipt-office-note').textContent ?? '';
+    expect(note).toMatch(/روز مراجعه در مطب/);
+    expect(note).toMatch(/مبلغ واقعی پرداخت شما همین است/);
+    expect(note).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+    expect(screen.queryByText(/آنلاین پرداخت شد/)).toBeNull();
+  });
+
+  it('paid in the office, amount unknown (another device): no number is invented, the sentence still shows', async () => {
+    live({ office: true, officeToman: null });
+    expect((await screen.findByTestId('receipt-office-fee')).textContent).toBe('حق ویزیتپرداخت در مطب');
+    expect(screen.getByTestId('receipt-office-note').textContent).not.toMatch(/مبلغ واقعی/);
+    expect(screen.getByTestId('receipt-office-note').textContent).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+  });
+
+  it('paid online is never shown as office', async () => {
+    live({ isPaid: true, paidToman: 350000, office: false });
+    await screen.findByTestId('receipt-money');
+    expect(screen.queryByTestId('receipt-office-fee')).toBeNull();
+    expect(screen.queryByTestId('receipt-office-note')).toBeNull();
+  });
+
+  it('doctor photo: a first dead address (404) then the right one — the photo shows (the img must not stay hidden); none at all: a person icon', async () => {
+    const el = (src?: string) => (
+      <ReceiptRedesign design="mine" live={{ isPaid: false }} turnData={real(NOW + 30 * HOUR)} centerId="1" nowMs={NOW} doctor={{ name: 'دکتر الف', avatar: src }} actions={{ onCancel: jest.fn() }} />
+    );
+    const { container, rerender } = render(el('https://pic.example/api/image/1?p=thumb'));
+    const img = await waitFor(() => {
+      const i = container.querySelector('img[src*="/image/1"]');
+      expect(i).not.toBeNull();
+      return i as HTMLImageElement;
+    });
+    fireEvent.error(img);
+    expect(screen.getAllByTestId('receipt-avatar-fallback').length).toBeGreaterThan(0);
+    rerender(el('https://pic.example/api/image/3646107?p=thumb'));
+    const good = container.querySelector('img[src*="/image/3646107"]') as HTMLImageElement | null;
+    expect(good).not.toBeNull();
+    expect(good!.style.display).not.toBe('none');
+    rerender(el(undefined));
+    expect(screen.getAllByTestId('receipt-avatar-fallback').length).toBeGreaterThan(0);
+  });
+
   const RULE5 = {
     schema_version: 1,
     prepay: true,

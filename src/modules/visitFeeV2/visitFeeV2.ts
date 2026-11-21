@@ -140,6 +140,24 @@ const request = async (url: string, init: { method?: string; body?: Json } = {})
   return { status: res.status, json };
 };
 
+/**
+ * مبلغِ پیش‌فاکتورِ یک نوبتِ مطبی (تومان) از خودِ لوتولی: `GET …/quotes/{quote_id}` با ورودِ خودِ بیمار.
+ * برای رسیدی که روی دستگاهی باز می‌شود که نوبت را نگرفته (علامتِ مرورگر نیست). هر خطا/جوابِ ناجور ⇒ null: عددی ساخته نمی‌شود.
+ */
+export const fetchQuotePayableToman = async (ownerId: unknown, serverId: unknown, quoteId: unknown): Promise<number | null> => {
+  if (!ownerId || serverId == null || !quoteId || !/^[\w.-]{1,80}$/.test(String(quoteId))) return null;
+  try {
+    const r = await request(
+      `${VISIT_FEE_V2_BASES.luthuli}/providers/p24-owner-server/${encodeURIComponent(String(ownerId))}_${encodeURIComponent(String(serverId))}/quotes/${encodeURIComponent(String(quoteId))}`,
+    );
+    if (r.status !== 200) return null;
+    const rial = Number(r.json?.display?.payable?.amount ?? r.json?.data?.display?.payable?.amount);
+    return Number.isFinite(rial) && rial > 0 ? Math.round(rial / 10) : null;
+  } catch {
+    return null;
+  }
+};
+
 const codeOf = (json: Json | null) => String(json?.code ?? json?.error ?? '');
 
 const MESSAGES: Record<string, string> = {
@@ -223,7 +241,16 @@ export const loadVisitFeeV2State = (bookId: string): VisitFeeV2State | null => {
 /* ---------- نوبت‌هایی که واقعاً از مسیرِ تازه رفتند (فاکتور و رسید فقط برای این‌ها قیمتِ واقعی دارند) ---------- */
 
 const LS_BOOKS = 'visit_fee_v2_books';
-export type VisitFeeV2Book = { slug: string; owner_server: string; user_center_id: string; service_id: string };
+export type VisitFeeV2Book = {
+  slug: string;
+  owner_server: string;
+  user_center_id: string;
+  service_id: string;
+  /** «پرداخت در مطب»: نوبت قطعی شد و پولی آنلاین نرفت؛ رسید همین را می‌داند */
+  office?: boolean;
+  /** مبلغِ پیش‌فاکتورِ همین نوبت (تومان)، برای رسیدِ پرداخت در مطب */
+  payable_toman?: number;
+};
 const readBooks = (): Record<string, VisitFeeV2Book> => {
   try {
     const v = JSON.parse(localStorage.getItem(LS_BOOKS) ?? '{}');
@@ -349,17 +376,19 @@ const runVisitFeeV2 = async (input: StartVisitFeeV2Input, stage: { at: 'input' |
   const bookId = bookIdRaw ? String(bookIdRaw) : '';
 
   // فاکتور و رسیدِ همین نوبت (حتی بعد از برگشت از درگاه) بدانند از مسیرِ تازه رفته و قیمتش از کدام مطب و خدمت است
-  const rememberBook = () =>
+  const quotedRial = Number(q.json?.display?.payable?.amount);
+  const rememberBook = (office = false) =>
     !!input.doctor?.slug &&
     rememberVisitFeeV2Book(bookId, {
       slug: input.doctor.slug,
       owner_server: `${ownerId}_${serverId}`,
       user_center_id: center.user_center_id,
       service_id: String(service.id),
+      ...(office ? { office: true, ...(Number.isFinite(quotedRial) && quotedRial > 0 ? { payable_toman: Math.round(quotedRial / 10) } : {}) } : {}),
     });
   if (res.status === 'confirmed') {
     if (!bookId) throw new VisitFeeV2Error('no_book_id', 'نوبت ثبت شد ولی شناسهٔ رسید نیامد؛ آن را در «نوبت‌های من» ببینید.');
-    return { kind: 'confirmed', bookId, reservationId, remembered: rememberBook() };
+    return { kind: 'confirmed', bookId, reservationId, remembered: rememberBook(true) };
   }
   // نگه‌داشت بی توکن یا بی شناسهٔ نوبت: نه رسیدِ درستی هست نه پرداختی؛ ادامه نمی‌دهیم
   if (res.status !== 'held' || !holdToken || !bookId) throw new VisitFeeV2Error('bad_reservation', 'ثبتِ نوبت کامل نشد؛ دوباره تلاش کنید.');

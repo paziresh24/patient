@@ -25,6 +25,7 @@ import {
   Navigation,
   Phone,
   Share2,
+  User,
   Wallet,
   XCircle,
 } from 'lucide-react';
@@ -58,6 +59,10 @@ export interface ReceiptLiveMoney {
    * policy says paid and the amount is not in): «وضعیت پرداخت در حال بررسی» instead of nothing (owner 2026-11-17)
    */
   paymentPending?: boolean;
+  /** «پرداخت در مطب»: قطعی شده، پولی آنلاین نرفته (حق ویزیت روز مراجعه در مطب) */
+  office?: boolean;
+  /** مبلغِ پیش‌فاکتورِ همین نوبت (تومان) برای نوبتِ مطبی؛ نامعلوم ⇒ null */
+  officeToman?: number | null;
 }
 
 export type ReceiptRedesignMode = Exclude<ReceiptDesign, 'today'> | 'live';
@@ -342,8 +347,9 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   // live: only what the backend says (paid online or not, the invoice amount); never a refund deadline or a report
   const pay: Pay | null = props.live
     ? {
-        paid: props.live.paidToman ?? 0,
+        paid: props.live.paidToman ?? (props.live.office ? props.live.officeToman ?? 0 : 0),
         office: false,
+        officeLive: !!props.live.office,
         hours: NaN,
         live: true,
         paidOnline: props.live.isPaid,
@@ -410,7 +416,7 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   );
 }
 
-type Pay = { paid: number; office: boolean; hours: number; live?: boolean; paidOnline?: boolean; pending?: boolean };
+type Pay = { paid: number; office: boolean; hours: number; live?: boolean; paidOnline?: boolean; pending?: boolean; officeLive?: boolean };
 
 type Data = ReceiptRedesignProps & {
   phase: ReceiptPhase;
@@ -563,6 +569,24 @@ function GeminiReceipt(d: Data) {
  * - icons: one family (lucide, already in patient), one size (16), one stroke (1.75), one grey;
  * - one card, cut like a ticket: the visit on top, the money in the middle, the code at the stub.
  */
+/**
+ * The doctor's photo inside its round frame. A doctor with no photo (profile `user_id` null, so the photo address
+ * is dead: pic.paziresh24.com answers 404) or a photo that fails to load shows a plain person icon, never an
+ * empty circle (owner 2026-11-21: «عکس دکتر رو نشون نداد»).
+ */
+function DoctorAvatarImg({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (!src || failed)
+    return (
+      <span className="flex items-center justify-center w-full h-full text-slate-400" data-testid="receipt-avatar-fallback">
+        <User size={22} strokeWidth={1.5} aria-hidden />
+      </span>
+    );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" className="object-cover w-full h-full" onError={() => setFailed(true)} />;
+}
+
 const IC = { 'size': 16, 'strokeWidth': 1.75, 'aria-hidden': true } as const;
 
 /** The tear between the parts of the ticket: a dashed line with a notch on each side. */
@@ -807,15 +831,7 @@ function TimeFirstReceipt(d: Data) {
           {d.doctor?.name && (
             <>
               <span className="w-11 h-11 overflow-hidden rounded-full shrink-0 bg-slate-100">
-                {d.doctor.avatar && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={d.doctor.avatar}
-                    alt=""
-                    className="object-cover w-full h-full"
-                    onError={e => (e.currentTarget.style.display = 'none')}
-                  />
-                )}
+                <DoctorAvatarImg src={d.doctor.avatar} />
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-[15px] font-semibold truncate text-slate-900">{oneDoctorTitle(d.doctor.name)}</p>
@@ -899,6 +915,17 @@ function TimeFirstReceipt(d: Data) {
             </p>
           )}
           {(!pay.live || (pay.paidOnline && pay.paid > 0)) && <Row label="حق ویزیت">{d.amount}</Row>}
+          {pay.officeLive && !pay.paidOnline && phase !== 'cancelled' && (
+            <Row label="حق ویزیت" testId="receipt-office-fee">
+              {pay.paid > 0 ? (
+                <>
+                  {d.amount} <span className="text-xs font-normal text-slate-500">(پرداخت در مطب)</span>
+                </>
+              ) : (
+                <span className="font-normal text-slate-500">پرداخت در مطب</span>
+              )}
+            </Row>
+          )}
           {pay.live && pay.pending && phase !== 'cancelled' && !(pay.paidOnline && pay.paid > 0) && (
             <Row label="حق ویزیت" testId="receipt-pay-pending">
               <span className="font-normal text-slate-500">وضعیت پرداخت در حال بررسی</span>
@@ -1061,6 +1088,18 @@ function PayLine({ d }: { d: Data }) {
       </p>
     );
   }
+  // live, paid in the office: before the visit the patient is told this is the real amount and nothing else is due
+  if (pay.officeLive && !pay.paidOnline && (phase === 'booked' || phase === 'upcoming'))
+    return (
+      <p className="flex items-start gap-1.5 text-xs leading-5 text-amber-800" data-testid="receipt-office-note">
+        <Wallet {...IC} size={14} className="mt-[3px] shrink-0" />
+        <span>
+          حق ویزیت را روز مراجعه در مطب می‌پردازید.
+          {pay.paid > 0 && <> مبلغ واقعی پرداخت شما همین است</>}
+          {pay.paid > 0 ? ' و ' : ' '}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
+        </span>
+      </p>
+    );
   // live before the visit: a reassurance only when the backend says it was paid online; no office line
   if (pay.live && (!pay.paidOnline || (phase !== 'booked' && phase !== 'upcoming'))) return null;
   if (pay.office) {
@@ -1230,15 +1269,7 @@ export function ReceiptCancelSheet(props: {
       {(info?.doctor || when) && (
         <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50" data-testid="receipt-cancel-visit">
           <span className="w-10 h-10 overflow-hidden rounded-full shrink-0 bg-slate-200">
-            {props.avatar && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={props.avatar}
-                alt=""
-                className="object-cover w-full h-full"
-                onError={e => (e.currentTarget.style.display = 'none')}
-              />
-            )}
+            <DoctorAvatarImg src={props.avatar} />
           </span>
           <div className="min-w-0">
             {info?.doctor && <p className="text-sm font-semibold truncate text-slate-900">{info.doctor}</p>}
