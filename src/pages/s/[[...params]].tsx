@@ -134,13 +134,13 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   const [filterGbChecked, setFilterGbChecked] = useState(() => typeof window !== 'undefined' && isAppHydrated());
   useEffect(() => setFilterGbChecked(true), []);
   const filterRolloutStopped = filterGbChecked && growthbook.ready && isFilterRolloutStopped(growthbook.getFeatures?.() as any);
-  // on for everyone (100%): a logged-in patient's phone browser the server did not draw takes the new filters itself
+  // on for everyone (100%): a phone browser (logged in or not) the server did not draw takes the new filters itself
   // (hooks/filterRollout.ts; owner 2026-11-20: «فقط کاربرهای لاگین‌شده و ۱۰۰ درصد»)
   const filterUser = useUserInfoStore(state => state.info);
   const filterForAllPhones =
     filterGbChecked &&
-    !!filterUser?.id &&
-    !hasDoctorIdentity(filterUser) &&
+    // every phone visitor, logged in or not (owner 2026-11-21: «هرکه لاگین هست و هرکه لاگین نیست»); a known doctor stays out
+    !(filterUser?.id && hasDoctorIdentity(filterUser)) &&
     !!growthbook.ready &&
     isFilterRolloutForAll(growthbook.getFeatures?.() as any) &&
     CARD_EXP_HOSTS.includes(window.location.host) &&

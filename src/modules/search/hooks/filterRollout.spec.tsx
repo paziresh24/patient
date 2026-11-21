@@ -298,13 +298,13 @@ describe('on for everyone (100%): the browser takes the new filters itself', () 
     expect(isFilterRolloutForAll(undefined)).toBe(false);
     expect(isFilterRolloutForAll({})).toBe(false);
   });
-  it('the search page takes it in the browser only for a logged-in patient on a phone of the main site, never a doctor', () => {
+  it('the search page takes it in the browser for every phone visitor of the main site, logged in or not, never a known doctor', () => {
     const fs = require('fs');
     const path = require('path');
     const src = fs.readFileSync(path.join(__dirname, '../../../pages/s/[[...params]].tsx'), 'utf8');
     const block = src.slice(src.indexOf('const filterForAllPhones'), src.indexOf('const filterArmInfo'));
-    expect(block).toMatch(/!!filterUser\?\.id/);
-    expect(block).toMatch(/!hasDoctorIdentity\(filterUser\)/);
+    expect(block).not.toMatch(/!!filterUser\?\.id &&/);
+    expect(block).toMatch(/!\(filterUser\?\.id && hasDoctorIdentity\(filterUser\)\)/);
     expect(block).toMatch(/isFilterRolloutForAll\(/);
     expect(block).toMatch(/isPhoneUserAgent\(navigator\.userAgent\)/);
     expect(block).toMatch(/!isAppWebViewUserAgent\(navigator\.userAgent\)/);
