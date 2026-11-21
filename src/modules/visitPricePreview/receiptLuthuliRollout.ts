@@ -16,7 +16,7 @@
  * cancellation rule only feeds the deadline row (display); refunds and the cancel sheet stay the backend's, as before (owner
  * 2026-11-19: «من فقط نمایش میدم ... پشت لغو نوبت همون چیزی رو میزاریم که قبلا داشتیم»).
  */
-import { isVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
+import { isVisitFeeV2Book, visitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
 
 const idOf = (v: unknown): string | undefined => {
   const s = typeof v === 'number' ? String(v) : typeof v === 'string' ? v.trim() : '';
@@ -61,4 +61,18 @@ export const isNewPaymentBooking = (turnData: any, urlBookId?: unknown): boolean
   if (typeof t?.commerce_v2 === 'boolean') return t.commerce_v2;
   if (bookCommerceV2(t)) return true;
   return [urlBookId, t?.reference_code, t?.book_id].map(idOf).some(id => !!id && isVisitFeeV2Book(id));
+};
+
+/**
+ * «پرداخت در مطب» (نوبتِ تازه‌ای که پولی آنلاین برایش نرفته): رسید باید مبلغِ همین نوبت را بگوید و بگوید در مطب
+ * مبلغِ دیگری لازم نیست. پاسخِ رسید (`commerce_v2.prepay === false`) روی هر دستگاه می‌گوید مطبی است؛ مبلغ را فقط همین
+ * مرورگر می‌داند (پیش‌فاکتورِ لحظهٔ ثبت). مبلغِ نامعلوم ⇒ toman null (رسید فقط جمله را می‌گوید، عددی نمی‌سازد).
+ */
+export const officeVisitBook = (turnData: any, urlBookId?: unknown): { office: boolean; toman: number | null } => {
+  const t = turnData && typeof turnData === 'object' ? turnData : undefined;
+  const mark = [urlBookId, t?.reference_code, t?.book_id].map(idOf).map(id => visitFeeV2Book(id)).find(Boolean);
+  const snap = bookCommerceV2(t);
+  const office = snap ? snap.prepay === false : !!mark?.office;
+  const toman = office && typeof mark?.payable_toman === 'number' && mark.payable_toman > 0 ? mark.payable_toman : null;
+  return { office, toman };
 };

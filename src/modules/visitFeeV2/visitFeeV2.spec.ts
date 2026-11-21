@@ -162,6 +162,9 @@ describe('startVisitFeeV2', () => {
       owner_server: '330782db-15c6-11eb-9a32-005056b09c11_1',
       user_center_id: UC,
       service_id: SERVICE.id,
+      // «پرداخت در مطب» (قطعی): رسید باید بداند مطبی است و مبلغِ پیش‌فاکتور (۱۰۰۰۱۰ ریال) چند تومان بوده
+      office: true,
+      payable_toman: 10001,
     });
     expect(isVisitFeeV2Book('bk3')).toBe(true);
     expect(isVisitFeeV2Book('legacy-book')).toBe(false);

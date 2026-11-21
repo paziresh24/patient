@@ -53,7 +53,7 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
-import { isNewPaymentBooking } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { isNewPaymentBooking, officeVisitBook } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
@@ -1161,7 +1161,9 @@ const Receipt = () => {
   );
   // the redesign's doctor photo, the same in the ticket and in its cancel sheet (receiptDoctorAvatar is empty when
   // the URL holds the reference code)
-  const redesignDoctorAvatar = !widgetDoctorUserId && rolloutDoctorUserId ? picUserImageUrl(rolloutDoctorUserId) : receiptDoctorAvatar;
+  const redesignDoctorAvatar = !widgetDoctorUserId && (rolloutDoctorUserId || doctorUserId)
+    ? picUserImageUrl((rolloutDoctorUserId || doctorUserId) as string | number)
+    : receiptDoctorAvatar;
   // the redesign's «نوبت دوباره»: the canonical slug only once its resolution belongs to this booking
   const redesignDoctorSlug: string | undefined = (rolloutSlugResolved && bookSlugForRollout ? resolvedDoctorSlug : null) ?? bookDetailsData?.doctor?.slug ?? undefined;
   const receiptRedesign = useReceiptRedesign(
@@ -1212,13 +1214,17 @@ const Receipt = () => {
     const policy = livePolicyTrusted ? getCancellationPolicyStatus.data?.data : undefined;
     const inv = liveOwner ? liveInvoice.data : undefined;
     const invPaid = !!inv && inv.state === 'paid' && inv.consistent && Number(inv.paid_amount) > 0;
+    // «پرداخت در مطب»: پولی آنلاین نرفته؛ مبلغِ همین نوبت و جملهٔ «مبلغِ دیگری لازم نیست» را نشان بده
+    const officeBook = officeVisitBook(bookDetailsData, bookId);
     return {
+      office: officeBook.office && !invPaid && !policy?.is_paid,
+      officeToman: officeBook.toman,
       isPaid: policy ? !!policy.is_paid : invPaid ? true : undefined,
       paidToman: invPaid ? Math.round(Number(inv!.paid_amount) / 10) : null,
       // recorded but not confirmed yet; a booking with no online payment (no invoice, or a cancelled one) is not «pending»
       paymentPending: !invPaid && !bookDetailsData?.is_deleted && isPaymentSettling(inv),
     };
-  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data]);
+  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data, bookDetailsData, bookId]);
   const statusText = useMemo(() => {
     if (turnStatus.deletedTurn && turnStatus.requestedTurn) return 'درخواست شما لغو شده است';
     if (turnStatus.deletedTurn) return 'نوبت شما لغو شده است';

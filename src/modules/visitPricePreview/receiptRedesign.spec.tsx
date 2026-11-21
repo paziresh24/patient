@@ -525,6 +525,30 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
   });
 
+  it('paid in the office (live): the real amount on the «حق ویزیت» row, and the note that nothing else is due', async () => {
+    live({ office: true, officeToman: 150000 });
+    expect((await screen.findByTestId('receipt-office-fee')).textContent).toMatch(/۱۵۰٬۰۰۰.*پرداخت در مطب/);
+    const note = screen.getByTestId('receipt-office-note').textContent ?? '';
+    expect(note).toMatch(/روز مراجعه در مطب/);
+    expect(note).toMatch(/مبلغ واقعی پرداخت شما همین است/);
+    expect(note).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+    expect(screen.queryByText(/آنلاین پرداخت شد/)).toBeNull();
+  });
+
+  it('paid in the office, amount unknown (another device): no number is invented, the sentence still shows', async () => {
+    live({ office: true, officeToman: null });
+    expect((await screen.findByTestId('receipt-office-fee')).textContent).toBe('حق ویزیتپرداخت در مطب');
+    expect(screen.getByTestId('receipt-office-note').textContent).not.toMatch(/مبلغ واقعی/);
+    expect(screen.getByTestId('receipt-office-note').textContent).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+  });
+
+  it('paid online is never shown as office', async () => {
+    live({ isPaid: true, paidToman: 350000, office: false });
+    await screen.findByTestId('receipt-money');
+    expect(screen.queryByTestId('receipt-office-fee')).toBeNull();
+    expect(screen.queryByTestId('receipt-office-note')).toBeNull();
+  });
+
   const RULE5 = {
     schema_version: 1,
     prepay: true,

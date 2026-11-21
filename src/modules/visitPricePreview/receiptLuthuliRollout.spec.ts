@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { rememberVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
-import { bookCommerceV2, isNewPaymentBooking, lockedRefundHours } from './receiptLuthuliRollout';
+import { bookCommerceV2, isNewPaymentBooking, lockedRefundHours, officeVisitBook } from './receiptLuthuliRollout';
 
 const UUID = '232617ab-e28c-11f1-b1c0-005056978c16';
 const REF = 'ce607f2ae04da9d'; // a real new-payment reference code (Ardani's office, 2026-11-17)
@@ -143,5 +143,26 @@ describe('the locked snapshot (doctors!285 commerce_v2, luthuli cancellation_rul
     ).toBeNull();
     expect(lockedRefundHours({})).toBeNull();
     expect(lockedRefundHours(v1([{ until_hours_before: 0, refund_percent: 100 }]))).toBeNull(); // always refundable
+  });
+});
+
+describe('officeVisitBook — «پرداخت در مطب»: the receipt knows it is office-paid and what the amount is', () => {
+  const T = { book_id: UUID, reference_code: '777001' };
+  it('this browser marked it office with the quote amount: office + toman', () => {
+    rememberVisitFeeV2Book('777001', { ...BOOK, office: true, payable_toman: 150000 });
+    expect(officeVisitBook(T, '777001')).toEqual({ office: true, toman: 150000 });
+  });
+  it('the receipt API says prepay=false on another device (no mark): office, amount unknown (never invented)', () => {
+    const commerce_v2 = { schema_version: 1, prepay: false, quote_jti: 'q', cancellation_rule: null };
+    expect(officeVisitBook({ ...T, commerce_v2 }, UUID)).toEqual({ office: true, toman: null });
+  });
+  it('a prepaid booking is not office, even if a stale mark says so', () => {
+    rememberVisitFeeV2Book('777001', { ...BOOK, office: true, payable_toman: 150000 });
+    const commerce_v2 = { schema_version: 1, prepay: true, quote_jti: 'q', cancellation_rule: null };
+    expect(officeVisitBook({ ...T, commerce_v2 }, '777001').office).toBe(false);
+  });
+  it('an online-paid mark without office flag: not office', () => {
+    rememberVisitFeeV2Book('777001', BOOK);
+    expect(officeVisitBook(T, '777001')).toEqual({ office: false, toman: null });
   });
 });

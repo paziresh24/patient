@@ -58,6 +58,10 @@ export interface ReceiptLiveMoney {
    * policy says paid and the amount is not in): «وضعیت پرداخت در حال بررسی» instead of nothing (owner 2026-11-17)
    */
   paymentPending?: boolean;
+  /** «پرداخت در مطب»: قطعی شده، پولی آنلاین نرفته (حق ویزیت روز مراجعه در مطب) */
+  office?: boolean;
+  /** مبلغِ پیش‌فاکتورِ همین نوبت (تومان) برای نوبتِ مطبی؛ نامعلوم ⇒ null */
+  officeToman?: number | null;
 }
 
 export type ReceiptRedesignMode = Exclude<ReceiptDesign, 'today'> | 'live';
@@ -342,8 +346,9 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   // live: only what the backend says (paid online or not, the invoice amount); never a refund deadline or a report
   const pay: Pay | null = props.live
     ? {
-        paid: props.live.paidToman ?? 0,
+        paid: props.live.paidToman ?? (props.live.office ? props.live.officeToman ?? 0 : 0),
         office: false,
+        officeLive: !!props.live.office,
         hours: NaN,
         live: true,
         paidOnline: props.live.isPaid,
@@ -410,7 +415,7 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   );
 }
 
-type Pay = { paid: number; office: boolean; hours: number; live?: boolean; paidOnline?: boolean; pending?: boolean };
+type Pay = { paid: number; office: boolean; hours: number; live?: boolean; paidOnline?: boolean; pending?: boolean; officeLive?: boolean };
 
 type Data = ReceiptRedesignProps & {
   phase: ReceiptPhase;
@@ -899,6 +904,17 @@ function TimeFirstReceipt(d: Data) {
             </p>
           )}
           {(!pay.live || (pay.paidOnline && pay.paid > 0)) && <Row label="حق ویزیت">{d.amount}</Row>}
+          {pay.officeLive && !pay.paidOnline && phase !== 'cancelled' && (
+            <Row label="حق ویزیت" testId="receipt-office-fee">
+              {pay.paid > 0 ? (
+                <>
+                  {d.amount} <span className="text-xs font-normal text-slate-500">(پرداخت در مطب)</span>
+                </>
+              ) : (
+                <span className="font-normal text-slate-500">پرداخت در مطب</span>
+              )}
+            </Row>
+          )}
           {pay.live && pay.pending && phase !== 'cancelled' && !(pay.paidOnline && pay.paid > 0) && (
             <Row label="حق ویزیت" testId="receipt-pay-pending">
               <span className="font-normal text-slate-500">وضعیت پرداخت در حال بررسی</span>
@@ -1061,6 +1077,18 @@ function PayLine({ d }: { d: Data }) {
       </p>
     );
   }
+  // live, paid in the office: before the visit the patient is told this is the real amount and nothing else is due
+  if (pay.officeLive && !pay.paidOnline && (phase === 'booked' || phase === 'upcoming'))
+    return (
+      <p className="flex items-start gap-1.5 text-xs leading-5 text-amber-800" data-testid="receipt-office-note">
+        <Wallet {...IC} size={14} className="mt-[3px] shrink-0" />
+        <span>
+          حق ویزیت را روز مراجعه در مطب می‌پردازید.
+          {pay.paid > 0 && <> مبلغ واقعی پرداخت شما همین است</>}
+          {pay.paid > 0 ? ' و' : ' '}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
+        </span>
+      </p>
+    );
   // live before the visit: a reassurance only when the backend says it was paid online; no office line
   if (pay.live && (!pay.paidOnline || (phase !== 'booked' && phase !== 'upcoming'))) return null;
   if (pay.office) {
