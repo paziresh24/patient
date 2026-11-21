@@ -49,8 +49,6 @@ export const ApiRequest = forwardRef((props: ApiRequestType, ref): any => {
     onSuccess,
   } = props;
   const fragmentConfig = useSelector('Fragment');
-  const growthbookContext = useSelector('Growthbook');
-  const growthbookReady = growthbookContext?.isReady ?? true;
   const partnerKey = useCustomize(state => state.customize?.partnerKey);
 
   const scopedParams = useMemo(() => {
@@ -75,7 +73,10 @@ export const ApiRequest = forwardRef((props: ApiRequestType, ref): any => {
   );
 
   const { data, isLoading, isInitialLoading, isError, refetch } = useQuery(
-    [method, url, scopedParams, body, config, fragmentConfig?.apiConfig, fragmentConfig?.previewApiConfig, growthbookReady],
+    // GrowthBook readiness is deliberately not part of the key: it flipped false -> true ~2s after load and re-sent
+    // every request that mounted before the flags (POST /api/isBookmark went out twice). A request that really
+    // depends on a flag has it in its url/params/body, which already re-key it.
+    [method, url, scopedParams, body, config, fragmentConfig?.apiConfig, fragmentConfig?.previewApiConfig],
     () => reuqestFn(fetchProps),
     {
       onError(err) {
