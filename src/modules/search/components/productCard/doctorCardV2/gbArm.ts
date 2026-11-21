@@ -203,15 +203,17 @@ export const gbCardArm = async ({
     if (!token) return null;
 
     const { user, ms } = await whoIs(token, me, waitMs);
-    // unknown (slow, failed, breaker), not a login, or a doctor: never in
-    if (!user || user.doctor) return null;
+    // unknown (slow, failed, breaker) or not a login: never in. A doctor: only in whole-platform mode (owner 2026-11-21:
+    // «برای پزشکان روشن باشه … فقط روی دسکتاپ نشون نمیدیم») — the server and the browser (doctor device) then agree
+    if (!user) return null;
+    if (user.doctor && !globalCardOfRules(rules)) return null;
 
     growthbook.setAttributes?.({
       ...(growthbook.getAttributes?.() ?? {}),
       id: user.id,
       user_id: Number.isFinite(Number(user.id)) ? Number(user.id) : user.id,
       logged_in: true,
-      is_doctor: false,
+      is_doctor: user.doctor,
       device: 'mobile',
     });
     const result = growthbook.evalFeature?.(CARD_ROLLOUT_FEATURE);

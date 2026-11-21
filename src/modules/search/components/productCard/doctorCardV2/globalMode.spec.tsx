@@ -125,10 +125,14 @@ describe('logged in: the server draws the mode for the login (gbCardArm)', () =>
   it("a patient's phone gets the mode's arm and ring, whatever their hash", async () => {
     expect(await gbCardArm(args())).toMatchObject({ arm: 'design2', ring: 'blue', userId: '123456', global: true });
   });
-  it('a desktop and a doctor stay on today’s card', async () => {
+  it('a desktop stays on today’s card; a doctor’s phone gets the mode (owner 2026-11-21)', async () => {
     expect(await gbCardArm(args({ userAgent: DESKTOP }))).toBeNull();
     __resetMeBreaker();
-    expect(await gbCardArm(args({ cookies: { token: 'tok-doc' }, me: jest.fn(async () => doctor) }))).toBeNull();
+    expect(await gbCardArm(args({ cookies: { token: 'tok-doc' }, me: jest.fn(async () => doctor) }))).toMatchObject({ arm: 'design2', global: true });
+  });
+  it('without the mode a doctor is still out', async () => {
+    __resetMeBreaker();
+    expect(await gbCardArm(args({ growthbook: gb('design1', HASH_RULES), cookies: { token: 'tok-doc2' }, me: jest.fn(async () => doctor) }))).toBeNull();
   });
   it('without the mode: the arm the hash rules give, not marked global (today)', async () => {
     const r = await gbCardArm(args({ growthbook: gb('design1', HASH_RULES) }));
@@ -246,11 +250,15 @@ describe('pre-paint script on a two-card page', () => {
     expect(CARD_GLOBAL_ATTR in a).toBe(true);
     expect('data-dcard-leak' in a).toBe(false);
   });
-  it('a desktop, a tablet, a phone on a wide layout, a doctor device or a preview: today’s card, no arm', () => {
+  it('a doctor device on a phone: the design too (owner 2026-11-21)', () => {
+    const a = runScript({ marker: DUAL_MARKER, storage: { 'doctor-home-device': '1' } });
+    expect(a[CARD_DUAL_ATTR]).toBe('m');
+    expect(a[CARD_ARM_ATTR]).toBe('design2');
+  });
+  it('a desktop, a tablet, a phone on a wide layout or a preview: today’s card, no arm', () => {
     for (const r of [
       { ua: DESKTOP },
       { mobile: false },
-      { storage: { 'doctor-home-device': '1' } },
       { storage: { doctor_card_live: '1' } },
       { cookie: 'visit_price_preview=on' },
       { search: '?visit_price_preview=1' },
@@ -304,8 +312,15 @@ describe('a search inside the app (no pre-paint decision on this page load)', ()
     expect(document.documentElement.getAttribute(CARD_RING_ATTR)).toBe('blue');
     expect(document.cookie).toBe(before);
   });
-  it('a desktop, a doctor device, a preview, a user not yet known not to be a doctor: no first arm from the mode', () => {
-    for (const over of [{ phone: false }, { doctorDevice: true }, { preview: true }, { userId: 5 }, { globalArm: null }, { globalArm: { arm: 'control', ring: null } }]) {
+  it('a doctor device, a logged-in doctor or a user not yet known: the mode’s design too (owner 2026-11-21)', () => {
+    for (const over of [{ doctorDevice: true }, { userId: 5 }, { userId: 5, userDoctor: true }, { userId: 5, doctorDevice: true }]) {
+      __resetCardArm();
+      resetHtml();
+      expect(readCardView(env(over)).arm).toBe('design2');
+    }
+  });
+  it('a desktop, a preview, no mode or a control mode: no first arm from the mode', () => {
+    for (const over of [{ phone: false }, { preview: true }, { globalArm: null }, { globalArm: { arm: 'control', ring: null } }]) {
       __resetCardArm();
       resetHtml();
       expect(readCardView(env(over)).arm).toBeNull();
