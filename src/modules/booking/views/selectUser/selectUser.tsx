@@ -143,10 +143,6 @@ export const SelectUser = (props: SelectUserProps) => {
 
   return (
     <div className={classNames('flex flex-col space-y-6', className)}>
-      {/* on top, not after the list: with many family members the button sat at the very end, under the fixed amount / insurance / «ادامه» footer */}
-      <Button className="self-center" variant="secondary" onClick={handleOpenAddSubuserModal}>
-        دریافت نوبت برای فرد دیگر
-      </Button>
       {/* cards pad 16px inside: on the visit-fee step they stand 20px apart, so each card reads as one group (proximity) */}
       <div data-testid="select-user-list" className={classNames('flex flex-col w-full', pricePreviewOn ? 'space-y-5' : 'space-y-3')}>
         {(isLoading || isIdle) && <SubUserLoading />}
@@ -202,6 +198,9 @@ export const SelectUser = (props: SelectUserProps) => {
           </>
         )}
       </div>
+      <Button className="self-center" variant="secondary" onClick={handleOpenAddSubuserModal}>
+        دریافت نوبت برای فرد دیگر
+      </Button>
       <Modal name="select-user" title="کاربر جدید" {...addUserModalProps}>
         <PatinetProfileForm
           loading={addSubUser.isLoading}
