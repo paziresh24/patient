@@ -13,11 +13,14 @@ import { isNativeWebView } from '@/common/utils/isNativeWebView';
 import scrollIntoViewWithOffset from '@/common/utils/scrollIntoViewWithOffset';
 import { useFeatureIsOn, useGrowthBook } from '@growthbook/growthbook-react';
 import dynamic from 'next/dynamic';
+import type { OpeningQueueProfileProps } from '@/modules/booking/components/openingQueue/openingQueueProfile';
 import { useRouter } from 'next/router';
 import queryStirng from 'querystring';
 import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
+import SubstituteDoctorButton from '@/modules/samanBooking/SubstituteDoctorButton';
+import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstituteDoctorButton';
 import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '@/modules/booking/functions/bookingOpeningFlag';
 import { getClosedTextOverride } from './closedTextOverride';
 import OnlineVisitSuggestionBanner from './onlineVisitSuggestionBanner';
@@ -68,6 +71,15 @@ import { useDabbehOnProfile } from '@/modules/dabbeh/rollout';
 import { useQueueEnabled } from '@/modules/dabbeh/useQueueEnabled';
 import { registerVisitFeeV2Doctor } from '@/modules/visitFeeV2/realPrice';
 
+// Opening queue (flag `booking-opening-queue`): only flagged doctors render it, so nobody else downloads it.
+// Client-only: the /dr HTML is cached at the CDN for hours, so the server never renders a time of an opening.
+const OpeningQueueProfile = dynamic<OpeningQueueProfileProps>(
+  () => import('@/modules/booking/components/openingQueue/openingQueueProfile'),
+  {
+    ssr: false,
+    loading: () => <Skeleton w="100%" h="220px" rounded="lg" />,
+  },
+);
 const External = dynamic(() => import('./external'), {
   loading(loadingProps) {
     return <Skeleton w="100%" h="198px" rounded="lg" />;
@@ -183,29 +195,50 @@ export const Services = ({
     openingFlagOn && !preview && !dabbehOn && samanQuery.data
       ? { slug, samanData: samanQuery.data, onFire: () => void samanQuery.refetch() }
       : undefined;
-  // Opening queue (flag `booking-opening-queue`, off = as before): in the hour before the opening the in-person
-  // «closed» card leads to the queue's page, where the patient is picked ahead. With both flags on the queue wins.
+  // Opening queue (flag `booking-opening-queue`, off = as before): while an in-person center's queue is on, its box
+  // stands in for the in-person card, on this page from the countdown to the result (there is no queue page).
   const queueFlagOn = useBookingOpeningQueueFlag(slug);
-  const openingQueueEntry =
-    queueFlagOn && !preview && !dabbehOn && samanQuery.data
-      ? {
-          slug,
-          samanData: samanQuery.data,
-          onFire: () => void samanQuery.refetch(),
-          onGo: () => {
-            // one in-person center (and one service): straight to its queue; otherwise the page asks which
-            const inPerson = centers.filter((center: any) => String(center.id) !== CENTERS.CONSULT);
-            const only = inPerson.length === 1 ? inPerson[0] : undefined;
-            const onlyService = only?.services?.length === 1 ? only.services[0]?.id : undefined;
-            const query = queryStirng.stringify({
-              ...(only && { centerId: only.id }),
-              ...(only && onlyService && String(onlyService) !== '-1' && { serviceId: onlyService }),
-              ...(doctor?.city_en_slug && { cityName: doctor.city_en_slug }),
-            });
-            router.push(`/booking/${slug}${query ? `?${query}` : ''}`);
-          },
+  const queueCenters = useMemo(
+    () => (queueFlagOn && !preview && !dabbehOn ? centers.filter((center: any) => String(center.id) !== CENTERS.CONSULT) : []),
+    [queueFlagOn, preview, dabbehOn, centers],
+  );
+  // Keyed: Saman is read again when the queue lets go, and the card may then sit in the other branch below. The same
+  // box must live on through that (an open «نوبت برای چه کسی است؟» sheet and the person chosen in it are its state).
+  // `card` is given the centers a queue holds now (none without the flag) and draws the in-person card of the others.
+  const withQueue = (card: (held: string[]) => React.ReactNode) =>
+    queueCenters.length ? (
+      <OpeningQueueProfile
+        key="opening-queue"
+        slug={slug}
+        centers={queueCenters}
+        onRelease={() => samanQuery.refetch()}
+        // a patient who got no turn is offered what the «ended» card offers: a substitute doctor
+        substitute={
+          customize?.partnerKey ? (
+            <PartnerSubstituteDoctorButton
+              displayName={doctor.display_name}
+              expertises={expertises}
+              doctorCity={doctor?.city_en_slug ?? ''}
+              buttonId="opening-queue-partner-substitute-button"
+              buttonText="دریافت نوبت از پزشک جایگزین"
+            />
+          ) : (
+            <SubstituteDoctorButton
+              displayName={doctor.display_name}
+              expertises={expertises}
+              doctorCity={doctor?.city_en_slug ?? ''}
+              inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
+              buttonId="opening-queue-substitute-button"
+              autoOpenDelay={0}
+            />
+          )
         }
-      : undefined;
+      >
+        {card}
+      </OpeningQueueProfile>
+    ) : (
+      card([])
+    );
   const { isMobile } = useResponsive();
   const isWebView = useWebView();
   const isFloatingNav = useIsNewAppShell();
@@ -529,28 +562,30 @@ export const Services = ({
 
     return (
       <div className="flex flex-col space-y-3">
-        <BulkService
-          displayName={doctor.display_name}
-          expertises={expertises}
-          availableTime={sortedAvalaibleTime()}
-          dcotorCity={doctor?.city_en_slug ?? ''}
-          inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
-          // Owner rollout 2026-10-17: doctors with neither in-person nor online booking. Owner's
-          // call on 2026-10-18 ("جعبه‌ی قدیمی را هم برگردون"): both the old named substitute card
-          // and the new unnamed banner render together here — the new banner is left exactly as
-          // it was, the old card is just no longer suppressed.
-          dabbeh={dabbehEntry}
-          demandLine={getDemandLine(slug)}
-          // the time shown is the earliest of in-person and online; name the clinic only when it is the clinic's
-          closedCenterName={
-            localSpecialistsConfig?.inlineOnBookingError && inPersonReopensFirst ? closedInPersonCenterName : undefined
-          }
-          showSubstituteDoctor={suggestionMode.substitutePopup}
-          closedText={getClosedTextOverride(slug)}
-          // the time shown is the earliest of in-person and online: count down only when it is the in-person one
-          opening={inPersonReopensFirst && !openingQueueEntry ? openingCountdown : undefined}
-          queue={inPersonReopensFirst ? openingQueueEntry : undefined}
-        />
+        {withQueue(held =>
+          // nothing is bookable now: the «ended» card is about the doctor as a whole, a queue's box says more
+          held.length ? null : (
+            <BulkService
+              displayName={doctor.display_name}
+              expertises={expertises}
+              availableTime={sortedAvalaibleTime()}
+              dcotorCity={doctor?.city_en_slug ?? ''}
+              inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
+              // Owner rollout 2026-10-17: doctors with neither in-person nor online booking. Owner's
+              // call on 2026-10-18 ("جعبه‌ی قدیمی را هم برگردون"): both the old named substitute card
+              // and the new unnamed banner render together here — the new banner is left exactly as
+              // it was, the old card is just no longer suppressed.
+              dabbeh={dabbehEntry}
+              demandLine={getDemandLine(slug)}
+              // the time shown is the earliest of in-person and online; name the clinic only when it is the clinic's
+              closedCenterName={localSpecialistsConfig?.inlineOnBookingError && inPersonReopensFirst ? closedInPersonCenterName : undefined}
+              showSubstituteDoctor={suggestionMode.substitutePopup}
+              closedText={getClosedTextOverride(slug)}
+              // the time shown is the earliest of in-person and online: count down only when it is the in-person one
+              opening={inPersonReopensFirst && !queueCenters.length ? openingCountdown : undefined}
+            />
+          ),
+        )}
         {localSpecialistsConfig ? (
           <LocalPrivateSpecialistSuggestion config={localSpecialistsConfig} ownSlug={slug} />
         ) : suggestionMode.university && universityCtx ? (
@@ -623,34 +658,38 @@ export const Services = ({
           })}
         {renderServicesPlacementWidgets()}
         {showPresenceSection &&
-          (showPresenceBulk ? (
-            <BulkService
-              displayName={doctor.display_name}
-              expertises={expertises}
-              availableTime={formatSamanAvailabilityTime(scopedInPerson.nearestAvailableTime) || undefined}
-              dcotorCity={doctor?.city_en_slug ?? ''}
-              inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
-              showSubstituteDoctor={false}
-              dabbeh={dabbehEntry}
-              demandLine={getDemandLine(slug)}
-              closedCenterName={localSpecialistsConfig?.inlineOnBookingError ? closedInPersonCenterName : undefined}
-              closedText={getClosedTextOverride(slug)}
-              opening={openingQueueEntry ? undefined : openingCountdown}
-              queue={openingQueueEntry}
-            />
-          ) : (
-            <Presence
-              doctorId={id}
-              centers={presenceCenters}
-              onBook={({ centerId, serviceId }) =>
-                handleOpenBookingPage(slug, centerId, serviceId, doctor.provider_id, doctor.user_id, doctor.city_en_slug)
-              }
-              displayName={doctor.display_name}
-              expertises={expertises}
-              doctorCity={doctor?.city_en_slug}
-              bookingDisabled={samanLoaded && !canBookPresence}
-            />
-          ))}
+          withQueue(held => {
+            const openCenters = held.length ? presenceCenters.filter((center: any) => !held.includes(String(center.id))) : presenceCenters;
+            // while a queue holds a center the card is for the others: only when one of them has something to book
+            if (held.length && (showPresenceBulk || !openCenters.some((center: any) => center.is_active !== false))) return null;
+            return showPresenceBulk ? (
+              <BulkService
+                displayName={doctor.display_name}
+                expertises={expertises}
+                availableTime={formatSamanAvailabilityTime(scopedInPerson.nearestAvailableTime) || undefined}
+                dcotorCity={doctor?.city_en_slug ?? ''}
+                inPersonCity={substituteCity(doctor?.city_en_slug, centers)}
+                showSubstituteDoctor={false}
+                dabbeh={dabbehEntry}
+                demandLine={getDemandLine(slug)}
+                closedCenterName={localSpecialistsConfig?.inlineOnBookingError ? closedInPersonCenterName : undefined}
+                closedText={getClosedTextOverride(slug)}
+                opening={queueCenters.length ? undefined : openingCountdown}
+              />
+            ) : (
+              <Presence
+                doctorId={id}
+                centers={openCenters}
+                onBook={({ centerId, serviceId }) =>
+                  handleOpenBookingPage(slug, centerId, serviceId, doctor.provider_id, doctor.user_id, doctor.city_en_slug)
+                }
+                displayName={doctor.display_name}
+                expertises={expertises}
+                doctorCity={doctor?.city_en_slug}
+                bookingDisabled={samanLoaded && !canBookPresence}
+              />
+            );
+          })}
         {/* Dr. Noorbala: external-site link only while his online visit is off, below the in-person/internet booking card. */}
         {showExternalOnlineVisit(slug, showOnlineVisit) && (
           <External

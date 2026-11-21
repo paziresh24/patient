@@ -126,7 +126,7 @@ import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWordi
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import dynamic from 'next/dynamic';
 import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '../functions/bookingOpeningFlag';
-import { letOpeningCentersInEarly, tehranWaitDay } from '../functions/openingQueue';
+import { letOpeningCentersInEarly } from '../functions/openingQueue';
 import { useOpeningQueue } from '../hooks/useOpeningQueue';
 import { useBookingOpeningFlow } from '../hooks/useBookingOpeningFlow';
 import { leaveFullDoctor } from '../utils/fromSearchCard';
@@ -134,7 +134,6 @@ import { leaveFullDoctor } from '../utils/fromSearchCard';
 // opening countdown (flag `booking-opening-countdown`): only flagged doctors' pages ever load these
 const BookingOpeningPanel = dynamic(() => import('../components/bookingOpening/bookingOpeningPanel'), { ssr: false });
 const OpeningNotice = dynamic(() => import('../components/bookingOpening/openingNotice'), { ssr: false });
-const OpeningQueuePanel = dynamic(() => import('../components/openingQueue/openingQueuePanel'), { ssr: false });
 /** how long the in-person time step waits for GrowthBook's features on a direct link, at most (see flagsPending) */
 const FLAGS_WAIT_MS = 2500;
 interface BookingStepsProps {
@@ -351,8 +350,9 @@ const BookingSteps = (props: BookingStepsProps) => {
   const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
   const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
   const [step, setStep] = useState<Step>(defaultStep?.step ?? 'SELECT_CENTER');
-  // queue flag on, in-person time step: while the queue service says this center's opening is on, the time step
-  // is the queue (no getFreeTurn at all); otherwise, and when the service cannot be reached, the normal path
+  // queue flag on, in-person time step: while the queue service says this center's opening is on, this page asks for
+  // no free turn at all (getFreeTurn would hold one for five minutes); otherwise, and when the service cannot be
+  // reached, the normal path
   const openingQueue = useOpeningQueue({
     enabled: queueFlagOn && step === 'SELECT_TIME' && !!center?.id && center.id !== CENTERS.CONSULT,
     centerId: center?.id,
@@ -361,38 +361,16 @@ const BookingSteps = (props: BookingStepsProps) => {
     serverId: center?.server_id,
   });
   const queueMode = openingQueue.holdsTimeStep;
-  // an entry that ended without a turn is shown where else to go, the way the «نوبت پر شده» modal does
-  const queueRecommendGroup = profile?.expertises?.[0]?.expertise_groups?.[0]?.name;
-  // the wait is named by its day («تا فردا», «تا شنبهٔ هفتهٔ بعد»): the next opening's, when the service gave one
-  const queueNextOpening = Date.parse(openingQueue.ticket?.next_opening ?? openingQueue.window?.next_opening ?? '');
-  const queueWaitDay = Number.isFinite(queueNextOpening) ? tehranWaitDay(queueNextOpening, serverNow()) : null;
-  const queueRecommend =
-    openingQueue.phase === 'not_booked' && profile && (universityCtx || !customize?.partnerKey) ? (
-      universityCtx ? (
-        universitySuggestion('booking-queue', {
-          title: `نمی‌خواهید تا ${queueWaitDay ?? 'نوبت‌دهی بعدی'} صبر کنید؟`,
-          subtitle: 'این پزشکان همین حالا نوبت خالی دارند.',
-        })
-      ) : localSpecialistsConfig ? (
-        <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
-      ) : (
-        <div className="flex flex-col gap-3" data-testid="opening-queue-recommend">
-          <div className="flex flex-col gap-1">
-            <Text fontWeight="bold">{`نمی‌خواهید تا ${queueWaitDay ?? 'نوبت‌دهی بعدی'} صبر کنید؟`}</Text>
-            <Text fontSize="sm" className="leading-6 text-slate-600">
-              {queueRecommendGroup ? `این پزشک‌های ${queueRecommendGroup} ویزیت آنلاین دارند.` : 'این پزشک‌ها ویزیت آنلاین دارند.'}
-            </Text>
-          </div>
-          <Recommend
-            doctorId={profile.id}
-            city={profile.city_en_slug}
-            category={profile.expertises?.[0]?.expertise?.name}
-            centerId={center?.id}
-            limit={3}
-          />
-        </div>
-      )
-    ) : undefined;
+  // The queue itself is on the doctor's profile (components/openingQueue/openingQueueProfile): someone who lands here
+  // while it is on (a shared link, a tab left open) is taken there. An entry that already has its answer leaves this
+  // page to the usual time step, where turns left over are booked as always.
+  const queueLive = openingQueue.active || openingQueue.ticket?.state === 'waiting';
+  useEffect(() => {
+    if (!queueMode || openingQueue.phase === 'loading') return;
+    if (queueLive) router.replace(`/dr/${slug}/`);
+    else openingQueue.release();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [queueMode, queueLive, openingQueue.phase]);
   useEffect(() => setInlineFreeTurnError(null), [step, center?.id, service?.id]);
   const inPersonCenterIds = useMemo(
     () => (enrichedCenters ?? []).filter((c: any) => String(c.id) !== CENTERS.CONSULT).map((c: any) => String(c.id)),
@@ -1143,7 +1121,9 @@ const BookingSteps = (props: BookingStepsProps) => {
         />
       )}
       {step === 'SELECT_TIME' && queueMode && (
-        <Wrapper title="صف نوبت‌دهی" Component={OpeningQueuePanel} data={{ queue: openingQueue, slug, recommend: queueRecommend }} />
+        <div className="flex justify-center py-10" data-testid="opening-queue-handover">
+          <Loading className="w-8 h-5 fill-slate-400" />
+        </div>
       )}
       {step === 'SELECT_TIME' && !queueMode && inlineFreeTurnError && localSpecialistsConfig && (
         <BookingErrorInline
