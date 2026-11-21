@@ -1091,14 +1091,18 @@ function PayLine({ d }: { d: Data }) {
   // live, paid in the office: before the visit the patient is told this is the real amount and nothing else is due
   if (pay.officeLive && !pay.paidOnline && (phase === 'booked' || phase === 'upcoming'))
     return (
-      <p className="flex items-start gap-1.5 text-xs leading-5 text-amber-800" data-testid="receipt-office-note">
-        <Wallet {...IC} size={14} className="mt-[3px] shrink-0" />
-        <span>
-          حق ویزیت را روز مراجعه در مطب می‌پردازید.
-          {pay.paid > 0 && <> مبلغ واقعی پرداخت شما همین است</>}
-          {pay.paid > 0 ? ' و ' : ' '}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
-        </span>
-      </p>
+      <div className="flex flex-col gap-1.5 text-xs leading-5 text-amber-800" data-testid="receipt-office-note">
+        <p className="flex items-start gap-1.5">
+          <Wallet {...IC} size={14} className="mt-[3px] shrink-0" />
+          <span>حق ویزیت را روز مراجعه در مطب می‌پردازید.</span>
+        </p>
+        <p className="flex items-start gap-1.5">
+          <CheckCircle2 {...IC} size={14} className="mt-[3px] shrink-0" />
+          <span>
+            {pay.paid > 0 ? 'مبلغ واقعی پرداخت شما همین است و ' : ''}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
+          </span>
+        </p>
+      </div>
     );
   // live before the visit: a reassurance only when the backend says it was paid online; no office line
   if (pay.live && (!pay.paidOnline || (phase !== 'booked' && phase !== 'upcoming'))) return null;
