@@ -53,7 +53,7 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
-import { bookCommerceV2, isNewPaymentBooking, officeVisitBook } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { bookCommerceV2, isNewPaymentBooking, isReceiptPreviewOn, officeVisitBook, RECEIPT_REDESIGN_ALL_FLAG } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import { fetchQuotePayableToman } from '@/modules/visitFeeV2/visitFeeV2';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
@@ -1149,6 +1149,10 @@ const Receipt = () => {
   const bookSlugForRollout: string | undefined = bookDetailsData?.doctor?.slug || undefined;
   const rolloutSlugResolved = !bookSlugForRollout || (doctorProfileResolved && doctorProfileResolvedFor === bookSlugForRollout);
   // the new payment already decided the rollout when the booking was made: read its mark, never ask again
+  // widening to every in-person booking: the GrowthBook flag (off by default) or this browser's own preview
+  const receiptRedesignAll = useFeatureIsOn(RECEIPT_REDESIGN_ALL_FLAG);
+  const [receiptPreview, setReceiptPreview] = useState(false);
+  useEffect(() => setReceiptPreview(isReceiptPreviewOn()), []);
   const receiptRolloutOn = useMemo(
     () =>
       !!bookDetailsData &&
@@ -1157,8 +1161,8 @@ const Receipt = () => {
       !bookDetailsData?.is_book_request &&
       bookDetailsData?.book_status !== 'requested' &&
       bookDetailsData?.services?.[0]?.service_type_id != 9 &&
-      isNewPaymentBooking(bookDetailsData, bookId),
-    [bookDetailsData, centerId, bookId],
+      (isNewPaymentBooking(bookDetailsData, bookId) || receiptRedesignAll || receiptPreview),
+    [bookDetailsData, centerId, bookId, receiptRedesignAll, receiptPreview],
   );
   // the redesign's doctor photo, the same in the ticket and in its cancel sheet (receiptDoctorAvatar is empty when
   // the URL holds the reference code)

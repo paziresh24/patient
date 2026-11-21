@@ -513,9 +513,11 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(mode(real(NOW + 30 * HOUR, { is_deleted: true }), true)).toBe('live');
   });
 
-  const live = (live: any, visitMs = NOW + 30 * HOUR) =>
+  // a new-payment booking (the snapshot doctors!285 sends), as the rollout receipts are
+  const V2 = { commerce_v2: { schema_version: 1, prepay: false, quote_jti: 'q', cancellation_rule: null } };
+  const live = (live: any, visitMs = NOW + 30 * HOUR, extra: any = V2) =>
     render(
-      <ReceiptRedesign design="mine" live={live} turnData={real(visitMs)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
+      <ReceiptRedesign design="mine" live={live} turnData={real(visitMs, extra)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
     );
 
   it('paid online (policy) with the invoice amount: the amount and the reassurance; never a deadline or a sample price', async () => {
@@ -704,7 +706,7 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
         design="mine"
         viewer="link"
         live={{ isPaid: true }}
-        turnData={real(NOW - 2 * HOUR)}
+        turnData={real(NOW - 2 * HOUR, V2)}
         centerId="1"
         nowMs={NOW}
         actions={{ onCancel: jest.fn() }}
@@ -712,6 +714,13 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     );
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+  });
+
+  it('widened to an older booking (no commerce_v2): no fee-report link and no deadline row, as before', async () => {
+    live({ isPaid: true, paidToman: 350000 }, NOW - 2 * HOUR, {});
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+    expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
   });
 
   it('live, not paid online: after the visit the fee-report link still shows (paid at the office)', async () => {
@@ -738,6 +747,7 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
   const real = (visitMs: number, extra: any = {}) => ({
     ...turn('دکتر-واقعی', visitMs),
     patient: { name: 'علی', family: 'رضایی', national_code: '0012345678', cell: '09120000000' },
+    commerce_v2: { schema_version: 1, prepay: false, quote_jti: 'q', cancellation_rule: null },
     ...extra,
   });
   const actions = () => ({ onCancel: jest.fn(), onMyTurns: jest.fn() });

@@ -35,7 +35,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { downloadReceipt } from './receiptShare';
 import { ReceiptShareLink, ReceiptShareSheet } from './receiptShareSheet';
 import Modal from '@/common/components/atom/modal/modal';
-import { lockedRefundHours } from './receiptLuthuliRollout';
+import { isNewPaymentBooking, lockedRefundHours } from './receiptLuthuliRollout';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
@@ -1074,7 +1074,8 @@ function PayLine({ d }: { d: Data }) {
   // live: after the visit (and within the 90 days the backend accepts) the question links to /visit-fee-report;
   // only for the booking's own patient (a shared-link viewer is not the owner)
   if (pay.live && (phase === 'passed' || d.now > d.visitMs)) {
-    const href = feeReportHref(d);
+    // only for a new-payment booking, as before the receipt was widened to every in-person booking
+    const href = isNewPaymentBooking(d.t, d.bookId) ? feeReportHref(d) : null;
     if (!href) return null;
     return (
       <p className="flex items-center justify-between gap-2 text-xs text-slate-600" data-testid="receipt-pay-note">

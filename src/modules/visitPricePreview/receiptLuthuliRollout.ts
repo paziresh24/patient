@@ -76,3 +76,24 @@ export const officeVisitBook = (turnData: any, urlBookId?: unknown): { office: b
   const toman = office && typeof mark?.payable_toman === 'number' && mark.payable_toman > 0 ? mark.payable_toman : null;
   return { office, toman };
 };
+
+const PREVIEW_KEY = 'receipt_preview';
+
+/**
+ * «فقط برای خودم» preview of the new receipt on every in-person booking: `?receipt_preview=1` turns it on in this
+ * browser (localStorage), `?receipt_preview=0` off. Client only, so the server HTML is the same for every visitor.
+ */
+export function isReceiptPreviewOn(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const q = new URLSearchParams(window.location.search).get(PREVIEW_KEY);
+    if (q === '1') window.localStorage.setItem(PREVIEW_KEY, '1');
+    if (q === '0') window.localStorage.removeItem(PREVIEW_KEY);
+    return window.localStorage.getItem(PREVIEW_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** GrowthBook flag that widens the new receipt to every in-person booking (off by default). */
+export const RECEIPT_REDESIGN_ALL_FLAG = 'receipt-redesign-all';

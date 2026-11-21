@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { rememberVisitFeeV2Book } from '@/modules/visitFeeV2/visitFeeV2';
-import { bookCommerceV2, isNewPaymentBooking, lockedRefundHours, officeVisitBook } from './receiptLuthuliRollout';
+import { isReceiptPreviewOn, bookCommerceV2, isNewPaymentBooking, lockedRefundHours, officeVisitBook } from './receiptLuthuliRollout';
 
 const UUID = '232617ab-e28c-11f1-b1c0-005056978c16';
 const REF = 'ce607f2ae04da9d'; // a real new-payment reference code (Ardani's office, 2026-11-17)
@@ -164,5 +164,20 @@ describe('officeVisitBook — «پرداخت در مطب»: the receipt knows it
   it('an online-paid mark without office flag: not office', () => {
     rememberVisitFeeV2Book('777001', BOOK);
     expect(officeVisitBook(T, '777001')).toEqual({ office: false, toman: null });
+    });
+  });
+
+describe('isReceiptPreviewOn (this browser only)', () => {
+  const at = (q: string) => window.history.replaceState({}, '', `/receipt/1/2/${q}`);
+  beforeEach(() => window.localStorage.clear());
+  it('off by default; ?receipt_preview=1 turns it on and it stays; ?receipt_preview=0 turns it off', () => {
+    at('');
+    expect(isReceiptPreviewOn()).toBe(false);
+    at('?receipt_preview=1');
+    expect(isReceiptPreviewOn()).toBe(true);
+    at('');
+    expect(isReceiptPreviewOn()).toBe(true);
+    at('?receipt_preview=0');
+    expect(isReceiptPreviewOn()).toBe(false);
   });
 });
