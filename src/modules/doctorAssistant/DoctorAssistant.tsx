@@ -52,6 +52,66 @@ const useKeyboardInset = (enabled: boolean) => {
   return inset;
 };
 
+/** How the panel steps back while «دستیار» is open (owner, 2026-11-22, option «الف»: «پنل عقب می‌رود»). */
+const RECEDE_SCALE = 0.92;
+const RECEDE_RADIUS = 28;
+const RECEDE_MS = 280;
+const RECEDE_SURROUND = '#0b1220';
+/** A close still animating back: reopening right away finishes it first, so it cannot undo the new open. */
+let pendingRestore: { timer: number; run: () => void } | null = null;
+
+/**
+ * The panel behind the assistant shrinks into a rounded card over a dark surround, as if put aside: the assistant
+ * now stands in for it. Only the visible part of the page is clipped and scaled (around the middle of the screen),
+ * so a scrolled page does not jump. The assistant itself is portalled to <body>, outside what shrinks.
+ */
+const usePanelRecede = (open: boolean) => {
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return undefined;
+    const root = document.getElementById('__next');
+    if (!root) return undefined;
+    if (pendingRestore) {
+      window.clearTimeout(pendingRestore.timer);
+      pendingRestore.run();
+      pendingRestore = null;
+    }
+    const html = document.documentElement;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const top = window.scrollY;
+    const bottom = Math.max(0, root.scrollHeight - top - window.innerHeight);
+    const before = { root: root.getAttribute('style'), htmlBg: html.style.backgroundColor, bodyBg: document.body.style.backgroundColor };
+
+    html.style.backgroundColor = RECEDE_SURROUND;
+    document.body.style.backgroundColor = RECEDE_SURROUND;
+    root.style.transformOrigin = `50% ${top + window.innerHeight / 2}px`;
+    root.style.clipPath = `inset(${top}px 0 ${bottom}px 0 round ${RECEDE_RADIUS}px)`;
+    root.style.transition = reduce ? 'none' : `transform ${RECEDE_MS}ms cubic-bezier(0.2,0,0,1)`;
+    root.style.willChange = 'transform';
+    // next frame, so the transition starts from the full-size page
+    const raf = window.requestAnimationFrame(() => {
+      root.style.transform = `scale(${RECEDE_SCALE})`;
+    });
+
+    return () => {
+      window.cancelAnimationFrame(raf);
+      root.style.transform = '';
+      const restore = () => {
+        if (before.root === null) root.removeAttribute('style');
+        else root.setAttribute('style', before.root);
+        html.style.backgroundColor = before.htmlBg;
+        document.body.style.backgroundColor = before.bodyBg;
+      };
+      if (reduce) return restore();
+      const timer = window.setTimeout(() => {
+        pendingRestore = null;
+        restore();
+      }, RECEDE_MS);
+      pendingRestore = { timer, run: restore };
+      return undefined;
+    };
+  }, [open]);
+};
+
 export const NavAssistantIcon = ({ isSolid, size = 24 }: { isSolid?: boolean; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden>
     <path
@@ -197,6 +257,7 @@ export const DoctorAssistantLayer = () => {
   const { open, draft, voice, sending, error, thread, closeBar, setDraft, setVoice, submit } = useDoctorAssistant();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardInset(open);
+  usePanelRecede(open);
   const mic = useVoiceRecorder();
   const chatting = Boolean(thread);
   const minInput = chatting ? 52 : 96;
@@ -226,7 +287,7 @@ export const DoctorAssistantLayer = () => {
       <button
         type="button"
         aria-label="بستن دستیار"
-        className="absolute inset-0 h-full w-full cursor-default bg-slate-900/[0.28] backdrop-blur-[2px] animate-[assistant-fade_150ms_ease-out]"
+        className="absolute inset-0 h-full w-full cursor-default bg-slate-900/[0.28] backdrop-blur-[8px] animate-[assistant-fade_150ms_ease-out]"
         onClick={closeBar}
       />
       <div
