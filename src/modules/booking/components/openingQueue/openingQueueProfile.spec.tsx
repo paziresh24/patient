@@ -179,6 +179,17 @@ describe('the opening of an in-person center on the doctor profile', () => {
     expect(push).not.toHaveBeenCalled();
   });
 
+  it('a long list of sub-users scrolls in its own box, and «ثبت درخواست نوبت» stays outside it, on screen', () => {
+    queues = { '200': queue({ phase: 'open', now: at(3) }) };
+    render(draw());
+    fireEvent.click(getTurn());
+    const list = screen.getByTestId('opening-queue-who-list');
+    expect(list.contains(screen.getByTestId('select-user'))).toBe(true);
+    expect(list.className).toMatch(/max-h-\[45dvh\]/);
+    expect(list.className).toMatch(/overflow-y-auto/);
+    expect(list.contains(screen.getByTestId('opening-queue-enter'))).toBe(false);
+  });
+
   it('open, not signed in: the press signs in first, and the sheet comes right after', () => {
     isLogin = false;
     queues = { '200': queue({ phase: 'open', now: at(3) }) };
