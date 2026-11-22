@@ -4,22 +4,25 @@ import { useSupportPolling } from '@/modules/hami/app/support/useSupportPolling'
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AssistantRequest, useDoctorAssistant } from './store';
+import { useDoctorAssistant } from './store';
 
 /**
  * «دستیار» in the doctor's bottom bar (owner-approved design v4 «الف», 2026-11-22 — /workspace/work/doctor-assistant/v4.html):
  * one tap grows the bar, where it stands, into one plain white surface (no outline) over the dimmed page;
  * a single round button is the mic while the box is empty and «send» once there is something to send.
  * The agent does the request a few minutes later and the notice above the bar says so.
- * Opening it again lists the recent requests and their state; one waiting for the doctor is answered from here.
+ * The first time it opens on the empty composer; after that straight into the conversation, which the doctor
+ * just continues (owner, 2026-11-22).
  */
 
 const SUGGESTIONS = ['مرخصی می‌خواهم', 'ساعت کاری را عوض کن', 'نوبت‌دهی را موقت ببند'];
-const SENT_NOTICE_MS = 6000;
 /** Above the keyboard. Samsung's keyboard toolbar sits ~15px over what visualViewport reports (measured on an S24 FE). */
 const KEYBOARD_GAP = 24;
 const SURFACE_SHADOW = 'shadow-[0_10px_40px_rgb(15_23_42_/_0.18),0_1px_2px_rgb(15_23_42_/_0.06)]';
 const CARD_SHADOW = 'shadow-[0_10px_30px_rgb(15_23_42_/_0.14)]';
+const BUBBLE_SHADOW = 'shadow-[0_1px_3px_rgb(15_23_42_/_0.10)]';
+/** Room the composer and the page top keep, so the conversation never runs under either. */
+const CONVERSATION_RESERVED = 230;
 
 /** What the agent is told about where the doctor asked from. */
 const pageLabelOf = (pathname: string) => {
@@ -91,12 +94,6 @@ const Spinner = ({ className }: { className?: string }) => (
   <span aria-hidden className={classNames('block h-4 w-4 animate-spin rounded-full border-2 motion-reduce:animate-none', className)} />
 );
 
-const STATUS: Record<AssistantRequest['status'], { label: string; dot: string; text: string }> = {
-  done: { label: 'انجام شد', dot: 'bg-green-500', text: 'text-green-700' },
-  needs_you: { label: 'منتظر پاسخ شما', dot: 'bg-primary', text: 'text-primary' },
-  working: { label: 'در دست انجام', dot: 'bg-amber-500', text: 'text-amber-700' },
-};
-
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`.replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
 
 /** Voice instead of typing: recorded on the phone, sent with the request as an attachment. */
@@ -148,63 +145,61 @@ const useVoiceRecorder = () => {
   return { supported, recording, seconds, toggle };
 };
 
-const RequestsList = () => {
-  const router = useRouter();
-  const { requests, selectedId, select, closeBar } = useDoctorAssistant();
-  const recent = requests.slice(0, 3);
-  if (!recent.length) return null;
+/** The running conversation above the composer: the doctor's messages on the right, the assistant's on the left. */
+const Conversation = ({ maxHeight }: { maxHeight: string }) => {
+  const thread = useDoctorAssistant(state => state.thread);
+  const working = useDoctorAssistant(state => state.requests[0]?.status === 'working');
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const messages = thread ? [...thread.earlier, ...thread.messages] : [];
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [messages.length, working]);
+
   return (
     <div
-      className={classNames(
-        'mb-2 rounded-[22px] bg-white py-1 text-[13px] animate-[assistant-in_200ms_cubic-bezier(0.2,0,0,1)]',
-        CARD_SHADOW,
-      )}
+      ref={scrollRef}
+      className="-mx-1 mb-2.5 flex flex-col gap-1.5 overflow-y-auto overscroll-contain px-1 pt-2 animate-[assistant-in_200ms_cubic-bezier(0.2,0,0,1)]"
+      style={{ maxHeight }}
+      aria-live="polite"
     >
-      <div className="px-3.5 pb-1 pt-2 text-[11px] font-medium text-slate-400">درخواست‌های اخیر</div>
-      {recent.map(r => {
-        const open = r.id === selectedId;
-        const status = STATUS[r.status];
-        return (
-          <div key={r.id}>
-            <button type="button" className="flex w-full items-center gap-2.5 px-3.5 py-2.5 text-right" onClick={() => select(r.id)}>
-              <i className={classNames('h-2 w-2 shrink-0 rounded-full', status.dot)} aria-hidden />
-              <span className="min-w-0 flex-1 truncate text-slate-800">{r.title}</span>
-              <small className={classNames('shrink-0 text-[11px]', status.text)}>{status.label}</small>
-            </button>
-            {open && (
-              <div className="px-3.5 pb-3 text-[13px] leading-7 text-slate-700">
-                {r.lastAnswer ? (
-                  <p className="m-0 max-h-[30vh] overflow-y-auto whitespace-pre-line rounded-2xl bg-slate-50 px-3 py-2">{r.lastAnswer}</p>
-                ) : (
-                  <p className="m-0 text-slate-500">دستیار روی این درخواست کار می‌کند و وقتی تمام شد خبرتان می‌کند.</p>
-                )}
-                <button
-                  type="button"
-                  className="mt-1 text-xs font-medium text-primary"
-                  onClick={() => {
-                    closeBar();
-                    router.push(`/_/support/chats/${r.id}`);
-                  }}
-                >
-                  دیدن کل گفتگو
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {messages.map(m => (
+        <p
+          key={m.id}
+          className={classNames(
+            'm-0 max-w-[85%] whitespace-pre-line break-words rounded-[20px] px-3.5 py-2 text-[14px] leading-7',
+            BUBBLE_SHADOW,
+            m.mine ? 'self-start rounded-se-md bg-primary text-white' : 'self-end rounded-ss-md bg-white text-slate-800',
+          )}
+        >
+          {m.body}
+        </p>
+      ))}
+      {working && (
+        <div
+          className={classNames(
+            'flex max-w-[85%] items-center gap-2 self-end rounded-[20px] rounded-ss-md bg-white px-3.5 py-2.5 text-[12.5px] leading-6 text-slate-600',
+            BUBBLE_SHADOW,
+          )}
+        >
+          <Spinner className="shrink-0 border-amber-200 border-t-amber-600" />
+          چند دقیقهٔ دیگر انجام می‌شود و همین‌جا خبرتان می‌کنیم.
+        </div>
+      )}
     </div>
   );
 };
 
-/** The grown bar: recent requests (or suggestions) and the composer, over the dimmed page. */
+/** The grown bar: the conversation (or, the first time, suggestions) and the composer, over the dimmed page. */
 export const DoctorAssistantLayer = () => {
   const router = useRouter();
-  const { open, draft, voice, sending, error, requests, selectedId, closeBar, setDraft, setVoice, submit } = useDoctorAssistant();
+  const { open, draft, voice, sending, error, thread, closeBar, setDraft, setVoice, submit } = useDoctorAssistant();
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardInset(open);
   const mic = useVoiceRecorder();
-  const replyTo = requests.find(r => r.id === selectedId && r.status === 'needs_you');
+  const chatting = Boolean(thread);
+  const minInput = chatting ? 52 : 96;
 
   useEffect(() => {
     if (!open) return undefined;
@@ -238,8 +233,8 @@ export const DoctorAssistantLayer = () => {
         className="absolute inset-x-0 flex flex-col px-[clamp(12px,calc(20vw_-_52px),24px)] pb-[calc(12px_+_env(safe-area-inset-bottom))]"
         style={keyboard ? { bottom: keyboard + KEYBOARD_GAP, paddingBottom: 0 } : { bottom: 0 }}
       >
-        {requests.length ? (
-          <RequestsList />
+        {chatting ? (
+          <Conversation maxHeight={`calc(100vh - ${keyboard ? keyboard + KEYBOARD_GAP : 0}px - ${CONVERSATION_RESERVED}px)`} />
         ) : draft.trim() ? null : (
           <div className="mb-2.5 flex flex-wrap gap-1.5">
             {SUGGESTIONS.map(s => (
@@ -266,7 +261,7 @@ export const DoctorAssistantLayer = () => {
           )}
         >
           {mic.recording ? (
-            <div className="flex min-h-[96px] items-center gap-2.5" aria-live="polite">
+            <div className="flex items-center gap-2.5" style={{ minHeight: minInput }} aria-live="polite">
               <span className="text-[13px] font-bold text-red-500">{clock(mic.seconds)}</span>
               <span
                 aria-hidden
@@ -281,15 +276,15 @@ export const DoctorAssistantLayer = () => {
             <textarea
               ref={inputRef}
               value={draft}
-              aria-label="درخواست شما"
-              placeholder={replyTo ? 'پاسخ‌تان به دستیار…' : 'چه کاری برایتان انجام بدهم؟'}
-              className="block min-h-[96px] w-full resize-none bg-transparent text-[15px] leading-[1.9] text-slate-900 outline-none placeholder:text-slate-400"
+              aria-label={chatting ? 'پیام شما' : 'درخواست شما'}
+              placeholder={chatting ? 'پیام به دستیار…' : 'چه کاری برایتان انجام بدهم؟'}
+              className="block w-full resize-none bg-transparent text-[15px] leading-[1.9] text-slate-900 outline-none placeholder:text-slate-400"
               // no focus ring: the whole surface is the field (Chrome draws its own ring otherwise)
-              style={{ maxHeight: '40vh', outline: 'none', boxShadow: 'none' }}
+              style={{ minHeight: minInput, maxHeight: chatting ? '30vh' : '40vh', outline: 'none', boxShadow: 'none' }}
               onChange={e => {
                 setDraft(e.target.value);
                 e.target.style.height = 'auto';
-                e.target.style.height = `${Math.max(96, e.target.scrollHeight)}px`;
+                e.target.style.height = `${Math.max(minInput, e.target.scrollHeight)}px`;
               }}
             />
           )}
@@ -328,7 +323,7 @@ export const DoctorAssistantLayer = () => {
             {action === 'send' && (
               <button
                 type="button"
-                aria-label={replyTo ? 'فرستادن پاسخ' : 'فرستادن درخواست'}
+                aria-label={chatting ? 'فرستادن پیام' : 'فرستادن درخواست'}
                 disabled={!hasContent || sending}
                 className={classNames(
                   'flex h-10 w-10 items-center justify-center rounded-full transition-colors',
@@ -357,23 +352,17 @@ export const useDoctorAssistantPolling = (enabled: boolean, userId?: string | nu
   useEffect(() => {
     if (enabled && (anyOpen || open)) refreshAll();
   }, [enabled, open]); // eslint-disable-line react-hooks/exhaustive-deps
-  useSupportPolling(refreshAll, 20000, enabled && anyOpen);
+  // while the conversation is open the answer should show up in it without closing and opening again
+  useSupportPolling(refreshAll, open ? 8000 : 20000, enabled && (anyOpen || open));
 };
 
 /** A request is in progress: the small orange dot on «دستیار». */
 export const useDoctorAssistantBusy = () => useDoctorAssistant(state => state.requests.some(r => r.status === 'working'));
 
-/** Above the bar: «به دستیار سپرده شد» right after filing, and the result when it comes. */
+/** Above the bar, while it is closed: the assistant's answer when it comes. */
 export const DoctorAssistantNotice = () => {
-  const { notice, dismissNotice, openBar } = useDoctorAssistant();
-  useEffect(() => {
-    if (notice?.kind !== 'sent') return undefined;
-    const t = window.setTimeout(dismissNotice, SENT_NOTICE_MS);
-    return () => window.clearTimeout(t);
-  }, [notice, dismissNotice]);
+  const { notice, openBar } = useDoctorAssistant();
   if (!notice) return null;
-
-  const sent = notice.kind === 'sent';
   return (
     <div
       role="status"
@@ -381,34 +370,17 @@ export const DoctorAssistantNotice = () => {
         'pointer-events-auto absolute inset-x-0 bottom-full mb-2 flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-3 text-[12.5px] leading-[1.75] text-slate-600 animate-[assistant-in_200ms_cubic-bezier(0.2,0,0,1)]',
         CARD_SHADOW,
       )}
-      onClick={sent ? dismissNotice : undefined}
     >
-      <span
-        aria-hidden
-        className={classNames(
-          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full',
-          sent ? 'bg-amber-100' : 'bg-green-100 text-green-700',
-        )}
-      >
-        {sent ? <Spinner className="border-amber-200 border-t-amber-600" /> : '✓'}
+      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
+        ✓
       </span>
       <div className="min-w-0 flex-1">
-        <b className="block text-[13px] text-slate-900">{sent ? 'به دستیار سپرده شد' : notice.title}</b>
-        {sent ? (
-          'چند دقیقهٔ دیگر انجام می‌شود و همین‌جا خبرتان می‌کنیم.'
-        ) : notice.body ? (
-          <span className="line-clamp-2">{notice.body}</span>
-        ) : null}
+        <b className="block text-[13px] text-slate-900">{notice.title}</b>
+        {notice.body ? <span className="line-clamp-2">{notice.body}</span> : null}
       </div>
-      {!sent && (
-        <button
-          type="button"
-          className="shrink-0 whitespace-nowrap text-[13px] font-bold text-primary"
-          onClick={() => openBar(notice.ticketId)}
-        >
-          دیدن
-        </button>
-      )}
+      <button type="button" className="shrink-0 whitespace-nowrap text-[13px] font-bold text-primary" onClick={openBar}>
+        دیدن
+      </button>
     </div>
   );
 };
