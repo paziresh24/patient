@@ -23,7 +23,7 @@ export const APP_STORES: AppStore[] = [
     id: 'googleplay',
     label: 'دریافت از گوگل‌پلی',
     href: `https://play.google.com/store/apps/details?id=${PACKAGE_ID}`,
-    icon: '/img/app-download/googleplay.png',
+    icon: '/img/app-download/googleplay.svg',
   },
   {
     id: 'myket',
