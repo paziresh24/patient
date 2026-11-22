@@ -84,9 +84,11 @@ describe('doctorAssistant requests', () => {
     store.setDraft('پنجشنبه مرخصی بزن');
     await expect(useDoctorAssistant.getState().submit()).resolves.toBe(true);
     let state = useDoctorAssistant.getState();
-    expect(state.open).toBe(false);
-    expect(state.notice).toEqual({ kind: 'sent' });
+    // the bar stays open on the conversation, with the doctor's message in it
+    expect(state.open).toBe(true);
+    expect(state.thread?.messages.map(m => [m.body, m.mine])).toEqual([['پنجشنبه مرخصی بزن', true]]);
     expect(state.requests[0]).toMatchObject({ id: '55', title: 'پنجشنبه مرخصی بزن', status: 'working' });
+    useDoctorAssistant.getState().closeBar();
     expect(JSON.parse(localStorage.getItem('doctor-assistant:requests:101') || '[]')[0].id).toBe('55');
 
     await useDoctorAssistant.getState().refreshAll();
@@ -102,5 +104,81 @@ describe('doctorAssistant requests', () => {
     useDoctorAssistant.getState().dismissNotice();
     await useDoctorAssistant.getState().refreshAll();
     expect(useDoctorAssistant.getState().notice).toBeNull();
+  });
+
+  it('opens straight into the conversation next time and continues it on the same ticket', async () => {
+    const { useDoctorAssistant } = jest.requireActual('./store') as typeof import('./store');
+    const posts: string[] = [];
+    let thread: unknown[] = [
+      { id: 1, body: 'پنجشنبه مرخصی بزن\n\n(از صفحهٔ «خانهٔ پنل» در پنل)', owner: true },
+      { id: 2, body: '<p>مرخصی ثبت شد.</p>', owner: false },
+    ];
+    global.fetch = jest.fn(async (url: string, init?: { method?: string }) => {
+      if (init?.method === 'POST') {
+        posts.push(url);
+        thread = [...thread, { id: 3, body: 'جمعه هم', owner: true }];
+        return { ok: true, status: 200, json: async () => ({ status: 'SUCCESS' }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ status: 'OK', data: { contents: thread } }) };
+    }) as unknown as typeof fetch;
+
+    localStorage.setItem(
+      'doctor-assistant:requests:202',
+      JSON.stringify([{ id: '70', title: 'پنجشنبه مرخصی بزن', createdAt: Date.now(), status: 'done', lastAnswer: '', answers: 1 }]),
+    );
+    useDoctorAssistant.setState({ userId: null });
+    useDoctorAssistant.getState().hydrate('202');
+    // a request before: no empty composer, the conversation
+    expect(useDoctorAssistant.getState().thread).not.toBeNull();
+
+    useDoctorAssistant.getState().openBar();
+    await useDoctorAssistant.getState().refreshAll();
+    // the doctor sees what they wrote, not the page note added for the agent
+    expect(useDoctorAssistant.getState().thread?.messages.map(m => m.body)).toEqual(['پنجشنبه مرخصی بزن', 'مرخصی ثبت شد.']);
+
+    useDoctorAssistant.getState().setDraft('جمعه هم');
+    await expect(useDoctorAssistant.getState().submit()).resolves.toBe(true);
+    expect(posts).toEqual(['https://support.example/api/external/tickets/70']);
+    const state = useDoctorAssistant.getState();
+    expect(state.requests).toHaveLength(1);
+    expect(state.requests[0]).toMatchObject({ id: '70', status: 'working' });
+    expect(state.thread?.messages.map(m => m.body)).toEqual(['پنجشنبه مرخصی بزن', 'مرخصی ثبت شد.', 'جمعه هم']);
+  });
+
+  it('starts a new ticket when support refuses the reply, keeping the earlier messages in view', async () => {
+    const { useDoctorAssistant } = jest.requireActual('./store') as typeof import('./store');
+    global.fetch = jest.fn(async (url: string, init?: { method?: string }) => {
+      if (init?.method === 'POST' && url.endsWith('/tickets/80')) {
+        return { ok: false, status: 400, json: async () => ({ status: 'ERROR', message: 'این درخواست قدیمی است' }) };
+      }
+      if (init?.method === 'POST') return { ok: true, status: 200, json: async () => ({ data: { id: 81 } }) };
+      return { ok: true, status: 200, json: async () => ({ status: 'OK', data: { contents: [] } }) };
+    }) as unknown as typeof fetch;
+
+    useDoctorAssistant.setState({
+      userId: '303',
+      open: true,
+      error: '',
+      requests: [{ id: '80', title: 'قبلی', createdAt: Date.now(), status: 'done', lastAnswer: 'انجام شد', answers: 1 }],
+      thread: {
+        ticketId: '80',
+        earlier: [],
+        messages: [
+          { id: 1, body: 'قبلی', createdAt: '', mine: true },
+          { id: 2, body: 'انجام شد', createdAt: '', mine: false },
+        ],
+      },
+    });
+    useDoctorAssistant.getState().setDraft('ساعت کاری شنبه را عوض کن');
+    await expect(useDoctorAssistant.getState().submit()).resolves.toBe(true);
+    const state = useDoctorAssistant.getState();
+    expect(state.error).toBe('');
+    expect(state.requests.map(r => r.id)).toEqual(['81', '80']);
+    expect(state.thread?.ticketId).toBe('81');
+    expect([...(state.thread?.earlier ?? []), ...(state.thread?.messages ?? [])].map(m => m.body)).toEqual([
+      'قبلی',
+      'انجام شد',
+      'ساعت کاری شنبه را عوض کن',
+    ]);
   });
 });

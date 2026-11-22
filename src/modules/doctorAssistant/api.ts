@@ -30,6 +30,9 @@ export const plainText = (html: string) =>
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
+/** The «(از صفحهٔ «…» در پنل)» line added for the agent is not something the doctor wrote. */
+const withoutPageNote = (body: string) => body.replace(/\s*\(از صفحهٔ «[^»]*» در پنل\)\s*$/, '');
+
 /** «voice-….webm» / «.m4a» — the extension support uses to show a player. */
 const voiceFileName = (voice: Blob) =>
   `voice-${Date.now()}.${voice.type.includes('mp4') ? 'm4a' : voice.type.includes('ogg') ? 'ogg' : 'webm'}`;
@@ -66,6 +69,9 @@ export async function createAssistantTicket(text: string, pageLabel?: string, vo
   return String(json.data.id);
 }
 
+/** Support took the request but not this reply (closed for days, or no longer the doctor's): open a new one instead. */
+export const isReplyRefused = (e: unknown) => Boolean((e as { replyRefused?: boolean })?.replyRefused);
+
 export async function replyToAssistant(ticketId: string, text: string, voice?: Blob | null): Promise<void> {
   const form = new FormData();
   form.append('content', text.trim() || 'پیام صوتی');
@@ -75,6 +81,7 @@ export async function replyToAssistant(ticketId: string, text: string, voice?: B
     credentials: 'include',
     body: form,
   });
+  if ([400, 403, 404].includes(res.status)) throw Object.assign(await errorOf(res, ''), { replyRefused: true });
   if (!res.ok) throw await errorOf(res, 'پیام فرستاده نشد. دوباره بفرستید.');
 }
 
@@ -92,7 +99,7 @@ export async function fetchAssistantThread(ticketId: string): Promise<{ ticketId
     .filter(m => !m?.system && !m?.private)
     .map(m => ({
       id: m.id,
-      body: plainText(m.body),
+      body: m.owner ? withoutPageNote(plainText(m.body)) : plainText(m.body),
       createdAt: String(m.created_at ?? ''),
       mine: Boolean(m.owner),
     }))

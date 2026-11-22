@@ -1,10 +1,21 @@
 import { create } from 'zustand';
-import { RequestStatus, createAssistantTicket, fetchAssistantThread, replyToAssistant, statusOf } from './api';
+import {
+  AssistantMessage,
+  RequestStatus,
+  createAssistantTicket,
+  fetchAssistantThread,
+  isReplyRefused,
+  replyToAssistant,
+  statusOf,
+} from './api';
 
 /**
  * «دستیار» (owner, 2026-11-22): the doctor files a request; the agent that answers support tickets does it a few
- * minutes later; the doctor is told above the bar and can see every recent request and its state.
- * The requests filed from here are remembered on the phone (per user) — they are support tickets underneath.
+ * minutes later and the doctor is told above the bar.
+ * The first time it is the empty composer; after that (owner, same day: «مستقیم … به شکل چت باز بشه که بتونه ادامه
+ * بده») it opens straight into one running conversation, and whatever the doctor writes continues it — a reply on the
+ * latest ticket, or a new ticket when support no longer takes replies there (closed for days).
+ * Requests and the conversation are remembered on the phone (per user) — they are support tickets underneath.
  */
 
 export type AssistantRequest = {
@@ -18,11 +29,39 @@ export type AssistantRequest = {
   answers: number;
 };
 
-export type AssistantNotice = { kind: 'sent' } | { kind: 'answer'; ticketId: string; title: string; body: string };
+export type AssistantNotice = { kind: 'answer'; ticketId: string; title: string; body: string };
+
+/** The conversation shown when «دستیار» opens: the latest ticket's messages, after what earlier tickets said. */
+export type AssistantThread = { ticketId: string; earlier: AssistantMessage[]; messages: AssistantMessage[] };
 
 const KEEP = 10;
+const KEEP_MESSAGES = 40;
 const KEEP_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
 const storageKey = (userId: string) => `doctor-assistant:requests:${userId}`;
+const threadKey = (userId: string) => `doctor-assistant:thread:${userId}`;
+
+const loadThread = (userId: string, current?: AssistantRequest): AssistantThread | null => {
+  if (!current) return null;
+  try {
+    const t = JSON.parse(localStorage.getItem(threadKey(userId)) || 'null');
+    if (t?.ticketId === current.id && Array.isArray(t.messages)) return { ...t, earlier: Array.isArray(t.earlier) ? t.earlier : [] };
+  } catch {
+    // unreadable: start from the server's copy
+  }
+  return { ticketId: current.id, earlier: [], messages: [] };
+};
+
+const saveThread = (userId: string | null, thread: AssistantThread | null) => {
+  if (!userId || !thread) return;
+  try {
+    localStorage.setItem(
+      threadKey(userId),
+      JSON.stringify({ ...thread, earlier: thread.earlier.slice(-Math.max(0, KEEP_MESSAGES - thread.messages.length)) }),
+    );
+  } catch {
+    // the conversation is re-read from support on the next open
+  }
+};
 
 const load = (userId: string): AssistantRequest[] => {
   try {
@@ -58,15 +97,14 @@ type State = {
   sending: boolean;
   error: string;
   requests: AssistantRequest[];
-  /** the request opened in the list; when it waits for the doctor, the composer answers it */
-  selectedId: string | null;
+  /** null until the first request: then «دستیار» opens on the empty composer */
+  thread: AssistantThread | null;
   notice: AssistantNotice | null;
   hydrate: (userId: string) => void;
-  openBar: (selectId?: string) => void;
+  openBar: () => void;
   closeBar: () => void;
   setDraft: (draft: string) => void;
   setVoice: (voice: State['voice']) => void;
-  select: (id: string | null) => void;
   submit: (pageLabel?: string) => Promise<boolean>;
   refreshAll: () => Promise<void>;
   dismissNotice: () => void;
@@ -80,53 +118,53 @@ export const useDoctorAssistant = create<State>((set, get) => ({
   sending: false,
   error: '',
   requests: [],
-  selectedId: null,
+  thread: null,
   notice: null,
 
   hydrate: userId => {
     if (get().userId === userId) return;
-    set({ userId, requests: load(userId) });
+    const requests = load(userId);
+    set({ userId, requests, thread: loadThread(userId, requests[0]) });
   },
 
-  openBar: selectId =>
-    set(state => ({
-      open: true,
-      error: '',
-      selectedId: selectId ?? null,
-      notice: state.notice?.kind === 'answer' && state.notice.ticketId === selectId ? null : state.notice,
-    })),
-  closeBar: () => set({ open: false, selectedId: null }),
+  // the answer the notice told about is in the conversation that opens now
+  openBar: () => set({ open: true, error: '', notice: null }),
+  closeBar: () => set({ open: false }),
   setDraft: draft => set({ draft }),
   setVoice: voice => set({ voice }),
-  select: id => set(state => ({ selectedId: state.selectedId === id ? null : id })),
   dismissNotice: () => set({ notice: null }),
 
   submit: async pageLabel => {
-    const { draft, voice, sending, selectedId, requests, userId } = get();
+    const { draft, voice, sending, requests, thread, userId } = get();
     const text = draft.trim();
     if ((!text && !voice) || sending) return false;
-    const replyTo = requests.find(r => r.id === selectedId && r.status === 'needs_you');
+    const current = requests[0];
+    const mine: AssistantMessage = { id: `local-${Date.now()}`, body: text || 'پیام صوتی', createdAt: new Date().toISOString(), mine: true };
     set({ sending: true, error: '' });
     try {
-      let next: AssistantRequest[];
-      if (replyTo) {
-        await replyToAssistant(replyTo.id, text, voice?.blob);
-        next = requests.map(r => (r.id === replyTo.id ? { ...r, status: 'working' as const, answers: 0 } : r));
-      } else {
+      let next: AssistantRequest[] | null = null;
+      let nextThread: AssistantThread | null = null;
+      if (current) {
+        try {
+          await replyToAssistant(current.id, text, voice?.blob);
+          next = requests.map(r => (r.id === current.id ? { ...r, status: 'working' as const, answers: 0 } : r));
+          const base = thread?.ticketId === current.id ? thread : { ticketId: current.id, earlier: [], messages: [] };
+          nextThread = { ...base, messages: [...base.messages, mine] };
+        } catch (e) {
+          // support takes no more replies on that ticket (closed for days): the conversation goes on in a new one
+          if (!isReplyRefused(e)) throw e;
+        }
+      }
+      if (!next) {
         const id = await createAssistantTicket(text, pageLabel, voice?.blob);
         const title = (text.split('\n')[0] || 'پیام صوتی').slice(0, 80);
         next = [{ id, title, createdAt: Date.now(), status: 'working', lastAnswer: '', answers: 0 }, ...requests];
+        nextThread = { ticketId: id, earlier: thread ? [...thread.earlier, ...thread.messages] : [], messages: [mine] };
       }
       save(userId, next);
-      set({
-        requests: next.slice(0, KEEP),
-        draft: '',
-        voice: null,
-        sending: false,
-        open: false,
-        selectedId: null,
-        notice: { kind: 'sent' },
-      });
+      saveThread(userId, nextThread);
+      // the bar stays open: the message is in the conversation, and the doctor closes it when they like
+      set({ requests: next.slice(0, KEEP), thread: nextThread, draft: '', voice: null, sending: false });
       return true;
     } catch {
       // the server's own wording can be technical; the doctor only needs to know nothing was lost
@@ -136,12 +174,16 @@ export const useDoctorAssistant = create<State>((set, get) => ({
   },
 
   refreshAll: async () => {
-    const pending = get().requests.filter(r => r.status !== 'done' || Date.now() - r.createdAt < 60 * 60 * 1000);
+    const { requests: before, open } = get();
+    // the open conversation is always re-read; otherwise only what may still change
+    const pending = before.filter(
+      (r, i) => (open && i === 0) || r.status !== 'done' || Date.now() - r.createdAt < 60 * 60 * 1000,
+    );
     if (!pending.length) return;
     const results = await Promise.all(
       pending.map(r =>
         fetchAssistantThread(r.id)
-          .then(t => ({ id: r.id, current: t.ticketId, ...statusOf(t.messages) }))
+          .then(t => ({ id: r.id, current: t.ticketId, messages: t.messages, ...statusOf(t.messages) }))
           .catch(() => null),
       ),
     );
@@ -156,7 +198,15 @@ export const useDoctorAssistant = create<State>((set, get) => ({
       }
       return { ...r, id: res.current, status: res.status, lastAnswer, answers: res.answers.length };
     });
+    const head = get().requests[0];
+    const fresh = head && results.find(x => x?.id === head.id);
+    const thread = get().thread;
+    const nextThread =
+      fresh && fresh.messages.length
+        ? { ticketId: fresh.current, earlier: thread?.earlier ?? [], messages: fresh.messages }
+        : thread;
     save(get().userId, requests);
-    set(state => ({ requests, ...(notice && !state.open ? { notice } : {}) }));
+    saveThread(get().userId, nextThread);
+    set(state => ({ requests, thread: nextThread, ...(notice && !state.open ? { notice } : {}) }));
   },
 }));
