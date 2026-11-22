@@ -692,8 +692,19 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(a.getAttribute('href')).toContain(`tracking_code=${encodeURIComponent(String(real(NOW).reference_code))}`);
   });
 
-  it('live: no fee-report link before the visit, in the last hour, after 90 days, or for a shared-link viewer', async () => {
+  it('live: the fee-report link shows from an hour before the visit (owner 2026-11-12), pay-at-office too', async () => {
     let r = live({ isPaid: true, paidToman: 350000 }, NOW + 30 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    r.unmount();
+    r = live({ isPaid: false }, NOW + 22 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    r.unmount();
+  });
+
+  it('live: no fee-report link more than an hour before the visit, after 90 days, or for a shared-link viewer', async () => {
+    let r = live({ isPaid: true, paidToman: 350000 }, NOW + 3 * HOUR);
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
     r.unmount();

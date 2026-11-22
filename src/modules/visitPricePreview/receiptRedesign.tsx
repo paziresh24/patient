@@ -1054,7 +1054,8 @@ export function feeReportHref(d: { t: any; viewer?: 'owner' | 'link'; bookId?: u
   if (d.viewer === 'link') return null;
   const code = d.t?.reference_code;
   if (code == null || code === '') return null;
-  if (!Number.isFinite(d.visitMs) || d.now <= d.visitMs || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
+  // from an hour before the visit (owner 2026-11-12: «یه ساعت قبل ویزیته باید اون … باشه») until 90 days after it
+  if (!Number.isFinite(d.visitMs) || d.now < d.visitMs - HOUR || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
   const ref = String(d.bookId ?? d.t?.book_id ?? '').slice(0, 64);
   const okRef = /^[A-Za-z0-9_.:-]{1,64}$/.test(ref);
   return `/visit-fee-report/?tracking_code=${encodeURIComponent(String(code))}&source=receipt${
@@ -1071,9 +1072,9 @@ export const mobileText = (cell: unknown) => {
 function PayLine({ d }: { d: Data }) {
   const { phase, pay, report } = d;
   if (phase === 'cancelled') return null;
-  // live: after the visit (and within the 90 days the backend accepts) the question links to /visit-fee-report;
-  // only for the booking's own patient (a shared-link viewer is not the owner)
-  if (pay.live && (phase === 'passed' || d.now > d.visitMs)) {
+  // live: from an hour before the visit (and within the 90 days the backend accepts) the question links to
+  // /visit-fee-report; only for the booking's own patient (a shared-link viewer is not the owner)
+  if (pay.live && (phase === 'soon' || phase === 'passed' || d.now >= d.visitMs - HOUR)) {
     // only for a new-payment booking, as before the receipt was widened to every in-person booking
     const href = isNewPaymentBooking(d.t, d.bookId) ? feeReportHref(d) : null;
     if (!href) return null;
