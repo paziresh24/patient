@@ -27,6 +27,7 @@ import UserCircle from '../../icons/userCircle';
 import { NavProfileIcon, NavSearchIcon } from './navIcons';
 import { isDoctorAssistantUser } from '@/modules/doctorAssistant/audience';
 import {
+  DoctorAssistantHint,
   DoctorAssistantLayer,
   DoctorAssistantNotice,
   NavAssistantIcon,
@@ -316,6 +317,7 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
             ? 'relative z-10 h-full w-full min-w-0 gap-1 rounded-full duration-200'
             : ['space-y-1 scale-95', opts?.flex ? 'min-w-0 flex-1' : 'w-[70px]'],
           {
+            relative: isAssistant,
             '!text-primary': active || isAssistant,
             'font-bold scale-100': active && !isFloating,
             // The highlight is one sliding pill (below), so a bolder label never resizes it.
@@ -323,6 +325,7 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
           },
         )}
       >
+        {isAssistant && <DoctorAssistantHint />}
         {/* every glyph in the same 24px box so the labels line up */}
         <span className="flex h-6 w-6 items-center justify-center">{fillIcon && active ? fillIcon : icon}</span>
         <Text fontSize="xs" className={classNames('whitespace-nowrap', { '!text-[clamp(9px,calc(2.5vw_+_1px),10px)] !leading-[14px]': isFloating })}>

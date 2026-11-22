@@ -4,6 +4,7 @@ jest.mock('@/modules/hami/app/support/mode', () => ({ SUPPORT_API_BASE: 'https:/
 
 import { answersAfterLastQuestion, fetchAssistantThread, plainText } from './api';
 import { isDoctorAssistantUser } from './audience';
+import { hintReason } from './DoctorAssistant';
 
 describe('doctorAssistant audience', () => {
   it('lets in only the listed ids (env list, trimmed)', () => {
@@ -203,5 +204,25 @@ describe('doctorAssistant requests', () => {
       'انجام شد',
       'ساعت کاری شنبه را عوض کن',
     ]);
+  });
+});
+
+describe('doctorAssistant hint', () => {
+  const fresh = { intro: 0, last: 0, pages: [] as string[] };
+  const day = 24 * 60 * 60 * 1000;
+  const now = 10 * day;
+
+  it('points at the assistant on a page done by hand, once per page', () => {
+    expect(hintReason('/dashboard/apps/drapp/vacation', true, fresh, now)).toEqual({ kind: 'page', page: '/dashboard/apps/drapp/vacation' });
+    expect(hintReason('/dashboard/apps/drapp/vacation', true, { ...fresh, pages: ['/dashboard/apps/drapp/vacation'] }, now)).toBeNull();
+  });
+
+  it('introduces it to a doctor who never asked: three times at most, a day apart', () => {
+    expect(hintReason('/_', false, fresh, now)).toEqual({ kind: 'intro' });
+    expect(hintReason('/_', false, { ...fresh, intro: 1, last: now - 2 * 60 * 60 * 1000 }, now)).toBeNull();
+    expect(hintReason('/_', false, { ...fresh, intro: 1, last: now - day }, now)).toEqual({ kind: 'intro' });
+    expect(hintReason('/_', false, { ...fresh, intro: 3, last: 0 }, now)).toBeNull();
+    // once they have used it, only the manual-task pages
+    expect(hintReason('/_', true, fresh, now)).toBeNull();
   });
 });

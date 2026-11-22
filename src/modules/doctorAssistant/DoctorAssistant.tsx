@@ -825,6 +825,97 @@ export const DoctorAssistantNotice = () => {
   );
 };
 
+const HINT_TEXT = 'هر کاری در پنل دارید، اینجا بنویسید';
+const HINT_DELAY_MS = 1500;
+const HINT_SHOW_MS = 6000;
+/** A doctor who never asked the assistant anything sees it now and then: at most this many times, a day apart. */
+const HINT_MAX_INTRO = 3;
+const HINT_INTRO_GAP_MS = 20 * 60 * 60 * 1000;
+/** Pages where the doctor does by hand what the assistant could do: the hint shows there once each. */
+const MANUAL_TASK_PAGES = [
+  '/dashboard/apps/drapp/vacation',
+  '/dashboard/apps/drapp/workhours',
+  '/dashboard/apps/drapp/setting',
+  '/dashboard/apps/drapp/service',
+];
+
+type HintMemory = { intro: number; last: number; pages: string[] };
+const hintKey = (userId: string) => `doctor-assistant:hint:${userId}`;
+const readHint = (userId: string): HintMemory => {
+  try {
+    const m = JSON.parse(localStorage.getItem(hintKey(userId)) || 'null');
+    if (m && typeof m.intro === 'number') return { intro: m.intro, last: Number(m.last) || 0, pages: Array.isArray(m.pages) ? m.pages : [] };
+  } catch {
+    // unreadable: as if never shown
+  }
+  return { intro: 0, last: 0, pages: [] };
+};
+
+/**
+ * When to point at «دستیار» (owner, 2026-11-22: the tooltip, «در شرایطی»): only while it is closed and nothing else
+ * is above the bar, and either (1) on a page where the doctor is about to do by hand what the assistant can do —
+ * once per page, or (2) for a doctor who has not asked it anything yet — up to three times, a day apart.
+ * Pure, for the spec.
+ */
+export const hintReason = (
+  pathname: string,
+  hasRequests: boolean,
+  memory: HintMemory,
+  now: number,
+): { kind: 'page'; page: string } | { kind: 'intro' } | null => {
+  const page = MANUAL_TASK_PAGES.find(p => pathname.startsWith(p));
+  if (page && !memory.pages.includes(page)) return { kind: 'page', page };
+  if (!hasRequests && memory.intro < HINT_MAX_INTRO && now - memory.last > HINT_INTRO_GAP_MS) return { kind: 'intro' };
+  return null;
+};
+
+/** The tooltip above «دستیار» in the bar; a tap on it opens the assistant (it sits inside the nav item). */
+export const DoctorAssistantHint = () => {
+  const router = useRouter();
+  const { userId, open, notice, requests } = useDoctorAssistant();
+  const [visible, setVisible] = useState(false);
+  const hasRequests = requests.length > 0;
+
+  useEffect(() => {
+    setVisible(false);
+    if (!userId || open || notice) return undefined;
+    const reason = hintReason(router.pathname, hasRequests, readHint(userId), Date.now());
+    if (!reason) return undefined;
+    let hide = 0;
+    const show = window.setTimeout(() => {
+      const m = readHint(userId);
+      const next =
+        reason.kind === 'page' ? { ...m, pages: [...m.pages, reason.page] } : { ...m, intro: m.intro + 1, last: Date.now() };
+      try {
+        localStorage.setItem(hintKey(userId), JSON.stringify(next));
+      } catch {
+        // shown anyway; it may show again
+      }
+      setVisible(true);
+      hide = window.setTimeout(() => setVisible(false), HINT_SHOW_MS);
+    }, HINT_DELAY_MS);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, [userId, open, notice, hasRequests, router.pathname]);
+
+  if (!visible || open) return null;
+  return (
+    <span
+      role="tooltip"
+      className="pointer-events-none absolute bottom-[calc(100%_+_10px)] left-1/2 z-20 -translate-x-1/2"
+    >
+      <span className="block origin-bottom animate-[assistant-hint_2.2s_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none">
+        <span className="relative block whitespace-nowrap rounded-[10px] bg-[#1f1f1f] px-3 py-2 text-[12px] font-medium leading-5 text-white shadow-[0_6px_20px_rgb(0_0_0_/_0.18)]">
+          {HINT_TEXT}
+          <i aria-hidden className="absolute left-1/2 top-full -ml-[6px] h-0 w-0 border-x-[6px] border-t-[6px] border-x-transparent border-t-[#1f1f1f]" />
+        </span>
+      </span>
+    </span>
+  );
+};
+
 export default DoctorAssistantLayer;
 
 /** For specs. */
