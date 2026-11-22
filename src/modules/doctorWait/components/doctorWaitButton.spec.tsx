@@ -1,4 +1,3 @@
-jest.mock('next/router', () => ({ useRouter: () => ({ query: {} }) }));
 jest.mock('@/common/components/atom/modal', () => ({
   __esModule: true,
   default: ({ isOpen, children }: any) => (isOpen ? <div role="dialog">{children}</div> : null),
@@ -30,11 +29,18 @@ describe('«وقتی نوبت داد خبرم کنید»', () => {
     expect(savePendingWait).toHaveBeenCalledWith(doctor);
     expect(screen.getByText('خبرش را در اپ می‌دهیم')).toBeInTheDocument();
     expect(screen.getByText(/هر وقت دکتر سهیل فاتح نوبت داد/)).toBeInTheDocument();
-    expect(screen.getByText('نصب اپ پذیرش۲۴')).toBeInTheDocument();
+    expect(screen.queryByText('دریافت از کافه‌بازار')).not.toBeInTheDocument();
+
+    // tapping install lists where to get the app, and nothing else
+    fireEvent.click(screen.getByText('نصب اپ پذیرش۲۴'));
+    for (const label of ['دریافت از کافه‌بازار', 'دریافت از گوگل‌پلی', 'دریافت از مایکت', 'دانلود مستقیم فایل نصب (اندروید)']) {
+      expect(screen.getByText(label).closest('a')).toHaveAttribute('href');
+    }
+    expect(screen.queryByText('نصب از راه دیگر')).not.toBeInTheDocument();
   });
 
-  it('shows nothing on an iPhone (there is no app to tell them)', () => {
-    platform.mockReturnValue('ios');
+  it.each(['ios', 'desktop'])('shows nothing on %s (only Android phones get the app)', name => {
+    platform.mockReturnValue(name);
     const { container } = render(<DoctorWaitButton doctor={doctor} />);
     expect(container).toBeEmptyDOMElement();
   });

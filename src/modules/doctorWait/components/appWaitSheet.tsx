@@ -80,7 +80,7 @@ const AppWaitSheetBody = ({ doctor, onClose }: { doctor: WaitDoctor; onClose: (r
       {similar.length > 0 && (
         <div className="mt-6 pt-5 border-t border-slate-100">
           <Text fontWeight="bold" className="block">
-            یا از این پزشکان زودتر نوبت بگیرید
+            یا از پزشکان مشابه زودتر نوبت بگیرید
           </Text>
           <ul className="mt-2 divide-y divide-slate-100">
             {similar.map(hit => {
