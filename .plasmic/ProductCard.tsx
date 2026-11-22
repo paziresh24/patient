@@ -329,7 +329,6 @@ function DoctorCardV2OrCurrent({
   known?: string[];
   children: React.ReactElement;
 }) {
-  // the list is in the code for every caller (fixed card, previews, today's card alike); GrowthBook only in the measured path
   const liveSlugs = useFeatureValue<string[] | null>("search-online-visit-factor-modal", null);
   const gb = useGrowthBook();
   // null while loading, or for good when the flag is missing: wait only while GrowthBook is really still loading

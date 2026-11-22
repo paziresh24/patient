@@ -525,15 +525,11 @@ let lastCardKey: string | undefined;
  * GrowthBook, no hidden list, no failsafe, no «held» search, doctors and doctor devices included. null = not this path: a
  * QA look (`?dcard_qa=` or its cookie) keeps the measured path below.
  * - a page load the server drew with the fixed card (the pre-paint script marked <html>): that card, as drawn;
- * - a page load the server drew without it (a preview link, another host, an error page; the script marked <html> with no
- *   arm): that page's own search keeps what the server drew; a later search of the visit gets the fixed card, unless this
- *   is a preview browser or another host;
+ * - a page load the server drew outside it (a preview link, another host; the script marked <html> with no arm): none;
  * - a search reached inside the site (the page load was another page, no script ran): the fixed card, shown at once
  *   (the desktop layout is drawn in the same commit as the cards, so nothing is hidden). A preview browser or another
  *   host: none, as the server would draw it.
  */
-/** The page load's own search when the server drew it without the fixed card (see `fixedCardView`). */
-let fixedOutKey: string | undefined;
 const fixedCardView = (root: HTMLElement, env: Parameters<typeof readCardView>[0]): CardView | null => {
   const fixedCard = cardFixed();
   if (!fixedCard) return null;
@@ -550,13 +546,6 @@ const fixedCardView = (root: HTMLElement, env: Parameters<typeof readCardView>[0
       root.setAttribute(CARD_ARM_ATTR, docArm ?? '');
       if (docArm) root.setAttribute(CARD_RING_ATTR, fixedCard.ring);
       root.setAttribute(CARD_READY_ATTR, '');
-    } else if (attr === '') {
-      // drawn by the server without the card (an error page, a preview link): that search stays as drawn, not the visit
-      const e = env();
-      const out = e.preview || !CARD_EXP_HOSTS.includes(window.location.hostname);
-      fixedOutKey = searchKeyOf(window.location.pathname, window.location.search);
-      docArm = out ? null : fixedCard.arm;
-      docRing = out ? null : fixedCard.ring;
     } else {
       docArm = attr === fixedCard.arm ? fixedCard.arm : null;
       const ring = root.getAttribute(CARD_RING_ATTR);
@@ -564,7 +553,6 @@ const fixedCardView = (root: HTMLElement, env: Parameters<typeof readCardView>[0
     }
   }
   noteSsrKey();
-  if (fixedOutKey !== undefined && searchKeyOf(window.location.pathname, window.location.search) === fixedOutKey) return NONE;
   return docArm ? viewOf(docArm, false, false) : NONE;
 };
 
@@ -899,7 +887,6 @@ export const __holdCurrentSearch = () => {
 
 /** tests only */
 export const __resetCardArm = () => {
-  fixedOutKey = undefined;
   frozen.clear();
   docArm = undefined;
   jsDecided = false;

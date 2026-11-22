@@ -182,22 +182,10 @@ describe('browser: every search of the visit draws the fixed card', () => {
     clean();
     expect(readCardView(env({ preview: true }), true).arm).toBeNull();
   });
-  it('a page load the server drew without it (an error page: the script marked no arm): that search as drawn, later ones fixed', () => {
+  it('a page the server drew outside it (a preview link: the script marked no arm): no arm for the visit', () => {
     root.setAttribute(CARD_ARM_ATTR, '');
     root.setAttribute(CARD_READY_ATTR, '');
-    expect(readCardView(env(), true).arm).toBeNull(); // the page on screen never switches
-    go('/s/tehran/cardiovascular/');
-    expect(readCardView(env(), true).arm).toBe('design2'); // the next search of the visit
-    // «more results» of the page load's own search is the same search: still as drawn
-    go('/s/tehran/psychiatry/?page=2');
     expect(readCardView(env(), true).arm).toBeNull();
-  });
-  it('a preview link page load (the script marked no arm): no arm for the whole visit', () => {
-    root.setAttribute(CARD_ARM_ATTR, '');
-    root.setAttribute(CARD_READY_ATTR, '');
-    expect(readCardView(env({ preview: true }), true).arm).toBeNull();
-    go('/s/tehran/cardiovascular/');
-    expect(readCardView(env({ preview: true }), true).arm).toBeNull();
   });
   it('a QA look keeps the measured path (its own arm)', () => {
     root.setAttribute(CARD_ARM_ATTR, 'design1');
