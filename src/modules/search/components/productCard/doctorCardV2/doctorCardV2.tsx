@@ -24,7 +24,7 @@ import { compactTopTitle } from '../topTitle';
 import type { DoctorCardV2Variant } from './config';
 import { ensureDesktopGrid } from './desktopGrid';
 import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
-import { markCardsReady } from './experiment';
+import { DESKTOP_CARD_QUERY, markCardsReady } from './experiment';
 import { useCardRealPrice } from './realCardPrice';
 import { useCardNurseRole } from '@/modules/profile/hooks/useCardNurseRole';
 import { NurseAvatarLabel } from '@/modules/profile/components/roleAvatarFrame/roleAvatarFrame';
@@ -65,7 +65,7 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
  * Only a real desktop (wide window AND a mouse): a phone held sideways is wider than 768px but has no hover, so the 2%
  * phone rollout of both designs never gets these layouts. Server and first render are always the phone card.
  */
-export const DESKTOP_LAYOUT_QUERY = '(min-width: 768px) and (hover: hover) and (pointer: fine)';
+export const DESKTOP_LAYOUT_QUERY = DESKTOP_CARD_QUERY;
 export type DesktopLayout = 'split' | 'bottom' | 'buttons';
 export const desktopLayoutFor = (variant: DoctorCardV2Variant): DesktopLayout | null =>
   variant === 'icon' ? 'split' : variant === 'stack' ? 'buttons' : null;
