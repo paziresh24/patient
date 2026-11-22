@@ -29,7 +29,6 @@ import { isDoctorAssistantUser } from '@/modules/doctorAssistant/audience';
 import {
   DoctorAssistantFab,
   DoctorAssistantLayer,
-  DoctorAssistantNotice,
   useDoctorAssistantPolling,
 } from '@/modules/doctorAssistant/DoctorAssistant';
 import { useDoctorAssistant } from '@/modules/doctorAssistant/store';
@@ -336,10 +335,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
         />
       )}
       {isFloating ? (
-        // the pill, and beside it (left, in RTL its end) the assistant's own button; the assistant's answer slides up
-        // from behind both (`isolate`: the strip's negative z stays inside this row, under the pill)
-        <div className="pointer-events-none relative isolate mb-3 flex w-full items-center gap-2">
-          {assistantAllowed && <DoctorAssistantNotice />}
+        // the pill, and beside it (left, in RTL its end) the assistant's own button (its answer bubble sits on it)
+        <div className="pointer-events-none relative mb-3 flex w-full items-center gap-2">
           <div
             className={classNames(
               'pointer-events-auto relative z-10 grid h-[58px] min-w-0 flex-1 gap-0.5 rounded-full border border-slate-100 bg-white p-1 shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)]',
@@ -366,13 +363,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
       ) : (
         <>
           {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
-          {/* the docked bar (patient bar on the mobile site): the button floats above its left end, the answer beside it */}
-          {assistantAllowed && (
-            <>
-              <DoctorAssistantFab className="!absolute bottom-[calc(100%_+_12px)] left-4" />
-              <DoctorAssistantNotice docked />
-            </>
-          )}
+          {/* the docked bar (patient bar on the mobile site): the button floats above its left end */}
+          {assistantAllowed && <DoctorAssistantFab className="!absolute bottom-[calc(100%_+_12px)] left-4" />}
         </>
       )}
     </div>
