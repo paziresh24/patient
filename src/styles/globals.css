@@ -1015,10 +1015,10 @@ html[data-floating-bottom-nav]:has([data-hide-bottom-nav]) .follow-bottom-nav {
   from { box-shadow: 0 0 0 0 rgb(239 68 68 / 0.45); }
   to { box-shadow: 0 0 0 12px rgb(239 68 68 / 0); }
 }
-@keyframes assistant-strip {
-  /* slides up from behind the bar */
-  from { transform: translateY(70%); opacity: 0; }
-  40% { opacity: 1; }
+@keyframes assistant-bubble-in {
+  /* comes out of the button it points at */
+  from { opacity: 0; transform: translateY(8px) scale(0.86); }
+  60% { opacity: 1; transform: translateY(0) scale(1.02); }
 }
 @keyframes assistant-hint {
   /* pops up from the item, then a small nod so the eye finds it */

@@ -141,6 +141,150 @@ export const NavAssistantIcon = ({ isSolid, size = 24 }: { isSolid?: boolean; si
   </svg>
 );
 
+const SPHERE_DOTS = 46;
+/** Points spread evenly over a sphere (Fibonacci lattice), unit radius. */
+const SPHERE = Array.from({ length: SPHERE_DOTS }, (_, i) => {
+  const y = 1 - (i / (SPHERE_DOTS - 1)) * 2;
+  const r = Math.sqrt(1 - y * y);
+  const t = i * Math.PI * (3 - Math.sqrt(5));
+  return [Math.cos(t) * r, y, Math.sin(t) * r] as const;
+});
+
+/**
+ * Where each dot goes when the globe becomes «؟» (in the 24-unit box): most along the hook — an arc, then down to the
+ * stem — the last few clustered into the dot below. RTL-neutral: the Persian «؟» is the mirrored hook.
+ */
+const QUESTION = (() => {
+  const R = 4.6;
+  const [cx, cy] = [12, 8.6];
+  // Persian «؟» is the mirrored «?»: the arc starts lower right, goes over the top, comes down the left …
+  const arcAt = (a: number): [number, number] => [cx + Math.cos(a) * R, cy - Math.sin(a) * R];
+  const [a0, a1] = [-0.15 * Math.PI, 1.2 * Math.PI];
+  const end = arcAt(a1);
+  const foot: [number, number] = [12, 15.2];
+  const n = SPHERE_DOTS - 7;
+  const hook: [number, number][] = Array.from({ length: n }, (_, i) => {
+    const t = i / (n - 1);
+    if (t < 0.7) return arcAt(a0 + (t / 0.7) * (a1 - a0));
+    // … and back in to the stem's foot
+    const u = (t - 0.7) / 0.3;
+    return [end[0] + (foot[0] - end[0]) * u, end[1] + (foot[1] - end[1]) * u];
+  });
+  const dot: [number, number][] = Array.from({ length: 7 }, (_, i) => {
+    const a = (i / 6) * Math.PI * 2;
+    return i === 0 ? [12, 19.4] : [12 + Math.cos(a) * 1.1, 19.4 + Math.sin(a) * 1.1];
+  });
+  return [...hook, ...dot];
+})();
+
+export type GlobeMode = 'idle' | 'busy' | 'done' | 'question' | 'offline';
+
+/** Each state: how fast it turns, its colour, and how it breathes (radius swing, per second). */
+const GLOBE_LOOK: Record<GlobeMode, { spin: number; color: string; breathe: number; rate: number; dim: number }> = {
+  idle: { spin: 0.45, color: '#334155', breathe: 0, rate: 0, dim: 1 },
+  busy: { spin: 2.6, color: '#3861fb', breathe: 0.1, rate: 1.4, dim: 1 },
+  done: { spin: 0.35, color: '#16a34a', breathe: 0.07, rate: 0.7, dim: 1 },
+  question: { spin: 0.3, color: '#3861fb', breathe: 0, rate: 0, dim: 1 },
+  offline: { spin: 0, color: '#94a3b8', breathe: 0, rate: 0, dim: 0.55 },
+};
+
+/**
+ * The assistant's mark (owner, 2026-11-22, his reference: a white button with a grey dotted globe), and the way it
+ * tells its state — the globe itself, no badge (owner: «خود کره نمیشه حالت‌های مختلف داشته باشه؟»):
+ * idle: grey, turning slowly · busy: blue, turning fast and breathing (at work) · done: green, a gentle pulse (an
+ * answer is waiting) · question: the dots leave the globe and form «؟» (it is waiting for the doctor) · offline: pale
+ * and still. Dots nearer the eye are bigger and darker, so it reads as a sphere. Still under prefers-reduced-motion.
+ */
+export const AssistantGlobe = ({ size = 30, mode = 'idle' }: { size?: number; mode?: GlobeMode }) => {
+  const dotsRef = useRef<(SVGCircleElement | null)[]>([]);
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
+  useEffect(() => {
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    let angle = 0.6;
+    let morph = modeRef.current === 'question' ? 1 : 0;
+    let frame = 0;
+    let last = performance.now();
+    const tilt = 0.42;
+    const draw = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      const look = GLOBE_LOOK[modeRef.current];
+      angle += dt * look.spin;
+      // into «؟» and back over ~0.5s
+      const target = modeRef.current === 'question' ? 1 : 0;
+      morph += Math.sign(target - morph) * Math.min(Math.abs(target - morph), dt * 2.2);
+      const ease = morph * morph * (3 - 2 * morph);
+      const radius = 9.2 * (1 - look.breathe + look.breathe * Math.cos((now / 1000) * Math.PI * 2 * look.rate));
+      const ca = Math.cos(angle);
+      const sa = Math.sin(angle);
+      const ct = Math.cos(tilt);
+      const st = Math.sin(tilt);
+      // a little hop of the «؟», like a knock
+      const hop = ease > 0.99 ? Math.max(0, Math.sin((now / 1000) * Math.PI * 1.4)) ** 6 * -1.2 : 0;
+      SPHERE.forEach(([x, y, z], i) => {
+        const dot = dotsRef.current[i];
+        if (!dot) return;
+        const x1 = x * ca + z * sa;
+        const z1 = -x * sa + z * ca;
+        const y2 = y * ct - z1 * st;
+        const z2 = y * st + z1 * ct;
+        const depth = (z2 + 1) / 2; // 0 far … 1 near
+        const [qx, qy] = QUESTION[i];
+        const cx = 12 + x1 * radius;
+        const cy = 12 + y2 * radius;
+        dot.setAttribute('cx', (cx + (qx - cx) * ease).toFixed(2));
+        dot.setAttribute('cy', (cy + (qy + hop - cy) * ease).toFixed(2));
+        dot.setAttribute('r', ((0.45 + depth * 0.95) * (1 - ease) + 1.05 * ease).toFixed(2));
+        dot.setAttribute('opacity', (((0.18 + depth * 0.82) * (1 - ease) + ease) * look.dim).toFixed(2));
+      });
+      if (!reduce || morph !== target) frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
+  }, [mode]);
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden
+      className="transition-colors duration-500"
+      style={{ color: GLOBE_LOOK[mode].color }}
+    >
+      {SPHERE.map((_, i) => (
+        <circle
+          key={i}
+          ref={el => {
+            dotsRef.current[i] = el;
+          }}
+          r="0"
+          cx="12"
+          cy="12"
+          fill="currentColor"
+        />
+      ))}
+    </svg>
+  );
+};
+
+/** Whether the phone is online (the globe goes pale and still without a connection). */
+const useOnline = () => {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine !== false);
+    update();
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+  return online;
+};
+
+
 const MicIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden>
     <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -789,8 +933,9 @@ export const useDoctorAssistantPolling = (enabled: boolean, userId?: string | nu
   }, [enabled, userId, hydrate]);
   const anyOpen = requests.some(r => r.status !== 'done');
   useEffect(() => {
+    // on opening, and as soon as the saved requests are read (after a reload): not 20s later at the first poll
     if (enabled && (anyOpen || open)) refreshAll();
-  }, [enabled, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [enabled, open, anyOpen]); // eslint-disable-line react-hooks/exhaustive-deps
   // while the conversation is open the answer should show up in it without closing and opening again
   useSupportPolling(refreshAll, open ? 8000 : 20000, enabled && (anyOpen || open));
 };
@@ -811,9 +956,20 @@ const persianDigits = (n: number) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵
 export const DoctorAssistantFab = ({ className }: { className?: string }) => {
   const { open, openBar } = useDoctorAssistant();
   const badge = useDoctorAssistantBadge();
+  const online = useOnline();
+  const mode: GlobeMode = !online
+    ? 'offline'
+    : badge?.kind === 'unread'
+    ? badge.question
+      ? 'question'
+      : 'done'
+    : badge?.kind === 'working'
+    ? 'busy'
+    : 'idle';
   return (
     <div className={classNames('pointer-events-auto relative shrink-0', open && 'invisible', className)}>
       <DoctorAssistantHint />
+      <DoctorAssistantNotice />
       <button
         type="button"
         aria-label="دستیار"
@@ -822,43 +978,30 @@ export const DoctorAssistantFab = ({ className }: { className?: string }) => {
           haptic('selection');
           openBar();
         }}
-        className="press relative flex h-[58px] w-[58px] items-center justify-center rounded-full bg-gradient-to-br from-[#8b5cf6] to-primary text-white shadow-[0_6px_18px_rgb(56_97_251_/_0.35),0_1px_3px_rgb(0_0_0_/_0.10)] transition-transform active:scale-90"
+        className="press relative flex h-[58px] w-[58px] items-center justify-center rounded-full border border-slate-100 bg-white text-slate-700 shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)] transition-transform active:scale-90"
       >
-        <NavAssistantIcon isSolid size={26} />
-        {badge?.kind === 'working' && (
-          <span
-            role="status"
-            aria-label="درخواست در حال انجام"
-            className="pointer-events-none absolute -inset-[4px] animate-spin rounded-full border-[2.5px] border-amber-400/25 border-t-amber-500 [animation-duration:1.4s] motion-reduce:animate-none"
-          />
-        )}
-        {badge?.kind === 'unread' && (
-          <span
-            key={`${badge.count}-${badge.question}`}
-            role="status"
-            aria-label={badge.question ? 'دستیار از شما سؤالی پرسیده' : `${persianDigits(badge.count)} جواب تازه از دستیار`}
-            className="absolute -right-0.5 -top-0.5 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#ef4056] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
-          >
-            {badge.question ? '؟' : persianDigits(badge.count)}
-          </span>
-        )}
+        <AssistantGlobe mode={mode} />
+        {/* the state, for screen readers (the globe shows it) */}
+        <span role="status" className="sr-only">
+          {mode === 'busy'
+            ? 'درخواست در حال انجام'
+            : mode === 'question'
+            ? 'دستیار از شما سؤالی پرسیده'
+            : mode === 'done' && badge?.kind === 'unread'
+            ? `${persianDigits(badge.count)} جواب تازه از دستیار`
+            : ''}
+        </span>
       </button>
     </div>
   );
 };
 
-const ChevronIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
-    <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
-  </svg>
-);
-
 /**
- * The assistant's answer, while it is closed: a dark strip that slides up from behind the bar (owner, 2026-11-22,
- * after Digikala's), with the assistant's star so it reads as its voice; a tap opens the conversation.
- * It sits in the bar's own box, behind it (the bar covers its lower edge).
+ * The assistant's answer while it is closed: a white bubble right above its button, the tail on the button — the
+ * button itself is talking (owner, 2026-11-22, after the dark strip: «یک دیزاین خوب بده»). Title, one line of the
+ * answer, and what to do; a tap anywhere on it opens the conversation. Like the app's own cards; covers nothing else.
  */
-export const DoctorAssistantNotice = ({ docked }: { docked?: boolean }) => {
+export const DoctorAssistantNotice = () => {
   const { notice, openBar } = useDoctorAssistant();
   if (!notice) return null;
   return (
@@ -869,31 +1012,18 @@ export const DoctorAssistantNotice = ({ docked }: { docked?: boolean }) => {
         haptic('selection');
         openBar();
       }}
-      className={classNames(
-        'pointer-events-auto absolute flex items-center gap-2 bg-[#232323] pe-3 ps-4 text-right text-white animate-[assistant-strip_340ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none',
-        docked
-          ? // the site's docked bar: a capsule beside the floating button, as if it says it
-            'bottom-[calc(100%_+_19px)] left-[86px] right-3 h-11 rounded-full shadow-[0_6px_18px_rgb(0_0_0_/_0.18)]'
-          : // the app's pill: a strip whose lower edge hides behind the pill and the button
-            'inset-x-0 bottom-[calc(100%_-_28px)] -z-10 rounded-t-[26px] pb-[36px] pt-2.5 shadow-[0_-4px_16px_rgb(0_0_0_/_0.12)]',
-      )}
+      className="absolute bottom-[calc(100%_+_12px)] left-0 z-20 block w-[min(290px,calc(100vw_-_32px))] origin-bottom-left text-right animate-[assistant-bubble-in_300ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none"
     >
-      <span
-        aria-hidden
-        className={classNames(
-          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold',
-          notice.question ? 'bg-white text-primary' : 'bg-gradient-to-br from-[#8b5cf6] to-primary text-white',
-        )}
-      >
-        {notice.question ? '؟' : <NavAssistantIcon isSolid size={14} />}
-      </span>
-      <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-6">
-        {notice.title}
-        {notice.body ? <span className="font-normal text-white/70"> — {notice.body}</span> : null}
-      </span>
-      <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-bold text-white/90">
-        {notice.question ? 'جواب دادن' : 'دیدن'}
-        <ChevronIcon />
+      <span className="relative block rounded-[18px] bg-white px-3.5 py-3 shadow-[0_10px_30px_rgb(15_23_42_/_0.16),0_1px_3px_rgb(15_23_42_/_0.08)]">
+        <span className="block truncate text-[13px] font-bold leading-6 text-slate-900">{notice.title}</span>
+        {notice.body ? <span className="block truncate text-[12px] leading-5 text-slate-500">{notice.body}</span> : null}
+        <span className="mt-1.5 block text-[12.5px] font-bold leading-5 text-primary">
+          {notice.question ? 'جواب دادن' : 'دیدن'}
+        </span>
+        {/* the tail, over the button's middle (29px from its left edge) */}
+        <svg aria-hidden width="18" height="9" viewBox="0 0 18 9" className="absolute left-[20px] top-full -mt-px">
+          <path d="M0 0h18c-3 0-5 1.4-6.8 4.2L9 8.2 6.8 4.2C5 1.4 3 0 0 0z" fill="#fff" />
+        </svg>
       </span>
     </button>
   );
