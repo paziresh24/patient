@@ -119,11 +119,19 @@ describe('مقاومت و اولویت', () => {
     expect(screen.queryByText('زمان نوبت')).toBeNull();
   });
 
-  it('بی نگه‌داشت (نوبتِ عادی، بیرون از rollout) ⇒ همان کارتِ قدیم', async () => {
-    mockRows = [{ doctor_name: 'الف', doctor_family: 'ب', center_name: 'مطب قدیم', book_time_string: '1405/08/30 08:00', expertises: [] }];
+  it('نوبتِ حضوریِ عادی (بی نگه‌داشت) ⇒ کارتِ تازه، با تخصصِ خودِ ردیف', async () => {
+    mockRows = [{ doctor_name: 'الف', doctor_family: 'ب', center_name: 'درمانگاه قدیم', center: { type_id: 2 }, book_time_string: '1405/08/30 08:00', expertises: [{ alias_title: 'متخصص قلب' }] }];
     mount();
-    await screen.findByText('مطب قدیم');
+    await screen.findByText('درمانگاه قدیم');
+    expect(screen.getByTestId('factor-top-card')).toBeTruthy();
+    expect(screen.getByText('متخصص قلب')).toBeTruthy();
+    expect(screen.queryByText('زمان نوبت')).toBeNull();
+  });
+
+  it('ویزیتِ آنلاین ⇒ همان کارتِ قدیم', async () => {
+    mockRows = [{ doctor_name: 'الف', doctor_family: 'ب', center_name: 'مرکز آنلاین', book_time_string: '1405/08/30 08:00', book_params: { online_channel: 'eitaa' }, expertises: [] }];
+    mount();
+    await screen.findByText('مرکز آنلاین');
     expect(screen.queryByTestId('factor-top-card')).toBeNull();
-    expect(screen.getByText('زمان نوبت')).toBeTruthy();
   });
 });

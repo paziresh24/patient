@@ -7,7 +7,6 @@ import DoctorIcon from '@/common/components/icons/doctor';
 import LocationIcon from '@/common/components/icons/location';
 import { useDoctorExpertise } from '@/common/hooks/useDoctorExpertise';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
-import { displayAddress, shortAddress } from '@/modules/search/components/productCard/doctorCardV2/doctorCardV2';
 
 /** When the hold has no service title (ordinary booking), the row reads this — Mohammad's wording, 2026-11-19. */
 export const DEFAULT_SERVICE_TITLE = 'ویزیت درمانی';
@@ -17,6 +16,9 @@ type Props = {
   fullName: string;
   /** Doctor slug: the expertise is read for it (the hold does not store it), the same way DoctorInfo does elsewhere. */
   slug?: string;
+  /** From the booking row when it exists; then no extra request is made. */
+  expertise?: string;
+  isLoading?: boolean;
   serviceTitle?: string;
   /** Same text as the old invoice, e.g. «۳۰ آبان» and «۰۸:۰۰». */
   date?: string;
@@ -25,6 +27,19 @@ type Props = {
   /** Personal office (center type 1): the doctor's name is already above, so the row reads «مطب · address». */
   isOffice?: boolean;
   address?: string;
+};
+
+/** Same as the search card's displayAddress/shortAddress (doctorCardV2.tsx), copied so the invoice does not load the search card bundle. */
+const displayAddress = (address?: string | null) =>
+  String(address ?? '')
+    .trim()
+    .replace(/^([^,،]+?)\s*,\s*/, '$1، ');
+const shortAddress = (address: string, max = 28) => {
+  const text = address.trim();
+  if (text.length <= max) return { text, cut: false };
+  const head = text.slice(0, max);
+  const lastSpace = head.lastIndexOf(' ');
+  return { text: (lastSpace > max * 0.6 ? head.slice(0, lastSpace) : head).replace(/[\s،,.-]+$/, ''), cut: true };
 };
 
 /** «مطب در تهران، ولیعصر…»: same short address as the search card (displayAddress + shortAddress). */
@@ -91,12 +106,25 @@ export const friendlyDay = (m: { format: (f: string) => string; clone: () => any
 };
 
 /** Top card of the invoice for a held (visit-fee v2) booking: doctor, then service, time and center. UI only. */
-export const FactorTopCard = ({ avatar, fullName, slug, serviceTitle, date, time, centerName, isOffice, address }: Props) => {
-  const { data: expertises } = useDoctorExpertise(slug);
+export const FactorTopCard = ({ avatar, fullName, slug, expertise: givenExpertise, isLoading, serviceTitle, date, time, centerName, isOffice, address }: Props) => {
+  const { data: expertises } = useDoctorExpertise(slug, !givenExpertise && !isLoading);
   const first = expertises?.[0];
-  const expertise = first
+  const expertise = givenExpertise ?? (first
     ? getDisplayDoctorExpertise({ aliasTitle: first.alias_title, degree: first.degree?.name || '', expertise: first.expertise?.name || '' })
-    : undefined;
+    : undefined);
+
+  if (isLoading)
+    return (
+      <div className="p-5 bg-white md:rounded-lg shadow-card" data-testid="factor-top-card">
+        <div className="flex items-center space-s-3">
+          <Skeleton w="3.5rem" h="3.5rem" rounded="full" />
+          <div className="flex flex-col space-y-2">
+            <Skeleton w="8rem" h="1rem" rounded="full" />
+            <Skeleton w="5rem" h="0.8rem" rounded="full" />
+          </div>
+        </div>
+      </div>
+    );
 
   return (
     <div className="px-5 bg-white md:rounded-lg shadow-card" data-testid="factor-top-card">
