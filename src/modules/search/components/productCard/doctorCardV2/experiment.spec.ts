@@ -13,6 +13,8 @@ import {
   armOfBucket,
   cardArmFor,
   cardArmScript,
+  DESKTOP_CARD_QUERY,
+  GEN_KEY,
   cardBucket,
   readCardArm,
   readCardView,
@@ -114,6 +116,7 @@ const runScript = ({
   ua = 'Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile Safari/537.36',
   standalone = false,
   mobile = true,
+  desktop = false,
   referrer = '',
   search = '',
   ssr,
@@ -127,6 +130,8 @@ const runScript = ({
   standalone?: boolean;
   /** the viewport matches the site's mobile layout (< 768px) */
   mobile?: boolean;
+  /** the viewport matches the new card's desktop layouts (DESKTOP_CARD_QUERY: ≥768px with a mouse) */
+  desktop?: boolean;
   referrer?: string;
   search?: string;
   /** the marker the server draws for a page drawn in an arm */
@@ -169,7 +174,9 @@ const runScript = ({
   };
   const fakeWindow: Record<string, unknown> = {
     localStorage: { getItem: (k: string) => storage[k] ?? null },
-    matchMedia: (q: string) => ({ matches: q.includes('display-mode') ? standalone : q === '(max-width: 767px)' ? mobile : false }),
+    matchMedia: (q: string) => ({
+      matches: q.includes('display-mode') ? standalone : q === '(max-width: 767px)' ? mobile : q === DESKTOP_CARD_QUERY ? desktop : false,
+    }),
   };
   const spy = jest.spyOn(Date, 'now').mockReturnValue(now);
   // eslint-disable-next-line no-new-func
@@ -320,6 +327,26 @@ describe('pre-paint script: the arm cookie (what the server reads)', () => {
     expect(r.armCookie).toBeNull();
     expect(runScript({ terminalId: t, cookie: 'dcard_arm=design1', ssr: { arm: 'design1' }, storage: { doctor_card_live: 'icon' } }).armCookie).toBeNull();
     expect(runScript({ terminalId: t, cookie: 'dcard_arm=qa_design1', ssr: { arm: 'design1', qa: true }, storage: { 'doctor-home-device': '1' } }).armCookie).toBe('qa_design1');
+  });
+
+  it('a server-drawn design arm on a desktop: the list waits for the first card commit (no phone card first), failsafe after 4 s', () => {
+    for (const arm of ['design1', 'design2']) {
+      const t = inArm(arm);
+      const r = runScript({ terminalId: t, cookie: `dcard_arm=${arm}`, ssr: { arm }, mobile: false, desktop: true });
+      expect(r.arm).toBe(arm);
+      expect(CARD_READY_ATTR in r.attrs).toBe(false); // hidden by CARD_ARM_CSS until markCardsReady
+      expect(r.timers).toHaveLength(1);
+      expect(r.ready()).toBe(true); // the failsafe shows it
+    }
+    // a JS hide since (a later search) owns the list: the pre-paint timer stands down
+    const t = inArm('design2');
+    const r = runScript({ terminalId: t, cookie: 'dcard_arm=design2', ssr: { arm: 'design2' }, mobile: false, desktop: true });
+    r.window[GEN_KEY] = 1;
+    expect(r.ready()).toBe(false);
+    // the phone and today's card (control) are shown at once, as before
+    expect(CARD_READY_ATTR in runScript({ terminalId: t, cookie: 'dcard_arm=design2', ssr: { arm: 'design2' } }).attrs).toBe(true);
+    const c = inArm('control');
+    expect(CARD_READY_ATTR in runScript({ terminalId: c, cookie: 'dcard_arm=control', ssr: { arm: 'control' }, mobile: false, desktop: true }).attrs).toBe(true);
   });
 
   it('a server-drawn arm this browser is not in (a CDN copy for someone else) is marked as a leak, never switched', () => {

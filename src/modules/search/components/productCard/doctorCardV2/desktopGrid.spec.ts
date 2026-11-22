@@ -28,4 +28,12 @@ describe('desktop list of the new card: one per row, narrower, next to the filte
     // the other designs keep their 820px list
     expect(DESKTOP_GRID_CSS).toContain(`max-width: ${DESKTOP_LIST_MAX}px`);
   });
+
+  it('the results column may shrink below its content (min-width: 0): a long address never makes the page scroll sideways', () => {
+    expect(DESKTOP_GRID_CSS).toContain(
+      'div:has(> div > [class*="PlasmicSearchResults_resultCardsVerticalStack2"] [data-doctor-card-v2]) { min-width: 0; }',
+    );
+    // the two-card page that shows today's card keeps today's layout
+    expect(DESKTOP_GRID_CSS).toContain('html:not([data-dcard-dual="d"]) div:has(');
+  });
 });
