@@ -10,6 +10,9 @@ export async function receiptImage(el: HTMLElement | null, fileName: string): Pr
   const metrics = document.createElement('style');
   metrics.textContent = METRICS_FIX;
   document.head.appendChild(metrics);
+  // html2canvas reads images before onclone runs, so a src changed only on the copy was never loaded (the doctor's
+  // photo came out as an empty circle): point the live photos at the same-origin route and wait for them first
+  const restore = await sameOriginLivePhotos(el);
   try {
     const html2canvas = (await import(/* webpackChunkName: "html2canvas" */ 'html2canvas')).default;
     const canvas = await html2canvas(el, {
@@ -29,7 +32,34 @@ export async function receiptImage(el: HTMLElement | null, fileName: string): Pr
     return null;
   } finally {
     metrics.remove();
+    restore();
   }
+}
+
+/** Swap every cross-origin photo inside `el` to its same-origin URL, wait until each is drawn, and return an undo. */
+export async function sameOriginLivePhotos(el: HTMLElement): Promise<() => void> {
+  const undo: Array<() => void> = [];
+  const waits: Promise<unknown>[] = [];
+  el.querySelectorAll('img').forEach(node => {
+    const img = node as HTMLImageElement;
+    const before = img.getAttribute('src');
+    const srcset = img.getAttribute('srcset');
+    sameOriginImage(img);
+    if (img.getAttribute('src') === before) return;
+    if (srcset != null) img.removeAttribute('srcset');
+    undo.push(() => {
+      if (before != null) img.setAttribute('src', before);
+      if (srcset != null) img.setAttribute('srcset', srcset);
+    });
+    waits.push(
+      Promise.race([
+        img.decode ? img.decode().catch(() => undefined) : Promise.resolve(),
+        new Promise(resolve => setTimeout(resolve, 3000)),
+      ]),
+    );
+  });
+  await Promise.all(waits);
+  return () => undo.forEach(u => u());
 }
 
 /** only html2canvas's hidden measuring box (body > div with visibility hidden), never the page itself */

@@ -73,3 +73,20 @@ test('text level with its icon: the fix targets only html2canvas\'s hidden measu
   const { METRICS_FIX } = jest.requireActual('./receiptShare');
   expect(METRICS_FIX).toBe('body>div[style*="visibility: hidden"] img{display:inline-block!important}');
 });
+
+describe('sameOriginLivePhotos', () => {
+  const { sameOriginLivePhotos } = jest.requireActual('./receiptShare');
+  it('points a cross-origin photo at the same-origin route before drawing, and restores it after', async () => {
+    const box = document.createElement('div');
+    box.innerHTML = '<img src="https://pic.paziresh24.com/api/image/5050715?p=thumb" srcset="x 1x"><img src="/local.png">';
+    const [photo, local] = Array.from(box.querySelectorAll('img')) as HTMLImageElement[];
+    (photo as any).decode = () => Promise.resolve();
+    const restore = await sameOriginLivePhotos(box);
+    expect(photo.getAttribute('src')).toContain('/_next/image?url=');
+    expect(photo.hasAttribute('srcset')).toBe(false);
+    expect(local.getAttribute('src')).toBe('/local.png');
+    restore();
+    expect(photo.getAttribute('src')).toBe('https://pic.paziresh24.com/api/image/5050715?p=thumb');
+    expect(photo.getAttribute('srcset')).toBe('x 1x');
+  });
+});
