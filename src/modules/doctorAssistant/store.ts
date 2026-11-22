@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import {
   AssistantMessage,
+  VOICE_ONLY_BODY,
   RequestStatus,
   createAssistantTicket,
   fetchAssistantThread,
@@ -54,9 +55,16 @@ const loadThread = (userId: string, current?: AssistantRequest): AssistantThread
 const saveThread = (userId: string | null, thread: AssistantThread | null) => {
   if (!userId || !thread) return;
   try {
+    // a voice note just recorded plays from memory (blob:) — that address dies with the page
+    const keepable = (list: AssistantMessage[]) =>
+      list.map(m => (m.attachments?.some(a => a.url.startsWith('blob:')) ? { ...m, attachments: [] } : m));
     localStorage.setItem(
       threadKey(userId),
-      JSON.stringify({ ...thread, earlier: thread.earlier.slice(-Math.max(0, KEEP_MESSAGES - thread.messages.length)) }),
+      JSON.stringify({
+        ...thread,
+        earlier: keepable(thread.earlier.slice(-Math.max(0, KEEP_MESSAGES - thread.messages.length))),
+        messages: keepable(thread.messages),
+      }),
     );
   } catch {
     // the conversation is re-read from support on the next open
@@ -139,7 +147,14 @@ export const useDoctorAssistant = create<State>((set, get) => ({
     const text = draft.trim();
     if ((!text && !voice) || sending) return false;
     const current = requests[0];
-    const mine: AssistantMessage = { id: `local-${Date.now()}`, body: text || 'پیام صوتی', createdAt: new Date().toISOString(), mine: true };
+    const mine: AssistantMessage = {
+      id: `local-${Date.now()}`,
+      body: text || VOICE_ONLY_BODY,
+      createdAt: new Date().toISOString(),
+      mine: true,
+      // the doctor hears their own voice note at once, before support has it
+      ...(voice ? { attachments: [{ url: URL.createObjectURL(voice.blob), mimetype: voice.blob.type || 'audio/webm', name: 'voice' }] } : {}),
+    };
     set({ sending: true, error: '' });
     try {
       let next: AssistantRequest[] | null = null;
@@ -157,7 +172,7 @@ export const useDoctorAssistant = create<State>((set, get) => ({
       }
       if (!next) {
         const id = await createAssistantTicket(text, pageLabel, voice?.blob);
-        const title = (text.split('\n')[0] || 'پیام صوتی').slice(0, 80);
+        const title = (text.split('\n')[0] || VOICE_ONLY_BODY).slice(0, 80);
         next = [{ id, title, createdAt: Date.now(), status: 'working', lastAnswer: '', answers: 0 }, ...requests];
         nextThread = { ticketId: id, earlier: thread ? [...thread.earlier, ...thread.messages] : [], messages: [mine] };
       }

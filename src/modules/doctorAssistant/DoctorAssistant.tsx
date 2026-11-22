@@ -1,9 +1,11 @@
+import useSheetHistory from '@/common/hooks/useSheetHistory';
 import haptic from '@/common/utils/haptics';
 import classNames from '@/common/utils/classNames';
 import { useSupportPolling } from '@/modules/hami/app/support/useSupportPolling';
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { AssistantAttachment, AssistantMessage, VOICE_ONLY_BODY } from './api';
 import { useDoctorAssistant } from './store';
 
 /**
@@ -21,8 +23,8 @@ const KEYBOARD_GAP = 24;
 const SURFACE_SHADOW = 'shadow-[0_10px_40px_rgb(15_23_42_/_0.18),0_1px_2px_rgb(15_23_42_/_0.06)]';
 const CARD_SHADOW = 'shadow-[0_10px_30px_rgb(15_23_42_/_0.14)]';
 const BUBBLE_SHADOW = 'shadow-[0_1px_3px_rgb(15_23_42_/_0.10)]';
-/** Room the composer and the page top keep, so the conversation never runs under either. */
-const CONVERSATION_RESERVED = 230;
+/** How long closing plays before the layer leaves (backdrop fades, the surface sinks back into the bar). */
+const EXIT_MS = 200;
 
 /** What the agent is told about where the doctor asked from. */
 const pageLabelOf = (pathname: string) => {
@@ -77,14 +79,21 @@ const usePanelRecede = (open: boolean) => {
     }
     const html = document.documentElement;
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const top = window.scrollY;
-    const bottom = Math.max(0, root.scrollHeight - top - window.innerHeight);
     const before = { root: root.getAttribute('style'), htmlBg: html.style.backgroundColor, bodyBg: document.body.style.backgroundColor };
+    // The card is what is on screen now. The keyboard resizes the app's window (Android WebView), so it is
+    // measured again on every resize — measured once, its bottom edge showed as a stray white card above the keyboard.
+    const fit = () => {
+      const top = window.scrollY;
+      const bottom = Math.max(0, root.scrollHeight - top - window.innerHeight);
+      root.style.transformOrigin = `50% ${top + window.innerHeight / 2}px`;
+      root.style.clipPath = `inset(${top}px 0 ${bottom}px 0 round ${RECEDE_RADIUS}px)`;
+    };
 
     html.style.backgroundColor = RECEDE_SURROUND;
     document.body.style.backgroundColor = RECEDE_SURROUND;
-    root.style.transformOrigin = `50% ${top + window.innerHeight / 2}px`;
-    root.style.clipPath = `inset(${top}px 0 ${bottom}px 0 round ${RECEDE_RADIUS}px)`;
+    fit();
+    window.addEventListener('resize', fit);
+    window.visualViewport?.addEventListener('resize', fit);
     root.style.transition = reduce ? 'none' : `transform ${RECEDE_MS}ms cubic-bezier(0.2,0,0,1)`;
     root.style.willChange = 'transform';
     // next frame, so the transition starts from the full-size page
@@ -94,6 +103,8 @@ const usePanelRecede = (open: boolean) => {
 
     return () => {
       window.cancelAnimationFrame(raf);
+      window.removeEventListener('resize', fit);
+      window.visualViewport?.removeEventListener('resize', fit);
       root.style.transform = '';
       const restore = () => {
         if (before.root === null) root.removeAttribute('style');
@@ -161,7 +172,10 @@ const useVoiceRecorder = () => {
   const setVoice = useDoctorAssistant(state => state.setVoice);
   const [recording, setRecording] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  /** the microphone's live level, for the meter that shows it is really listening */
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
   const startedRef = useRef(0);
 
   useEffect(() => {
@@ -170,7 +184,13 @@ const useVoiceRecorder = () => {
     return () => window.clearInterval(t);
   }, [recording]);
 
-  useEffect(() => () => recorderRef.current?.stop(), []);
+  useEffect(
+    () => () => {
+      recorderRef.current?.stop();
+      audioRef.current?.close().catch(() => undefined);
+    },
+    [],
+  );
 
   const supported =
     typeof window !== 'undefined' && typeof window.MediaRecorder !== 'undefined' && Boolean(navigator.mediaDevices?.getUserMedia);
@@ -184,9 +204,26 @@ const useVoiceRecorder = () => {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
       const chunks: Blob[] = [];
+      try {
+        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const ctx = new Ctx();
+        const node = ctx.createAnalyser();
+        node.fftSize = 256;
+        node.smoothingTimeConstant = 0.6;
+        ctx.createMediaStreamSource(stream).connect(node);
+        // Chrome may start it suspended once the tap's gesture has passed (the permission prompt): no levels then
+        ctx.resume().catch(() => undefined);
+        audioRef.current = ctx;
+        setAnalyser(node);
+      } catch {
+        // no Web Audio: the timer alone shows it records
+      }
       recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
       recorder.onstop = () => {
         stream.getTracks().forEach(track => track.stop());
+        audioRef.current?.close().catch(() => undefined);
+        audioRef.current = null;
+        setAnalyser(null);
         setRecording(false);
         const secs = Math.round((Date.now() - startedRef.current) / 1000);
         if (chunks.length && secs >= 1) setVoice({ blob: new Blob(chunks, { type: recorder.mimeType || 'audio/webm' }), seconds: secs });
@@ -202,53 +239,367 @@ const useVoiceRecorder = () => {
     }
   };
 
-  return { supported, recording, seconds, toggle };
+  return { supported, recording, seconds, analyser, toggle };
 };
 
-/** The running conversation above the composer: the doctor's messages on the right, the assistant's on the left. */
-const Conversation = ({ maxHeight }: { maxHeight: string }) => {
+const METER_BARS = 32;
+
+/**
+ * Bars that follow the doctor's voice while recording (owner: «طبق صوت تکون بخوره» — so they know it is listening).
+ * Newest level enters on the right and scrolls left; drawn straight to the DOM each frame, no re-render.
+ */
+const VoiceMeter = ({ analyser }: { analyser: AnalyserNode | null }) => {
+  const barsRef = useRef<(HTMLSpanElement | null)[]>([]);
+  useEffect(() => {
+    if (!analyser) return undefined;
+    const data = new Uint8Array(analyser.fftSize);
+    const levels = new Array(METER_BARS).fill(0.08);
+    let frame = 0;
+    let last = 0;
+    const draw = (now: number) => {
+      frame = window.requestAnimationFrame(draw);
+      if (now - last < 50) return;
+      last = now;
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) sum += ((data[i] - 128) / 128) ** 2;
+      const level = Math.min(1, Math.sqrt(sum / data.length) * 4.5);
+      levels.shift();
+      levels.push(Math.max(0.08, level));
+      barsRef.current.forEach((bar, i) => {
+        if (bar) bar.style.transform = `scaleY(${levels[i]})`;
+      });
+    };
+    frame = window.requestAnimationFrame(draw);
+    return () => window.cancelAnimationFrame(frame);
+  }, [analyser]);
+
+  return (
+    <span aria-hidden dir="ltr" className="flex h-9 flex-1 items-center justify-between gap-[3px]">
+      {Array.from({ length: METER_BARS }, (_, i) => (
+        <span
+          key={i}
+          ref={el => {
+            barsRef.current[i] = el;
+          }}
+          className={classNames(
+            'block h-full w-[3px] origin-center rounded-full bg-primary transition-transform duration-75',
+            !analyser && 'animate-pulse',
+          )}
+          style={{ transform: 'scaleY(0.08)' }}
+        />
+      ))}
+    </span>
+  );
+};
+
+const PlayIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+    <path d="M7 4.5v15a1 1 0 0 0 1.5.86l12.5-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5z" fill="currentColor" />
+  </svg>
+);
+const PauseIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden>
+    <rect x="6" y="4" width="4" height="16" rx="1.5" fill="currentColor" />
+    <rect x="14" y="4" width="4" height="16" rx="1.5" fill="currentColor" />
+  </svg>
+);
+
+/** A fixed «waveform» per voice note (from its url), so each one looks its own and stays the same. */
+const waveOf = (seed: string, n: number) => {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  return Array.from({ length: n }, (_, i) => {
+    h = Math.imul(h ^ (i + 1), 16777619);
+    return 0.25 + (((h >>> 0) % 1000) / 1000) * 0.75;
+  });
+};
+
+/** A voice note in the conversation: play/pause, the bars fill as it plays, the time counts. */
+const VoicePlayer = ({ url, mine }: { url: string; mine: boolean }) => {
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [duration, setDuration] = useState(0);
+  const [current, setCurrent] = useState(0);
+  const wave = useRef(waveOf(url.split('?')[0], 28)).current;
+
+  const toggle = () => {
+    const a = audioRef.current;
+    if (!a) return;
+    haptic('selection');
+    if (a.paused) {
+      // one voice at a time
+      document.querySelectorAll<HTMLAudioElement>('audio[data-assistant-voice]').forEach(other => other !== a && other.pause());
+      a.play().catch(() => setPlaying(false));
+    } else a.pause();
+  };
+
+  return (
+    // like every audio player (and Telegram in Persian): play on the left, filling left to right
+    <div dir="ltr" className="flex min-w-[200px] items-center gap-2.5 py-0.5">
+      <button
+        type="button"
+        aria-label={playing ? 'توقف پیام صوتی' : 'پخش پیام صوتی'}
+        className={classNames(
+          'press flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90',
+          mine ? 'bg-white text-primary' : 'bg-primary text-white',
+        )}
+        onClick={toggle}
+      >
+        <span key={playing ? 'pause' : 'play'} className="animate-[assistant-pop_160ms_ease-out] motion-reduce:animate-none">
+          {playing ? <PauseIcon /> : <PlayIcon />}
+        </span>
+      </button>
+      <div className="min-w-0 flex-1">
+        <span className="flex h-6 items-center gap-[2px]" aria-hidden>
+          {wave.map((v, i) => (
+            <span
+              key={i}
+              className={classNames(
+                'block w-[3px] rounded-full transition-colors duration-150',
+                i / wave.length < progress ? (mine ? 'bg-white' : 'bg-primary') : mine ? 'bg-white/40' : 'bg-slate-300',
+              )}
+              style={{ height: `${Math.round(v * 100)}%` }}
+            />
+          ))}
+        </span>
+        <span className={classNames('mt-0.5 block text-[11px] leading-4', mine ? 'text-white/80' : 'text-slate-500')}>
+          {clock(Math.round(playing || current ? current : duration))}
+        </span>
+      </div>
+      <audio
+        ref={audioRef}
+        data-assistant-voice=""
+        src={url}
+        preload="metadata"
+        onLoadedMetadata={e => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
+        onDurationChange={e => Number.isFinite(e.currentTarget.duration) && setDuration(e.currentTarget.duration)}
+        onTimeUpdate={e => {
+          const a = e.currentTarget;
+          setCurrent(a.currentTime);
+          if (Number.isFinite(a.duration) && a.duration > 0) setProgress(a.currentTime / a.duration);
+        }}
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => {
+          setPlaying(false);
+          setProgress(0);
+          setCurrent(0);
+        }}
+      />
+    </div>
+  );
+};
+
+/** The voice note waiting in the composer, playable before it is sent. */
+const VoiceDraft = ({ blob }: { blob: Blob }) => {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    const u = URL.createObjectURL(blob);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [blob]);
+  return url ? (
+    <div className="min-w-0 flex-1">
+      <VoicePlayer url={url} mine={false} />
+    </div>
+  ) : null;
+};
+
+/** Full screen photo, over everything; a tap, ✕ or Back closes it (Back closes the photo first, then the assistant). */
+const ImageViewer = ({ src, onClose }: { src: string; onClose: () => void }) => {
+  useSheetHistory(true, onClose, 'photo');
+  return (
+    <div
+      role="dialog"
+      aria-label="عکس"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/90 p-4 animate-[assistant-fade_180ms_ease-out] motion-reduce:animate-none"
+      onClick={onClose}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={src}
+        alt=""
+        className="max-h-full max-w-full rounded-xl object-contain animate-[assistant-pop_220ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
+      />
+      <button
+        type="button"
+        aria-label="بستن عکس"
+        className="absolute left-4 top-[calc(env(safe-area-inset-top)_+_12px)] flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-xl text-white"
+      >
+        ✕
+      </button>
+    </div>
+  );
+};
+
+const isAudio = (a: AssistantAttachment) => a.mimetype.startsWith('audio/') || /\.(webm|m4a|ogg|mp3|wav|aac)(\?|$)/i.test(a.name);
+const isImage = (a: AssistantAttachment) => a.mimetype.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic)(\?|$)/i.test(a.name);
+
+/** One message: its text, and what came with it — a voice note plays here, a photo opens full screen, a file opens. */
+const MessageBubble = ({ message, onImage }: { message: AssistantMessage; onImage: (src: string) => void }) => {
+  const files = message.attachments ?? [];
+  const voices = files.filter(isAudio);
+  const images = files.filter(a => !isAudio(a) && isImage(a));
+  const others = files.filter(a => !isAudio(a) && !isImage(a));
+  const text = voices.length && message.body === VOICE_ONLY_BODY ? '' : message.body;
+  const mine = message.mine;
+  return (
+    <div
+      className={classNames(
+        'max-w-[85%] overflow-hidden whitespace-pre-line break-words rounded-[20px] text-[14px] leading-7',
+        BUBBLE_SHADOW,
+        mine
+          ? 'self-start origin-bottom-right rounded-se-md bg-primary text-white'
+          : 'self-end origin-bottom-left rounded-ss-md bg-white text-slate-800',
+        images.length && !text && !voices.length ? 'p-1' : 'px-3.5 py-2',
+      )}
+    >
+      {images.length > 0 && (
+        <div className={classNames('grid gap-1', images.length > 1 && 'grid-cols-2', (text || voices.length) && '-mx-2.5 -mt-1 mb-1.5')}>
+          {images.map(img => (
+            <button
+              key={img.url}
+              type="button"
+              aria-label="دیدن عکس"
+              className="press block overflow-hidden rounded-[16px]"
+              onClick={() => onImage(img.url)}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={img.thumb || img.url} alt="" loading="lazy" className="block max-h-56 w-full object-cover" />
+            </button>
+          ))}
+        </div>
+      )}
+      {voices.map(v => (
+        <VoicePlayer key={v.url} url={v.url} mine={mine} />
+      ))}
+      {text && <p className="m-0">{text}</p>}
+      {others.map(f => (
+        <a
+          key={f.url}
+          href={f.url}
+          target="_blank"
+          rel="noreferrer"
+          className={classNames(
+            'mt-1 flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs no-underline',
+            mine ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700',
+          )}
+        >
+          <span aria-hidden>📎</span>
+          <span className="truncate">{f.name || 'فایل'}</span>
+        </a>
+      ))}
+    </div>
+  );
+};
+
+/**
+ * The running conversation: it takes the whole screen above the composer (owner: «چرا کل صفحه با دستیار نیست»),
+ * newest at the bottom, older ones scroll up and fade out at the top edge instead of being cut; no scrollbar.
+ */
+const Conversation = ({ leaving }: { leaving: boolean }) => {
   const thread = useDoctorAssistant(state => state.thread);
   const working = useDoctorAssistant(state => state.requests[0]?.status === 'working');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const messages = thread ? [...thread.earlier, ...thread.messages] : [];
+  // what was there when it opened rises in a short cascade (the last few); anything after that arrives on its own
+  const initialCount = useRef(messages.length);
+  const answers = messages.filter(m => !m.mine).length;
+  const answersSeen = useRef(answers);
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: initialCount.current === messages.length ? 'auto' : 'smooth' });
   }, [messages.length, working]);
 
+  useEffect(() => {
+    // the keyboard (or a rotation) changes the room: keep the newest message in view
+    const el = scrollRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver(() => {
+      el.scrollTop = el.scrollHeight;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    // the assistant answered while the conversation is open
+    if (answers > answersSeen.current) haptic('success');
+    answersSeen.current = answers;
+  }, [answers]);
+
   return (
-    <div
-      ref={scrollRef}
-      className="-mx-1 mb-2.5 flex flex-col gap-1.5 overflow-y-auto overscroll-contain px-1 pt-2 animate-[assistant-in_200ms_cubic-bezier(0.2,0,0,1)]"
-      style={{ maxHeight }}
-      aria-live="polite"
-    >
-      {messages.map(m => (
-        <p
-          key={m.id}
-          className={classNames(
-            'm-0 max-w-[85%] whitespace-pre-line break-words rounded-[20px] px-3.5 py-2 text-[14px] leading-7',
-            BUBBLE_SHADOW,
-            m.mine ? 'self-start rounded-se-md bg-primary text-white' : 'self-end rounded-ss-md bg-white text-slate-800',
+    <>
+      <div
+        ref={scrollRef}
+        className={classNames(
+          '-mx-1 mb-2.5 min-h-0 overflow-y-auto overscroll-contain px-1 pt-6 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          leaving && 'animate-[assistant-fade-out_200ms_ease-in_both]',
+        )}
+        style={{
+          maskImage: 'linear-gradient(to bottom, transparent 0, #000 28px)',
+          WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 28px)',
+        }}
+        aria-live="polite"
+      >
+        <div className="flex flex-col gap-1.5">
+          {messages.map((m, i) => {
+            const opening = i < initialCount.current;
+            const cascade = opening ? i - (initialCount.current - 4) : 0;
+            return (
+              <div
+                // positions are stable (the conversation only grows), so a message keeps its node when the server's copy replaces ours
+                key={i}
+                className={classNames(
+                  'flex flex-col motion-reduce:animate-none',
+                  (!opening || cascade >= 0) && 'animate-[assistant-bubble_260ms_cubic-bezier(0.2,0,0,1)_both]',
+                )}
+                style={cascade > 0 ? { animationDelay: `${cascade * 45}ms` } : undefined}
+              >
+                <MessageBubble message={m} onImage={setViewing} />
+              </div>
+            );
+          })}
+          {working && (
+            <div
+              className={classNames(
+                'flex max-w-[85%] origin-bottom-left items-center gap-2 self-end rounded-[20px] rounded-ss-md bg-white px-3.5 py-2.5 text-[12.5px] leading-6 text-slate-600',
+                'animate-[assistant-bubble_260ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none',
+                BUBBLE_SHADOW,
+              )}
+              style={{ animationDelay: '120ms' }}
+            >
+              <Spinner className="shrink-0 border-amber-200 border-t-amber-600" />
+              چند دقیقهٔ دیگر انجام می‌شود و همین‌جا خبرتان می‌کنیم.
+            </div>
           )}
-        >
-          {m.body}
-        </p>
-      ))}
-      {working && (
-        <div
-          className={classNames(
-            'flex max-w-[85%] items-center gap-2 self-end rounded-[20px] rounded-ss-md bg-white px-3.5 py-2.5 text-[12.5px] leading-6 text-slate-600',
-            BUBBLE_SHADOW,
-          )}
-        >
-          <Spinner className="shrink-0 border-amber-200 border-t-amber-600" />
-          چند دقیقهٔ دیگر انجام می‌شود و همین‌جا خبرتان می‌کنیم.
         </div>
-      )}
-    </div>
+      </div>
+      {viewing && <ImageViewer src={viewing} onClose={() => setViewing(null)} />}
+    </>
   );
+};
+
+/** Keeps the layer on screen for its closing animation after `open` turns false. */
+const useLeaving = (open: boolean) => {
+  const [leaving, setLeaving] = useState(false);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (open) setLeaving(false);
+    const closed = wasOpen.current && !open;
+    wasOpen.current = open;
+    if (!closed) return undefined;
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return undefined;
+    setLeaving(true);
+    const t = window.setTimeout(() => setLeaving(false), EXIT_MS);
+    return () => window.clearTimeout(t);
+  }, [open]);
+  return leaving;
 };
 
 /** The grown bar: the conversation (or, the first time, suggestions) and the composer, over the dimmed page. */
@@ -258,6 +609,9 @@ export const DoctorAssistantLayer = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const keyboard = useKeyboardInset(open);
   usePanelRecede(open);
+  // Back (the phone's button or the browser's) closes the assistant, like every sheet in the app
+  useSheetHistory(open, closeBar, 'assistant');
+  const leaving = useLeaving(open);
   const mic = useVoiceRecorder();
   const chatting = Boolean(thread);
   const minInput = chatting ? 52 : 96;
@@ -270,7 +624,12 @@ export const DoctorAssistantLayer = () => {
     return () => window.removeEventListener('keydown', onKey);
   }, [open, closeBar]);
 
-  if (!open || typeof document === 'undefined') return null;
+  useEffect(() => {
+    // sent: the field shrinks back to its resting size
+    if (!draft && inputRef.current) inputRef.current.style.height = '';
+  }, [draft]);
+
+  if ((!open && !leaving) || typeof document === 'undefined') return null;
 
   const hasContent = Boolean(draft.trim()) || Boolean(voice);
   const send = async () => {
@@ -283,26 +642,31 @@ export const DoctorAssistantLayer = () => {
   const action = mic.recording ? 'stop' : hasContent || !mic.supported ? 'send' : 'mic';
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] md:hidden" dir="rtl">
+    <div className={classNames('fixed inset-0 z-[60] md:hidden', leaving && 'pointer-events-none')} dir="rtl">
       <button
         type="button"
         aria-label="بستن دستیار"
-        className="absolute inset-0 h-full w-full cursor-default bg-slate-900/[0.28] backdrop-blur-[8px] animate-[assistant-fade_150ms_ease-out]"
+        className={classNames(
+          'absolute inset-0 h-full w-full cursor-default bg-slate-900/[0.28] backdrop-blur-[8px] motion-reduce:animate-none',
+          leaving ? 'animate-[assistant-fade-out_200ms_ease-in_both]' : 'animate-[assistant-fade_220ms_ease-out]',
+        )}
         onClick={closeBar}
       />
       <div
-        className="absolute inset-x-0 flex flex-col px-[clamp(12px,calc(20vw_-_52px),24px)] pb-[calc(12px_+_env(safe-area-inset-bottom))]"
+        // the whole screen is the assistant's: the conversation fills everything above the composer
+        className="pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-end px-[clamp(12px,calc(20vw_-_52px),24px)] pb-[calc(12px_+_env(safe-area-inset-bottom))] pt-[env(safe-area-inset-top)] [&>*]:pointer-events-auto"
         style={keyboard ? { bottom: keyboard + KEYBOARD_GAP, paddingBottom: 0 } : { bottom: 0 }}
       >
         {chatting ? (
-          <Conversation maxHeight={`calc(100vh - ${keyboard ? keyboard + KEYBOARD_GAP : 0}px - ${CONVERSATION_RESERVED}px)`} />
+          <Conversation leaving={leaving} />
         ) : draft.trim() ? null : (
-          <div className="mb-2.5 flex flex-wrap gap-1.5">
-            {SUGGESTIONS.map(s => (
+          <div className={classNames('mb-2.5 flex flex-wrap gap-1.5', leaving && 'animate-[assistant-fade-out_200ms_ease-in_both]')}>
+            {SUGGESTIONS.map((s, i) => (
               <button
                 key={s}
                 type="button"
-                className="press shrink-0 rounded-full bg-white/[0.92] px-3 py-[7px] text-xs text-slate-800 shadow-[0_1px_3px_rgb(0_0_0_/_0.08)]"
+                className="press shrink-0 rounded-full bg-white/[0.92] px-3 py-[7px] text-xs text-slate-800 shadow-[0_1px_3px_rgb(0_0_0_/_0.08)] animate-[assistant-in_240ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none"
+                style={{ animationDelay: `${60 + i * 50}ms` }}
                 onClick={() => {
                   haptic('selection');
                   setDraft(draft.trim() ? `${draft.trim()} ${s} ` : `${s} `);
@@ -317,21 +681,24 @@ export const DoctorAssistantLayer = () => {
 
         <div
           className={classNames(
-            'rounded-[28px] bg-white px-3.5 pb-2.5 pt-3.5 animate-[assistant-bar_180ms_cubic-bezier(0.2,0,0,1)]',
+            'shrink-0 origin-bottom rounded-[28px] bg-white px-3.5 pb-2.5 pt-3.5 motion-reduce:animate-none',
+            leaving
+              ? 'animate-[assistant-bar-out_200ms_cubic-bezier(0.4,0,1,1)_both]'
+              : 'animate-[assistant-bar_260ms_cubic-bezier(0.2,0,0,1)]',
             SURFACE_SHADOW,
           )}
         >
           {mic.recording ? (
-            <div className="flex items-center gap-2.5" style={{ minHeight: minInput }} aria-live="polite">
-              <span className="text-[13px] font-bold text-red-500">{clock(mic.seconds)}</span>
-              <span
-                aria-hidden
-                className="h-7 flex-1 animate-pulse rounded opacity-70 motion-reduce:animate-none"
-                style={{
-                  background: 'repeating-linear-gradient(90deg,#3861fb 0 3px,transparent 3px 7px)',
-                  WebkitMaskImage: 'linear-gradient(90deg,transparent,#000 15%,#000 85%,transparent)',
-                }}
-              />
+            <div
+              className="flex items-center gap-2.5 animate-[assistant-in_180ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
+              style={{ minHeight: minInput }}
+              aria-live="polite"
+            >
+              <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold tabular-nums text-red-500">
+                <i aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
+                {clock(mic.seconds)}
+              </span>
+              <VoiceMeter analyser={mic.analyser} />
             </div>
           ) : (
             <textarea
@@ -350,22 +717,31 @@ export const DoctorAssistantLayer = () => {
             />
           )}
           {voice && !mic.recording && (
-            <div className="mb-1 inline-flex items-center gap-2 rounded-full bg-slate-100 py-1.5 pe-2 ps-3 text-xs text-slate-700">
-              <MicIcon />
-              پیام صوتی {clock(voice.seconds)}
-              <button type="button" aria-label="حذف پیام صوتی" className="px-1 text-slate-400" onClick={() => setVoice(null)}>
+            // recorded, not sent yet: the doctor can listen to it first, or throw it away
+            <div className="mb-1 flex items-center gap-1 rounded-[18px] bg-slate-100 py-1 pe-1 ps-2 text-slate-700 animate-[assistant-pop_220ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none">
+              <VoiceDraft blob={voice.blob} />
+              <button
+                type="button"
+                aria-label="حذف پیام صوتی"
+                className="press flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400"
+                onClick={() => setVoice(null)}
+              >
                 ✕
               </button>
             </div>
           )}
-          {error && <p className="m-0 mb-1 text-xs text-red-600">{error}</p>}
+          {error && (
+            <p key={error} className="m-0 mb-1 text-xs text-red-600 animate-[assistant-shake_320ms_ease-in-out] motion-reduce:animate-none">
+              {error}
+            </p>
+          )}
           <div className="mt-1 flex items-center">
             <span className="flex-1" />
             {action === 'stop' && (
               <button
                 type="button"
                 aria-label="پایان ضبط"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-500"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-500 animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1),assistant-ring_1.4s_ease-out_200ms_infinite] motion-reduce:animate-none"
                 onClick={mic.toggle}
               >
                 <StopIcon />
@@ -375,7 +751,7 @@ export const DoctorAssistantLayer = () => {
               <button
                 type="button"
                 aria-label="گفتن با صدا"
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-[#f2f2f2] text-slate-700"
+                className="press flex h-10 w-10 items-center justify-center rounded-full bg-[#f2f2f2] text-slate-700 animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
                 onClick={mic.toggle}
               >
                 <MicIcon />
@@ -387,12 +763,15 @@ export const DoctorAssistantLayer = () => {
                 aria-label={chatting ? 'فرستادن پیام' : 'فرستادن درخواست'}
                 disabled={!hasContent || sending}
                 className={classNames(
-                  'flex h-10 w-10 items-center justify-center rounded-full transition-colors',
+                  'press flex h-10 w-10 items-center justify-center rounded-full transition-[background-color,box-shadow,transform] duration-200 active:scale-90',
+                  'animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none',
                   hasContent ? 'bg-primary text-white shadow-[0_4px_12px_rgb(56_97_251_/_0.35)]' : 'bg-slate-200 text-slate-400',
                 )}
                 onClick={send}
               >
-                {sending ? <Spinner className="border-white/40 border-t-white" /> : <SendIcon />}
+                <span key={sending ? 'sending' : 'idle'} className="animate-[assistant-pop_160ms_ease-out] motion-reduce:animate-none">
+                  {sending ? <Spinner className="border-white/40 border-t-white" /> : <SendIcon />}
+                </span>
               </button>
             )}
           </div>

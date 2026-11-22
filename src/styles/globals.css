@@ -994,5 +994,28 @@ html[data-floating-bottom-nav]:has([data-hide-bottom-nav]) .follow-bottom-nav {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
 }
 @keyframes assistant-bar {
-  from { opacity: 0.6; transform: scaleX(0.94); }
+  /* grows out of the bottom bar it replaces */
+  from { opacity: 0.4; transform: translateY(10px) scale(0.92, 0.7); border-radius: 36px; }
+  60% { opacity: 1; }
+}
+@keyframes assistant-bar-out {
+  to { opacity: 0; transform: translateY(12px) scale(0.92, 0.7); }
+}
+@keyframes assistant-fade-out {
+  to { opacity: 0; }
+}
+@keyframes assistant-bubble {
+  from { opacity: 0; transform: translateY(10px) scale(0.94); }
+}
+@keyframes assistant-pop {
+  from { opacity: 0; transform: scale(0.6); }
+  70% { transform: scale(1.06); }
+}
+@keyframes assistant-ring {
+  from { box-shadow: 0 0 0 0 rgb(239 68 68 / 0.45); }
+  to { box-shadow: 0 0 0 12px rgb(239 68 68 / 0); }
+}
+@keyframes assistant-shake {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
 }
