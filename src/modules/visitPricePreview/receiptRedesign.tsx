@@ -906,7 +906,6 @@ function TimeFirstReceipt(d: Data) {
         <Cut />
 
         {/* cancelled: where the money went, right above the invoice (inside the ticket, so the downloaded receipt has it) */}
-        {phase === 'cancelled' && d.refund}
 
         {/* the invoice */}
         <div className="px-4 py-3 space-y-2" data-testid="receipt-money">
@@ -1053,12 +1052,15 @@ function TimeFirstReceipt(d: Data) {
  */
 const FEE_REPORT_MAX_AGE_MS = 90 * 24 * 3600 * 1000;
 /** Link to «گزارش مبلغ متفاوت در مطب» for the booking's own patient, only after the visit and within 90 days (what the backend accepts). */
+/** how long before the visit «گزارش دهید» appears */
+export const FEE_REPORT_LEAD_MS = 2 * HOUR;
+
 export function feeReportHref(d: { t: any; viewer?: 'owner' | 'link'; bookId?: unknown; visitMs: number; now: number }): string | null {
   if (d.viewer === 'link') return null;
   const code = d.t?.reference_code;
   if (code == null || code === '') return null;
-  // from an hour before the visit (owner 2026-11-12: «یه ساعت قبل ویزیته باید اون … باشه») until 90 days after it
-  if (!Number.isFinite(d.visitMs) || d.now < d.visitMs - HOUR || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
+  // from two hours before the visit (owner 2026-11-22: «باید برابر زمان 2 ساعت باشه قبل از ویزیت») until 90 days after it
+  if (!Number.isFinite(d.visitMs) || d.now < d.visitMs - FEE_REPORT_LEAD_MS || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
   const ref = String(d.bookId ?? d.t?.book_id ?? '').slice(0, 64);
   const okRef = /^[A-Za-z0-9_.:-]{1,64}$/.test(ref);
   return `/visit-fee-report/?tracking_code=${encodeURIComponent(String(code))}&source=receipt${
@@ -1077,7 +1079,7 @@ function PayLine({ d }: { d: Data }) {
   if (phase === 'cancelled') return null;
   // live: from an hour before the visit (and within the 90 days the backend accepts) the question links to
   // /visit-fee-report; only for the booking's own patient (a shared-link viewer is not the owner)
-  if (pay.live && (phase === 'soon' || phase === 'passed' || d.now >= d.visitMs - HOUR)) {
+  if (pay.live && (phase === 'soon' || phase === 'passed' || d.now >= d.visitMs - FEE_REPORT_LEAD_MS)) {
     // only for a new-payment booking, as before the receipt was widened to every in-person booking
     const href = isNewPaymentBooking(d.t, d.bookId) ? feeReportHref(d) : null;
     if (!href) return null;
@@ -1100,12 +1102,6 @@ function PayLine({ d }: { d: Data }) {
         <p className="flex items-start gap-1.5">
           <Wallet {...IC} size={14} className="mt-[3px] shrink-0" />
           <span>حق ویزیت را روز مراجعه در مطب می‌پردازید.</span>
-        </p>
-        <p className="flex items-start gap-1.5">
-          <CheckCircle2 {...IC} size={14} className="mt-[3px] shrink-0" />
-          <span>
-            {pay.paid > 0 ? 'مبلغ واقعی پرداخت شما همین است و ' : ''}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
-          </span>
         </p>
       </div>
     );

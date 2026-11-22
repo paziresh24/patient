@@ -532,8 +532,8 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect((await screen.findByTestId('receipt-office-fee')).textContent).toMatch(/۱۵۰٬۰۰۰.*پرداخت در مطب/);
     const note = screen.getByTestId('receipt-office-note').textContent ?? '';
     expect(note).toMatch(/روز مراجعه در مطب/);
-    expect(note).toMatch(/مبلغ واقعی پرداخت شما همین است/);
-    expect(note).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+    // one sentence only (owner 2026-11-22)
+    expect(note).not.toMatch(/مبلغ واقعی|نیازی به پرداخت/);
     expect(screen.queryByText(/آنلاین پرداخت شد/)).toBeNull();
   });
 
@@ -541,7 +541,7 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     live({ office: true, officeToman: null });
     expect((await screen.findByTestId('receipt-office-fee')).textContent).toBe('حق ویزیتپرداخت در مطب');
     expect(screen.getByTestId('receipt-office-note').textContent).not.toMatch(/مبلغ واقعی/);
-    expect(screen.getByTestId('receipt-office-note').textContent).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+    expect(screen.getByTestId('receipt-office-note').textContent).toBe('حق ویزیت را روز مراجعه در مطب می‌پردازید.');
   });
 
   it('paid online is never shown as office', async () => {
@@ -698,8 +698,12 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(a.getAttribute('href')).toContain(`tracking_code=${encodeURIComponent(String(real(NOW).reference_code))}`);
   });
 
-  it('live: the fee-report link shows from an hour before the visit (owner 2026-11-12), pay-at-office too', async () => {
-    let r = live({ isPaid: true, paidToman: 350000 }, NOW + 30 * 60 * 1000);
+  it('live: the fee-report link shows from two hours before the visit (owner 2026-11-22), pay-at-office too', async () => {
+    let r = live({ isPaid: true, paidToman: 350000 }, NOW + 110 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    r.unmount();
+    r = live({ isPaid: true, paidToman: 350000 }, NOW + 30 * 60 * 1000);
     await screen.findByTestId('receipt-ticket');
     expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
     r.unmount();
@@ -709,7 +713,7 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     r.unmount();
   });
 
-  it('live: no fee-report link more than an hour before the visit, after 90 days, or for a shared-link viewer', async () => {
+  it('live: no fee-report link more than two hours before the visit, after 90 days, or for a shared-link viewer', async () => {
     let r = live({ isPaid: true, paidToman: 350000 }, NOW + 3 * HOUR);
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
