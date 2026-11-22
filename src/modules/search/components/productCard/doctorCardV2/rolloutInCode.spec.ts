@@ -75,7 +75,9 @@ describe('browser: the same rule, with the app\'s GrowthBook off and not loaded'
 });
 
 describe('the page the server draws is the same as with GrowthBook\'s rule of 2026-11-22', () => {
-  // GrowthBook's real payload for the feature on 2026-11-22 (its later rules never apply: the first one forces everyone)
+  // GrowthBook's real payload for the feature, read from the SDK endpoint on 2026-11-22 (abridged after the first rule: the
+  // first rule is `{"force": "global:design2:blue"}` exactly — no condition, coverage, filters or prerequisites — so the later
+  // rules never apply)
   const LIVE = {
     defaultValue: 'off',
     rules: [
@@ -92,24 +94,25 @@ describe('the page the server draws is the same as with GrowthBook\'s rule of 20
   const { cardSsrFor } = jest.requireActual('./ssr') as typeof import('./ssr');
   const NOW = 1_795_000_000_000;
   const reads = { get: async () => null, channels: async () => [], presence: async () => [], now: NOW };
-  const page = async (gbOf: () => unknown, factorModalSlugs: unknown, req: { userAgent: string; cookies: Record<string, string | undefined> }) => {
+  const page = async (gbOf: () => unknown, factorModalSlugs: unknown, req: { userAgent: string; cookies: Record<string, string | undefined>; doctor?: boolean }) => {
     __resetMeBreaker();
     const common = { host: 'www.paziresh24.com', cookies: req.cookies, query: {} };
-    const gbArm = await gbCardArm({ ...common, growthbook: gbOf(), userAgent: req.userAgent, me: jest.fn(async () => patient) });
+    const gbArm = await gbCardArm({ ...common, growthbook: gbOf(), userAgent: req.userAgent, me: jest.fn(async () => (req.doctor ? doctor : patient)) });
     const anon = gbAnonGlobal({ ...common, growthbook: gbOf() });
     return cardSsrFor({ ...common, searchData: { search: { result: [] } }, factorModalSlugs, gb: gbArm, anon, ...reads });
   };
-  const CASES: Array<{ name: string; userAgent: string; cookies: Record<string, string | undefined> }> = [
+  const CASES: Array<{ name: string; userAgent: string; cookies: Record<string, string | undefined>; doctor?: boolean }> = [
     { name: 'logged-out phone', userAgent: PHONE, cookies: {} },
     { name: 'logged-out desktop', userAgent: DESKTOP, cookies: {} },
     { name: 'logged-in phone', userAgent: PHONE, cookies: { token: 'tok-9' } },
+    { name: 'logged-in doctor phone', userAgent: PHONE, cookies: { token: 'tok-doc' }, doctor: true },
     { name: 'logged-in desktop', userAgent: DESKTOP, cookies: { token: 'tok-9' } },
   ];
-  it.each(CASES)('$name: identical page props', async ({ userAgent, cookies }) => {
+  it.each(CASES)('$name: identical page props', async ({ userAgent, cookies, doctor: isDoctor }) => {
     const live = liveGb();
     await live.loadFeatures?.().catch?.(() => undefined);
-    const before = await page(() => live, live.getFeatureValue('search-online-visit-factor-modal', []), { userAgent, cookies });
-    const after = await page(() => codeCardGrowthBook(), [...FACTOR_MODAL_SLUGS], { userAgent, cookies });
+    const before = await page(() => live, live.getFeatureValue('search-online-visit-factor-modal', []), { userAgent, cookies, doctor: isDoctor });
+    const after = await page(() => codeCardGrowthBook(), [...FACTOR_MODAL_SLUGS], { userAgent, cookies, doctor: isDoctor });
     // `meMs` is how long the login lookup took (a measurement, not part of the drawn page)
     const timeless = (p: unknown) => JSON.parse(JSON.stringify(p ?? null).replace(/"meMs":\d+/g, '"meMs":0'));
     expect(timeless(after)).toEqual(timeless(before));

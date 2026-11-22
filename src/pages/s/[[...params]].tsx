@@ -697,7 +697,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     const factorModalSlugs: unknown = [...FACTOR_MODAL_SLUGS];
     // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
     let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
-    // whole-platform mode on a logged-out request (doctorCardV2/gbArm.ts `gbAnonGlobal`): null unless that GrowthBook rule is first
+    // whole-platform mode on a logged-out request (doctorCardV2/gbArm.ts `gbAnonGlobal`), from the rule in the code
     let cardAnon: ReturnType<typeof gbAnonGlobal> = null;
     // filter rollout (hooks/filterRolloutServer.ts): same idea — started alongside the search, null unless GrowthBook has a rule
     let filterGbArm: ReturnType<typeof gbFilterArm> = Promise.resolve(null);
@@ -718,7 +718,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       showPlasmicConsultBanner = growthbook.isOn('search_plasmic_consult_banner');
       listingSeoRoutes =
         growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
-      // card rollout: the arm GrowthBook gives a logged-in phone visitor (doctorCardV2/gbArm.ts); off in GrowthBook ⇒ null, nothing asked
+      // filter rollout (hooks/filterRolloutServer.ts): GrowthBook's own arm for a logged-in phone visitor
       filterGbArm = gbFilterArm({
         growthbook,
         host,

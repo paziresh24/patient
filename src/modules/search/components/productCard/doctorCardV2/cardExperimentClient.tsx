@@ -152,7 +152,7 @@ export const cardArmEnv = () => {
 /** Whole-platform mode in the browser's own copy of the rollout rules (experiment.ts `globalCardOfRules`); else null. */
 export const globalArmInBrowser = (given?: BrowserGb | null): GlobalCard | null => {
   try {
-    // the app's own GrowthBook singleton, required lazily (as in rolloutLiveInBrowser)
+    // the rollout rule from the code (CODE_CARD_GB), unless a test passes its own
     const gb: BrowserGb | undefined = given === undefined ? CODE_CARD_GB : given ?? undefined;
     if (!gb?.ready) return null;
     return globalCardOfRules(gb.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules);
@@ -174,7 +174,7 @@ type BrowserGb = { ready?: boolean; getFeatures?: () => Record<string, { rules?:
 const CODE_CARD_GB: BrowserGb = { ready: true, getFeatures: () => ({ [CARD_ROLLOUT_FEATURE]: CARD_ROLLOUT_IN_CODE }) };
 export const rolloutLiveInBrowser = (given?: BrowserGb | null): boolean => {
   try {
-    // the app's own GrowthBook singleton (`_app` loads it); required lazily so this module never evaluates it on its own
+    // the rollout rule from the code (CODE_CARD_GB), unless a test passes its own
     const gb: BrowserGb | undefined = given === undefined ? CODE_CARD_GB : given ?? undefined;
     if (!gb?.ready) return false;
     const rules = gb.getFeatures?.()?.['search:doctor-card-rollout']?.rules;
@@ -192,7 +192,7 @@ export const rolloutLiveInBrowser = (given?: BrowserGb | null): boolean => {
  */
 export const ringInBrowser = (userId: string | number, given?: BrowserGb | null): CardRing | null => {
   try {
-    // the app's own GrowthBook singleton, required lazily (as in rolloutLiveInBrowser)
+    // the rollout rule from the code (CODE_CARD_GB), unless a test passes its own
     const gb: BrowserGb | undefined = given === undefined ? CODE_CARD_GB : given ?? undefined;
     if (!gb?.ready) return null;
     // whole-platform mode carries its own ring (`global:<arm>:<ring>`), as on the server (`gbCardArm`)
