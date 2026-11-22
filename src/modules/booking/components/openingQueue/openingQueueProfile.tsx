@@ -18,6 +18,7 @@ import { digitsEnToFa } from '@persian-tools/persian-tools';
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { sendOpeningQueueEvent } from '../../events/openingQueue';
 import { mapDoctorCenterServices } from '../../functions/mapDoctorCenterServices';
 import {
   formatLeft,
@@ -236,10 +237,49 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
     if (ticket.state === 'waiting') watchedTickets.add(ticket.ticket_id);
     if (ticket.state === 'booked' && ticket.book && watchedTickets.delete(ticket.ticket_id)) {
       setLeaving(true);
+      sendOpeningQueueEvent(
+        'receipt_open',
+        {
+          slug,
+          center_id: centerId,
+          user_center_id: center.user_center_id,
+          opens_at: window?.opens_at,
+          phase: 'booked',
+          now,
+          user_id: accountId,
+          ticket_id: ticket.ticket_id,
+          ticket_state: ticket.state,
+        },
+        { auto: true, requires_payment: !!ticket.book.requires_payment },
+      );
       router.push(receiptPath(ticket.book));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticket?.ticket_id, ticket?.state]);
+
+  // analytics (events/openingQueue.ts): every event carries who, which office and how far from the start
+  const eventContext = () => ({
+    slug,
+    center_id: centerId,
+    user_center_id: center.user_center_id,
+    server_id: center.server_id != null ? String(center.server_id) : undefined,
+    opens_at: window?.opens_at,
+    phase,
+    now,
+    user_id: accountId,
+    ticket_id: ticket?.ticket_id,
+    ticket_state: ticket?.state,
+  });
+  const track = (type: string, extra?: Record<string, unknown>) => sendOpeningQueueEvent(type, eventContext(), extra);
+  const viewed = useRef<string>();
+  useEffect(() => {
+    if (!holds || phase === 'loading' || !window) return;
+    const key = `${window.opens_at}|${phase}`;
+    if (viewed.current === key) return;
+    viewed.current = key;
+    track('phase_view', { is_login: !!isLogin, has_ticket: !!ticket, booked_from: ticket?.book?.from ?? null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [holds, phase, window?.opens_at]);
 
   if (!holds) return null;
 
@@ -264,19 +304,31 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
   const announced = (at: string) => `زمان اعلام نوبت‌های جدید: <strong style="white-space:nowrap">${plain(at)}</strong>`;
 
   const start = () => {
+    track('get_turn_click', { is_login: !!isLogin });
     if (isLogin) return openSheet();
     // signing in is part of the same press: the sheet comes right after it
     handleOpenLoginModal({ state: true, postLogin: () => openSheet() });
   };
   const submit = async () => {
-    if (!selected?.id) return toast.error('لطفاً مراجعه‌کننده مورد نظر خود را انتخاب کنید');
-    if (!serviceId) return toast.error('لطفاً خدمت مورد نظر خود را انتخاب کنید');
+    const asked = { patient_id: selected?.id ? String(selected.id) : null, service_id: serviceId ?? null, is_webview: !!(isWebView || isApplication) };
+    if (!selected?.id) {
+      track('submit', { ...asked, result: 'error', error_code: 'no_patient' });
+      return toast.error('لطفاً مراجعه‌کننده مورد نظر خود را انتخاب کنید');
+    }
+    if (!serviceId) {
+      track('submit', { ...asked, result: 'error', error_code: 'no_service' });
+      return toast.error('لطفاً خدمت مورد نظر خود را انتخاب کنید');
+    }
+    const startedAt = Date.now();
     try {
       const next = await queue.enter(selected, { isWebView: !!(isWebView || isApplication), serviceId });
+      track('submit', { ...asked, result: next ? 'ok' : 'late', response_ms: Date.now() - startedAt, new_ticket_id: (next as any)?.ticket_id ?? null });
       closeSheet();
       if (!next) toast('زمان ثبت درخواست نوبت به پایان رسیده است.');
     } catch (error: any) {
-      toast.error(ENTRY_ERRORS[error?.response?.data?.code] ?? 'درخواست نوبت ثبت نشد. لطفاً دوباره تلاش کنید.');
+      const code = error?.response?.data?.code;
+      track('submit', { ...asked, result: 'error', error_code: code ?? null, http_status: error?.response?.status ?? null, response_ms: Date.now() - startedAt });
+      toast.error(ENTRY_ERRORS[code] ?? 'درخواست نوبت ثبت نشد. لطفاً دوباره تلاش کنید.');
     }
   };
 
@@ -340,7 +392,10 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
               <button
                 key={String(service.id)}
                 type="button"
-                onClick={() => setPickedService(String(service.id))}
+                onClick={() => {
+                  setPickedService(String(service.id));
+                  track('service_select', { service_id: String(service.id), services: services.length });
+                }}
                 className={classNames(
                   'flex items-center gap-3 px-3 py-2 text-sm text-start border rounded-lg transition-colors',
                   chosen ? 'border-primary bg-primary/5' : 'border-slate-200',
@@ -360,7 +415,18 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
       )}
       {/* only once signed in: the list opens the sign-in itself otherwise, and leaves the page when that is closed */}
       {sheetProps.isOpen && isLogin && (
-        <SelectUser shouldShowMessengers={false} loading={queue.entering} onSelect={user => setSelected(user)} />
+        <SelectUser
+          shouldShowMessengers={false}
+          loading={queue.entering}
+          onSelect={user => {
+            setSelected(user);
+            track('patient_select', {
+              patient_id: user?.id != null ? String(user.id) : null,
+              is_self: user?.id != null && String(user.id) === String(accountId ?? ''),
+              has_national_code: !queueNeedsNationalCode(user),
+            });
+          }}
+        />
       )}
       <div className="flex flex-col gap-2">
         {/* the service turns this person away at the button (422 national_code): said here, while there is time */}
@@ -395,7 +461,10 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
               block
               variant="secondary"
               className="mt-3"
-              onClick={() => handleOpenLoginModal({ state: true })}
+              onClick={() => {
+                track('login_click');
+                handleOpenLoginModal({ state: true });
+              }}
               data-testid="opening-queue-login"
             >
               ورود به حساب کاربری
@@ -457,7 +526,15 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
           ].filter(Boolean),
         },
         footer: {
-          actions: [{ text: book.requires_payment ? 'پرداخت' : 'مشاهده قبض نوبت', onClick: () => router.push(receiptPath(book)) }],
+          actions: [
+            {
+              text: book.requires_payment ? 'پرداخت' : 'مشاهده قبض نوبت',
+              onClick: () => {
+                track('receipt_open', { auto: false, requires_payment: !!book.requires_payment });
+                router.push(receiptPath(book));
+              },
+            },
+          ],
         },
       });
     }
@@ -478,7 +555,15 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
             'هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.',
           ].filter(Boolean),
         },
-        footer: substitute ? { component: substitute } : undefined,
+        footer: substitute
+          ? {
+              component: (
+                <div onClickCapture={() => track('substitute_click')} data-testid="opening-queue-substitute">
+                  {substitute}
+                </div>
+              ),
+            }
+          : undefined,
       });
     }
 
