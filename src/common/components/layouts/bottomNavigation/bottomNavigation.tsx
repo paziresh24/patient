@@ -265,7 +265,7 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const assistantIcon = (isSolid?: boolean) => (
     <span className="relative text-primary">
       {assistantBusy && (
-        <i aria-label="درخواست در حال انجام" className="absolute -left-1 -top-0.5 h-[9px] w-[9px] rounded-full bg-amber-500 ring-2 ring-white" />
+        <i aria-label="درخواست در حال انجام" className="absolute -left-1 -top-0.5 h-[9px] w-[9px] animate-pulse rounded-full bg-amber-500 ring-2 ring-white motion-reduce:animate-none" />
       )}
       <NavAssistantIcon isSolid={isSolid} />
     </span>
