@@ -7,6 +7,7 @@ import getConfig from 'next/config';
  */
 export const DOCTOR_ASSISTANT_USER_IDS: ReadonlyArray<string> = [
   '3313319', // Amirhossein Beigi
+  '8978093', // Ghazaleh Motaharinia (her support admin id; owner, 2026-11-22: «برای من و خانم غزاله مطهرنیا رول اوتش کن»)
 ];
 
 const fromEnv = (): string[] => {
