@@ -674,7 +674,9 @@ export const LandingV0Top = () => {
       <div
         // final round (owner 2026-11-20: open, as he wrote it): on the white canvas a section like the others — no card frame
         // round 17 (owner 2026-11-22: on a phone it touched both edges): the side air of the symptoms card's text
-        className="px-3 md:px-0 md:py-1"
+        // round 18 (owner 2026-11-22, option 1 of two mock-ups): on a phone a white frame — thin grey border, radius 16,
+        // padding 16, a faint shadow; from md every frame property is reset, so the desktop stays the open section
+        className="bg-white border border-[#E5E7EB] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:bg-transparent md:border-0 md:rounded-none md:p-0 md:py-1 md:shadow-none"
         data-testid="landing-online-how"
       >
         {/* Mohammad's own words, exactly (2026-11-17). Round 15 (owner 2026-11-21: «less text» — live, a 3s median pause and
