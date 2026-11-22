@@ -986,7 +986,7 @@ const Hospitals = ({
         onAll={preview ? undefined : () => onClick('hospitals', 'all', 'all', 0, allHref)}
         testId="landing-row-hospitals"
         // round 17 (owner 2026-11-22): on a phone the side air of the symptoms card (FLAT takes every padding off)
-        className={preview ? 'max-md:!px-3' : ''}
+        className={preview ? '!px-3 md:!px-0' : ''}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
           {centers.map((center, i) => (
