@@ -80,7 +80,7 @@ export const BookInfo = (props: PaymentDetailsProps) => {
         bookId={bookId ?? turnData?.book_id}
         // live: the backend's own notices only, never the sample preview's refund lines
         rules={customize.showTermsAndConditions ? (redesign === 'live' ? turnData?.book_notices : bookNotices) : undefined}
-        baseRules={customize.showTermsAndConditions ? turnData?.book_notices : undefined}
+        baseRules={customize.showTermsAndConditions ? turnData?.book_notices ?? [] : undefined}
         receiptLink={receiptLinkData}
         onBuildReceiptLink={onBuildReceiptLink}
         doctor={redesignDoctor}

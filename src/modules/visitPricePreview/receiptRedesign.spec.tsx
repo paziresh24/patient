@@ -580,10 +580,11 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
       { until_hours_before: 0, refund_percent: 0 },
     ],
   };
-  const liveT = (extra: any, visitMs = NOW + 30 * HOUR) =>
+  const liveT = (extra: any, visitMs = NOW + 30 * HOUR, rules?: string[]) =>
     render(
       <ReceiptRedesign
         design="mine"
+        baseRules={rules}
         live={{ isPaid: true, paidToman: 350000 }}
         turnData={real(visitMs, extra)}
         centerId="1"
@@ -593,7 +594,11 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     );
 
   it('live with a locked rule (prepaid, full refund until 5 hours): no deadline row, the rule sits in «قوانین»', () => {
-    liveT({ commerce_v2: RULE5 });
+    const r = liveT({ commerce_v2: RULE5 });
+    // a brand that hides its terms: no «قوانین» for this rule alone
+    expect(screen.queryByTestId('receipt-rules')).toBeNull();
+    r.unmount();
+    liveT({ commerce_v2: RULE5 }, NOW + 30 * HOUR, ['قانون مطب']);
     expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
     fireEvent.click(screen.getByTestId('receipt-rules'));
     expect(document.body.textContent).toContain('تا ۵ ساعت قبل از زمان نوبت');
