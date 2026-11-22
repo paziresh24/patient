@@ -21,6 +21,8 @@ export interface DoctorReviewsPage {
   items: DoctorReview[];
   /** raw item count of the page, replies included — drives `hasMore`. */
   rawCount: number;
+  /** Reviews answered on this page: reply author id per reviewed feedback id. */
+  replies: Array<{ feedbackId: string; userId?: string }>;
   isLastPage?: boolean;
 }
 
@@ -54,11 +56,12 @@ export const normalizeReview = (item: any): DoctorReview => ({
   waiting_time: item?.waiting_time,
 });
 
-/** The signed-in doctor's profile slug as ravi knows it (null when not a doctor). */
-export const fetchMyDoctorSlug = async (): Promise<string | null> => {
+/** The signed-in doctor as ravi knows them: profile slug and the doctor's own user id (null when not a doctor). */
+export const fetchMyDoctor = async (): Promise<{ slug: string; userId?: string } | null> => {
   const { data } = await raviApisClient.get('/ravi/v1/doctors/me');
   const slug = typeof data?.slug === 'string' ? data.slug.trim() : '';
-  return slug || null;
+  if (!slug) return null;
+  return { slug, userId: data?.user_id != null && data.user_id !== '' ? String(data.user_id) : undefined };
 };
 
 export const fetchDoctorReviews = async (offset: number): Promise<DoctorReviewsPage> => {
@@ -67,20 +70,27 @@ export const fetchDoctorReviews = async (offset: number): Promise<DoctorReviewsP
   });
   const raw: any[] = data?.list ?? data?.data ?? data?.reviews ?? (Array.isArray(data) ? data : []);
   const pageInfo = data?.pageInfo ?? data?.pagination ?? data?.meta ?? null;
+  const parentOf = (item: any) => item?.reply_to_feedback_id ?? item?.replyToFeedbackId ?? item?.parent_id;
+  const replies = raw
+    .filter(item => parentOf(item) != null && Number(item?.delete) !== 1 && String(item?.description ?? '').trim() !== '')
+    .map(item => ({ feedbackId: String(parentOf(item)), userId: item?.user_id != null ? String(item.user_id) : undefined }));
   const items = raw
-    .filter(item => !(item?.reply_to_feedback_id ?? item?.replyToFeedbackId ?? item?.parent_id))
+    .filter(item => !parentOf(item))
     .map(normalizeReview)
     .sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
   return {
     items,
     rawCount: raw.length,
+    replies,
     isLastPage: pageInfo?.isLastPage ?? pageInfo?.is_last_page ?? (pageInfo?.has_more != null ? !pageInfo.has_more : undefined),
   };
 };
 
 export const fetchDoctorRate = async (slug: string) => {
   const { data } = await raviApisClient.get(`/ravi/v1/rate/doctor/${encodeURIComponent(slug)}`);
-  return { rate: normalizeRateResponse(data) as Record<string, number> | null, total: data?.count_rates ?? data?.rates_count };
+  const rate = normalizeRateResponse(data) as Record<string, number> | null;
+  const total = data?.count_rates ?? data?.rates_count ?? rate?.count_rates ?? rate?.rates_count;
+  return { rate, total: total != null && Number.isFinite(Number(total)) ? Number(total) : undefined };
 };
 
 export const fetchAvgWaiting = async (slug: string): Promise<AvgWaitingItem[]> => {

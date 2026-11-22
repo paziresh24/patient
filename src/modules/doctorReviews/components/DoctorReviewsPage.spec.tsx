@@ -10,11 +10,11 @@ jest.mock('@/common/apis/client', () => ({
 jest.mock('@/modules/login/store/userInfo', () => ({
   useUserInfoStore: (selector: any) => selector({ info: { id: '7', provider: { slug: 'dr-test' } } }),
 }));
+const replyHook = jest.fn();
 jest.mock('@/modules/rate-and-review/components/RaviDoctorReplyForm', () => ({
-  useRaviDoctorReply: () => ({}),
-  RaviDoctorReplyToolbarButton: () => null,
-  RaviDoctorReplyPanel: () => null,
+  useRaviDoctorReply: (params: any) => replyHook(params),
 }));
+jest.mock('next/link', () => ({ __esModule: true, default: ({ children, href, ...rest }: any) => <a href={href} {...rest}>{children}</a> }));
 
 const get = raviApisClient.get as jest.Mock;
 const post = raviApisClient.post as jest.Mock;
@@ -36,12 +36,52 @@ const renderPage = () =>
     </QueryClientProvider>,
   );
 
+const replyState = (overrides: Record<string, unknown> = {}) => ({
+  isDoctor: true,
+  isLoading: false,
+  reply: null,
+  showForm: false,
+  draft: '',
+  setDraft: jest.fn(),
+  openForm: jest.fn(),
+  closeForm: jest.fn(),
+  handleSubmit: jest.fn(),
+  handleDelete: jest.fn(async () => undefined),
+  busy: false,
+  isEditing: false,
+  doctorUserId: '7',
+  ...overrides,
+});
+
+beforeAll(() => {
+  (global as any).IntersectionObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+});
+
 beforeEach(() => {
+  replyHook.mockReset();
+  replyHook.mockImplementation(() => replyState());
+  localStorage.clear();
   get.mockReset();
   post.mockReset();
   get.mockImplementation(async (url: string) => {
     if (url === '/ravi/v1/doctors/me') return { data: { slug: 'dr-test', user_id: 7 } };
-    if (url === '/ravi/v1/reviews') return { data: { list: [review(1, 5, 'عالی بود'), review(2, 2, 'انتظار زیاد')], pageInfo: { isLastPage: true } } };
+    if (url === '/ravi/v1/reviews')
+      return {
+        data: {
+          list: [
+            review(1, 5, 'عالی بود'),
+            review(2, 2, 'انتظار زیاد'),
+            // the doctor (user 7) answered review 1; a patient's reply under review 2 does not count
+            { Id: 50, reply_to_feedback_id: 1, user_id: 7, description: 'ممنون' },
+            { Id: 51, reply_to_feedback_id: 2, user_id: 99, description: 'من هم موافقم' },
+          ],
+          pageInfo: { isLastPage: true },
+        },
+      };
+    if (url === '/ravi/v1/doctors/me/answer-quality/available') return { data: false };
     if (url.startsWith('/ravi/v1/rate/doctor/')) return { data: { list: [{ quality_of_treatment: 4, doctor_encounter: 4, explanation_of_issue: 4 }], count_rates: 12 } };
     if (url.startsWith('/ravi/v1/avg-waiting-time/')) return { data: { list: [] } };
     if (url === '/ravi/v1/doctors/me/feedback-report') throw new Error('403');
@@ -55,7 +95,9 @@ describe('DoctorReviewsPage', () => {
     renderPage();
     expect(await screen.findByText('عالی بود')).toBeInTheDocument();
     expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
-    expect(screen.getByText('۱۲')).toBeInTheDocument();
+    expect(screen.getByText('۱۲ نظر')).toBeInTheDocument();
+    expect(screen.getAllByText('۴٫۰')).toHaveLength(4);
+    expect(screen.queryByText('ممنون')).not.toBeInTheDocument();
     expect(screen.getAllByText('قابل نمایش فقط به درمانگر')).toHaveLength(1);
     expect(await screen.findByText('مودب')).toBeInTheDocument();
     expect(screen.getByText('شلوغ')).toBeInTheDocument();
@@ -64,9 +106,93 @@ describe('DoctorReviewsPage', () => {
   it('negative filter keeps only low-rated reviews', async () => {
     renderPage();
     await screen.findByText('عالی بود');
-    fireEvent.change(screen.getByLabelText('نوع نظرات'), { target: { value: 'negative' } });
+    fireEvent.click(screen.getByRole('button', { name: 'نظرات منفی' }));
     expect(screen.queryByText('عالی بود')).not.toBeInTheDocument();
     expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
+  });
+
+  it('«بی‌پاسخ» hides reviews the doctor already answered, but not ones only a patient replied to', async () => {
+    replyHook.mockImplementation((params: any) =>
+      replyState(params.feedbackId === '1' ? { reply: { id: '50', description: 'ممنون', userId: '7' } } : {}),
+    );
+    renderPage();
+    await screen.findByText('عالی بود');
+    fireEvent.click(screen.getByRole('button', { name: 'بی‌پاسخ' }));
+    expect(screen.queryByText('عالی بود')).not.toBeInTheDocument();
+    expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
+  });
+
+  it('«بی‌پاسخ» follows the card itself after a reply is deleted (list still has the old reply)', async () => {
+    replyHook.mockImplementation(() => replyState());
+    renderPage();
+    await screen.findByText('عالی بود');
+    fireEvent.click(screen.getByRole('button', { name: 'بی‌پاسخ' }));
+    expect(await screen.findByText('عالی بود')).toBeInTheDocument();
+  });
+
+  it('keeps paging when a full page of rows includes replies', async () => {
+    const page1 = Array.from({ length: 8 }, (_, i) => review(i + 1, 5, `نظر ${i + 1}`)).concat([
+      { Id: 90, reply_to_feedback_id: 1, user_id: 7, description: 'ممنون' } as any,
+      { Id: 91, reply_to_feedback_id: 2, user_id: 7, description: 'ممنون' } as any,
+    ]);
+    const base = get.getMockImplementation()!;
+    get.mockImplementation(async (url: string, config?: any) => {
+      if (url !== '/ravi/v1/reviews') return base(url, config);
+      return config.params.offset === 0
+        ? { data: { list: page1 } }
+        : { data: { list: [review(9, 4, 'نظر قدیمی صفحه دوم')], pageInfo: { isLastPage: true } } };
+    });
+    renderPage();
+    await screen.findByText('نظر 1');
+    fireEvent.click(screen.getByRole('button', { name: 'نظرات منفی' }));
+    await waitFor(() => expect(get).toHaveBeenCalledWith('/ravi/v1/reviews', { params: { limit: 10, offset: 10 } }));
+  });
+
+  it('asks the reply hook for the doctor-owned reply only', async () => {
+    renderPage();
+    await screen.findByText('عالی بود');
+    expect(replyHook).toHaveBeenCalledWith(expect.objectContaining({ doctorSlug: 'dr-test', doctorUserId: '7', ownedByDoctorOnly: true }));
+  });
+
+  it('shows the doctor reply and asks before taking it down', async () => {
+    const state = replyState({ reply: { id: 'r1', description: 'پاسخ من به بیمار', userId: '7' } });
+    replyHook.mockImplementation(() => state);
+    renderPage();
+    expect((await screen.findAllByText('پاسخ من به بیمار')).length).toBeGreaterThan(0);
+    expect(screen.getAllByText('پاسخ پزشک').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getAllByRole('button', { name: 'حذف' })[0]);
+    expect(state.handleDelete).not.toHaveBeenCalled();
+    expect(screen.getByText('این پاسخ از نمایش عمومی برداشته شود؟')).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: 'حذف' })[0]);
+    await waitFor(() => expect(state.handleDelete).toHaveBeenCalledTimes(1));
+  });
+
+  it('offers «پاسخ به نظر» on an unanswered review', async () => {
+    const state = replyState();
+    replyHook.mockImplementation(() => state);
+    renderPage();
+    await screen.findByText('عالی بود');
+    fireEvent.click(screen.getAllByRole('button', { name: 'پاسخ به نظر' })[0]);
+    expect(state.openForm).toHaveBeenCalled();
+  });
+
+  it('answer-quality box: hidden unless ravi says available, «گزارش جدید» until opened this month', async () => {
+    const base = get.getMockImplementation()!;
+    get.mockImplementation(async (url: string, config?: any) =>
+      url === '/ravi/v1/doctors/me/answer-quality/available' ? { data: true } : base(url, config),
+    );
+    renderPage();
+    const link = await screen.findByRole('link', { name: /کیفیت پاسخگویی در ویزیت آنلاین/ });
+    expect(link).toHaveAttribute('href', '/dashboard/reviews/answer-quality');
+    expect(screen.getByText('گزارش جدید')).toBeInTheDocument();
+    fireEvent.click(link);
+    expect(localStorage.getItem('ravi_aq_seen_month')).toBe(`${new Date().getFullYear()}-${new Date().getMonth() + 1}`);
+  });
+
+  it('answer-quality box stays hidden when ravi says false', async () => {
+    renderPage();
+    await screen.findByText('عالی بود');
+    expect(screen.queryByText('کیفیت پاسخگویی در ویزیت آنلاین')).not.toBeInTheDocument();
   });
 
   it('report flow: AI answer, then escalate to support', async () => {

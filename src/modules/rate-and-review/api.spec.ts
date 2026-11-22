@@ -267,6 +267,28 @@ describe('rate-and-review api', () => {
     expect(mockedGatewayGet).not.toHaveBeenCalled();
   });
 
+  it('fetchFeedbackReply with ownerUserId ignores a patient reply under the same review', async () => {
+    mockedGet.mockResolvedValueOnce({
+      data: {
+        data: [
+          { id: 'doc-reply', description: 'پاسخ پزشک', user_id: 'doc-9', delete: 0, reply_to_feedback_id: 'fb-10', doctor_slug: 'dr-test', created_at: '2026-02-26T00:40:27.000Z' },
+          { id: 'patient-reply', description: 'نظر بیمار', user_id: 'pat-1', delete: 0, reply_to_feedback_id: 'fb-10', doctor_slug: 'dr-test' },
+        ],
+      },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-10', 'doc-9')).resolves.toEqual({
+      id: 'doc-reply',
+      description: 'پاسخ پزشک',
+      userId: 'doc-9',
+      createdAt: '2026-02-26T00:40:27.000Z',
+    });
+
+    mockedGet.mockResolvedValueOnce({
+      data: { data: [{ id: 'patient-reply', description: 'نظر بیمار', user_id: 'pat-1', delete: 0, reply_to_feedback_id: 'fb-10', doctor_slug: 'dr-test' }] },
+    });
+    await expect(fetchFeedbackReply('dr-test', 'fb-10', 'doc-9')).resolves.toBeNull();
+  });
+
   it('fetchFeedbackReply returns null when reply has no description', async () => {
     mockedGet.mockResolvedValueOnce({ data: { data: [{ id: 'reply-2', delete: 0 }] } });
     await expect(fetchFeedbackReply('dr-test', 'fb-11')).resolves.toBeNull();

@@ -9,18 +9,23 @@ import {
   fetchDoctorRate,
   fetchDoctorReviews,
   fetchInsights,
-  fetchMyDoctorSlug,
+  fetchMyDoctor,
   fetchSummaryText,
 } from './api';
 
 const KEY = 'doctorReviews';
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Slug from the signed-in session; ravi's own answer wins, the profile store is the fallback. */
-export const useMyDoctorSlug = () => {
-  const storeSlug = useUserInfoStore(state => state.info?.provider?.slug);
-  const query = useQuery([KEY, 'slug'], fetchMyDoctorSlug, { retry: 0, staleTime: 10 * 60 * 1000 });
-  return { slug: query.data ?? storeSlug ?? undefined, isLoading: query.isLoading };
+/**
+ * The signed-in doctor: ravi's own answer wins, the profile store is the fallback.
+ * doctorUserId is whose replies count as «پاسخ پزشک» (the store's id when ravi does not say).
+ */
+export const useMyDoctor = () => {
+  const store = useUserInfoStore(state => state.info);
+  const query = useQuery([KEY, 'me'], fetchMyDoctor, { retry: 0, staleTime: 10 * 60 * 1000 });
+  const slug = query.data?.slug ?? store?.provider?.slug ?? undefined;
+  const doctorUserId = query.data?.userId ?? (store?.id != null ? String(store.id) : undefined);
+  return { slug, doctorUserId, isLoading: query.isLoading };
 };
 
 export const useDoctorReviewsList = (enabled: boolean) =>
@@ -29,7 +34,8 @@ export const useDoctorReviewsList = (enabled: boolean) =>
     retry: 1,
     refetchOnWindowFocus: false,
     getNextPageParam: (last, pages) => {
-      const done = last.isLastPage === true || last.items.length < REVIEWS_PAGE_SIZE || last.rawCount === 0;
+      // rawCount (replies included) is what the server returned for `limit`; filtered items would end paging early.
+      const done = last.isLastPage === true || last.rawCount < REVIEWS_PAGE_SIZE;
       return done ? undefined : pages.length * REVIEWS_PAGE_SIZE;
     },
   });

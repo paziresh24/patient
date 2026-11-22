@@ -99,8 +99,15 @@ interface FeedbackRepliesResponse {
 const replyText = (item: Record<string, unknown>) =>
   typeof item.description === 'string' ? item.description.trim() : '';
 
-const isOwnUndeletedReply = (item: Record<string, unknown>, doctorSlug: string, feedbackId: string) => {
+const isOwnUndeletedReply = (
+  item: Record<string, unknown>,
+  doctorSlug: string,
+  feedbackId: string,
+  ownerUserId?: string,
+) => {
   if (!replyText(item) || Number(item.delete) === 1) return false;
+  // A patient's reply under the same review carries the same slug; only the author id tells them apart.
+  if (ownerUserId && String(item.user_id ?? '') !== String(ownerUserId)) return false;
   if (item.reply_to_feedback_id != null && String(item.reply_to_feedback_id) !== String(feedbackId)) return false;
   if (item.doctor_slug != null && String(item.doctor_slug) !== doctorSlug) return false;
   return true;
@@ -110,18 +117,20 @@ const isOwnUndeletedReply = (item: Record<string, unknown>, doctorSlug: string, 
 export const fetchFeedbackReply = async (
   doctorSlug: string,
   feedbackId: string,
+  ownerUserId?: string,
 ): Promise<RaviFeedbackReply | null> => {
   const { data } = await raviApisClient.get<FeedbackRepliesResponse>(
     `/ravi/v1/feedbacks/${encodeURIComponent(feedbackId)}/replies`,
     { params: { limit: 50, offset: 0 } },
   );
-  const owned = (data?.data ?? []).filter(item => isOwnUndeletedReply(item, doctorSlug, feedbackId));
+  const owned = (data?.data ?? []).filter(item => isOwnUndeletedReply(item, doctorSlug, feedbackId, ownerUserId));
   const item = owned.at(-1);
   if (!item) return null;
   return {
     id: String(item.id ?? item.Id ?? ''),
     description: replyText(item),
     userId: item.user_id != null ? String(item.user_id) : undefined,
+    createdAt: typeof item.created_at === 'string' ? item.created_at : undefined,
   };
 };
 
