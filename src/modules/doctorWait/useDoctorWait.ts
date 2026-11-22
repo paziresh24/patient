@@ -11,6 +11,7 @@ import { sendDoctorProfileEvent } from '@/modules/profile/events/nightBatEvents'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import { toast } from 'react-hot-toast';
+import { useDoctorWaitSheet } from './pending';
 
 export const sendWaitEvent = (type: string, data: Record<string, unknown> = {}) =>
   sendDoctorProfileEvent('doctor_wait', type, data);
@@ -65,16 +66,20 @@ export const useDoctorWait = (slug: string, doctorName: string, { enabled = true
       new Promise<boolean>(resolve => {
         if (isLogin) return void subscribe().then(resolve);
         sendWaitEvent('login_needed', { slug });
-        onLogin?.(true);
+        const signIn = (open: boolean) => {
+          useDoctorWaitSheet.getState().setOpen(open); // keeps the substitute doctor's popup off the sign-in
+          onLogin?.(open);
+        };
+        signIn(true);
         handleOpenLoginModal({
           state: true,
           postLogin: () =>
             void subscribe().then(ok => {
-              onLogin?.(false);
+              signIn(false);
               resolve(ok);
             }),
           onClose: () => {
-            onLogin?.(false);
+            signIn(false);
             resolve(false);
           },
         });

@@ -14,6 +14,18 @@ import { sendWaitEvent, useDoctorWait } from '../useDoctorWait';
 
 const doctorTitle = (name: string) => `دکتر ${name.replace(/^دکتر\s+/, '').trim()}`;
 
+/** Takes `wait` off the address once it has done its job, so Back or a reload does not do it again. */
+const useDropWaitParam = () => {
+  const router = useRouter();
+  return () => {
+    const { wait: _wait, ...query } = router.query;
+    void router.replace({ pathname: router.pathname, query }, undefined, { shallow: true, scroll: false });
+  };
+};
+
+/** An Android in-app browser (WebView) cannot follow an intent link; only Chrome-like browsers try the app. */
+const canOpenApp = () => typeof navigator !== 'undefined' && !/; wv\)/.test(navigator.userAgent);
+
 /**
  * «وقتی نوبت داد خبرم کنید» under a doctor (a Paziresh24 member) who has no in-person booking now.
  * Only the app can tell the patient (notifications live there). On an Android phone's browser: if the app
@@ -51,10 +63,12 @@ const AppWait = ({ doctor }: { doctor: WaitDoctor }) => {
 
   // Opened from the website's button (`?wait=1`): start the wait once, as if the switch was turned on here.
   const router = useRouter();
+  const dropWaitParam = useDropWaitParam();
   const autoStarted = useRef(false);
   useEffect(() => {
     if (autoStarted.current || router.query.wait !== '1' || wait.isLoading) return;
     autoStarted.current = true;
+    dropWaitParam();
     if (!wait.isWaiting) toggle(true, 'app_from_site');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router.query.wait, wait.isLoading, wait.isWaiting]);
@@ -101,7 +115,7 @@ const WebWait = ({ doctor }: { doctor: WaitDoctor }) => {
   const begin = async () => {
     const installed = await appInstalled();
     sendWaitEvent('click', { slug: doctor.slug, platform: 'android', app_installed: installed });
-    if (installed === false) return invite();
+    if (installed === false || (installed === null && !canOpenApp())) return invite();
     // The app is here (or Chrome cannot tell): open this profile in it and start the wait there.
     // Without the app, Chrome comes back to this page with ?wait=install, which opens the invite.
     const back = new URL(window.location.href);
@@ -111,10 +125,12 @@ const WebWait = ({ doctor }: { doctor: WaitDoctor }) => {
 
   // Back from an intent link that found no app.
   const router = useRouter();
+  const dropWaitParam = useDropWaitParam();
   const invited = useRef(false);
   useEffect(() => {
     if (invited.current || router.query.wait !== 'install') return;
     invited.current = true;
+    dropWaitParam();
     sendWaitEvent('click', { slug: doctor.slug, platform: 'android', app_installed: false, via: 'intent_fallback' });
     invite();
     // eslint-disable-next-line react-hooks/exhaustive-deps

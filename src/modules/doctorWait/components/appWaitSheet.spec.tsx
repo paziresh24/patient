@@ -90,3 +90,15 @@ describe('one showing per ask', () => {
     expect(peekPendingWait()).toBeNull();
   });
 });
+
+describe('opened from the site to start the wait itself', () => {
+  it('does not also show the saved-doctor sheet on a ?wait=1 page', () => {
+    mockSearch.mockImplementation(results('none', []));
+    savePendingWait({ slug: 'دکتر-سهیل-فاتح', name: 'سهیل فاتح', similar: [] });
+    window.history.replaceState({}, '', '/dr/x/?wait=1');
+    render(<AppWaitSheet />);
+    expect(screen.queryByText('هر وقت نوبت داد، خبرتان کنیم؟')).not.toBeInTheDocument();
+    expect(peekPendingWait()).toBeNull();
+    window.history.replaceState({}, '', '/');
+  });
+});

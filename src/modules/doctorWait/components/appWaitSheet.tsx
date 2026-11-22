@@ -30,6 +30,8 @@ export const AppWaitSheet = () => {
   const setSheetOpen = useDoctorWaitSheet(state => state.setOpen);
   useEffect(() => {
     if (!isNewAppShell()) return;
+    // the site opened a profile here to start the wait itself (?wait=1): that page does it, not this sheet
+    if (/[?&]wait=1(&|$)/.test(window.location.search)) return void clearPendingWait();
     const pending = peekPendingWait();
     if (!pending) return;
     // one showing per ask: leaving the page any way at all must not bring it back

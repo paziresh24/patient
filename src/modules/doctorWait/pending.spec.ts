@@ -1,7 +1,5 @@
 jest.mock('@/common/utils/newAppShell', () => ({ isNewAppShell: jest.fn(() => false) }));
-jest.mock('@/common/utils/isPwa', () => ({ isPWA: jest.fn(() => false) }));
 
-import { isPWA } from '@/common/utils/isPwa';
 import { isNewAppShell } from '@/common/utils/newAppShell';
 import { clearPendingWait, peekPendingWait, savePendingWait, waitPlatform, type WaitDoctor } from './pending';
 
@@ -37,9 +35,14 @@ describe('where the visitor is', () => {
   it('tells the app, Android browsers, iPhones and computers apart', () => {
     (isNewAppShell as jest.Mock).mockReturnValueOnce(true);
     expect(waitPlatform(android)).toBe('app');
-    // an older app build (no native push) is not mistaken for a browser to invite to install
-    (isPWA as jest.Mock).mockReturnValueOnce(true);
+    // an older build of our app (no native push) is not mistaken for a browser to invite to install…
+    const referrer = jest.spyOn(document, 'referrer', 'get');
+    referrer.mockReturnValue('android-app://com.paziresh24.paziresh24/');
     expect(waitPlatform(android)).toBe('old-app');
+    // …but Chrome opened from another app (Google, Gmail) is a normal browser
+    referrer.mockReturnValue('android-app://com.google.android.googlequicksearchbox/');
+    expect(waitPlatform(android)).toBe('android');
+    referrer.mockRestore();
     expect(waitPlatform(android)).toBe('android');
     expect(waitPlatform('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) Safari/604.1')).toBe('ios');
     expect(waitPlatform('Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142.0 Safari/537.36')).toBe('desktop');

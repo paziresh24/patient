@@ -1,5 +1,6 @@
 const mockQuery: Record<string, string> = {};
-jest.mock('next/router', () => ({ useRouter: () => ({ query: mockQuery }) }));
+const mockReplace = jest.fn(async () => true);
+jest.mock('next/router', () => ({ useRouter: () => ({ query: mockQuery, pathname: '/dr/[slug]', replace: mockReplace }) }));
 jest.mock('../appLink', () => {
   const actual = jest.requireActual('../appLink');
   return { ...actual, appInstalled: jest.fn(), goTo: jest.fn() };
@@ -67,6 +68,8 @@ describe('«وقتی نوبت داد خبرم کنید»', () => {
     render(<DoctorWaitButton doctor={doctor} />);
     await waitFor(() => expect(screen.getByText('خبرش را در اپ می‌دهیم')).toBeInTheDocument());
     expect(savePendingWait).toHaveBeenCalledWith(doctor);
+    // the param is taken off, so Back or a reload does not reopen it
+    expect(mockReplace).toHaveBeenCalledWith({ pathname: '/dr/[slug]', query: {} }, undefined, { shallow: true, scroll: false });
   });
 
   it('inside the app, a profile opened from the website (?wait=1) starts the wait once', async () => {
@@ -74,6 +77,7 @@ describe('«وقتی نوبت داد خبرم کنید»', () => {
     platform.mockReturnValue('app');
     const { rerender } = render(<DoctorWaitButton doctor={doctor} />);
     await waitFor(() => expect(mockWait.start).toHaveBeenCalledTimes(1));
+    expect(mockReplace).toHaveBeenCalled();
     rerender(<DoctorWaitButton doctor={doctor} />);
     expect(mockWait.start).toHaveBeenCalledTimes(1);
   });

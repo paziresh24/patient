@@ -1,4 +1,3 @@
-import { isPWA } from '@/common/utils/isPwa';
 import { isNewAppShell } from '@/common/utils/newAppShell';
 import { create } from 'zustand';
 
@@ -74,7 +73,7 @@ export type WaitPlatform = 'app' | 'old-app' | 'android' | 'ios' | 'desktop';
  */
 export const waitPlatform = (ua = typeof navigator === 'undefined' ? '' : navigator.userAgent): WaitPlatform => {
   if (isNewAppShell()) return 'app';
-  if (isPWA()) return 'old-app';
+  if (inOurOlderApp()) return 'old-app';
   if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && typeof document !== 'undefined' && 'ontouchend' in document)) {
     return 'ios';
   }
@@ -82,8 +81,24 @@ export const waitPlatform = (ua = typeof navigator === 'undefined' ? '' : naviga
   return 'desktop';
 };
 
-/** Open while one of the wait sheets is on screen, so the substitute doctor's auto-popup does not cover it. */
-export const useDoctorWaitSheet = create<{ open: boolean; setOpen: (open: boolean) => void }>(set => ({
+/**
+ * Our app but an older build: running standalone, or opened by our own package. Any other app that hands a
+ * link to Chrome (Google app, Gmail…) also sets an android-app:// referrer, so the referrer must be ours.
+ */
+const inOurOlderApp = () =>
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://com.paziresh24.paziresh24'));
+
+/**
+ * Open while one of the wait sheets (or the sign-in they opened) is on screen, so the substitute doctor's
+ * auto-popup does not cover it. Counted: the app sheet and its sign-in can be up at once.
+ */
+export const useDoctorWaitSheet = create<{ open: boolean; count: number; setOpen: (open: boolean) => void }>(set => ({
   open: false,
-  setOpen: open => set({ open }),
+  count: 0,
+  setOpen: open =>
+    set(state => {
+      const count = Math.max(0, state.count + (open ? 1 : -1));
+      return { count, open: count > 0 };
+    }),
 }));
