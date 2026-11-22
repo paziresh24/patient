@@ -134,3 +134,60 @@ export const onlineNowRow = (cards: LandingCard[], exclude: Set<string>, size: n
     .slice(0, size)
     .map(x => x.card);
 };
+
+/**
+ * Our design, «نوبت امروز» (Mohammad 2026-11-22), in place of «درمانگران آنلاین»: the doctors of the «نوبت امروز» quick
+ * action (the city list sorted by the earliest free turn, `sortBy=clinic_first_freeturn`), with weight for online visits —
+ * online and in-person doctors alternate, each group in the search's own order; when one group runs out the other fills.
+ * Doctors shown anywhere else on the page (`exclude`) and doctors not bookable here are skipped.
+ */
+export const TODAY_TITLE = 'نوبت امروز';
+/** our suggestion: when fewer than three doctors have a free turn today, the row keeps its doctors under an honest name */
+export const TODAY_FALLBACK_TITLE = 'نزدیک‌ترین نوبت‌ها';
+export const TODAY_MIN_FOR_TITLE = 3;
+
+const takesOnline = (card: LandingCard) => card.consult_active_booking === true;
+
+export const todayRow = (
+  cards: LandingCard[],
+  exclude: Set<string>,
+  size: number,
+  bookable: (card: LandingCard) => boolean,
+) => {
+  const taken = new Set<string>();
+  const pool = cards.filter(card => {
+    const key = cardKey(card);
+    if (exclude.has(key) || taken.has(key) || !bookable(card)) return false;
+    taken.add(key);
+    return true;
+  });
+  const online = pool.filter(takesOnline);
+  const office = pool.filter(card => !takesOnline(card));
+  // the first result's group leads, so the row starts with the earliest turn
+  const [lead, other] = pool[0] && takesOnline(pool[0]) ? [online, office] : [office, online];
+  const row: LandingCard[] = [];
+  for (let i = 0; row.length < size && (i < lead.length || i < other.length); i++) {
+    if (i < lead.length) row.push(lead[i]);
+    if (row.length < size && i < other.length) row.push(other[i]);
+  }
+  return row;
+};
+
+/** End of today in Tehran (UTC+03:30, no DST), unix seconds. */
+const endOfTehranDay = (nowSeconds: number) => {
+  const offset = 3.5 * 3600;
+  return Math.floor((nowSeconds + offset) / 86400) * 86400 + 86400 - offset;
+};
+
+/** Whether a card has a free turn (online or in person) before the end of today in Tehran. */
+export const freeToday = (card: LandingCard, nowSeconds: number) => {
+  const end = endOfTehranDay(nowSeconds);
+  const soon = (v: unknown) => {
+    const at = Number(v);
+    return Number.isFinite(at) && at > 0 && at >= nowSeconds - 3600 && at < end;
+  };
+  return (takesOnline(card) && soon(card.consult_freeturn)) || soon(card.presence_freeturn);
+};
+
+export const todayRowTitle = (cards: LandingCard[], nowSeconds = Date.now() / 1000) =>
+  cards.filter(card => freeToday(card, nowSeconds)).length >= TODAY_MIN_FOR_TITLE ? TODAY_TITLE : TODAY_FALLBACK_TITLE;
