@@ -985,3 +985,14 @@ html[data-floating-bottom-nav]:has([data-hide-bottom-nav]) .follow-bottom-nav {
     transform: translateY(0);
   }
 }
+
+/* doctorAssistant: the bottom bar's pill turns into the input in place; the answer card rises above it */
+@keyframes assistant-fade {
+  from { opacity: 0; }
+}
+@keyframes assistant-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+}
+@keyframes assistant-bar {
+  from { opacity: 0.6; transform: scaleX(0.94); }
+}
