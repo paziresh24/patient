@@ -7,6 +7,9 @@ import { WidgetIcon } from './widgetIcons';
  * Sizes as the launcher gives them (dp = CSS px), measured on a Samsung (One UI, 5-column grid, 2026-11-22: 2×1
  * 150×98, 3×2 235×217, 5×1 406×98 — a column is ~85dp): 2×1, 4×1, 4×2, 2×2, 3×3. The app picks small under 200dp wide.
  */
+/** One UI draws a widget at 5/6 of the size it reports (hsResizeRatio 0.833): what the eye sees on the home screen. */
+export const HOME_SCREEN_SCALE = 5 / 6;
+
 export const WIDGET_BOX: Record<WidgetSize, { width: number; height: number; label: string }> = {
   small: { width: 150, height: 98, label: 'کوچک' },
   medium: { width: 320, height: 98, label: 'متوسط' },

@@ -1,18 +1,17 @@
 import classNames from '@/common/utils/classNames';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { WidgetSize } from '../types';
-import { WIDGET_BOX } from './widgetPreview';
+import { HOME_SCREEN_SCALE, WIDGET_BOX } from './widgetPreview';
 
 /** Smallest first, like the iOS gallery. */
 export const SIZE_ORDER: WidgetSize[] = ['small', 'square', 'medium', 'wide', 'large'];
 
-const MAX_HEIGHT = 250;
-const MAX_SCALE = 1.2;
+const MAX_HEIGHT = 290;
 
-/** How large a size is drawn in a slide `width` wide: as big as it fits, never past 1.2× (it would look blown up). */
+/** How large a size is drawn in a slide `width` wide: its size on the home screen, smaller only when it does not fit. */
 export const slideScale = (size: WidgetSize, width: number) => {
   const box = WIDGET_BOX[size];
-  return Math.min(MAX_SCALE, (width - 48) / box.width, MAX_HEIGHT / box.height);
+  return Math.min(HOME_SCREEN_SCALE, (width - 48) / box.width, MAX_HEIGHT / box.height);
 };
 
 /**
@@ -61,7 +60,7 @@ export const SizeCarousel = ({
   };
   const go = (i: number) => ref.current?.scrollTo({ left: -i * width, behavior: 'smooth' });
 
-  const height = Math.max(...sizes.map(sz => WIDGET_BOX[sz].height * slideScale(sz, width))) + 40;
+  const height = Math.max(...sizes.map(sz => WIDGET_BOX[sz].height * slideScale(sz, width))) + 24;
 
   return (
     <div className="flex flex-col items-center">

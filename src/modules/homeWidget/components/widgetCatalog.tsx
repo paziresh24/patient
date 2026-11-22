@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { WidgetKindItem, WidgetSize } from '../types';
 import { carry } from './controls';
-import WidgetPreview, { WIDGET_BOX } from './widgetPreview';
+import WidgetPreview, { HOME_SCREEN_SCALE, WIDGET_BOX } from './widgetPreview';
 
 const APP_URL = 'https://www.paziresh24.com/app';
 
@@ -54,12 +54,13 @@ const useWidth = () => {
 };
 
 /**
- * One scale for every widget, as on the home screen grid: a 4×1 spans the column and two 2×1 sit side by side with the
- * launcher's own gap between them (4 cells minus 2 + 2 cells), so sizes and spacing keep the phone's proportions.
+ * Every widget at its size on the home screen (One UI shows a widget at 5/6 of its cells), with the launcher's gap
+ * between two 2×1 (4 cells minus 2 + 2 cells): what the doctor sees here is what lands on the phone, never blown up.
+ * A screen narrower than a 4×1 scales the whole grid down with it.
  */
 export const gridScale = (width: number) => {
-  const scale = width / WIDGET_BOX.medium.width;
-  return { scale, gap: (WIDGET_BOX.medium.width - 2 * WIDGET_BOX.small.width) * scale };
+  const scale = Math.min(HOME_SCREEN_SCALE, width / WIDGET_BOX.medium.width);
+  return { scale, width: WIDGET_BOX.medium.width * scale, gap: (WIDGET_BOX.medium.width - 2 * WIDGET_BOX.small.width) * scale };
 };
 
 /** One widget as it sits on the home screen, with its name under it; the whole cell opens its page. */
@@ -130,7 +131,7 @@ export const WidgetCatalog = ({
           <section key={group.id} data-section={group.id} className="flex flex-col gap-3">
             {/* one role sees one section: its name would only repeat the page's */}
             {groups.length > 1 && <h2 className="text-[13px] font-medium leading-5 text-[#6c6c70]">{group.title}</h2>}
-            <div className="grid grid-cols-2 gap-y-6" style={{ columnGap: grid.gap }}>
+            <div className="mx-auto grid grid-cols-2 gap-y-6" style={{ width: grid.width, columnGap: grid.gap }}>
               {galleryLayout(group.kinds).map(({ kind, size }) => (
                 <GalleryCell key={kind.id} kind={kind} size={size} scale={grid.scale} query={query} theme={theme} />
               ))}
