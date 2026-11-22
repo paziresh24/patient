@@ -995,14 +995,22 @@ html[data-floating-bottom-nav]:has([data-hide-bottom-nav]) .follow-bottom-nav {
 }
 @keyframes assistant-bar {
   /* grows out of the bottom bar it replaces */
-  from { opacity: 0.4; transform: translateY(10px) scale(0.92, 0.7); border-radius: 36px; }
-  60% { opacity: 1; }
+  from { opacity: 0; transform: translateY(14px) scale(0.92, 0.7); border-radius: 36px; }
+  50% { opacity: 1; }
 }
 @keyframes assistant-bar-out {
   to { opacity: 0; transform: translateY(12px) scale(0.92, 0.7); }
 }
 @keyframes assistant-fade-out {
   to { opacity: 0; }
+}
+@keyframes assistant-glass {
+  /* the frosted glass sweeps up from the bottom edge */
+  from { opacity: 0; transform: translateY(35%); }
+  40% { opacity: 1; }
+}
+@keyframes assistant-glass-out {
+  to { opacity: 0; transform: translateY(25%); }
 }
 @keyframes assistant-bubble {
   from { opacity: 0; transform: translateY(10px) scale(0.94); }
@@ -1014,6 +1022,10 @@ html[data-floating-bottom-nav]:has([data-hide-bottom-nav]) .follow-bottom-nav {
 @keyframes assistant-ring {
   from { box-shadow: 0 0 0 0 rgb(239 68 68 / 0.45); }
   to { box-shadow: 0 0 0 12px rgb(239 68 68 / 0); }
+}
+@keyframes assistant-typing {
+  0%, 60%, 100% { opacity: 0.35; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-2px); }
 }
 @keyframes assistant-bubble-in {
   /* comes out of the button it points at */
@@ -1032,4 +1044,42 @@ html[data-floating-bottom-nav]:has([data-hide-bottom-nav]) .follow-bottom-nav {
 @keyframes assistant-shake {
   20%, 60% { transform: translateX(-4px); }
   40%, 80% { transform: translateX(4px); }
+}
+
+/* the assistant's bubble tail, the same curve as the conversations chat (Telegram MessageDrawable) */
+.assistant-tail::after,
+.assistant-tail::before {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  width: 7px;
+  height: 12px;
+  pointer-events: none;
+}
+.assistant-tail::after {
+  background: inherit;
+}
+.assistant-tail::before {
+  bottom: -1px;
+  background: linear-gradient(rgba(0, 0, 0, 0.2) 91%, rgba(0, 0, 0, 0));
+}
+.assistant-tail--in::after,
+.assistant-tail--in::before {
+  left: -6px;
+}
+.assistant-tail--in::after {
+  clip-path: path('M6 0A6.5 11 0 0 1 .29 10.92L.6 12H7V0Z');
+}
+.assistant-tail--in::before {
+  clip-path: path('M6 0A6.5 11 0 0 1 .29 10.92L.6 12H6Z');
+}
+.assistant-tail--out::after,
+.assistant-tail--out::before {
+  right: -6px;
+}
+.assistant-tail--out::after {
+  clip-path: path('M1 0A6.5 11 0 0 0 6.71 10.92L6.4 12H0V0Z');
+}
+.assistant-tail--out::before {
+  clip-path: path('M1 0A6.5 11 0 0 0 6.71 10.92L6.4 12H1Z');
 }
