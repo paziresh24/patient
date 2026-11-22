@@ -20,10 +20,22 @@ type Props = {
   date?: string;
   time?: string;
   centerName?: string;
+  /** Personal office (center type 1): the doctor's name is already above, so the row reads «مطب · address». */
+  isOffice?: boolean;
+  address?: string;
+};
+
+/** «امروز» / «فردا» / «پنجشنبه ۳۰ آبان» for a jalali-moment in fa locale (Tehran time). */
+export const friendlyDay = (m: { format: (f: string) => string; clone: () => any } | null | undefined, now: any) => {
+  if (!m) return undefined;
+  const day = m.format('YYYY-MM-DD');
+  if (day === now.format('YYYY-MM-DD')) return 'امروز';
+  if (day === now.clone().add(1, 'day').format('YYYY-MM-DD')) return 'فردا';
+  return m.format('dddd D MMMM');
 };
 
 /** Top card of the invoice for a held (visit-fee v2) booking: doctor, then service, time and center. UI only. */
-export const FactorTopCard = ({ avatar, fullName, slug, serviceTitle, date, time, centerName }: Props) => {
+export const FactorTopCard = ({ avatar, fullName, slug, serviceTitle, date, time, centerName, isOffice, address }: Props) => {
   const { data: expertises } = useDoctorExpertise(slug);
   const first = expertises?.[0];
   const expertise = first
@@ -47,8 +59,8 @@ export const FactorTopCard = ({ avatar, fullName, slug, serviceTitle, date, time
       </div>
       <div className="flex flex-col py-4 space-y-3">
         <div className="flex items-center space-s-2" data-testid="factor-top-card__service">
-          <DoctorIcon className="w-5 h-5 text-primary shrink-0" />
-          <Text fontSize="sm" fontWeight="bold">
+          <DoctorIcon className="w-5 h-5 text-slate-500 shrink-0" />
+          <Text fontSize="sm" fontWeight="medium">
             {serviceTitle || DEFAULT_SERVICE_TITLE}
           </Text>
         </div>
@@ -66,9 +78,9 @@ export const FactorTopCard = ({ avatar, fullName, slug, serviceTitle, date, time
         </div>
         <div className="flex items-center space-s-2" data-testid="factor-top-card__center">
           <LocationIcon className="w-5 h-5 text-slate-500 shrink-0" />
-          {centerName ? (
-            <Text fontSize="sm" className="text-slate-600">
-              {centerName}
+          {isOffice || centerName ? (
+            <Text fontSize="sm" className="text-slate-600 line-clamp-2">
+              {isOffice ? (address ? `مطب · ${address}` : 'مطب') : centerName}
             </Text>
           ) : (
             <Skeleton w="9rem" h="0.8rem" rounded="full" />

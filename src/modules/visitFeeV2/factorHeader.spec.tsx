@@ -68,10 +68,10 @@ describe('سرِ فاکتورِ نوبتِ نگه‌داشتهٔ حق ویزیت
     expect(mockValidate).toHaveBeenCalledWith(SLUG);
   });
 
-  it('مطبِ شخصی ⇒ «مطب دکتر <نام پزشک>» مثلِ فاکتورِ قدیم، نه نامِ خامِ رکوردِ مرکز', async () => {
-    saveVisitFeeV2State(held({ name: 'اتاق دیزاین محصول ۵۴۳-قانع', type: 1 }));
+  it('مطبِ شخصی ⇒ «مطب · آدرس» (نامِ پزشک بالای کارت هست)، نه نامِ خامِ رکوردِ مرکز', async () => {
+    saveVisitFeeV2State(held({ name: 'اتاق دیزاین محصول ۵۴۳-قانع', type: 1, address: 'تهران، شهر زیبای تهران' }));
     mount();
-    await screen.findByText('مطب دکتر محمدابراهیم قانع');
+    await screen.findByText('مطب · تهران، شهر زیبای تهران');
     expect(screen.queryByText('اتاق دیزاین محصول ۵۴۳-قانع')).toBeNull();
   });
 

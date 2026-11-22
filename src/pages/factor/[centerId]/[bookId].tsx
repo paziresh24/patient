@@ -28,7 +28,7 @@ import { growthbook } from 'src/pages/_app';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import { splunkInstance } from '@/common/services/splunk';
-import FactorTopCard from '@/modules/visitFeeV2/factorTopCard';
+import FactorTopCard, { friendlyDay } from '@/modules/visitFeeV2/factorTopCard';
 
 const Factor = () => {
   const {
@@ -206,9 +206,13 @@ const Factor = () => {
                 (typeof bookDetailsData?.services?.[0]?.title === 'string' && bookDetailsData.services[0].title.trim()) ||
                 (typeof visitFeeV2.service?.title === 'string' ? visitFeeV2.service.title.trim() : undefined)
               }
-              date={factorTime?.format('DD MMMM')}
+              date={friendlyDay(factorTime, moment().utcOffset(210).locale('fa'))}
               time={factorTime?.format('HH:mm')}
               centerName={bookDetailsData ? bookDetailsData.center_name : visitFeeV2CenterName(visitFeeV2)}
+              isOffice={bookDetailsData ? Number(bookDetailsData?.center?.type_id) === 1 : Number(visitFeeV2.center?.type) === 1}
+              address={
+                ((bookDetailsData ? bookDetailsData?.center?.address : visitFeeV2.center?.address) ?? '').toString().trim() || undefined
+              }
             />
           </div>
         ) : (

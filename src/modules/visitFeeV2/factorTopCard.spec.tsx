@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import FactorTopCard from './factorTopCard';
+import FactorTopCard, { friendlyDay } from './factorTopCard';
 
 jest.mock('@/common/hooks/useDoctorExpertise', () => ({ useDoctorExpertise: () => ({ data: [{ alias_title: 'طراح محصول' }] }) }));
 describe('FactorTopCard', () => {
@@ -20,5 +20,19 @@ describe('FactorTopCard', () => {
   it('shows «ویزیت درمانی» when the hold has no service title', () => {
     render(<FactorTopCard fullName="دکتر نمونه" date="۳۰ آبان" time="۰۸:۰۰" centerName="مطب" />);
     expect(screen.getByTestId('factor-top-card__service').textContent).toBe('ویزیت درمانی');
+  });
+});
+
+describe('friendlyDay & office row', () => {
+  const moment = require('jalali-moment');
+  const now = moment('2026-11-22T10:00:00+03:30').utcOffset(210).locale('fa');
+  it('today / tomorrow / weekday + date', () => {
+    expect(friendlyDay(now.clone().hour(18), now)).toBe('امروز');
+    expect(friendlyDay(now.clone().add(1, 'day'), now)).toBe('فردا');
+    expect(friendlyDay(now.clone().add(4, 'day'), now)).toMatch(/شنبه (5|۵) آذر$/);
+  });
+  it('office ⇒ «مطب · address», not the doctor name again', () => {
+    render(<FactorTopCard fullName="دکتر نمونه" date="امروز" time="۰۸:۰۰" centerName="مطب دکتر نمونه" isOffice address="تهران، ولیعصر" />);
+    expect(screen.getByTestId('factor-top-card__center').textContent).toBe('مطب · تهران، ولیعصر');
   });
 });
