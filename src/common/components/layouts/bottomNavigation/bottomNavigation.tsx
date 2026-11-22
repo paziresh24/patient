@@ -25,6 +25,15 @@ import HomeIcon from '../../icons/home';
 import SearchIcon from '../../icons/search';
 import UserCircle from '../../icons/userCircle';
 import { NavProfileIcon, NavSearchIcon } from './navIcons';
+import { isDoctorAssistantUser } from '@/modules/doctorAssistant/audience';
+import {
+  DoctorAssistantLayer,
+  DoctorAssistantNotice,
+  NavAssistantIcon,
+  useDoctorAssistantBusy,
+  useDoctorAssistantPolling,
+} from '@/modules/doctorAssistant/DoctorAssistant';
+import { useDoctorAssistant } from '@/modules/doctorAssistant/store';
 
 const unreadBadgeLabel = (count: number) => (count > 99 ? '+۹۹' : String(count));
 
@@ -245,7 +254,32 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     doctorMenu.find(item => item.name === 'جستجو'),
     doctorMenu.find(item => item.name === 'پروفایل'),
   ].filter((item): item is NonNullable<typeof item> => !!item);
-  const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorMenu) : menus;
+  // «دستیار» takes the search cell of the doctor's own bar, for the doctors on its list only (doctorAssistant/audience).
+  const assistantAllowed = isDoctorShell && !actingDoctor && isDoctorAssistantUser(user.id);
+  const assistantOpen = useDoctorAssistant(state => state.open);
+  const openAssistant = useDoctorAssistant(state => state.openBar);
+  useDoctorAssistantPolling(assistantAllowed, user.id);
+  const assistantBusy = useDoctorAssistantBusy();
+  // always in the brand colour (the design); a small orange dot while a request is being done
+  const assistantIcon = (isSolid?: boolean) => (
+    <span className="relative text-primary">
+      {assistantBusy && (
+        <i aria-label="درخواست در حال انجام" className="absolute -left-1 -top-0.5 h-[9px] w-[9px] rounded-full bg-amber-500 ring-2 ring-white" />
+      )}
+      <NavAssistantIcon isSolid={isSolid} />
+    </span>
+  );
+  const assistantItem = {
+    name: 'دستیار',
+    icon: assistantIcon(),
+    fillIcon: assistantIcon(true),
+    link: '',
+    pattern: '',
+    privateRoute: true,
+    exact: false,
+  };
+  const doctorItems = assistantAllowed ? doctorMenu.map(item => (item.name === 'جستجو' ? assistantItem : item)) : doctorMenu;
+  const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorItems) : menus;
 
   const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>
     exact
@@ -259,7 +293,9 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     opts?: { flex?: boolean },
   ) => {
     const { icon, fillIcon, name, link, privateRoute } = item;
-    const active = isItemActive(item);
+    const isAssistant = item === assistantItem;
+    const active = isAssistant ? assistantOpen : isItemActive(item);
+    const go = () => (isAssistant ? openAssistant() : handleChangeRoute(link, privateRoute));
 
     return (
       <div
@@ -269,16 +305,16 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
         aria-current={active ? 'page' : undefined}
         onClick={() => {
           if (!active) haptic('selection');
-          handleChangeRoute(link, privateRoute);
+          go();
         }}
-        onKeyDown={e => e.key === 'Enter' && handleChangeRoute(link, privateRoute)}
+        onKeyDown={e => e.key === 'Enter' && go()}
         className={classNames(
           'press flex cursor-pointer flex-col items-center justify-center font-medium text-slate-700 transition-all',
           isFloating
             ? 'relative z-10 h-full w-full min-w-0 gap-1 rounded-full duration-200'
             : ['space-y-1 scale-95', opts?.flex ? 'min-w-0 flex-1' : 'w-[70px]'],
           {
-            '!text-primary': active,
+            '!text-primary': active || isAssistant,
             'font-bold scale-100': active && !isFloating,
             // The highlight is one sliding pill (below), so a bolder label never resizes it.
             'font-bold': active && isFloating,
@@ -295,6 +331,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   };
 
   return (
+    <>
+    {assistantAllowed && <DoctorAssistantLayer />}
     <div
       // a doctor's pill on the site is not the app's «floating» bar: globals.css hides that one outside the app
       data-bottom-nav={isFloating ? (variant || isAppShell ? 'floating' : 'floating-site') : 'docked'}
@@ -318,7 +356,11 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
       )}
       {isFloating ? (
         <div
-          className="pointer-events-auto relative mb-3 grid h-[58px] w-full gap-0.5 rounded-full border border-slate-100 bg-white p-1 shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)]"
+          className={classNames(
+            'pointer-events-auto relative mb-3 grid h-[58px] w-full gap-0.5 rounded-full border border-slate-100 bg-white p-1 shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)]',
+            // the assistant's input takes the pill's place (DoctorAssistantLayer); the pill keeps its room
+            { invisible: assistantOpen && assistantAllowed },
+          )}
           style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}
         >
           {/* Telegram-style selection: one pill slides between the equal-width cells (RTL: toward the left).
@@ -333,11 +375,13 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
             }}
           />
           {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
+          {assistantAllowed && <DoctorAssistantNotice />}
         </div>
       ) : (
         navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))
       )}
     </div>
+    </>
   );
 };
 
