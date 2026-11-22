@@ -5,8 +5,7 @@ import { useEffect, useState } from 'react';
  *
  * محمد محمدی 1405-08-17 (2026-11-08): «توی دوتا پروفایل مشخص این دوتا رو پیاده کن تا بعدا راجبش تصمیم بگیرم
  * کدومش مرجع اصلی باشه». هر پزشک یک نسخه می‌گیرد:
- *   text = «حالت ۱ - الف»: برچسب‌های کنارِ امتیاز با متن
- *   icon = «حالت ۱ - ب»: همان برچسب‌ها فقط با آیکون (لمس = نامِ برچسب)
+ *   (طرحِ اول، `text`/`icon`، 2026-11-22 حذف شد — پایین‌تر را ببینید؛ امروز هر ورودی «زیرِ هم» یا `wide` است)
  * هر پزشکی که این‌جا نیست، یا کارتش دو دکمه‌ی «ویزیت آنلاین» + «نوبت‌دهی» ندارد، همان کارتِ قبلی را می‌بیند.
  */
 // 'icon' = طرحِ اول (ویزیت آنلاین و حضوری کنارِ هم)، 'stack' = طرحِ دوم (دو کارتِ افقیِ زیرِ هم)؛ هر دو با برچسبِ آیکونی.
@@ -42,8 +41,8 @@ export const doctorCardV2Variant = (slug?: string | null): DoctorCardV2Variant |
 };
 
 /**
- * Trying the new card on every doctor in one's own browser, before any rollout: `?doctor_card_v2=1` (= `icon`, design 1),
- * `=2` (= `stack`, design 2) or `=text` on any page turns it on for this browser (localStorage), `?doctor_card_v2=0` turns it off. Read only
+ * Trying the new card on every doctor in one's own browser, before any rollout: `?doctor_card_v2=1`, `=2` or `=text`
+ * (all `stack`, design 2 — design 1 was removed 2026-11-22) or `=3` (`wide`) on any page turns it on for this browser (localStorage), `?doctor_card_v2=0` turns it off. Read only
  * after mount, so the server render and everyone else's page stay exactly as before.
  */
 const FLAG_KEY = 'doctor_card_v2';
