@@ -75,6 +75,7 @@ import WarningIcon from '@/common/components/icons/warning';
 import Loading from '@/common/components/atom/loading/loading';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
 import { isPaymentSettling, receiptKatibeInvoiceIds, useGetBookingInvoiceAny } from '@/modules/receipt/apis/bookingInvoice';
+import { checkoutReceiptIds, checkoutReceiptMoney, useGetCheckoutReceipt } from '@/modules/receipt/apis/checkoutReceipt';
 import { getReceiptShareUrl } from '@/common/apis/services/booking/getReceiptShareUrl';
 import { apiGatewayClient, drProfileClient, hamdastClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
@@ -1216,14 +1217,19 @@ const Receipt = () => {
   // (not logged in) stops: ask with the reference code first, then the booking's own id, then the URL's
   const liveInvoiceIds = useMemo(() => receiptKatibeInvoiceIds(bookDetailsData, bookId), [bookDetailsData, bookId]);
   const liveInvoice = useGetBookingInvoiceAny(liveInvoiceIds, liveOwner);
-  // «پرداخت در مطب» روی دستگاهی که نوبت را نگرفته: مبلغ را از پیش‌فاکتورِ لوتولی بخوان (quote_jti در پاسخ رسید است)
+  // منبعِ واحدِ مبلغ و وضعیت: فاکتورِ چک‌اوتِ کتیبه (receipt_id = book_id)، برای آنلاین و پرداخت در مطب، روی هر دستگاه.
+  // نبودش (نوبتِ قدیمی، ۴۰۴/۴۰۰ یا هنوز برای مطب روشن نشده) ⇒ مسیرهای قبلی پایین.
+  const checkoutIds = useMemo(() => checkoutReceiptIds(bookDetailsData, bookId), [bookDetailsData, bookId]);
+  const checkoutReceipt = useGetCheckoutReceipt(checkoutIds, liveOwner);
+  const checkoutMoney = liveOwner ? checkoutReceiptMoney(checkoutReceipt.data) : null;
+  // «پرداخت در مطب» روی دستگاهی که نوبت را نگرفته و فاکتورِ چک‌اوت ندارد: مبلغ را از پیش‌فاکتورِ لوتولی بخوان (quote_jti در پاسخ رسید است)
   const officeBookNow = officeVisitBook(bookDetailsData, bookId);
   const officeQuoteId = bookCommerceV2(bookDetailsData)?.quote_jti;
   const officeQuote = useQuery(
     ['receiptOfficeQuote', bookDetailsData?.doctor?.id, bookDetailsData?.doctor?.server_id, officeQuoteId],
     () => fetchQuotePayableToman(bookDetailsData?.doctor?.id, bookDetailsData?.doctor?.server_id, officeQuoteId),
     {
-      enabled: liveOwner && officeBookNow.office && officeBookNow.toman == null && typeof officeQuoteId === 'string',
+      enabled: liveOwner && !checkoutMoney && officeBookNow.office && officeBookNow.toman == null && typeof officeQuoteId === 'string',
       staleTime: 10 * 60 * 1000,
       refetchOnWindowFocus: false,
       retry: 1,
@@ -1236,6 +1242,14 @@ const Receipt = () => {
     const invPaid = !!inv && inv.state === 'paid' && inv.consistent && Number(inv.paid_amount) > 0;
     // «پرداخت در مطب»: پولی آنلاین نرفته؛ مبلغِ همین نوبت و جملهٔ «مبلغِ دیگری لازم نیست» را نشان بده
     const officeBook = officeVisitBook(bookDetailsData, bookId);
+    if (checkoutMoney)
+      return {
+        office: checkoutMoney.office,
+        officeToman: checkoutMoney.office ? checkoutMoney.toman : null,
+        isPaid: checkoutMoney.paidOnline,
+        paidToman: checkoutMoney.paidOnline ? checkoutMoney.toman : null,
+        paymentPending: false,
+      };
     return {
       office: officeBook.office && !invPaid && !policy?.is_paid,
       officeToman: officeBook.toman ?? officeQuote.data ?? null,
@@ -1244,7 +1258,7 @@ const Receipt = () => {
       // recorded but not confirmed yet; a booking with no online payment (no invoice, or a cancelled one) is not «pending»
       paymentPending: !invPaid && !bookDetailsData?.is_deleted && isPaymentSettling(inv),
     };
-  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data, bookDetailsData, bookId, officeQuote.data]);
+  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data, bookDetailsData, bookId, officeQuote.data, checkoutMoney]);
   const statusText = useMemo(() => {
     if (turnStatus.deletedTurn && turnStatus.requestedTurn) return 'درخواست شما لغو شده است';
     if (turnStatus.deletedTurn) return 'نوبت شما لغو شده است';
