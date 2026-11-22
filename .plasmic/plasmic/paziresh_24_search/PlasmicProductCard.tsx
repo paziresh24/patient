@@ -89,6 +89,7 @@ import InfoIcon from "../fragment_icons/icons/PlasmicIcon__Info"; // plasmic-imp
 import ChevronRightIcon from "../fragment_icons/icons/PlasmicIcon__ChevronRight"; // plasmic-import: GHdF3hS-oP_3/icon
 import ChevronLeftIcon from "../fragment_icons/icons/PlasmicIcon__ChevronLeft"; // plasmic-import: r9Upp9NbiZkf/icon
 import { compactTopTitle } from "@/modules/search/components/productCard/topTitle";
+import { FACTOR_MODAL_SLUGS } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 
 createPlasmicElementProxy;
 
@@ -3364,9 +3365,8 @@ function PlasmicProductCard__RenderFunc(props: {
                                         $props.actionButtons[0].url
                                           .split("/")
                                           .slice(-2, -1)[0].length == 36 &&
-                                        $ctx.Growthbook.features[
-                                          "search-online-visit-factor-modal"
-                                        ]?.includes?.($props.slug)
+                                        // the list is in the code (was GrowthBook's search-online-visit-factor-modal, empty on 2026-11-22)
+                                        FACTOR_MODAL_SLUGS.includes($props.slug)
                                       ) {
                                         return "";
                                       }

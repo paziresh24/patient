@@ -38,6 +38,7 @@ import {
   CARD_SSR_DUAL_ATTR,
   CARD_SSR_GLOBAL_ATTR,
   CARD_SSR_FIXED_ATTR,
+  cardFixed,
   globalCardOfRules,
   hiddenDualBox,
   parseGlobalCardValue,
@@ -560,7 +561,17 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
       entry: document.documentElement.hasAttribute(CARD_ENTRY_ATTR),
       leak: document.documentElement.getAttribute(CARD_LEAK_ATTR),
       // who decided the arm: GrowthBook on the server (logged-in phone), or the QA link
-      assigned_by: document.documentElement.hasAttribute(CARD_SSR_GB_ATTR) ? 'growthbook' : isQaView() ? 'qa' : document.documentElement.hasAttribute(CARD_GLOBAL_ATTR) ? 'global' : 'terminal',
+      assigned_by: document.documentElement.hasAttribute(CARD_SSR_GB_ATTR)
+        ? 'growthbook'
+        : isQaView()
+        ? 'qa'
+        : cardFixed()
+        ? 'fixed'
+        : document.documentElement.hasAttribute(CARD_GLOBAL_ATTR)
+        ? 'global'
+        : 'terminal',
+      // the fixed card of every /s/* page (experiment.ts `cardFixed()`): no arm, no window, no bucket
+      fixed: !!cardFixed() && !isQaView(),
       // whole-platform mode (the hourly test) and, for a logged-out page load, the two-card copy
       global: document.documentElement.hasAttribute(CARD_GLOBAL_ATTR),
       dual: document.documentElement.getAttribute(CARD_DUAL_ATTR),
