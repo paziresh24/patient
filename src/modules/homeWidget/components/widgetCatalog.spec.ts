@@ -20,21 +20,21 @@ describe('widget catalog: the server decides the sections and their order', () =
   });
 });
 
-describe('widget gallery: each kind at the size it is shown, like the iOS gallery', () => {
+describe('widget gallery: each kind at the size it is shown', () => {
   const k = (id: string, sizes?: WidgetKindItem['sizes']) => ({ ...kind(id, 'doctor'), sizes }) as WidgetKindItem;
 
-  it('the first two kinds that come as a square sit side by side, the rest full width', () => {
+  it('the first two kinds that come as a 2×1 sit side by side, the rest full width', () => {
     const layout = galleryLayout([k('main'), k('chats', ['small', 'medium', 'square']), k('online'), k('search', ['medium'])]);
     expect(layout.map(x => [x.kind.id, x.size])).toEqual([
-      ['main', 'square'],
-      ['chats', 'square'],
+      ['main', 'small'],
+      ['chats', 'small'],
       ['online', 'medium'],
       ['search', 'medium'],
     ]);
   });
 
-  it('a lone square goes full width (no hole beside it)', () => {
-    expect(galleryLayout([k('main', ['medium']), k('chats', ['square', 'medium'])]).map(x => x.size)).toEqual(['medium', 'medium']);
+  it('a lone 2×1 goes full width (no hole beside it)', () => {
+    expect(galleryLayout([k('main', ['medium']), k('chats', ['small', 'medium'])]).map(x => x.size)).toEqual(['medium', 'medium']);
   });
 
   it('a kind with no 4×1 is shown at its own first size', () => {

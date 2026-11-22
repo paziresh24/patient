@@ -78,7 +78,7 @@ export const SizeCarousel = ({
           return (
             <div key={sz} data-size={sz} className="flex w-full shrink-0 snap-center items-center justify-center" style={{ height }}>
               <div style={{ width: box.width * scale, height: box.height * scale }}>
-                <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
+                <div className="origin-top-right" style={{ width: box.width, height: box.height, transform: `scale(${scale})` }}>
                   {children(sz)}
                 </div>
               </div>

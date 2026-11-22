@@ -9,7 +9,6 @@ import { carry } from './controls';
 import WidgetPreview, { WIDGET_BOX } from './widgetPreview';
 
 const APP_URL = 'https://www.paziresh24.com/app';
-const GAP = 14;
 
 /** Kinds in the server's order, grouped by the server's sections (the page keeps no list of its own). */
 export const groupBySection = (kinds: WidgetKindItem[]) => {
@@ -25,16 +24,16 @@ export const groupBySection = (kinds: WidgetKindItem[]) => {
 const fits = (kind: WidgetKindItem, size: WidgetSize) => !kind.sizes?.length || kind.sizes.includes(size);
 
 /**
- * The size each kind is shown at, like the iOS widget gallery: the first two kinds that come as a square sit side by
- * side, every other kind full width (its 4×1, or its first size when it has none). A lone square would leave a hole,
- * so it goes full width too.
+ * The size each kind is shown at, as it lands on a phone: the first two kinds that come as a 2×1 (the size a widget is
+ * placed at by default) sit side by side, every other kind full width (its 4×1, or its first size when it has none).
+ * A lone 2×1 would leave a hole, so it goes full width too.
  */
 export const galleryLayout = (kinds: WidgetKindItem[]): { kind: WidgetKindItem; size: WidgetSize }[] => {
-  const squares = kinds.filter(k => fits(k, 'square')).slice(0, 2);
-  const paired = squares.length === 2 ? squares : [];
+  const smalls = kinds.filter(k => fits(k, 'small')).slice(0, 2);
+  const paired = smalls.length === 2 ? smalls : [];
   return kinds.map(kind => ({
     kind,
-    size: paired.includes(kind) ? 'square' : fits(kind, 'medium') ? 'medium' : kind.sizes?.[0] ?? 'medium',
+    size: paired.includes(kind) ? 'small' : fits(kind, 'medium') ? 'medium' : kind.sizes?.[0] ?? 'medium',
   }));
 };
 
@@ -54,22 +53,31 @@ const useWidth = () => {
   return { ref, width };
 };
 
+/**
+ * One scale for every widget, as on the home screen grid: a 4×1 spans the column and two 2×1 sit side by side with the
+ * launcher's own gap between them (4 cells minus 2 + 2 cells), so sizes and spacing keep the phone's proportions.
+ */
+export const gridScale = (width: number) => {
+  const scale = width / WIDGET_BOX.medium.width;
+  return { scale, gap: (WIDGET_BOX.medium.width - 2 * WIDGET_BOX.small.width) * scale };
+};
+
 /** One widget as it sits on the home screen, with its name under it; the whole cell opens its page. */
 const GalleryCell = ({
   kind,
   size,
-  width,
+  scale,
   query,
+  theme,
 }: {
   kind: WidgetKindItem;
   size: WidgetSize;
-  width: number;
+  scale: number;
   query: Record<string, string | undefined>;
+  theme: 'light' | 'dark';
 }) => {
   const box = WIDGET_BOX[size];
-  const half = size === 'square' || size === 'small';
-  const room = half ? (width - GAP) / 2 : width;
-  const scale = Math.min(1, room / box.width);
+  const half = box.width < WIDGET_BOX.medium.width;
   return (
     <Link
       href={`/_/widgets/${kind.id}/${carry(query)}`}
@@ -78,8 +86,8 @@ const GalleryCell = ({
       className={classNames('flex flex-col items-center transition-transform active:scale-[0.97]', !half && 'col-span-2')}
     >
       <div className="pointer-events-none" style={{ width: box.width * scale, height: box.height * scale }}>
-        <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
-          <WidgetPreview spec={kind.preview} size={size} />
+        <div className="origin-top-right" style={{ width: box.width, height: box.height, transform: `scale(${scale})` }}>
+          <WidgetPreview spec={kind.preview} size={size} theme={theme} />
         </div>
       </div>
       <span className="mt-2 text-[12.5px] font-medium leading-5 text-[#6c6c70]">{kind.title}</span>
@@ -104,7 +112,11 @@ export const WidgetCatalog = ({
   canPin: boolean;
 }) => {
   const { ref, width } = useWidth();
+  // the widgets follow the phone's dark mode (their «auto» theme), so they look as they will on the home screen
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  useEffect(() => setTheme(window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), []);
   const groups = groupBySection(kinds);
+  const grid = gridScale(width - 32);
   return (
     <div dir="rtl" className={classNames('min-h-screen', SETTINGS_PAGE_BG)}>
       <AppBar title="ویجت‌ها" notification={false} largeTitle className="!bg-[#F2F2F2] !shadow-none" />
@@ -119,9 +131,9 @@ export const WidgetCatalog = ({
           <section key={group.id} data-section={group.id} className="flex flex-col gap-3">
             {/* one role sees one section: its name would only repeat the page's */}
             {groups.length > 1 && <h2 className="text-[13px] font-medium leading-5 text-[#6c6c70]">{group.title}</h2>}
-            <div className="grid grid-cols-2 gap-x-[14px] gap-y-6">
+            <div className="grid grid-cols-2 gap-y-6" style={{ columnGap: grid.gap }}>
               {galleryLayout(group.kinds).map(({ kind, size }) => (
-                <GalleryCell key={kind.id} kind={kind} size={size} width={width - 32} query={query} />
+                <GalleryCell key={kind.id} kind={kind} size={size} scale={grid.scale} query={query} theme={theme} />
               ))}
             </div>
           </section>
