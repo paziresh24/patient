@@ -254,8 +254,9 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     doctorMenu.find(item => item.name === 'جستجو'),
     doctorMenu.find(item => item.name === 'پروفایل'),
   ].filter((item): item is NonNullable<typeof item> => !!item);
-  // «دستیار» takes the search cell of the doctor's own bar, for the doctors on its list only (doctorAssistant/audience).
-  const assistantAllowed = isDoctorShell && !actingDoctor && isDoctorAssistantUser(user.id);
+  // «دستیار» takes the search cell of the bar, for the people on its list only (doctorAssistant/audience) — in the
+  // doctor's bar, and in the patient bar too so the team's own accounts can try it; never in a secretary's.
+  const assistantAllowed = !actingDoctor && isDoctorAssistantUser(user.id);
   const assistantOpen = useDoctorAssistant(state => state.open);
   const openAssistant = useDoctorAssistant(state => state.openBar);
   useDoctorAssistantPolling(assistantAllowed, user.id);
@@ -279,7 +280,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     exact: false,
   };
   const doctorItems = assistantAllowed ? doctorMenu.map(item => (item.name === 'جستجو' ? assistantItem : item)) : doctorMenu;
-  const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorItems) : menus;
+  const patientItems = assistantAllowed ? menus.map(item => (item.name === 'جستجو' ? assistantItem : item)) : menus;
+  const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorItems) : patientItems;
 
   const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>
     exact
@@ -378,7 +380,15 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
           {assistantAllowed && <DoctorAssistantNotice />}
         </div>
       ) : (
-        navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))
+        <>
+          {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
+          {/* the docked bar (patient bar on the mobile site): the assistant's notice sits just above it */}
+          {assistantAllowed && (
+            <div className="pointer-events-auto absolute inset-x-3 bottom-full h-0">
+              <DoctorAssistantNotice />
+            </div>
+          )}
+        </>
       )}
     </div>
     </>
