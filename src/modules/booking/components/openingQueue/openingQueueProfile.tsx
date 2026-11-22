@@ -414,21 +414,28 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
         </div>
       )}
       {/* only once signed in: the list opens the sign-in itself otherwise, and leaves the page when that is closed */}
+      {/* a long list of sub-users scrolls in its own box: the request button below stays on screen (owner 2026-11-22) */}
       {sheetProps.isOpen && isLogin && (
-        <SelectUser
-          shouldShowMessengers={false}
-          loading={queue.entering}
-          onSelect={user => {
-            setSelected(user);
-            track('patient_select', {
-              patient_id: user?.id != null ? String(user.id) : null,
-              is_self: user?.id != null && String(user.id) === String(accountId ?? ''),
-              has_national_code: !queueNeedsNationalCode(user),
-            });
-          }}
-        />
+        <div
+          data-testid="opening-queue-who-list"
+          data-vaul-no-drag
+          className="max-h-[45dvh] min-h-0 overflow-y-auto overscroll-contain -mx-1 px-1"
+        >
+          <SelectUser
+            shouldShowMessengers={false}
+            loading={queue.entering}
+            onSelect={user => {
+              setSelected(user);
+              track('patient_select', {
+                patient_id: user?.id != null ? String(user.id) : null,
+                is_self: user?.id != null && String(user.id) === String(accountId ?? ''),
+                has_national_code: !queueNeedsNationalCode(user),
+              });
+            }}
+          />
+        </div>
       )}
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-2 shrink-0">
         {/* the service turns this person away at the button (422 national_code): said here, while there is time */}
         {queueNeedsNationalCode(selected) && (
           <span className="px-3 py-2 text-xs font-medium leading-5 rounded-lg text-amber-800 bg-amber-50" role="alert">
