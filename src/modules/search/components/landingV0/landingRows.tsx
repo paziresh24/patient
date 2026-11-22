@@ -985,6 +985,8 @@ const Hospitals = ({
         allHref={preview ? undefined : allHref}
         onAll={preview ? undefined : () => onClick('hospitals', 'all', 'all', 0, allHref)}
         testId="landing-row-hospitals"
+        // round 17 (owner 2026-11-22): on a phone the side air of the symptoms card (FLAT takes every padding off)
+        className={preview ? 'max-md:!px-3' : ''}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
           {centers.map((center, i) => (
@@ -995,7 +997,7 @@ const Hospitals = ({
               scroll
               className={`${preview && i >= HOSPITALS_MOBILE && !more ? 'hidden md:flex' : 'flex'} ${
                 preview
-                  ? 'items-center justify-between py-2.5 border-b gap-3 border-slate-200/70'
+                  ? 'items-center justify-between py-3.5 border-b gap-3 border-slate-200/70'
                   : 'items-center justify-between py-2 border-b gap-3 border-slate-100'
               }`}
               onClick={() => onClick('hospitals', 'center', String(center.id ?? ''), i + 1, String(center.url ?? ''))}
