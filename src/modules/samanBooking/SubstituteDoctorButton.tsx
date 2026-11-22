@@ -14,6 +14,7 @@ import SearchCard from '@/modules/search/components/card/card';
 import { useSearchRouting } from '@/modules/search/hooks/useSearchRouting';
 import random from 'lodash/random';
 import { useEffect, useMemo, useRef } from 'react';
+import { useDoctorWaitSheet } from '@/modules/doctorWait/pending';
 
 interface SubstituteDoctorButtonProps {
   displayName: string;
@@ -159,7 +160,8 @@ const SubstituteDoctorButton = ({
 
   useEffect(() => {
     if (!substituteDoctor?.url || autoOpenDelay <= 0) return;
-    const timer = setTimeout(() => openModalRef.current('auto'), autoOpenDelay);
+    // not over the «خبرم کنید» sheet the visitor opened meanwhile
+    const timer = setTimeout(() => !useDoctorWaitSheet.getState().open && openModalRef.current('auto'), autoOpenDelay);
     return () => clearTimeout(timer);
   }, [substituteDoctor?.url, autoOpenDelay]);
 

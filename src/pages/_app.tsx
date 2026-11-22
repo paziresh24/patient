@@ -44,6 +44,7 @@ import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScri
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
 import { MetrikaScript } from "@/common/components/layouts/MetrikaScript";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
+import useIsNewAppShell from "@/common/hooks/useIsNewAppShell";
 import { useNativePushAutoLink } from "@/modules/doctorHome/hooks/useNativePushAutoLink";
 import { useAppInstallReport } from "@/modules/doctorHome/hooks/useAppInstallReport";
 import { sendWebVital } from "@/common/services/rum/webVitals";
@@ -79,6 +80,7 @@ function MyApp(props: AppProps) {
   useNetworkStatus();
   useAppUpdate(router);
   const isApplication = useApplication();
+  const isNewAppShell = useIsNewAppShell();
   const { asPath } = useRouter();
   const isLogin = useUserInfoStore(state => state.isLogin);
   const user = useUserInfoStore(state => state.info);
@@ -279,6 +281,7 @@ function MyApp(props: AppProps) {
                 />
                 <FloatingBottomNavigation />
                 <VisitPricePreviewBar />
+                {isNewAppShell && !isAppCallScreen && <AppWaitSheet />}
                 </GlobalAudioHost>
               </Hydrate>
               {!isGtmDisabled && isGtmReady && (
@@ -307,6 +310,7 @@ export function reportWebVitals(metric: NextWebVitalsMetric) {
   // مقصد و صفحاتِ مجاز در `webVitals.ts` تعریف شده (فعلاً فقط صفحاتِ جستجو).
   sendWebVital(metric);
 }
+const AppWaitSheet = dynamic(() => import('@/modules/doctorWait/components/appWaitSheet'), { ssr: false });
 const SettingsSyncRunner = dynamic(() => import('@/modules/doctorHome/components/settingsSyncRunner'), { ssr: false });
 
 export default MyApp;
