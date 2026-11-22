@@ -888,3 +888,12 @@ describe('mobileText', () => {
     expect(mobileText(undefined)).toBe('');
   });
 });
+
+describe('placeholder address', () => {
+  it('a «-» address is not shown under the center name', async () => {
+    const t = { book_time: Math.floor((Date.now() + 3 * 86400000) / 1000), center: { name: 'مرکز تست', address: '-' }, doctor: { display_name: 'دکتر الف' }, reference_code: '1234567890' };
+    render(<ReceiptRedesign design="mine" turnData={t} centerId="1" live={{}} nowMs={Date.now()} />);
+    await screen.findByText('مرکز تست');
+    expect(screen.queryByText('-')).toBeNull();
+  });
+});

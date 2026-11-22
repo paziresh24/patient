@@ -746,7 +746,8 @@ function TimeFirstReceipt(d: Data) {
   };
   const serviceNote = String(t.services?.[0]?.description ?? '').trim();
   const phones = officePhones(t.center?.display_number);
-  const address = t.center?.address;
+  // a placeholder address («-», «—», blanks) is no address
+  const address = /[^\s\-–—_.]/.test(String(t.center?.address ?? '')) ? t.center.address : undefined;
   const loc = t.center?.location;
   const mapsHref =
     loc?.lat && loc?.lon
