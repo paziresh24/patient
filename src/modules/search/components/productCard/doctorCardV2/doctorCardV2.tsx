@@ -26,7 +26,6 @@ import { ensureDesktopGrid } from './desktopGrid';
 import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
 import { markCardsReady } from './experiment';
 import { useCardRealPrice } from './realCardPrice';
-import { isPicUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { useCardNurseRole } from '@/modules/profile/hooks/useCardNurseRole';
 import { NurseAvatarLabel } from '@/modules/profile/components/roleAvatarFrame/roleAvatarFrame';
 import {
@@ -285,14 +284,6 @@ const cleanLink = (url?: string) => (url?.startsWith('/center/https') ? url.slic
 
 /** عکسِ پیش‌فرضِ جستجو («noimage») یعنی پزشک عکس ندارد: آواتارِ خاکستریِ طرح. */
 const realAvatar = (src?: string) => (src && !/noimage/i.test(src) ? src : undefined);
-
-/**
- * DR-56 landing only (`onLanding`): the 150px thumbnail of the same photo instead of the full file (a 64–76px
- * circle was pulling 100–170KB per doctor, audit 2026-11-22). Same helper as the factor / my-turn cards
- * (`picUserImageUrl`); any other source, or a pic URL that already has a query, stays as it is.
- */
-const landingAvatar = (src?: string) =>
-  src && isPicUserImageUrl(src) && !src.includes('?') ? `${src}?p=thumb` : src;
 
 export {
   cardKind,
@@ -625,11 +616,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // DR-56 cards (live 2026-11-12): a photo that fails to load showed its alt text (the doctor's name) inside the circle;
   // there the placeholder is drawn instead.
   const [avatarBroken, setAvatarBroken] = useState(false);
-  // On the landing a failed thumbnail falls back once to the full photo, and only then to the grey avatar.
-  const [avatarThumbFailed, setAvatarThumbFailed] = useState(false);
-  const fullAvatar = realAvatar(props.avatarSrc);
-  const thumbAvatar = onLanding ? landingAvatar(fullAvatar) : fullAvatar;
-  const avatar = onLanding && avatarBroken ? undefined : avatarThumbFailed ? fullAvatar : thumbAvatar;
+  const avatar = onLanding && avatarBroken ? undefined : realAvatar(props.avatarSrc);
   // محمد 2026-11-16: no text is added to the name (a «(کارشناس)» suffix was never asked for); the expert state (kind) only colours the boxes.
   const name = props.title;
   // Personal preview only (?role_badge_navid=1, owner 2026-11-19): a registry-verified nurse gets the blue ring and one
@@ -1479,14 +1466,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                   alt={props.avatarAltText ?? ''}
                   loading="lazy"
                   decoding="async"
-                  {...(onLanding ? { width: 76, height: 76 } : {})}
                   className="w-full h-full rounded-full object-cover"
-                  {...(onLanding
-                    ? {
-                        onError: () =>
-                          thumbAvatar !== fullAvatar && !avatarThumbFailed ? setAvatarThumbFailed(true) : setAvatarBroken(true),
-                      }
-                    : {})}
+                  {...(onLanding ? { onError: () => setAvatarBroken(true) } : {})}
                 />
               ) : (
                 <div className="w-full h-full rounded-full bg-[#f1f5f9] flex items-center justify-center text-[#90a1b9]">

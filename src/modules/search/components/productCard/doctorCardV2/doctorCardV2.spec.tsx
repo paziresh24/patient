@@ -556,34 +556,6 @@ describe('DoctorCardV2 states', () => {
     expect(screen.queryByText('آدرس و اطلاعات بیشتر')).toBeNull();
   });
 
-  it('DR-56 landing (cardDesign) loads the 150px thumbnail with a fixed size; a failed thumbnail falls back to the full photo', () => {
-    const pic = 'https://pic.paziresh24.com/api/image/14268349';
-    const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" avatarSrc={pic} />);
-    const img = container.querySelector('img') as HTMLImageElement;
-    expect(img.getAttribute('src')).toBe(`${pic}?p=thumb`);
-    expect(img.getAttribute('loading')).toBe('lazy');
-    expect(img.getAttribute('width')).toBe('76');
-    expect(img.getAttribute('height')).toBe('76');
-    fireEvent.error(img);
-    expect((container.querySelector('img') as HTMLImageElement).getAttribute('src')).toBe(pic);
-    fireEvent.error(container.querySelector('img') as HTMLImageElement);
-    expect(container.querySelector('img')).toBeNull();
-  });
-
-  it('outside the landing (search results card) the photo URL is untouched', () => {
-    const pic = 'https://pic.paziresh24.com/api/image/14268349';
-    const { container } = render(<DoctorCardV2 {...baseProps} avatarSrc={pic} />);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe(pic);
-    expect(container.querySelector('img')?.getAttribute('width')).toBeNull();
-  });
-
-  it('on the landing a non-pic photo or one with a query stays as it is', () => {
-    const { container, rerender } = render(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" avatarSrc="https://cdn.example/a.jpg" />);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://cdn.example/a.jpg');
-    rerender(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" avatarSrc="https://pic.paziresh24.com/api/image/1?p=thumb" />);
-    expect(container.querySelector('img')?.getAttribute('src')).toBe('https://pic.paziresh24.com/api/image/1?p=thumb');
-  });
-
   it('a search placeholder photo shows the grey avatar', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} avatarSrc="https://www.paziresh24.com/images/noimage.png" />);
     expect(container.querySelector('img')).toBeNull();
