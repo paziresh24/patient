@@ -2,7 +2,9 @@
  * قیمتِ واقعیِ ویزیتِ حضوری روی کارتِ جستجو (محمد 2026-11-20: «برای مطب‌ها و پزشکانی که در رول اوت لوتولی هستند قیمت را
  * نشون بدیم، ابتدا برای محمدابراهیم قانع و بهرام اردانی»). همان قیمتی که صفحهٔ پروفایلِ همان پزشک نشان می‌دهد:
  *   - فقط در مرورگر و بعد از نخستین نقاشی: HTMLِ سرور، کشِ CDN و hydration همان امروز است (هیچ TTFB یا layout تازه‌ای در SSR نیست).
- *   - فقط پزشکِ فهرستِ GrowthBook (`search:visit-price-doctors`، پایین‌تر) — خالی یعنی خاموش برای همه.
+ *   - فقط کارتی که جستجو برایش `fee_liberation_status: "rollout"` فرستاده (semantic-search، فهرستِ پزشکانِ rolloutِ حق ویزیت
+ *     آزاد؛ طراحیِ owner 2026-11-22: عضویت در rollout از جستجو و لوتولی می‌آید نه GrowthBook)، یا پزشکِ فهرستِ موقتِ GrowthBook
+ *     (`search:visit-price-doctors`، پایین‌تر) تا وقتی فیلدِ جستجو برای همه‌شان روشن شود. هیچ‌کدام ⇒ هیچ درخواست.
  *   - شناسهٔ پزشک و سرور از `searchCardId` (`doctor_<owner>_<server>`، همان `_id` نتیجهٔ جستجو)؛ مرکز (`center_*`) هرگز.
  *   - فهرستِ قیمتِ عمومیِ لوتولی (بی کوکی، کشِ CDN، ۵ ثانیه مهلت، کشِ ۶۰ ثانیه در همان تب: realPrice.ts) فقط وقتی کارت مطبِ
  *     حضوری روی سرورِ ۱ دارد؛ نشان داده می‌شود فقط اگر لوتولی rolloutِ همان مطب را true گفته و آن مطب یکی از مطب‌های حضوریِ
@@ -56,11 +58,20 @@ export const cardOfficeIds = (centers?: CardCenter[] | null): string[] =>
     )
     .map(c => c.user_center_id as string);
 
-/** این کارت اصلاً فهرستِ قیمت را بخواند؟ (پزشکِ فهرست، سرورِ ۱، دست‌کم یک مطبِ حضوری) */
-export const cardWantsRealPrice = (owners: ReadonlySet<string>, searchCardId?: string | null, centers?: CardCenter[] | null) => {
-  if (!owners.size) return false;
+/** مقدارِ فیلدِ جستجو که می‌گوید پزشک در rolloutِ حق ویزیت آزاد است (semantic-search `searchia-fee-liberation-status.ts`). */
+export const FEE_LIBERATION_ROLLOUT = 'rollout';
+
+/** این کارت اصلاً فهرستِ قیمت را بخواند؟ (فیلدِ جستجو یا پزشکِ فهرست، سرورِ ۱، دست‌کم یک مطبِ حضوری) */
+export const cardWantsRealPrice = (
+  owners: ReadonlySet<string>,
+  searchCardId?: string | null,
+  centers?: CardCenter[] | null,
+  feeLiberationStatus?: string | null,
+) => {
+  const inSearchRollout = feeLiberationStatus === FEE_LIBERATION_ROLLOUT;
+  if (!owners.size && !inSearchRollout) return false;
   const os = ownerServerOfCard(searchCardId);
-  return !!os && os.server === '1' && owners.has(os.owner) && cardOfficeIds(centers).length > 0;
+  return !!os && os.server === '1' && (inSearchRollout || owners.has(os.owner)) && cardOfficeIds(centers).length > 0;
 };
 
 /** قیمتِ واقعی برای این کارت؛ null وقتی هر شرطی برقرار نیست. */
@@ -69,8 +80,9 @@ export const cardRealPrice = (
   slug: string,
   searchCardId?: string | null,
   centers?: CardCenter[] | null,
+  feeLiberationStatus?: string | null,
 ): VisitPrice | null => {
-  if (!slug || !cardWantsRealPrice(owners, searchCardId, centers)) return null;
+  if (!slug || !cardWantsRealPrice(owners, searchCardId, centers, feeLiberationStatus)) return null;
   const p = sampleVisitPrice(slug);
   if (!p?.real) return null; // نمونه هرگز
   const office = getRealOfficeId(p.real.slug);
@@ -82,10 +94,15 @@ export const cardRealPrice = (
  * ده‌ها ثانیه کارِ سنگین دارد) — فقط کارتِ واجدِ شرط (فقط کارتِ واجدِ شرط؛ بقیه هیچ درخواست و هیچ رندرِ اضافه‌ای ندارند)
  * و با رسیدنِ فهرست دوباره می‌سنجد. سرور و نخستین رندرِ مرورگر همیشه null.
  */
-export const useCardRealPrice = (slug: string, searchCardId?: string | null, centers?: CardCenter[] | null): VisitPrice | null => {
+export const useCardRealPrice = (
+  slug: string,
+  searchCardId?: string | null,
+  centers?: CardCenter[] | null,
+  feeLiberationStatus?: string | null,
+): VisitPrice | null => {
   const flag = useFeatureValue<string[] | { owners?: string[] } | null>(REAL_PRICE_FLAG, null);
   const owners = useMemo(() => parseOwnerList(flag), [JSON.stringify(flag ?? null)]); // eslint-disable-line react-hooks/exhaustive-deps
-  const wants = cardWantsRealPrice(owners, searchCardId, centers);
+  const wants = cardWantsRealPrice(owners, searchCardId, centers, feeLiberationStatus);
   const [ready, setReady] = useState(false);
   const os = wants ? ownerServerOfCard(searchCardId) : null;
   const owner = os?.owner;
@@ -98,7 +115,7 @@ export const useCardRealPrice = (slug: string, searchCardId?: string | null, cen
   const key = useSyncExternalStore(
     subscribeRealPrice,
     () => {
-      const p = ready && wants ? cardRealPrice(owners, slug, searchCardId, centers) : null;
+      const p = ready && wants ? cardRealPrice(owners, slug, searchCardId, centers, feeLiberationStatus) : null;
       return p ? JSON.stringify(p) : '';
     },
     () => '',
