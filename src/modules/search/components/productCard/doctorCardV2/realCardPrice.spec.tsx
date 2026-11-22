@@ -4,17 +4,7 @@ import { act, render } from '@testing-library/react';
 const { renderToString } = require('react-dom/server');
 import { __resetRealPrice } from '@/modules/visitFeeV2/realPrice';
 import { DoctorCardV2 } from './doctorCardV2';
-import { cardOfficeIds, cardWantsRealPrice, ownerServerOfCard, parseOwnerList, REAL_PRICE_FLAG, REAL_PRICE_MAX_OWNERS } from './realCardPrice';
-
-let flagValue: unknown;
-const flagReads: string[] = [];
-jest.mock('@growthbook/growthbook-react', () => ({
-  __esModule: true,
-  useFeatureValue: (key: string, fallback: unknown) => {
-    flagReads.push(key);
-    return flagValue === undefined ? fallback : flagValue;
-  },
-}));
+import { cardOfficeIds, cardWantsRealPrice, ownerServerOfCard } from './realCardPrice';
 
 jest.mock('next/dynamic', () => ({
   __esModule: true,
@@ -23,7 +13,6 @@ jest.mock('next/dynamic', () => ({
 
 const GHANE = 'e727f905-7998-11ea-8314-005056b09c11';
 const ARDANI = '330782db-15c6-11eb-9a32-005056b09c11';
-const BOTH_OWNERS = new Set([GHANE, ARDANI]);
 const OFFICE_UC = '5cd6fc45-799a-11ea-8314-005056b09c11';
 const CENTERS = [
   { id: '5a446c87-799a-11ea-8314-005056b09c11', user_center_id: OFFICE_UC, center_type: 1, server_id: 1, name: 'مطب' },
@@ -69,6 +58,7 @@ const props = (over: Record<string, unknown> = {}) =>
     actionButtons: BOTH,
     centers: CENTERS,
     searchCardId: `doctor_${GHANE}_1`,
+    feeLiberationStatus: 'rollout',
     live: true,
     ...over,
   }) as any;
@@ -90,8 +80,6 @@ beforeEach(() => {
   __resetRealPrice();
   sessionStorage.clear();
   calls = [];
-  flagValue = [GHANE, ARDANI];
-  flagReads.length = 0;
 });
 afterEach(() => jest.useRealTimers());
 
@@ -106,36 +94,21 @@ describe('شرط‌های کارت', () => {
     expect(cardOfficeIds(CENTERS)).toEqual([OFFICE_UC]);
     expect(cardOfficeIds([{ ...CENTERS[0], server_id: 2 }])).toEqual([]);
   });
-  it('فقط پزشکانِ فهرست، سرورِ ۱ و با مطبِ حضوری', () => {
-    expect(cardWantsRealPrice(BOTH_OWNERS, `doctor_${GHANE}_1`, CENTERS)).toBe(true);
-    expect(cardWantsRealPrice(BOTH_OWNERS, 'doctor_00000000-0000-0000-0000-000000000000_1', CENTERS)).toBe(false);
-    expect(cardWantsRealPrice(BOTH_OWNERS, `doctor_${GHANE}_2`, CENTERS)).toBe(false);
-    expect(cardWantsRealPrice(BOTH_OWNERS, `doctor_${GHANE}_1`, [CENTERS[1], CENTERS[2]])).toBe(false);
-    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS)).toBe(false);
+  it('فقط فیلدِ جستجو fee_liberation_status=rollout؛ none، نبودنش یا حروفِ دیگر نه', () => {
+    expect(cardWantsRealPrice(`doctor_${GHANE}_1`, CENTERS, 'rollout')).toBe(true);
+    expect(cardWantsRealPrice(`doctor_${ARDANI}_1`, CENTERS, 'rollout')).toBe(true);
+    expect(cardWantsRealPrice(`doctor_${GHANE}_1`, CENTERS, 'none')).toBe(false);
+    expect(cardWantsRealPrice(`doctor_${GHANE}_1`, CENTERS, undefined)).toBe(false);
+    expect(cardWantsRealPrice(`doctor_${GHANE}_1`, CENTERS, null)).toBe(false);
+    expect(cardWantsRealPrice(`doctor_${GHANE}_1`, CENTERS)).toBe(false);
+    expect(cardWantsRealPrice(`doctor_${GHANE}_1`, CENTERS, 'ROLLOUT')).toBe(false);
   });
-  it('فیلدِ جستجو fee_liberation_status=rollout بی فهرستِ GrowthBook هم کافی است؛ none یا نبودنش نه', () => {
-    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS, 'rollout')).toBe(true);
-    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS, 'none')).toBe(false);
-    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS, undefined)).toBe(false);
-    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS, 'ROLLOUT')).toBe(false);
-    // همان شرط‌های دیگر هنوز لازم‌اند: سرورِ ۱ و مطبِ حضوری
-    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_2`, CENTERS, 'rollout')).toBe(false);
-    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, [CENTERS[1], CENTERS[2]], 'rollout')).toBe(false);
-    expect(cardWantsRealPrice(new Set(), `center_${GHANE}_1`, CENTERS, 'rollout')).toBe(false);
-  });
-});
-
-describe('مقدارِ فلگِ GrowthBook', () => {
-  it('آرایه یا {owners}؛ فقط uuidِ معتبر، حروفِ کوچک، بی فاصله', () => {
-    expect(Array.from(parseOwnerList([GHANE, ` ${ARDANI.toUpperCase()} `, 'x', 12, null]))).toEqual([GHANE, ARDANI]);
-    expect(Array.from(parseOwnerList({ owners: [GHANE] }))).toEqual([GHANE]);
-  });
-  it.each([[null], [undefined], [''], ['e727f905'], [{}], [{ owners: 'x' }], [[]], [true]])('%p ⇒ هیچ پزشکی', v => {
-    expect(parseOwnerList(v).size).toBe(0);
-  });
-  it(`سقفِ ${REAL_PRICE_MAX_OWNERS} پزشک`, () => {
-    const many = Array.from({ length: REAL_PRICE_MAX_OWNERS + 50 }, (_, i) => `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`);
-    expect(parseOwnerList(many).size).toBe(REAL_PRICE_MAX_OWNERS);
+  it('با rollout هم شرط‌های دیگر لازم‌اند: سرورِ ۱، مطبِ حضوری، کارتِ پزشک', () => {
+    expect(cardWantsRealPrice(`doctor_${GHANE}_2`, CENTERS, 'rollout')).toBe(false);
+    expect(cardWantsRealPrice(`doctor_${GHANE}_1`, [CENTERS[1], CENTERS[2]], 'rollout')).toBe(false);
+    expect(cardWantsRealPrice(`doctor_${GHANE}_1`, [], 'rollout')).toBe(false);
+    expect(cardWantsRealPrice(`center_${GHANE}_1`, CENTERS, 'rollout')).toBe(false);
+    expect(cardWantsRealPrice(undefined, CENTERS, 'rollout')).toBe(false);
   });
 });
 
@@ -166,34 +139,36 @@ describe('کارتِ جستجو', () => {
     await settle();
     expect(priceOf(container)).toBeNull();
   });
-  it('فلگ خالی یا هنوز نیامده: نه درخواست، نه قیمت (کلیدِ خاموش)', async () => {
+  it.each([['none'], [undefined], [null], ['']])('فیلدِ جستجو %p: نه درخواست، نه قیمت (کلیدِ خاموش)', async v => {
     mockFetch(list(true));
-    flagValue = [];
-    const a = render(<DoctorCardV2 {...props()} />);
-    await settle();
-    flagValue = undefined; // GrowthBook not loaded ⇒ fallback
-    const b = render(<DoctorCardV2 {...props()} />);
+    const { container } = render(<DoctorCardV2 {...props({ feeLiberationStatus: v })} />);
     await settle();
     expect(calls).toHaveLength(0);
-    expect(priceOf(a.container)).toBeNull();
-    expect(priceOf(b.container)).toBeNull();
-    expect(flagReads).toContain(REAL_PRICE_FLAG);
+    expect(priceOf(container)).toBeNull();
   });
-  it('پزشک از فلگ برداشته شد: قیمتِ همان کارتِ باز هم می‌رود', async () => {
+  it('کارتِ بی فیلدِ جستجو (پاسخِ قدیمی): نه درخواست، نه قیمت', async () => {
+    mockFetch(list(true));
+    const p = props();
+    delete p.feeLiberationStatus;
+    const { container } = render(<DoctorCardV2 {...p} />);
+    await settle();
+    expect(calls).toHaveLength(0);
+    expect(priceOf(container)).toBeNull();
+  });
+  it('فیلدِ جستجو از rollout به none رفت: قیمتِ همان کارتِ باز هم می‌رود', async () => {
     mockFetch(list(true));
     const { container, rerender } = render(<DoctorCardV2 {...props()} />);
     await settle();
     expect(priceOf(container)).toBe('۱۵۰٬۰۰۰');
-    flagValue = [ARDANI];
-    rerender(<DoctorCardV2 {...props()} />);
+    rerender(<DoctorCardV2 {...props({ feeLiberationStatus: 'none' })} />);
     expect(priceOf(container)).toBeNull();
   });
-  it('پزشکِ بیرونِ فهرست: نه درخواست، نه قیمت', async () => {
+  it('پزشکِ دیگری با rollout: درخواست با شناسهٔ همان پزشک', async () => {
     mockFetch(list(true));
-    const { container } = render(<DoctorCardV2 {...props({ searchCardId: 'doctor_00000000-0000-0000-0000-000000000000_1', slug: 'dr-x' })} />);
+    render(<DoctorCardV2 {...props({ searchCardId: `doctor_${ARDANI}_1`, slug: 'dr-ardani' })} />);
     await settle();
-    expect(calls).toHaveLength(0);
-    expect(priceOf(container)).toBeNull();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain(`/providers/p24-owner-server/${ARDANI}_1/price-list`);
   });
   it('فقط ویزیت آنلاین (بی مطب): درخواستی نمی‌رود', async () => {
     mockFetch(list(true));
@@ -209,10 +184,9 @@ describe('کارتِ جستجو', () => {
     expect(priceOf(container)).toContain('۱۵۰٬۰۰۰');
     expect(container.querySelectorAll('[data-real-visit-price]')).toHaveLength(1);
   });
-  it('کنارِ هم، پزشکِ بیرونِ فلگ: بی پانویس', async () => {
+  it('کنارِ هم، فیلدِ جستجو none: بی پانویس', async () => {
     mockFetch(list(true));
-    flagValue = [ARDANI];
-    const { container } = render(<DoctorCardV2 {...props({ variant: 'icon' })} />);
+    const { container } = render(<DoctorCardV2 {...props({ variant: 'icon', feeLiberationStatus: 'none' })} />);
     await settle();
     expect(priceOf(container)).toBeNull();
     expect(calls).toHaveLength(0);
