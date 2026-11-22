@@ -60,15 +60,18 @@ const OfficeText = ({ isOffice, address, centerName }: { isOffice?: boolean; add
         type="button"
         onClick={() => setOpen(o => !o)}
         aria-expanded={open}
-        className="text-sm text-right text-slate-600 line-clamp-1"
+        className="text-sm text-right cursor-pointer text-slate-600 line-clamp-1"
         data-testid="factor-top-card__address-toggle"
       >
-        {text}
+        {String(text).replace(/…$/, '')}
+        <span className="font-bold text-primary ms-0.5" aria-hidden>
+          …
+        </span>
       </button>
       {open && (
         <span
           role="tooltip"
-          className="absolute right-0 z-10 p-2 mt-1 text-xs leading-5 text-white rounded-md shadow-card top-full w-max max-w-[16rem] bg-slate-800"
+          className="absolute right-0 z-10 p-2 mb-1 text-xs leading-5 text-white rounded-md shadow-card bottom-full w-max max-w-[16rem] bg-slate-800"
           data-testid="factor-top-card__address-full"
         >
           {full}
