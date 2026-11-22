@@ -853,7 +853,7 @@ const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | 
 const ONLINE_NOW_POOL = 60;
 const BOOKMARKS_SHOWN = 6;
 /**
- * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده بقیه»
+ * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده همه» (text: owner 2026-11-22)
  * (so the button never hides a single doctor)
  */
 const BOOKMARKS_PREVIEW = 4;
@@ -943,7 +943,7 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
             }}
             data-testid="landing-bookmarks-more"
           >
-            مشاهده بقیه
+            مشاهده همه
             <ChevronIcon dir="bottom" />
           </button>
         )}
