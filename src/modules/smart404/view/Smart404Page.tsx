@@ -134,6 +134,8 @@ const HitCard = ({ hit, showAddress }: { hit: SearchHit; showAddress: boolean })
             slug: card.slug,
             centers: card.centers,
             searchCardId: card._id ?? card.id,
+            // the same search API: a doctor in the free visit-fee rollout gets the real fee from Luthuli
+            feeLiberationStatus: card.fee_liberation_status,
             keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
           } as object)
         : {})}
