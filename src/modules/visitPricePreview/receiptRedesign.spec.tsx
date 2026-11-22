@@ -513,9 +513,11 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(mode(real(NOW + 30 * HOUR, { is_deleted: true }), true)).toBe('live');
   });
 
-  const live = (live: any, visitMs = NOW + 30 * HOUR) =>
+  // a new-payment booking (the snapshot doctors!285 sends), as the rollout receipts are
+  const V2 = { commerce_v2: { schema_version: 1, prepay: false, quote_jti: 'q', cancellation_rule: null } };
+  const live = (live: any, visitMs = NOW + 30 * HOUR, extra: any = V2) =>
     render(
-      <ReceiptRedesign design="mine" live={live} turnData={real(visitMs)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
+      <ReceiptRedesign design="mine" live={live} turnData={real(visitMs, extra)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
     );
 
   it('paid online (policy) with the invoice amount: the amount and the reassurance; never a deadline or a sample price', async () => {
@@ -690,8 +692,19 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(a.getAttribute('href')).toContain(`tracking_code=${encodeURIComponent(String(real(NOW).reference_code))}`);
   });
 
-  it('live: no fee-report link before the visit, in the last hour, after 90 days, or for a shared-link viewer', async () => {
+  it('live: the fee-report link shows from an hour before the visit (owner 2026-11-12), pay-at-office too', async () => {
     let r = live({ isPaid: true, paidToman: 350000 }, NOW + 30 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    r.unmount();
+    r = live({ isPaid: false }, NOW + 22 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    r.unmount();
+  });
+
+  it('live: no fee-report link more than an hour before the visit, after 90 days, or for a shared-link viewer', async () => {
+    let r = live({ isPaid: true, paidToman: 350000 }, NOW + 3 * HOUR);
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
     r.unmount();
@@ -704,7 +717,7 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
         design="mine"
         viewer="link"
         live={{ isPaid: true }}
-        turnData={real(NOW - 2 * HOUR)}
+        turnData={real(NOW - 2 * HOUR, V2)}
         centerId="1"
         nowMs={NOW}
         actions={{ onCancel: jest.fn() }}
@@ -712,6 +725,13 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     );
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+  });
+
+  it('widened to an older booking (no commerce_v2): no fee-report link and no deadline row, as before', async () => {
+    live({ isPaid: true, paidToman: 350000 }, NOW - 2 * HOUR, {});
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+    expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
   });
 
   it('live, not paid online: after the visit the fee-report link still shows (paid at the office)', async () => {
@@ -738,6 +758,7 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
   const real = (visitMs: number, extra: any = {}) => ({
     ...turn('دکتر-واقعی', visitMs),
     patient: { name: 'علی', family: 'رضایی', national_code: '0012345678', cell: '09120000000' },
+    commerce_v2: { schema_version: 1, prepay: false, quote_jti: 'q', cancellation_rule: null },
     ...extra,
   });
   const actions = () => ({ onCancel: jest.fn(), onMyTurns: jest.fn() });
@@ -865,5 +886,14 @@ describe('mobileText', () => {
     expect(mobileText('09101575900')).toBe('09101575900');
     expect(mobileText('02125015015')).toBe('02125015015');
     expect(mobileText(undefined)).toBe('');
+  });
+});
+
+describe('placeholder address', () => {
+  it('a «-» address is not shown under the center name', async () => {
+    const t = { book_time: Math.floor((Date.now() + 3 * 86400000) / 1000), center: { name: 'مرکز تست', address: '-' }, doctor: { display_name: 'دکتر الف' }, reference_code: '1234567890' };
+    render(<ReceiptRedesign design="mine" turnData={t} centerId="1" live={{}} nowMs={Date.now()} />);
+    await screen.findByText('مرکز تست');
+    expect(screen.queryByText('-')).toBeNull();
   });
 });
