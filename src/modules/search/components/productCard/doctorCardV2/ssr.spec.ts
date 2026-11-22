@@ -1,11 +1,6 @@
 import { __setCardExpStart, idPrint } from './experiment';
 import { __resetSsrBreaker, cardSsrFor, onlineCardSlugs, readPhoneCalls, readPresence, readRisman, rismanCardIds, runPooled } from './ssr';
 import { phoneCallOf } from './ssrShared';
-import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
-
-// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
-beforeAll(() => __setCardFixed(null));
-afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 __setCardExpStart('2026-11-10T10:00:00+03:30');
 const IN = Date.parse('2026-11-10T10:00:00+03:30') + 30 * 60 * 1000;

@@ -8,11 +8,6 @@ jest.mock('@/common/services/splunk', () => ({ splunkInstance: () => ({ sendEven
 import { CARD_READY_ATTR, CARD_TIMEOUT_ATTR, __holdCurrentSearch, __resetCardArm } from './experiment';
 import { cardArmTag, trackCardArmError, trackCardArmView } from './cardExperimentClient';
 import { CARD_ARM_ATTR, __setCardExpStart } from './experiment';
-import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
-
-// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
-beforeAll(() => __setCardFixed(null));
-afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 const events = (type: string) => sendEvent.mock.calls.map(c => c[0]).filter(e => e.type === type);
 const flushFrames = () => new Promise(r => setTimeout(r, 30));

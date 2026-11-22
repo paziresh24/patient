@@ -41,11 +41,6 @@ import {
 import { __resetRismanCache } from './gate';
 import { CARD_ROLLOUT_FEATURE, __resetMeBreaker, gbAnonGlobal, gbCardArm, type MeUser } from './gbArm';
 import { __resetSsrBreaker, cardSsrFor } from './ssr';
-import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
-
-// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
-beforeAll(() => __setCardFixed(null));
-afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 Object.assign(global, { TextEncoder: require('util').TextEncoder, TextDecoder: require('util').TextDecoder });
 const { renderToString } = require('react-dom/server') as typeof import('react-dom/server');

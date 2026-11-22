@@ -61,32 +61,6 @@ export const isPhoneUserAgent = (ua: unknown) => /Mobi/i.test(String(ua ?? ''));
 export const CARD_EXP_HOSTS = ['www.paziresh24.com'];
 
 /**
- * The card of every /s/* page, fixed in code (owner 2026-11-22, «درست پیش برو»): «زیرِ هم» (design2) with the blue ring, for
- * everyone — phone and desktop, patient and doctor, logged in or out — with no GrowthBook, no arm cookie and no two-card page.
- * The server draws ONE card for every visitor (the desktop layout is the same HTML, laid out in a layout effect), so the CDN's
- * shared copy of /s/* is right for everyone. Still outside it: the preview links (`doctor_card_live`, `doctor_card_v2`,
- * `visit_price_preview`), a QA look (`?dcard_qa=`, which keeps its own arm) and the clinic page (`CENTER_CARD_ROLLOUT_ON`).
- * null = the measured rollout below, as before.
- */
-export type FixedCard = { arm: 'design2'; ring: 'blue' };
-export const CARD_FIXED_DEFAULT: FixedCard | null = { arm: 'design2', ring: 'blue' };
-let fixedNow: FixedCard | null = CARD_FIXED_DEFAULT;
-/** The fixed card now (`CARD_FIXED_DEFAULT`; tests of the measured path turn it off with `__setCardFixed(null)`). */
-export const cardFixed = () => fixedNow;
-/** tests only */
-export const __setCardFixed = (v: FixedCard | null) => {
-  fixedNow = v;
-};
-/** Marker of a page the server drew with the fixed card (`cardFixed()`): the pre-paint script writes no cookie and marks no leak. */
-export const CARD_SSR_FIXED_ATTR = 'data-dcard-ssr-fixed';
-/**
- * The doctors whose online box opens the factor modal (today's card) instead of the new card. Was GrowthBook's
- * `search-online-visit-factor-modal`, whose value was read on 2026-11-22 and is empty (default `[]`, no rules): fixed here so no
- * card waits for GrowthBook (a slow phone waited 3–5 s on a search inside the site).
- */
-export const FACTOR_MODAL_SLUGS: readonly string[] = [];
-
-/**
  * Owner 2026-11-10: «نمیخوام این پرشه … داشته باشیم … تا میتونی کمش کن و درستش کن این تاخیر رو». A card drawn in the browser
  * comes only after the page has hydrated (~4-5s on a phone, measured on the live site: hydration is one long task, then
  * React #418 makes it redraw the whole page), so a visitor in a design arm either waited for the list or saw today's card
@@ -281,7 +255,6 @@ export const ssrCardArm = ({
   cdnKeysCookie = CDN_KEYS_ARM_COOKIE,
   gbArm,
   anonGlobalArm,
-  fixed = cardFixed(),
 }: {
   host?: string | null;
   qaParam?: unknown;
@@ -294,9 +267,7 @@ export const ssrCardArm = ({
   gbArm?: CardArm | null;
   /** whole-platform mode, a logged-out request (`gbAnonGlobal`): a design arm draws both cards (control: today's page) */
   anonGlobalArm?: CardArm | null;
-  /** tests only: the fixed card (default `cardFixed()`) */
-  fixed?: FixedCard | null;
-}): { arm: CardArm; qa: boolean; gb?: true; dual?: true; fixed?: true } | null => {
+}): { arm: CardArm; qa: boolean; gb?: true; dual?: true } | null => {
   if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
   if (query && ['doctor_card_live', 'doctor_card_v2', 'visit_price_preview'].some(k => k in query)) return null;
   if (typeof qaParam === 'string') {
@@ -305,8 +276,6 @@ export const ssrCardArm = ({
     // a QA look at the two-card copy of whole-platform mode (`&dcard_qa_dual=1`, in the URL so the CDN keeps it apart)
     return query?.[CARD_QA_DUAL_PARAM] === '1' && qaArm !== 'control' ? { arm: qaArm, qa: true, dual: true } : { arm: qaArm, qa: true };
   }
-  // the fixed card: one card for everyone, decided by nothing about the visitor (the CDN shares the page)
-  if (fixed) return { arm: fixed.arm, qa: false, fixed: true };
   if (gbArm === 'control' || gbArm === 'design1' || gbArm === 'design2') return { arm: gbArm, qa: false, gb: true };
   if (anonGlobalArm === 'design1' || anonGlobalArm === 'design2') return { arm: anonGlobalArm, qa: false, dual: true };
   if (!cdnKeysCookie) return null;
@@ -433,7 +402,7 @@ export const cardArmScript = (): string => {
   const rk = CARD_RING_COOKIE;
   const stickyMs = CARD_GB_STICKY_MS;
   const stickyS = Math.round(CARD_GB_STICKY_MS / 1000);
-  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');if(!s&&RV())R('',0);};var RV=function(){return /(?:^|; )${rk}=/.test(document.cookie);};var R=function(v,s){document.cookie='${rk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var rg=M.getAttribute('${CARD_SSR_RING_ATTR}');if(rg!=='blue'&&rg!=='grey')rg='';if(M.hasAttribute('${CARD_SSR_FIXED_ATTR}')){if(rg)d.setAttribute('${CARD_RING_ATTR}',rg);d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(C&&C.indexOf('qa_')!==0)W('',0);if(GV)G('',0);if(RV())R('',0);var fk=false;try{fk=window.matchMedia('${DESKTOP_CARD_QUERY}').matches;}catch(e){}if(fk)setTimeout(function(){if(!window['${GEN_KEY}'])d.setAttribute('${CARD_READY_ATTR}','');},${CARD_READY_TIMEOUT_MS});else d.setAttribute('${CARD_READY_ATTR}','');return;}if(rg&&(a==='design1'||a==='design2'))d.setAttribute('${CARD_RING_ATTR}',rg);if(M.hasAttribute('${CARD_SSR_GLOBAL_ATTR}'))d.setAttribute('${CARD_GLOBAL_ATTR}','');if(M.hasAttribute('${CARD_SSR_DUAL_ATTR}')){if(mq)d.setAttribute('${CARD_QA_ATTR}','');var ok=false;try{var S2=window.localStorage,K2=${keys};ok=/Mobi/i.test(navigator.userAgent)&&window.matchMedia('${MOBILE_QUERY}').matches;for(var y=0;y<K2.length;y++){if(S2.getItem(K2[y]))ok=false;}}catch(e){ok=false;}if(/(?:^|; )visit_price_preview=on/.test(document.cookie)||/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))ok=false;if(GV)G('',0);d.setAttribute('${CARD_SSR_ATTR}',a);d.setAttribute('${CARD_READY_ATTR}','');if(ok){d.setAttribute('${CARD_DUAL_ATTR}','m');d.setAttribute('${CARD_ARM_ATTR}',a);}else{d.setAttribute('${CARD_DUAL_ATTR}','d');d.removeAttribute('${CARD_RING_ATTR}');}return;}var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){var gu=${gbKeepSeconds()};G(a+'.'+gp,gu>gt?gu:gt);if(rg)R(rg+'.'+gp,gu>gt?gu:gt);else if(RV())R('',0);gw=true;}}if(!mg&&!mq&&GV)G('',0);d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');var dk=false;try{dk=(a==='design1'||a==='design2')&&window.matchMedia('${DESKTOP_CARD_QUERY}').matches;}catch(e){}if(dk)setTimeout(function(){if(!window['${GEN_KEY}'])d.setAttribute('${CARD_READY_ATTR}','');},${CARD_READY_TIMEOUT_MS});else d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}if(GV)G('',0);if(${cardFixed() ? 1 : 0}){if(C)W('',0);if(RV())R('',0);return;}var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
+  return `(function(){try{var d=document.documentElement;if(d.hasAttribute('${CARD_ARM_ATTR}'))return;d.setAttribute('${CARD_ARM_ATTR}','');var W=function(v,s){document.cookie='${ck}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var G=function(v,s){document.cookie='${gk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');if(!s&&RV())R('',0);};var RV=function(){return /(?:^|; )${rk}=/.test(document.cookie);};var R=function(v,s){document.cookie='${rk}='+v+'; path=/; max-age='+s+'; samesite=lax'+(location.protocol==='https:'?'; secure':'');};var GV=/(?:^|; )${gk}=/.test(document.cookie);var q=location.search.match(/[?&]${CARD_QA_COOKIE}=([^&#]*)/),Q={'1':'design1','2':'design2','c':'control'};if(q){if(Q[q[1]])W('qa_'+Q[q[1]],86400);else W('',0);}var g=document.cookie.match(/(?:^|; )${ck}=([^;]*)/),C=g?g[1]:'';var M=document.querySelector('[${CARD_SSR_ATTR}]');if(M){var a=M.getAttribute('${CARD_SSR_ATTR}'),mq=M.hasAttribute('${CARD_SSR_QA_ATTR}'),mg=M.hasAttribute('${CARD_SSR_GB_ATTR}');var rg=M.getAttribute('${CARD_SSR_RING_ATTR}');if(rg!=='blue'&&rg!=='grey')rg='';if(rg&&(a==='design1'||a==='design2'))d.setAttribute('${CARD_RING_ATTR}',rg);if(M.hasAttribute('${CARD_SSR_GLOBAL_ATTR}'))d.setAttribute('${CARD_GLOBAL_ATTR}','');if(M.hasAttribute('${CARD_SSR_DUAL_ATTR}')){if(mq)d.setAttribute('${CARD_QA_ATTR}','');var ok=false;try{var S2=window.localStorage,K2=${keys};ok=/Mobi/i.test(navigator.userAgent)&&window.matchMedia('${MOBILE_QUERY}').matches;for(var y=0;y<K2.length;y++){if(S2.getItem(K2[y]))ok=false;}}catch(e){ok=false;}if(/(?:^|; )visit_price_preview=on/.test(document.cookie)||/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))ok=false;if(GV)G('',0);d.setAttribute('${CARD_SSR_ATTR}',a);d.setAttribute('${CARD_READY_ATTR}','');if(ok){d.setAttribute('${CARD_DUAL_ATTR}','m');d.setAttribute('${CARD_ARM_ATTR}',a);}else{d.setAttribute('${CARD_DUAL_ATTR}','d');d.removeAttribute('${CARD_RING_ATTR}');}return;}var gw=false;var gp=M.getAttribute('${CARD_SSR_PRINT_ATTR}');if(mg&&!mq&&gp&&/^[0-9a-z]+$/.test(gp)&&/^(control|design1|design2)$/.test(a)){var at=Number(M.getAttribute('${CARD_SSR_AT_ATTR}')),gt=Math.min(${stickyS},Math.ceil((at+${stickyMs}-Date.now())/1000));if(at>0&&gt>0){var gu=${gbKeepSeconds()};G(a+'.'+gp,gu>gt?gu:gt);if(rg)R(rg+'.'+gp,gu>gt?gu:gt);else if(RV())R('',0);gw=true;}}if(!mg&&!mq&&GV)G('',0);d.setAttribute('${CARD_ARM_ATTR}',a);d.setAttribute('${CARD_SSR_ATTR}',a);if(mq)d.setAttribute('${CARD_QA_ATTR}','');if(mg)d.setAttribute('${CARD_SSR_GB_ATTR}','');var dk=false;try{dk=(a==='design1'||a==='design2')&&window.matchMedia('${DESKTOP_CARD_QUERY}').matches;}catch(e){}if(dk)setTimeout(function(){if(!window['${GEN_KEY}'])d.setAttribute('${CARD_READY_ATTR}','');},${CARD_READY_TIMEOUT_MS});else d.setAttribute('${CARD_READY_ATTR}','');if(!mg&&C!==(mq?'qa_':'')+a&&!(mq&&q))d.setAttribute('${CARD_LEAK_ATTR}',C||'none');try{var S=window.localStorage,K=${keys},o=S.getItem('${DOCTOR_DEVICE_KEY}')==='1';for(var z=0;z<K.length;z++){if(S.getItem(K[z]))o=true;}if(o&&C&&C.indexOf('qa_')!==0)W('',0);if(o&&(GV||gw))G('',0);}catch(e){}return;}d.setAttribute('${CARD_READY_ATTR}','');if(C.indexOf('qa_')===0){var qa=C.slice(3);if(qa==='control'||qa==='design1'||qa==='design2'){d.setAttribute('${CARD_ARM_ATTR}',qa);d.setAttribute('${CARD_QA_ATTR}','');d.setAttribute('${CARD_ENTRY_ATTR}','');}return;}if(GV)G('',0);var X=function(){if(C)W('',0);};var n=Date.now();if(!(n>=${seedFrom}&&n<${end})){X();return;}if(${hosts}.indexOf(location.hostname)<0)return X();var m=document.cookie.match(/(?:^|; )terminal_id=([^;]*)/);var t=m?decodeURIComponent(m[1]):'';if(!t)return X();var s=window.localStorage;if(s.getItem('${DOCTOR_DEVICE_KEY}')==='1')return X();if(!/Mobi/i.test(navigator.userAgent)||!window.matchMedia('${MOBILE_QUERY}').matches)return X();var k=${keys};for(var i=0;i<k.length;i++){if(s.getItem(k[i]))return X();}if(/(?:^|; )visit_price_preview=on/.test(document.cookie))return X();if(/[?&](?:doctor_card_v2|doctor_card_live|visit_price_preview)=/.test(location.search))return X();var r=document.referrer,u=navigator.userAgent.toLowerCase();if(window.matchMedia('(display-mode: standalone)').matches||r.indexOf('android-app://')>=0||r.indexOf('ios-app://')>=0)return X();if((u.indexOf('android')>=0&&u.indexOf('wv')>=0)||(u.indexOf('iphone')>=0&&u.indexOf('safari')<0))return X();var h=0x811c9dc5,x='${SALT}'+t;for(var j=0;j<x.length;j++){h^=x.charCodeAt(j);h=Math.imul(h,0x01000193);}h=h>>>0;h^=h>>>16;h=Math.imul(h,0x85ebca6b);h^=h>>>13;h=Math.imul(h,0xc2b2ae35);h^=h>>>16;var b=(h>>>0)%1000,p=${CARD_EXP_PER_MILLE};var a2=b<p?'control':b<2*p?'design1':b<3*p?'design2':'';if(!a2)return X();if(C!==a2)W(a2,Math.ceil((${end}-n)/1000));if(n>=${start}){d.setAttribute('${CARD_ARM_ATTR}',a2);d.setAttribute('${CARD_ENTRY_ATTR}','');}}catch(e){}})();`;
 };
 
 /** Hides only the result list, only for a design arm, only until the new cards are drawn. */
@@ -521,42 +490,6 @@ const hideUntilDrawn = (root: HTMLElement, key: string) => {
 let lastCardKey: string | undefined;
 
 /**
- * The fixed card (`cardFixed()`): the same card for every search of the document, decided once — no arm cookie, no
- * GrowthBook, no hidden list, no failsafe, no «held» search, doctors and doctor devices included. null = not this path: a
- * QA look (`?dcard_qa=` or its cookie) keeps the measured path below.
- * - a page load the server drew with the fixed card (the pre-paint script marked <html>): that card, as drawn;
- * - a page load the server drew outside it (a preview link, another host; the script marked <html> with no arm): none;
- * - a search reached inside the site (the page load was another page, no script ran): the fixed card, shown at once
- *   (the desktop layout is drawn in the same commit as the cards, so nothing is hidden). A preview browser or another
- *   host: none, as the server would draw it.
- */
-const fixedCardView = (root: HTMLElement, env: Parameters<typeof readCardView>[0]): CardView | null => {
-  const fixedCard = cardFixed();
-  if (!fixedCard) return null;
-  if (root.hasAttribute(CARD_QA_ATTR)) return null;
-  if (docArm === undefined) {
-    const attr = root.getAttribute(CARD_ARM_ATTR);
-    if (attr === null) {
-      const e = env();
-      if (parseArmCookie(e.armCookie)?.qa) return null;
-      const out = e.preview || !CARD_EXP_HOSTS.includes(window.location.hostname);
-      docArm = out ? null : fixedCard.arm;
-      docRing = out ? null : fixedCard.ring;
-      jsDecided = true;
-      root.setAttribute(CARD_ARM_ATTR, docArm ?? '');
-      if (docArm) root.setAttribute(CARD_RING_ATTR, fixedCard.ring);
-      root.setAttribute(CARD_READY_ATTR, '');
-    } else {
-      docArm = attr === fixedCard.arm ? fixedCard.arm : null;
-      const ring = root.getAttribute(CARD_RING_ATTR);
-      docRing = docArm && isCardRing(ring) ? ring : null;
-    }
-  }
-  noteSsrKey();
-  return docArm ? viewOf(docArm, false, false) : NONE;
-};
-
-/**
  * This view's arm. The arm is decided once per document: a page load takes what the pre-paint script decided (it marks
  * <html> as soon as it runs, so «no attribute» only means a search reached inside the app: decided now, and the list
  * is hidden the same way until its cards are drawn). Within the document the arm never changes, so «more results»,
@@ -606,10 +539,6 @@ export const readCardView = (
   if (typeof document === 'undefined') return NONE;
   if (!isSearchPath(window.location.pathname)) return NONE;
   const root = document.documentElement;
-  if (cardFixed()) {
-    const fixed = fixedCardView(root, env);
-    if (fixed) return fixed;
-  }
   if (docArm === undefined) {
     const attr = root.getAttribute(CARD_ARM_ATTR);
     if (attr === null) {
