@@ -6,6 +6,15 @@ import { __resetRealPrice } from '@/modules/visitFeeV2/realPrice';
 import { DoctorCardV2 } from './doctorCardV2';
 import { cardOfficeIds, cardWantsRealPrice, ownerServerOfCard } from './realCardPrice';
 
+// Guard: GrowthBook answers with Ghane on any list (the old `search:visit-price-doctors` shape). The card must still ask
+// only when the search field says rollout, so every «none / missing» test below also proves no flag can switch it on.
+jest.mock('@growthbook/growthbook-react', () => ({
+  __esModule: true,
+  useFeatureValue: (_key: string, _fallback: unknown) => ['e727f905-7998-11ea-8314-005056b09c11'],
+  useFeatureIsOn: () => true,
+  useGrowthBook: () => null,
+}));
+
 jest.mock('next/dynamic', () => ({
   __esModule: true,
   default: (_loader: unknown, opts?: { loading?: () => unknown }) => opts?.loading ?? (() => null),
