@@ -129,6 +129,7 @@ export type PlasmicProductCard__ArgsType = {
   externalLinkTitle?: string;
   classificationTitleApi?: string;
   searchCardId?: string;
+  feeLiberationStatus?: string;
   debugModeResult?: any;
   slug?: string;
   centers?: any;
@@ -157,6 +158,7 @@ export const PlasmicProductCard__ArgProps = new Array<ArgPropType>(
   "externalLinkTitle",
   "classificationTitleApi",
   "searchCardId",
+  "feeLiberationStatus",
   "debugModeResult",
   "slug",
   "centers",
@@ -207,6 +209,7 @@ export interface DefaultProductCardProps {
   externalLinkTitle?: string;
   classificationTitleApi?: string;
   searchCardId?: string;
+  feeLiberationStatus?: string;
   debugModeResult?: any;
   slug?: string;
   centers?: any;

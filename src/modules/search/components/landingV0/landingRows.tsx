@@ -359,6 +359,8 @@ const DoctorCards = ({
                   consultFreeturn: card.consult_freeturn as number | string | undefined,
                   // the search list's own id (`_id`, e.g. doctor_<uuid>_1): risman looks the doctor up by it
                   searchCardId: card._id ?? card.id,
+                  // semantic-search: this doctor is in the free-visit-fee rollout ⇒ the card asks Luthuli for the price
+                  feeLiberationStatus: card.fee_liberation_status,
                   keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
                   avatarVerifiedTick: !card.is_bulk && card.is_bulk !== undefined,
                   ...(onlineOnly ? { onlineBoxOnly: true } : {}),

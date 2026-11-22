@@ -1773,6 +1773,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                     }
                   })()}
                   consultFreeturn={currentItem?.consult_freeturn}
+                  feeLiberationStatus={currentItem?.fee_liberation_status}
                   searchCardId={(() => {
                     try {
                       return currentItem._id;

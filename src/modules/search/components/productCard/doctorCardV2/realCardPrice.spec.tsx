@@ -113,6 +113,16 @@ describe('شرط‌های کارت', () => {
     expect(cardWantsRealPrice(BOTH_OWNERS, `doctor_${GHANE}_1`, [CENTERS[1], CENTERS[2]])).toBe(false);
     expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS)).toBe(false);
   });
+  it('فیلدِ جستجو fee_liberation_status=rollout بی فهرستِ GrowthBook هم کافی است؛ none یا نبودنش نه', () => {
+    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS, 'rollout')).toBe(true);
+    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS, 'none')).toBe(false);
+    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS, undefined)).toBe(false);
+    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, CENTERS, 'ROLLOUT')).toBe(false);
+    // همان شرط‌های دیگر هنوز لازم‌اند: سرورِ ۱ و مطبِ حضوری
+    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_2`, CENTERS, 'rollout')).toBe(false);
+    expect(cardWantsRealPrice(new Set(), `doctor_${GHANE}_1`, [CENTERS[1], CENTERS[2]], 'rollout')).toBe(false);
+    expect(cardWantsRealPrice(new Set(), `center_${GHANE}_1`, CENTERS, 'rollout')).toBe(false);
+  });
 });
 
 describe('مقدارِ فلگِ GrowthBook', () => {

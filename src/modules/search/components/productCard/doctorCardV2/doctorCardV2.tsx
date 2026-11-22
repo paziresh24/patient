@@ -422,6 +422,8 @@ export interface DoctorCardV2Props {
   viewerIns?: PersonIns;
   /** `doctor_<owner>_<server>` نتیجه‌ی جستجو: قیمتِ واقعیِ حضوری (realCardPrice.ts) */
   searchCardId?: string;
+  /** `fee_liberation_status` نتیجه‌ی جستجو (`rollout` | `none`): پزشک در rolloutِ حق ویزیت آزاد است (realCardPrice.ts) */
+  feeLiberationStatus?: string;
   /** نتیجه‌ی ریسمان برای حالتِ ۵ (فقط وقتی kind === 'external') */
   external?: RismanDoctor;
   /**
@@ -459,7 +461,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   });
   const [openTip, setOpenTip] = useState<string | null>(null);
   // قیمتِ واقعیِ حضوری (لوتولی، پزشکانِ rollout): فقط در مرورگر و بعد از نخستین نقاشی — realCardPrice.ts
-  const realInPerson = useCardRealPrice(slug, props.searchCardId, props.centers);
+  const realInPerson = useCardRealPrice(slug, props.searchCardId, props.centers, props.feeLiberationStatus);
   // «اولین نوبت: تا نیم ساعت دیگر» depends on the clock: a page the server drew is first drawn with the server's time (the
   // same text, so hydration matches), then with this phone's (a CDN copy may be older than the visit).
   const [nowMs, setNowMs] = useState(() => props.drawnAt ?? Date.now());
