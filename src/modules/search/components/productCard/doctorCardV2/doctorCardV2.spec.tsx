@@ -556,6 +556,12 @@ describe('DoctorCardV2 states', () => {
     expect(screen.queryByText('آدرس و اطلاعات بیشتر')).toBeNull();
   });
 
+  it('DR-56 landing (cardDesign) loads the same full photo URL as every other card (owner 2026-11-22)', () => {
+    const pic = 'https://pic.paziresh24.com/api/image/14268349';
+    const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" avatarSrc={pic} />);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(pic);
+  });
+
   it('a search placeholder photo shows the grey avatar', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} avatarSrc="https://www.paziresh24.com/images/noimage.png" />);
     expect(container.querySelector('img')).toBeNull();
