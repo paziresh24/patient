@@ -47,7 +47,11 @@ export async function sameOriginLivePhotos(el: HTMLElement): Promise<() => void>
     sameOriginImage(img);
     if (img.getAttribute('src') === before) return;
     if (srcset != null) img.removeAttribute('srcset');
+    // the page's own photo component must not treat a failed same-origin copy as a dead photo (it would swap in the
+    // fallback icon for good); it reads this mark in its onError
+    img.dataset.exportSwap = 'true';
     undo.push(() => {
+      delete img.dataset.exportSwap;
       if (before != null) img.setAttribute('src', before);
       if (srcset != null) img.setAttribute('srcset', srcset);
     });

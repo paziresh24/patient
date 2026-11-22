@@ -84,9 +84,11 @@ describe('sameOriginLivePhotos', () => {
     const restore = await sameOriginLivePhotos(box);
     expect(photo.getAttribute('src')).toContain('/_next/image?url=');
     expect(photo.hasAttribute('srcset')).toBe(false);
+    expect(photo.dataset.exportSwap).toBe('true');
     expect(local.getAttribute('src')).toBe('/local.png');
     restore();
     expect(photo.getAttribute('src')).toBe('https://pic.paziresh24.com/api/image/5050715?p=thumb');
     expect(photo.getAttribute('srcset')).toBe('x 1x');
+    expect(photo.dataset.exportSwap).toBeUndefined();
   });
 });
