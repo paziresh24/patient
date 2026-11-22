@@ -40,6 +40,17 @@ export type WidgetBlock = {
   indeterminate?: boolean;
   /** text: centred in a fixed width (a tile's label) */
   align?: 'start' | 'center' | 'end';
+  /** Left out when the widget is narrower / shorter than this (dp), or wider / taller (the compact variant): HomeWidget.fit. */
+  hideBelowWidth?: number;
+  hideBelowHeight?: number;
+  hideAboveWidth?: number;
+  hideAboveHeight?: number;
+  /** row of tiles: each «itemWidth» wide, as many as fit (at most «maxColumns»), in up to «wrap» rows of «itemHeight» + «rowGap» */
+  itemWidth?: number;
+  itemHeight?: number;
+  wrap?: number;
+  rowGap?: number;
+  maxColumns?: number;
 };
 
 export type WidgetSize = 'small' | 'medium' | 'large' | 'wide' | 'square';
@@ -75,4 +86,6 @@ export type WidgetKindItem = {
   /** Its place on the page, from the server (the page keeps no list of its own). */
   section: { id: string; title: string };
   order: number;
+  /** The sizes this kind is meant for (the server's list); absent = every size. */
+  sizes?: WidgetSize[];
 };
