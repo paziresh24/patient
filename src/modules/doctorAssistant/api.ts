@@ -13,7 +13,18 @@ const CATEGORY = 21;
 
 const base = () => SUPPORT_API_BASE.replace(/\/$/, '');
 
-export type AssistantMessage = { id: string | number; body: string; createdAt: string; mine: boolean };
+/** A file on a message: support signs the url for a while, so it is re-read with the thread, never kept for long. */
+export type AssistantAttachment = { url: string; mimetype: string; name: string; thumb?: string };
+export type AssistantMessage = {
+  id: string | number;
+  body: string;
+  createdAt: string;
+  mine: boolean;
+  attachments?: AssistantAttachment[];
+};
+
+/** What the composer sends in place of text with a voice note — the voice itself is what the bubble shows. */
+export const VOICE_ONLY_BODY = 'پیام صوتی';
 
 /** Support stores message bodies as HTML; the floating card shows plain text. */
 export const plainText = (html: string) =>
@@ -34,7 +45,7 @@ export const plainText = (html: string) =>
 const withoutPageNote = (body: string) => body.replace(/\s*\(از صفحهٔ «[^»]*» در پنل\)\s*$/, '');
 
 /** «voice-….webm» / «.m4a» — the extension support uses to show a player. */
-const voiceFileName = (voice: Blob) =>
+export const voiceFileName = (voice: Blob) =>
   `voice-${Date.now()}.${voice.type.includes('mp4') ? 'm4a' : voice.type.includes('ogg') ? 'ogg' : 'webm'}`;
 
 const errorOf = async (res: Response, fallback: string) => {
@@ -45,7 +56,7 @@ const errorOf = async (res: Response, fallback: string) => {
 export async function createAssistantTicket(text: string, pageLabel?: string, voice?: Blob | null): Promise<string> {
   const profile: any = await getDoctorProfile().catch(() => ({}));
   const form = new FormData();
-  const body = text.trim() || 'پیام صوتی';
+  const body = text.trim() || VOICE_ONLY_BODY;
   const firstLine = body.split('\n')[0];
   form.append('title', firstLine.length > 60 ? `${firstLine.slice(0, 57)}…` : firstLine);
   form.append('content', pageLabel ? `${body}\n\n(از صفحهٔ «${pageLabel}» در پنل)` : body);
@@ -74,7 +85,7 @@ export const isReplyRefused = (e: unknown) => Boolean((e as { replyRefused?: boo
 
 export async function replyToAssistant(ticketId: string, text: string, voice?: Blob | null): Promise<void> {
   const form = new FormData();
-  form.append('content', text.trim() || 'پیام صوتی');
+  form.append('content', text.trim() || VOICE_ONLY_BODY);
   if (voice) form.append('attachments[]', voice, voiceFileName(voice));
   const res = await fetch(`${base()}/tickets/${encodeURIComponent(ticketId)}`, {
     method: 'POST',
@@ -102,8 +113,16 @@ export async function fetchAssistantThread(ticketId: string): Promise<{ ticketId
       body: m.owner ? withoutPageNote(plainText(m.body)) : plainText(m.body),
       createdAt: String(m.created_at ?? ''),
       mine: Boolean(m.owner),
+      attachments: (Array.isArray(m.attachments) ? m.attachments : [])
+        .filter((a: any) => a?.url)
+        .map((a: any) => ({
+          url: String(a.url),
+          mimetype: String(a.mimetype ?? ''),
+          name: String(a.name ?? ''),
+          ...(a.thumbnail_url ? { thumb: String(a.thumbnail_url) } : {}),
+        })),
     }))
-    .filter(m => m.body);
+    .filter(m => m.body || m.attachments.length);
   return { ticketId, messages };
 }
 

@@ -57,6 +57,29 @@ describe('doctorAssistant thread', () => {
   });
 });
 
+describe('doctorAssistant attachments', () => {
+  it('keeps the voice notes and photos that came with a message', async () => {
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({
+        status: 'OK',
+        data: {
+          contents: [
+            { id: 1, body: 'پیام صوتی', owner: true, attachments: [{ id: 9, name: 'voice-1.webm', url: 'https://s3/v.webm?sig=1', mimetype: 'audio/webm' }] },
+            { id: 2, body: '', owner: false, attachments: [{ id: 10, name: 'a.jpg', url: 'https://s3/a.jpg?sig=2', thumbnail_url: 'https://s3/a_t.jpg', mimetype: 'image/jpeg' }] },
+            { id: 3, body: '', owner: false, attachments: [] },
+          ],
+        },
+      }),
+    })) as unknown as typeof fetch;
+    const { messages } = await fetchAssistantThread('5');
+    expect(messages.map(m => [m.id, m.body, m.attachments])).toEqual([
+      [1, 'پیام صوتی', [{ url: 'https://s3/v.webm?sig=1', mimetype: 'audio/webm', name: 'voice-1.webm' }]],
+      [2, '', [{ url: 'https://s3/a.jpg?sig=2', mimetype: 'image/jpeg', name: 'a.jpg', thumb: 'https://s3/a_t.jpg' }]],
+    ]);
+  });
+});
+
 describe('doctorAssistant requests', () => {
   const { statusOf } = jest.requireActual('./api') as typeof import('./api');
   const msg = (id: number, body: string, mine: boolean) => ({ id, body, createdAt: '', mine });
