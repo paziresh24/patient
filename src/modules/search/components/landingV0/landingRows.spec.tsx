@@ -721,7 +721,7 @@ describe('DR-56 rows on the in-person landing', () => {
     }
   });
 
-  it('our design: bookmarks show four; four or five are shown whole, more show four and «مشاهده بقیه» (owner 2026-11-17)', () => {
+  it('our design: bookmarks show four; four or five are shown whole, more show four and «مشاهده همه» (owner 2026-11-17; text 2026-11-22)', () => {
     const { bookmarksShown } = jest.requireActual('./landingRows');
     expect([1, 3, 4, 5].map(n => bookmarksShown(n, false))).toEqual([1, 3, 4, 5]);
     expect(bookmarksShown(6, false)).toBe(4);

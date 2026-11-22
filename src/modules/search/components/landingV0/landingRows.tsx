@@ -359,6 +359,8 @@ const DoctorCards = ({
                   consultFreeturn: card.consult_freeturn as number | string | undefined,
                   // the search list's own id (`_id`, e.g. doctor_<uuid>_1): risman looks the doctor up by it
                   searchCardId: card._id ?? card.id,
+                  // semantic-search: this doctor is in the free-visit-fee rollout ⇒ the card asks Luthuli for the price
+                  feeLiberationStatus: card.fee_liberation_status,
                   keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
                   avatarVerifiedTick: !card.is_bulk && card.is_bulk !== undefined,
                   ...(onlineOnly ? { onlineBoxOnly: true } : {}),
@@ -853,7 +855,7 @@ const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | 
 const ONLINE_NOW_POOL = 60;
 const BOOKMARKS_SHOWN = 6;
 /**
- * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده بقیه»
+ * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده همه» (text: owner 2026-11-22)
  * (so the button never hides a single doctor)
  */
 const BOOKMARKS_PREVIEW = 4;
@@ -943,7 +945,7 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
             }}
             data-testid="landing-bookmarks-more"
           >
-            مشاهده بقیه
+            مشاهده همه
             <ChevronIcon dir="bottom" />
           </button>
         )}
@@ -985,6 +987,8 @@ const Hospitals = ({
         allHref={preview ? undefined : allHref}
         onAll={preview ? undefined : () => onClick('hospitals', 'all', 'all', 0, allHref)}
         testId="landing-row-hospitals"
+        // round 17 (owner 2026-11-22): on a phone the side air of the symptoms card (FLAT takes every padding off)
+        className={preview ? '!px-3 md:!px-0' : ''}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
           {centers.map((center, i) => (
@@ -995,7 +999,7 @@ const Hospitals = ({
               scroll
               className={`${preview && i >= HOSPITALS_MOBILE && !more ? 'hidden md:flex' : 'flex'} ${
                 preview
-                  ? 'items-center justify-between py-2.5 border-b gap-3 border-slate-200/70'
+                  ? 'items-center justify-between py-3.5 border-b gap-3 border-slate-200/70'
                   : 'items-center justify-between py-2 border-b gap-3 border-slate-100'
               }`}
               onClick={() => onClick('hospitals', 'center', String(center.id ?? ''), i + 1, String(center.url ?? ''))}

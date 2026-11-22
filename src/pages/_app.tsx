@@ -42,6 +42,7 @@ import GlobalAudioHost from "@/modules/hami/app/components/GlobalAudioHost";
 import { FloatingBottomNavigation } from "@/common/components/layouts/bottomNavigation/floatingBottomNavigation";
 import { RismanSurveyScript } from "@/common/components/layouts/RismanSurveyScript";
 import { RoutedExternalScripts } from "@/common/components/layouts/RoutedExternalScripts";
+import { MetrikaScript } from "@/common/components/layouts/MetrikaScript";
 import { useNotificationPermission } from "@/common/hooks/useNotificationPermission";
 import useIsNewAppShell from "@/common/hooks/useIsNewAppShell";
 import { useNativePushAutoLink } from "@/modules/doctorHome/hooks/useNativePushAutoLink";
@@ -292,6 +293,7 @@ function MyApp(props: AppProps) {
                   }}
                 />
               )}
+              {!isAppCallScreen && <MetrikaScript ready={!isGtmDisabled && isGtmReady} />}
               {!isAppCallScreen && <RismanSurveyScript />}
               {!isAppCallScreen && <RoutedExternalScripts />}
               {!isAppCallScreen && <PlusHostBootstrap />}
