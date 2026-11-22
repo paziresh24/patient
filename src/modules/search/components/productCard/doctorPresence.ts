@@ -1,5 +1,6 @@
 import type { DoctorPresenceState } from '@/modules/search/hooks/useDoctorPresence';
-import { formatLastSeenTopTitle } from './topTitle';
+import { formatLastSeenTopTitle, TOP_TITLE_OPTIONAL_CLASS } from './topTitle';
+import { onlineFirstTurn } from './firstTurn';
 
 /**
  * منطقِ نشستنِ «حضورِ پزشک» روی کارتِ Plasmic — پورتِ بومیِ اسکریپتِ تزریقیِ قدیمی
@@ -115,5 +116,45 @@ export function applyDoctorPresence(card: HTMLElement | null, state: DoctorPrese
     showLastSeen(node, lastSeen);
   } else if (!presence?.online) {
     hideLastSeen(node);
+  }
+}
+
+const FIRST_TURN_APPLIED = 'firstTurnApplied';
+const READY_TEXT = 'آماده شروع ویزیت';
+
+/**
+ * Today's card, everyone (Mohammad 2026-11-20, after Mr. Ghane told a doctor it «به زودی برای همه آپدیت خواهد شد»): the
+ * online button's «پاسخ: …» becomes «اولین نوبت: …» from the earliest free online visit (`consult_freeturn`), exactly as on
+ * the new card — «آماده شروع ویزیت» (green) within 15 minutes. No presence («آنلاین: … پیش») any more. Without a time,
+ * search's own value stays, under the «اولین نوبت» label («آنلاین و آماده مشاوره» → «آماده شروع ویزیت»).
+ * Applied after the card is drawn (the markup is Plasmic's, regenerated on every sync), like presence was.
+ */
+export function firstTurnTopTitleHtml(currentText: string, freeturn: unknown, nowMs: number): string | null {
+  const text = currentText.replace(/\s+/g, ' ').trim();
+  if (!text.includes(TOP_TITLE_NEEDLE)) return null;
+  const searchValue = text.replace(/^[^:]*:\s*/, '').trim();
+  const time = onlineFirstTurn(freeturn, nowMs);
+  const ready = time === 'now' || (!time && /آنلاین و آماده مشاوره/.test(searchValue));
+  if (ready) return `<span dir="rtl"><b style="color:#059669">${READY_TEXT}</b></span>`;
+  const value = time ?? searchValue;
+  if (!value) return null;
+  return `<span dir="rtl"><span class="${TOP_TITLE_OPTIONAL_CLASS}">اولین </span>نوبت: <b>${escapeHtml(value)}</b></span>`;
+}
+
+export function applyFirstTurn(card: HTMLElement | null, freeturn: unknown, nowMs: number, slug?: string | null): void {
+  if (!card) return;
+  if (slug && card.dataset.doctorSlug !== slug) card.dataset.doctorSlug = slug;
+  const nodes = card.querySelectorAll<HTMLElement>("[class*='wab_expr_html_text']");
+  for (const node of Array.from(nodes)) {
+    // search's own text while it is there (also new props on a reused node); our written text never carries «پاسخ»
+    const live = node.textContent || '';
+    const done = node.dataset[FIRST_TURN_APPLIED];
+    const source = live.includes(TOP_TITLE_NEEDLE) ? live : done || '';
+    if (!source.includes(TOP_TITLE_NEEDLE)) continue;
+    const html = firstTurnTopTitleHtml(source, freeturn, nowMs);
+    if (!html) return;
+    node.dataset[FIRST_TURN_APPLIED] = source;
+    if (node.innerHTML !== html) node.innerHTML = html;
+    return;
   }
 }

@@ -304,6 +304,8 @@ export const getRealService = (slug: string): RealService | null => {
 
 /** مطبِ (user_center_id) قیمتِ واقعیِ همین صفحه، برای برآوردِ سهم. */
 const realOfficeId = (slug: string) => realOffice(slug)?.office.user_center_id;
+/** همان مطب، بیرون از این فایل: کارتِ جستجو قیمت را فقط وقتی نشان می‌دهد که این مطب یکی از مطب‌های همان کارت باشد. */
+export const getRealOfficeId = (slug: string): string | undefined => realOfficeId(slug);
 
 const insKey = (ins?: RealIns | null) => `${ins?.base ?? 'none'}|${ins?.supp ?? 'none'}`;
 

@@ -259,6 +259,9 @@ const nextConfig = {
     // سرویسِ «حضورِ پزشک» روی کارتِ نتیجه. اگر آدرسِ وب‌سرویس عوض شد همین متغیر را بده؛
     // publicRuntimeConfig از envِ پروسه در زمانِ استارت خوانده می‌شود ⇒ ری‌استارت، نه rebuild.
     DOCTOR_PRESENCE_API_URL: process.env.DOCTOR_PRESENCE_API_URL,
+    // «دستیار» in the doctor's bottom bar: extra user ids (comma separated) besides the list in
+    // src/modules/doctorAssistant/audience.ts. Read at process start ⇒ a restart, not a rebuild.
+    DOCTOR_ASSISTANT_USER_IDS: process.env.DOCTOR_ASSISTANT_USER_IDS,
     // DR-56 v0: share (0..100) of web visitors with a terminal_id who see the new city landing.
     // Unset or invalid ⇒ 0 (off). Read at process start ⇒ change it in platform-gitops and restart.
     SEARCH_LANDING_V0_PERCENT: process.env.SEARCH_LANDING_V0_PERCENT,
@@ -417,6 +420,12 @@ const nextConfig = {
       },
       // DR-43: neighbourhood listing pages (built from search-service's areas index; empty-but-valid on failure).
       { source: '/sitemap-areas.xml', destination: '/api/sitemap-areas' },
+      // Nurse badge on booking (one call, server cache): www's /api/* goes to the old backend, so the route needs a public path.
+      { source: '/provider-role', destination: '/api/provider-role' },
+      { source: '/provider-role/', destination: '/api/provider-role' },
+      // «تأییدشده» next to the council number (browser asks after idle; same reason: a public path for the route).
+      { source: '/credential-badge', destination: '/api/credential-badge' },
+      { source: '/credential-badge/', destination: '/api/credential-badge' },
       // Googlebot and browsers request /favicon.ico at the hostname root.
       // Keep this rewrite even if public/favicon.ico is missing from a given image.
       // trailingSlash:true can send some crawlers to /favicon.ico/.

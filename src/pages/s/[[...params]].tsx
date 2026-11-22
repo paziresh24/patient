@@ -9,13 +9,15 @@ import {
   trackCardArmError,
   trackCardArmView,
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
-import { noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import { CARD_EXP_HOSTS, isPhoneUserAgent, noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
-import { gbCardArm } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
+import { gbAnonGlobal, gbCardArm, isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import {
   FILTER_ROLLOUT_FEATURE,
+  ALL_PHONES_ARM,
   FilterArmContext,
   filterArmTag,
+  isFilterRolloutForAll,
   isFilterRolloutStopped,
   keepFilterArm,
   setCurrentFilterArm,
@@ -33,6 +35,7 @@ import Text from '@/common/components/atom/text';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
+import { isAppHydrated } from '@/common/hooks/useProgressiveMount';
 import { withServerUtils } from '@/common/hoc/withServerUtils';
 import useCustomize, { ThemeConfig } from '@/common/hooks/useCustomize';
 import useResponsive from '@/common/hooks/useResponsive';
@@ -87,7 +90,7 @@ const YaraSymptomInvite = dynamic(() => import('@/modules/chat/yara/yaraSymptomI
 import { LandingV0Slot, listHiddenByLanding } from '@/modules/search/components/landingV0/landingSlot';
 import { isNationalTemplate, landingTemplate as landingTemplateOf } from '@/modules/search/components/landingV0/landingVariant';
 const LandingV0Top = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Top), { ssr: false });
-const LandingV0Bottom = dynamic<{}>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
+const LandingV0Bottom = dynamic<{ beforeSeo?: boolean }>(() => import('@/modules/search/components/landingV0/landingV0').then(m => m.LandingV0Bottom), { ssr: false });
 import { useSearchAutoRetry } from '@/modules/search/hooks/useSearchAutoRetry';
 import {
   applySearchUnavailableStatus,
@@ -126,13 +129,30 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   // …and dropped at once when the rollout is switched off in GrowthBook, also on a page the CDN kept (isFilterRolloutStopped).
   // Decided only after hydration, so the first paint always matches the server's HTML.
   useFeatureIsOn(FILTER_ROLLOUT_FEATURE); // re-render when the browser's GrowthBook features change (autoRefresh)
-  const [filterGbChecked, setFilterGbChecked] = useState(false);
+  // A page reached by a navigation inside the app has no server HTML to match: decide in its very first render, so a
+  // logged-in phone visitor never sees today's filters swap for the new ones (that swap was a layout shift, 20 Nov).
+  const [filterGbChecked, setFilterGbChecked] = useState(() => typeof window !== 'undefined' && isAppHydrated());
   useEffect(() => setFilterGbChecked(true), []);
   const filterRolloutStopped = filterGbChecked && growthbook.ready && isFilterRolloutStopped(growthbook.getFeatures?.() as any);
+  // on for everyone (100%): a phone browser (logged in or not) the server did not draw takes the new filters itself
+  // (hooks/filterRollout.ts; owner 2026-11-20: «فقط کاربرهای لاگین‌شده و ۱۰۰ درصد»)
+  const filterUser = useUserInfoStore(state => state.info);
+  const filterForAllPhones =
+    filterGbChecked &&
+    // every phone visitor, logged in or not (owner 2026-11-21: «هرکه لاگین هست و هرکه لاگین نیست»); a known doctor stays out
+    !(filterUser?.id && hasDoctorIdentity(filterUser)) &&
+    !!growthbook.ready &&
+    isFilterRolloutForAll(growthbook.getFeatures?.() as any) &&
+    CARD_EXP_HOSTS.includes(window.location.host) &&
+    isPhoneUserAgent(navigator.userAgent) &&
+    !isAppWebViewUserAgent(navigator.userAgent);
   // a visitor in a card arm keeps their filter arm (owner 2026-11-16: the two rollouts run together, see getServerSideProps)
   const filterArmInfo: FilterArmInfo | null = useMemo(
-    () => (filterRolloutStopped ? stopFilterArm() : keepFilterArm(filterArm)),
-    [filterRolloutStopped, filterArm?.arm, filterArm?.device],
+    () =>
+      filterRolloutStopped
+        ? stopFilterArm()
+        : keepFilterArm(filterArm?.arm ? filterArm : filterForAllPhones ? ALL_PHONES_ARM : null),
+    [filterRolloutStopped, filterForAllPhones, filterArm?.arm, filterArm?.device],
   );
   setCurrentFilterArm(filterArmInfo);
   const filterGbReady = filterGbChecked && !!growthbook.ready;
@@ -146,7 +166,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
     } catch {
       cardArm = null;
     }
-    trackFilter('filter_exposure', { ...(cardArm && { doctor_card_arm: cardArm }) });
+    trackFilter('filter_exposure', { ...(cardArm && { doctor_card_arm: cardArm }), arm_source: filterArm?.arm ? 'server' : 'browser' });
     // page errors of a visitor in an arm (at most 3 per page view): a broken page in one arm shows up within minutes
     let sent = 0;
     const onError = (e: ErrorEvent) => {
@@ -600,6 +620,9 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
             </div>
           )}
         </div>
+        {/* DR-56, Mohammad's design only: the doctor sign-up box above «درباره …», which then sits right over «درباره پذیرش۲۴»
+            (owner 2026-11-17). Client-only like the box below: the server HTML is the same for everyone. */}
+        {landingTemplate && <LandingV0Bottom beforeSeo />}
         <div>
           <SearchSeoBox />
         </div>
@@ -672,6 +695,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let factorModalSlugs: unknown = null;
     // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
     let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
+    // whole-platform mode on a logged-out request (doctorCardV2/gbArm.ts `gbAnonGlobal`): null unless that GrowthBook rule is first
+    let cardAnon: ReturnType<typeof gbAnonGlobal> = null;
     // filter rollout (hooks/filterRolloutServer.ts): same idea — started alongside the search, null unless GrowthBook has a rule
     let filterGbArm: ReturnType<typeof gbFilterArm> = Promise.resolve(null);
 
@@ -702,6 +727,12 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         query: rawQuery,
       });
       if (Array.isArray(factorModalSlugs)) {
+        cardAnon = gbAnonGlobal({
+          growthbook,
+          host,
+          cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
+          query: rawQuery,
+        });
         cardGbArm = gbCardArm({
           growthbook,
           host,
@@ -776,6 +807,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         searchData,
         factorModalSlugs,
         gb: cardGb,
+        anon: cardAnon,
       });
 
       // The filter rollout runs next to the card rollout (owner 2026-11-16): the card rollout now holds ~every logged-in phone

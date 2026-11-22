@@ -68,8 +68,9 @@ import Head from 'next/head';
 import { MEMBERSHIP_NUMBER_LABEL } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { isPsychologist } from '@/modules/profile/utils/isPsychologist';
 import { ProfileHead } from '@/modules/profile/components/ProfileHead';
-import { ProviderRoleBadge } from '@/modules/profile/components/providerRoleBadge';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
+import { useCredentialBadge } from '@/modules/profile/hooks/useCredentialBadge';
+import { ProviderRoleContext, useProviderRoleStore } from '@/modules/profile/store/providerRole';
 import { NURSE_NUMBER_LABEL, nurseCodeDisplay } from '@/modules/profile/utils/providerRolePreview';
 import { resolveCouncilMedicalCode } from '@/modules/profile/utils/buildAboutBiographyWithMedicalCode';
 import { useProfileBarImage } from '@/modules/profile/store/profileBarImage';
@@ -651,12 +652,26 @@ const DoctorProfile = (props: any) => {
         ? undefined
         : headFeedbacks?.details);
 
-  // Personal preview only (?role_badge_navid=1): the Nursing Council registry confirms number + exact name.
+  // Rolled out to everyone (owner 2026-11-19): the Nursing Council registry confirms number + exact name.
   const { role: providerRole } = useVerifiedProviderRole({
+    rollout: true,
+    initial: props?.providerRoleSsr,
     medicalCode: resolveCouncilMedicalCode(information?.councilMedicalCode, information?.employee_id),
     firstName: information?.name,
     lastName: information?.family,
   });
+
+  // «تأییدشده» next to the council number: the browser asks our own route after idle (server flag PROFILE_CREDENTIAL_BADGE, off by
+  // default); never in SSR. A registry nurse is Mohr's, not Tutu's.
+  const credentialVerified = useCredentialBadge({ ownerId: information?.id, serverId: information?.server_id, skip: !!providerRole });
+
+  // hand the verified role to the Plasmic service cards (online visit: «تماس با این پرستار»)
+  const setProviderRole = useProviderRoleStore(state => state.setRole);
+  useEffect(() => {
+    setProviderRole(slug, providerRole ?? null);
+  }, [slug, providerRole, setProviderRole]);
+  // Before any early return: hooks must run in the same order on every render.
+  const providerRoleCtx = useMemo(() => ({ slug, role: providerRole ?? null }), [slug, providerRole]);
 
   const profileData = {
     progressivePending,
@@ -688,6 +703,7 @@ const DoctorProfile = (props: any) => {
     useSamanAvailabilityStatus: ssrUseSamanAvailabilityStatus,
     profile_backend,
     providerRole,
+    credentialVerified,
   };
 
   if (isSsrErrorPage && !shouldFetchOnClient) {
@@ -744,6 +760,7 @@ const DoctorProfile = (props: any) => {
   const shouldHydrateClientSeo = layoutWasCsrFallback && !!information?.id;
 
   return (
+    <ProviderRoleContext.Provider value={providerRoleCtx}>
     <>
       {shouldHydrateClientSeo && (
         <Seo
@@ -905,7 +922,6 @@ const DoctorProfile = (props: any) => {
                   }
                   rateArgs={profileData}
                   reserveRateHeight={isClientShell}
-                  roleBadge={providerRole ? <ProviderRoleBadge role={providerRole} /> : undefined}
                 />
               )}
             </div>
@@ -949,6 +965,7 @@ const DoctorProfile = (props: any) => {
         </div>
       )}
     </>
+    </ProviderRoleContext.Provider>
   );
 };
 

@@ -2,6 +2,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import {
+  cancelMoneyText,
   oneDoctorTitle,
   receiptBookingId,
   ReceiptCancelSheet,
@@ -212,11 +213,13 @@ describe('mine: «اشتراک‌گذاری قبض» opens our own sheet', () =>
     expect(screen.getByTestId('receipt-share-sms').getAttribute('href')).toMatch(/^sms:\?&body=/);
   });
 
-  it('another receipt on the same page never shares the previous receipt\'s link', async () => {
+  it("another receipt on the same page never shares the previous receipt's link", async () => {
     const onBuild = jest.fn().mockResolvedValueOnce('https://p24.ir/r/OLD').mockResolvedValueOnce('https://p24.ir/r/NEW');
     const a = turn(pick('online'), NOW + 30 * HOUR);
     const b = { ...turn(pick('online'), NOW + 50 * HOUR), book_id: 'b2', reference_code: 'NEWCODE' };
-    const { rerender } = render(<ReceiptRedesign {...props({ turnData: a, receiptLink: { status: 'idle' }, onBuildReceiptLink: onBuild })} />);
+    const { rerender } = render(
+      <ReceiptRedesign {...props({ turnData: a, receiptLink: { status: 'idle' }, onBuildReceiptLink: onBuild })} />,
+    );
     fireEvent.click(await screen.findByTestId('receipt-share'));
     await waitFor(() => expect(screen.getByTestId('receipt-share-telegram').getAttribute('href')).toMatch(/r%2FOLD/));
     rerender(<ReceiptRedesign {...props({ turnData: b, bookId: 'b2', receiptLink: { status: 'idle' }, onBuildReceiptLink: onBuild })} />);
@@ -510,9 +513,11 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(mode(real(NOW + 30 * HOUR, { is_deleted: true }), true)).toBe('live');
   });
 
-  const live = (live: any, visitMs = NOW + 30 * HOUR) =>
+  // a new-payment booking (the snapshot doctors!285 sends), as the rollout receipts are
+  const V2 = { commerce_v2: { schema_version: 1, prepay: false, quote_jti: 'q', cancellation_rule: null } };
+  const live = (live: any, visitMs = NOW + 30 * HOUR, extra: any = V2) =>
     render(
-      <ReceiptRedesign design="mine" live={live} turnData={real(visitMs)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
+      <ReceiptRedesign design="mine" live={live} turnData={real(visitMs, extra)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
     );
 
   it('paid online (policy) with the invoice amount: the amount and the reassurance; never a deadline or a sample price', async () => {
@@ -520,6 +525,104 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect((await screen.findByTestId('receipt-money')).textContent).toMatch(/۳۵۰٬۰۰۰/);
     expect(screen.getByTestId('receipt-pay-note').textContent).toBe('حق ویزیت پرداخت شده، در مطب هزینه‌ای بابت آن نمی‌پردازید');
     expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
+  });
+
+  it('paid in the office (live): the real amount on the «حق ویزیت» row, and the note that nothing else is due', async () => {
+    live({ office: true, officeToman: 150000 });
+    expect((await screen.findByTestId('receipt-office-fee')).textContent).toMatch(/۱۵۰٬۰۰۰.*پرداخت در مطب/);
+    const note = screen.getByTestId('receipt-office-note').textContent ?? '';
+    expect(note).toMatch(/روز مراجعه در مطب/);
+    expect(note).toMatch(/مبلغ واقعی پرداخت شما همین است/);
+    expect(note).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+    expect(screen.queryByText(/آنلاین پرداخت شد/)).toBeNull();
+  });
+
+  it('paid in the office, amount unknown (another device): no number is invented, the sentence still shows', async () => {
+    live({ office: true, officeToman: null });
+    expect((await screen.findByTestId('receipt-office-fee')).textContent).toBe('حق ویزیتپرداخت در مطب');
+    expect(screen.getByTestId('receipt-office-note').textContent).not.toMatch(/مبلغ واقعی/);
+    expect(screen.getByTestId('receipt-office-note').textContent).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+  });
+
+  it('paid online is never shown as office', async () => {
+    live({ isPaid: true, paidToman: 350000, office: false });
+    await screen.findByTestId('receipt-money');
+    expect(screen.queryByTestId('receipt-office-fee')).toBeNull();
+    expect(screen.queryByTestId('receipt-office-note')).toBeNull();
+  });
+
+  it('doctor photo: a first dead address (404) then the right one — the photo shows (the img must not stay hidden); none at all: a person icon', async () => {
+    const el = (src?: string) => (
+      <ReceiptRedesign design="mine" live={{ isPaid: false }} turnData={real(NOW + 30 * HOUR)} centerId="1" nowMs={NOW} doctor={{ name: 'دکتر الف', avatar: src }} actions={{ onCancel: jest.fn() }} />
+    );
+    const { container, rerender } = render(el('https://pic.example/api/image/1?p=thumb'));
+    const img = await waitFor(() => {
+      const i = container.querySelector('img[src*="/image/1"]');
+      expect(i).not.toBeNull();
+      return i as HTMLImageElement;
+    });
+    fireEvent.error(img);
+    expect(screen.getAllByTestId('receipt-avatar-fallback').length).toBeGreaterThan(0);
+    rerender(el('https://pic.example/api/image/3646107?p=thumb'));
+    const good = container.querySelector('img[src*="/image/3646107"]') as HTMLImageElement | null;
+    expect(good).not.toBeNull();
+    expect(good!.style.display).not.toBe('none');
+    rerender(el(undefined));
+    expect(screen.getAllByTestId('receipt-avatar-fallback').length).toBeGreaterThan(0);
+  });
+
+  const RULE5 = {
+    schema_version: 1,
+    prepay: true,
+    quote_jti: 'q',
+    cancellation_rule: [
+      { until_hours_before: 5, refund_percent: 100 },
+      { until_hours_before: 0, refund_percent: 0 },
+    ],
+  };
+  const liveT = (extra: any, visitMs = NOW + 30 * HOUR) =>
+    render(
+      <ReceiptRedesign
+        design="mine"
+        live={{ isPaid: true, paidToman: 350000 }}
+        turnData={real(visitMs, extra)}
+        centerId="1"
+        nowMs={NOW}
+        actions={{ onCancel: jest.fn() }}
+      />,
+    );
+
+  it('live with a locked rule (prepaid, full refund until 5 hours): the deadline row from the locked rule', () => {
+    liveT({ commerce_v2: RULE5 });
+    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/مهلت لغو با بازگشت کامل وجه\s*تا /);
+  });
+  it('live, the locked deadline already gone: «گذشته است»', () => {
+    liveT({ commerce_v2: RULE5 }, NOW + 3 * HOUR);
+    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/گذشته است/);
+  });
+  it('live without a usable locked rule (absent, null, partial tier, pay at office): no deadline row, as today', () => {
+    for (const c of [
+      undefined,
+      null,
+      true,
+      { ...RULE5, prepay: false },
+      { ...RULE5, schema_version: 2 },
+      { ...RULE5, cancellation_rule: [{ until_hours_before: 5, refund_percent: 50 }] },
+    ]) {
+      const { unmount } = liveT({ commerce_v2: c });
+      expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
+      unmount();
+    }
+  });
+  it("cancel sheet: today's backend policy decides the money sentence, even with a locked rule", () => {
+    const { result } = renderHook(() => useReceiptCancelInfo(real(NOW + 30 * HOUR, { commerce_v2: RULE5 }), NOW, true));
+    expect(cancelMoneyText(result.current, { isPaid: true, refundable: false })?.kind).toBe('lost');
+    expect(cancelMoneyText(result.current, { isPaid: true, refundable: true })?.kind).toBe('refund');
+  });
+  it("cancel sheet without a locked rule: today's policy decides, unchanged", () => {
+    const { result } = renderHook(() => useReceiptCancelInfo(real(NOW + 30 * HOUR), NOW, true));
+    expect(cancelMoneyText(result.current, { isPaid: true, refundable: false })?.kind).toBe('lost');
+    expect(cancelMoneyText(result.current, { isPaid: true, refundable: true })?.kind).toBe('refund');
   });
 
   it('live, more than an hour past the visit time but not expired: a neutral line, not «رسیده است»', () => {
@@ -531,7 +634,14 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
 
   it('live: patient info written out with no toggle; a cancelled booking never says «در حال بررسی»', async () => {
     const r = render(
-      <ReceiptRedesign design="mine" live={{ paymentPending: true }} turnData={{ ...real(NOW + 30 * HOUR), is_deleted: true }} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />,
+      <ReceiptRedesign
+        design="mine"
+        live={{ paymentPending: true }}
+        turnData={{ ...real(NOW + 30 * HOUR), is_deleted: true }}
+        centerId="1"
+        nowMs={NOW}
+        actions={{ onCancel: jest.fn() }}
+      />,
     );
     await screen.findByTestId('receipt-ticket');
     expect(screen.getByTestId('receipt-patient').tagName).toBe('DIV');
@@ -582,8 +692,19 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(a.getAttribute('href')).toContain(`tracking_code=${encodeURIComponent(String(real(NOW).reference_code))}`);
   });
 
-  it('live: no fee-report link before the visit, in the last hour, after 90 days, or for a shared-link viewer', async () => {
+  it('live: the fee-report link shows from an hour before the visit (owner 2026-11-12), pay-at-office too', async () => {
     let r = live({ isPaid: true, paidToman: 350000 }, NOW + 30 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    r.unmount();
+    r = live({ isPaid: false }, NOW + 22 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    r.unmount();
+  });
+
+  it('live: no fee-report link more than an hour before the visit, after 90 days, or for a shared-link viewer', async () => {
+    let r = live({ isPaid: true, paidToman: 350000 }, NOW + 3 * HOUR);
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
     r.unmount();
@@ -591,9 +712,26 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
     r.unmount();
-    render(<ReceiptRedesign design="mine" viewer="link" live={{ isPaid: true }} turnData={real(NOW - 2 * HOUR)} centerId="1" nowMs={NOW} actions={{ onCancel: jest.fn() }} />);
+    render(
+      <ReceiptRedesign
+        design="mine"
+        viewer="link"
+        live={{ isPaid: true }}
+        turnData={real(NOW - 2 * HOUR, V2)}
+        centerId="1"
+        nowMs={NOW}
+        actions={{ onCancel: jest.fn() }}
+      />,
+    );
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+  });
+
+  it('widened to an older booking (no commerce_v2): no fee-report link and no deadline row, as before', async () => {
+    live({ isPaid: true, paidToman: 350000 }, NOW - 2 * HOUR, {});
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
+    expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
   });
 
   it('live, not paid online: after the visit the fee-report link still shows (paid at the office)', async () => {
@@ -620,6 +758,7 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
   const real = (visitMs: number, extra: any = {}) => ({
     ...turn('دکتر-واقعی', visitMs),
     patient: { name: 'علی', family: 'رضایی', national_code: '0012345678', cell: '09120000000' },
+    commerce_v2: { schema_version: 1, prepay: false, quote_jti: 'q', cancellation_rule: null },
     ...extra,
   });
   const actions = () => ({ onCancel: jest.fn(), onMyTurns: jest.fn() });
@@ -639,7 +778,7 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     );
   beforeEach(() => window.localStorage.clear());
 
-  it('1: the cancel sheet gets the backend policy only where today\'s dialog speaks of money (server_id ≠ 1)', () => {
+  it("1: the cancel sheet gets the backend policy only where today's dialog speaks of money (server_id ≠ 1)", () => {
     expect(redesignCancelPolicy(1, false, { is_paid: true, refundable: false })).toBeUndefined();
     expect(redesignCancelPolicy('1', true, undefined)).toBeUndefined();
     expect(redesignCancelPolicy(2, true, undefined)).toBe('loading');
@@ -663,17 +802,26 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     expect(screen.queryByTestId('receipt-cancel')).toBeNull();
   });
 
-  it('3: the office phone is written in the ticket in every state, with today\'s label, and kept in the PDF', async () => {
-    for (const t of [real(NOW + 30 * HOUR), real(NOW + 30 * HOUR, { book_status: 'expired' }), real(NOW + 30 * HOUR, { is_deleted: true })]) {
-      const { unmount } = live(t);
-      const row = await screen.findByTestId('receipt-phone');
-      expect(row.textContent).toBe('تماس با مرکز درمانی0869');
-      expect(screen.getByTestId('receipt-ticket').contains(row)).toBe(true);
-      expect(row.closest('[data-share-hide]')).toBeNull();
-      unmount();
-    }
-    live(real(NOW + 30 * HOUR));
+  it('3: no phone row (owner 2026-11-18); «تماس با مطب» dials, and two numbers open a small list', async () => {
+    const { unmount } = live(real(NOW + 30 * HOUR));
+    expect(screen.queryByTestId('receipt-phone')).toBeNull();
     expect((await screen.findByText('تماس با مطب')).closest('a')?.getAttribute('href')).toBe('tel:0869');
+    // the number is only in the downloaded file: hidden on screen, inside the ticket, not dropped from the drawing
+    const exp = screen.getByTestId('receipt-phone-export');
+    expect(exp.className).toContain('hidden');
+    expect(exp.getAttribute('data-export-only')).toBe('true');
+    expect(exp.textContent).toBe('0869');
+    expect(exp.querySelector('svg')).toBeTruthy();
+    expect(screen.getByTestId('receipt-ticket').contains(exp)).toBe(true);
+    expect(exp.closest('[data-share-hide]')).toBeNull();
+    unmount();
+    const t = real(NOW + 30 * HOUR);
+    live({ ...t, center: { ...t.center, display_number: '02122334455 - 09121234567' } });
+    const btn = (await screen.findByText('تماس با مطب')).closest('button')!;
+    expect(screen.queryByTestId('receipt-call-list')).toBeNull();
+    fireEvent.click(btn);
+    const links = Array.from(screen.getByTestId('receipt-call-list').querySelectorAll('a')).map(x => x.getAttribute('href'));
+    expect(links).toEqual(['tel:02122334455', 'tel:09121234567']);
   });
 
   it('4: patient name, national code and mobile are open inside the ticket (the PDF)', async () => {
@@ -689,13 +837,13 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     }
   });
 
-  it('6: the date carries the year', async () => {
+  it('6: the date has no year (owner 2026-11-18)', async () => {
     live(real(NOW + 30 * HOUR));
     const v = visitParts(Math.floor((NOW + 30 * HOUR) / 1000))!;
-    expect((await screen.findByTestId('receipt-visit-time')).textContent).toBe(`${v.weekday} ${v.day} ${v.year}، ساعت ${v.time}`);
+    expect((await screen.findByTestId('receipt-visit-time')).textContent).toBe(`${v.weekday} ${v.day}، ساعت ${v.time}`);
   });
 
-  it('7: «نوبت دوباره» like today\'s page: the booking\'s own slug; the resolved one only when the booking has none', async () => {
+  it("7: «نوبت دوباره» like today's page: the booking's own slug; the resolved one only when the booking has none", async () => {
     const t = real(NOW + 30 * HOUR, { book_status: 'expired' });
     const r = live(t, { doctorSlug: 'dr-full-slug' });
     expect((await screen.findByTestId('receipt-rebook')).getAttribute('href')).toBe(`/dr/${t.doctor.slug}/`);
@@ -728,5 +876,24 @@ describe('receiptBookingId (receipt opened by reference code after payment)', ()
   it('before the receipt data arrives, the URL id', () => {
     expect(receiptBookingId('cfccdd403be6326', false)).toBe('cfccdd403be6326');
     expect(receiptBookingId(undefined, undefined)).toBeUndefined();
+  });
+});
+
+describe('mobileText', () => {
+  const { mobileText } = jest.requireActual('./receiptRedesign');
+  it('adds the leading zero only to a bare 10-digit Iranian mobile', () => {
+    expect(mobileText('9101575900')).toBe('09101575900');
+    expect(mobileText('09101575900')).toBe('09101575900');
+    expect(mobileText('02125015015')).toBe('02125015015');
+    expect(mobileText(undefined)).toBe('');
+  });
+});
+
+describe('placeholder address', () => {
+  it('a «-» address is not shown under the center name', async () => {
+    const t = { book_time: Math.floor((Date.now() + 3 * 86400000) / 1000), center: { name: 'مرکز تست', address: '-' }, doctor: { display_name: 'دکتر الف' }, reference_code: '1234567890' };
+    render(<ReceiptRedesign design="mine" turnData={t} centerId="1" live={{}} nowMs={Date.now()} />);
+    await screen.findByText('مرکز تست');
+    expect(screen.queryByText('-')).toBeNull();
   });
 });

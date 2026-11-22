@@ -30,8 +30,6 @@ type Props = {
   rateArgs?: Record<string, unknown>;
   /** Reserve the 29px rate line height while it may still change (client shell). */
   reserveRateHeight?: boolean;
-  /** Registry-verified role badge (personal preview `?role_badge_navid=1` only). */
-  roleBadge?: ReactNode;
 };
 
 /**
@@ -50,7 +48,6 @@ export const ProfileHead = ({
   rate,
   rateArgs,
   reserveRateHeight,
-  roleBadge,
 }: Props) => (
   <ProfileGlobalContextsProvider>
     <Fragment2
@@ -66,7 +63,6 @@ export const ProfileHead = ({
         slug,
         children: (
           <div className="flex flex-col w-full gap-2">
-            {roleBadge}
             {widgets}
             {rate !== null && (
               <RaviGlobalContextsProvider>

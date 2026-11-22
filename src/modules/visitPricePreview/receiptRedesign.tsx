@@ -25,6 +25,7 @@ import {
   Navigation,
   Phone,
   Share2,
+  User,
   Wallet,
   XCircle,
 } from 'lucide-react';
@@ -34,6 +35,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { downloadReceipt } from './receiptShare';
 import { ReceiptShareLink, ReceiptShareSheet } from './receiptShareSheet';
 import Modal from '@/common/components/atom/modal/modal';
+import { isNewPaymentBooking, lockedRefundHours } from './receiptLuthuliRollout';
 import { fa, refundDeadlineAt, ReceiptDesign, useReceiptDesign, useReceiptPayment, useSecondPaymentReport } from './visitPricePreview';
 
 /**
@@ -57,6 +59,10 @@ export interface ReceiptLiveMoney {
    * policy says paid and the amount is not in): «وضعیت پرداخت در حال بررسی» instead of nothing (owner 2026-11-17)
    */
   paymentPending?: boolean;
+  /** «پرداخت در مطب»: قطعی شده، پولی آنلاین نرفته (حق ویزیت روز مراجعه در مطب) */
+  office?: boolean;
+  /** مبلغِ پیش‌فاکتورِ همین نوبت (تومان) برای نوبتِ مطبی؛ نامعلوم ⇒ null */
+  officeToman?: number | null;
 }
 
 export type ReceiptRedesignMode = Exclude<ReceiptDesign, 'today'> | 'live';
@@ -340,7 +346,15 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   const sample = useReceiptPayment(props.live ? undefined : t?.doctor?.slug);
   // live: only what the backend says (paid online or not, the invoice amount); never a refund deadline or a report
   const pay: Pay | null = props.live
-    ? { paid: props.live.paidToman ?? 0, office: false, hours: NaN, live: true, paidOnline: props.live.isPaid, pending: !!props.live.paymentPending }
+    ? {
+        paid: props.live.paidToman ?? (props.live.office ? props.live.officeToman ?? 0 : 0),
+        office: false,
+        officeLive: !!props.live.office,
+        hours: NaN,
+        live: true,
+        paidOnline: props.live.isPaid,
+        pending: !!props.live.paymentPending,
+      }
     : sample;
   const report = useSecondPaymentReport({
     paid: pay?.paid ?? 0,
@@ -358,7 +372,15 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   if (!pay || !t) return null;
   const visit = visitParts(t.book_time);
   const visitMs = Number(t.book_time) * (Number(t.book_time) < 1e12 ? 1000 : 1);
-  const deadline = pay.office || pay.live ? null : refundDeadlineAt(t.book_time, pay.hours);
+  // live: the deadline row shows the rule locked at booking (display only; the cancel sheet stays the backend's)
+  const lockedHours = pay.live ? lockedRefundHours(t) : null;
+  const deadline = pay.office
+    ? null
+    : pay.live
+    ? lockedHours != null && lockedHours > 0
+      ? refundDeadlineAt(t.book_time, lockedHours)
+      : null
+    : refundDeadlineAt(t.book_time, pay.hours);
   const visitPassed = Number.isFinite(visitMs) && now > visitMs;
   const freeCancel = !!deadline && now < deadline.ms;
   const justBooked = props.justBooked ?? wasJustBooked(props.bookId ?? t.book_id, now);
@@ -394,7 +416,7 @@ export function ReceiptRedesign(props: ReceiptRedesignProps) {
   );
 }
 
-type Pay = { paid: number; office: boolean; hours: number; live?: boolean; paidOnline?: boolean; pending?: boolean };
+type Pay = { paid: number; office: boolean; hours: number; live?: boolean; paidOnline?: boolean; pending?: boolean; officeLive?: boolean };
 
 type Data = ReceiptRedesignProps & {
   phase: ReceiptPhase;
@@ -547,6 +569,24 @@ function GeminiReceipt(d: Data) {
  * - icons: one family (lucide, already in patient), one size (16), one stroke (1.75), one grey;
  * - one card, cut like a ticket: the visit on top, the money in the middle, the code at the stub.
  */
+/**
+ * The doctor's photo inside its round frame. A doctor with no photo (profile `user_id` null, so the photo address
+ * is dead: pic.paziresh24.com answers 404) or a photo that fails to load shows a plain person icon, never an
+ * empty circle (owner 2026-11-21: «عکس دکتر رو نشون نداد»).
+ */
+function DoctorAvatarImg({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  if (!src || failed)
+    return (
+      <span className="flex items-center justify-center w-full h-full text-slate-400" data-testid="receipt-avatar-fallback">
+        <User size={22} strokeWidth={1.5} aria-hidden />
+      </span>
+    );
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt="" className="object-cover w-full h-full" onError={() => setFailed(true)} />;
+}
+
 const IC = { 'size': 16, 'strokeWidth': 1.75, 'aria-hidden': true } as const;
 
 /** The tear between the parts of the ticket: a dashed line with a notch on each side. */
@@ -559,6 +599,73 @@ const Cut = () => (
 );
 
 /** One line of the receipt: label on the right, value on the left. */
+/**
+ * The office's numbers from the center's `display_number` (one field; some offices write two, e.g. «021… - 0912…»).
+ * Split only on list separators — a hyphen inside one number («021-2233…») stays — and keep what can be dialed.
+ */
+export function officePhones(raw: unknown): string[] {
+  if (typeof raw !== 'string') return [];
+  const latin = raw.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  const out: string[] = [];
+  for (const part of latin.split(/[,،؛;/|\n]|\s+-\s+|\s{2,}|\s+(?:و|یا)\s+/)) {
+    const dial = part.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+    if (dial.replace('+', '').length >= 3 && !out.includes(dial)) out.push(dial);
+  }
+  return out;
+}
+
+/**
+ * «تماس با مطب»: one number dials at once; two or more open a small list under the button, each a tel: link.
+ */
+function CallOfficeButton({ phones, className }: { phones: string[]; className: string }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+  const label = (
+    <>
+      <Phone {...IC} className="text-slate-500" />
+      تماس با مطب
+    </>
+  );
+  if (phones.length === 1)
+    return (
+      <a href={`tel:${phones[0]}`} className={className} data-testid="receipt-call">
+        {label}
+      </a>
+    );
+  return (
+    <div ref={ref} className="relative flex flex-1">
+      <button type="button" className={className} aria-expanded={open} onClick={() => setOpen(o => !o)} data-testid="receipt-call">
+        {label}
+      </button>
+      {open && (
+        <div
+          className="absolute inset-x-0 z-10 p-1 bg-white border border-solid shadow-lg top-full mt-1 rounded-xl border-slate-200"
+          data-testid="receipt-call-list"
+        >
+          {phones.map(p => (
+            <a
+              key={p}
+              href={`tel:${p}`}
+              onClick={() => setOpen(false)}
+              className="flex items-center justify-center h-9 rounded-lg text-[13px] font-medium text-slate-700 active:bg-slate-50"
+            >
+              <bdi dir="ltr">{p}</bdi>
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 const Row = ({ label, children, testId }: { label: string; children: React.ReactNode; testId?: string }) => (
   <div className="flex items-start justify-between gap-4 text-[13px] leading-6" data-testid={testId}>
     <span className="text-slate-500 shrink-0">{label}</span>
@@ -620,7 +727,8 @@ function TimeFirstReceipt(d: Data) {
   }, [receiptKey]);
   useEffect(() => {
     if (d.receiptLink?.status === 'idle' && shareLink.status === 'ready') setShareLink({ status: 'loading' });
-    if (d.receiptLink?.status === 'ready' && d.receiptLink.url && shareLink.status !== 'ready') setShareLink({ status: 'ready', url: d.receiptLink.url });
+    if (d.receiptLink?.status === 'ready' && d.receiptLink.url && shareLink.status !== 'ready')
+      setShareLink({ status: 'ready', url: d.receiptLink.url });
     if (d.receiptLink?.status === 'error' && shareLink.status === 'loading') setShareLink({ status: 'error' });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [d.receiptLink?.status, d.receiptLink?.url]);
@@ -637,8 +745,9 @@ function TimeFirstReceipt(d: Data) {
     }
   };
   const serviceNote = String(t.services?.[0]?.description ?? '').trim();
-  const phone = t.center?.display_number;
-  const address = t.center?.address;
+  const phones = officePhones(t.center?.display_number);
+  // a placeholder address («-», «—», blanks) is no address
+  const address = /[^\s\-–—_.]/.test(String(t.center?.address ?? '')) ? t.center.address : undefined;
   const loc = t.center?.location;
   const mapsHref =
     loc?.lat && loc?.lon
@@ -656,13 +765,13 @@ function TimeFirstReceipt(d: Data) {
   });
   const { phase } = d;
   const ahead = phase === 'booked' || phase === 'upcoming' || phase === 'soon';
-  // live rollout: the whole receipt as today's has it (phone written out, patient in the PDF, the year); no calendar icon or «نوبت های من» (owner 2026-11-17)
+  // live rollout: the patient is written out in the ticket (and the PDF); no year, no phone row (the «تماس با مطب» button dials), no calendar icon or «نوبت های من» (owner 2026-11-18)
   const live = !!pay.live;
   const patientRows = (
     <>
       {d.patient && <Row label="نام مراجعه‌کننده">{d.patient}</Row>}
       {t.patient?.national_code && <Row label="کدملی">{t.patient.national_code}</Row>}
-      {t.patient?.cell && <Row label="شماره موبایل">{t.patient.cell}</Row>}
+      {t.patient?.cell && <Row label="شماره موبایل">{mobileText(t.patient.cell)}</Row>}
     </>
   );
   // live: always written out inside the ticket (it is in the PDF, so no toggle to collapse it out); preview: today's fold
@@ -700,7 +809,7 @@ function TimeFirstReceipt(d: Data) {
   const btn =
     'flex flex-1 items-center justify-center gap-1.5 h-9 rounded-lg border border-solid border-slate-200 bg-white text-[13px] font-medium text-slate-700';
   return (
-    <div className="flex flex-col gap-3" data-testid="receipt-design-mine">
+    <div className="flex flex-col gap-3 pb-8 md:pb-0" data-testid="receipt-design-mine">
       <div
         ref={ticketRef}
         data-testid="receipt-ticket"
@@ -723,15 +832,7 @@ function TimeFirstReceipt(d: Data) {
           {d.doctor?.name && (
             <>
               <span className="w-11 h-11 overflow-hidden rounded-full shrink-0 bg-slate-100">
-                {d.doctor.avatar && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={d.doctor.avatar}
-                    alt=""
-                    className="object-cover w-full h-full"
-                    onError={e => (e.currentTarget.style.display = 'none')}
-                  />
-                )}
+                <DoctorAvatarImg src={d.doctor.avatar} />
               </span>
               <div className="flex-1 min-w-0">
                 <p className="text-[15px] font-semibold truncate text-slate-900">{oneDoctorTitle(d.doctor.name)}</p>
@@ -752,7 +853,7 @@ function TimeFirstReceipt(d: Data) {
                 }`}
                 data-testid="receipt-visit-time"
               >
-                {visit ? `${visit.weekday} ${visit.day}${live ? ` ${visit.year}` : ''}، ساعت ${visit.time}` : t.book_time_string}
+                {visit ? `${visit.weekday} ${visit.day}، ساعت ${visit.time}` : t.book_time_string}
               </p>
             </div>
           </div>
@@ -775,20 +876,21 @@ function TimeFirstReceipt(d: Data) {
               </div>
             </div>
           )}
-          {/* the number itself, in every state and in the PDF (today's row «تماس با مرکز درمانی») */}
-          {live && phone && (
-            <Row label="تماس با مرکز درمانی" testId="receipt-phone">
-              <bdi dir="ltr">{phone}</bdi>
-            </Row>
+          {/* the downloaded receipt has no buttons, so it carries the number itself; on screen the button dials (owner 2026-11-19) */}
+          {phones.length > 0 && (
+            <div className="hidden" data-export-only="true" data-testid="receipt-phone-export">
+              {/* like the address above: an icon, then the number */}
+              <div className="flex items-center gap-2">
+                <Phone {...IC} className="shrink-0 text-slate-400" />
+                <bdi dir="ltr" className="text-[13px] font-medium text-slate-800">
+                  {phones.join('، ')}
+                </bdi>
+              </div>
+            </div>
           )}
-          {ahead && (phone || mapsHref) && (
+          {ahead && (phones.length > 0 || mapsHref) && (
             <div className="flex gap-2" data-share-hide="true">
-              {phone && (
-                <a href={`tel:${phone}`} className={btn}>
-                  <Phone {...IC} className="text-slate-500" />
-                  تماس با مطب
-                </a>
-              )}
+              {phones.length > 0 && <CallOfficeButton phones={phones} className={btn} />}
               {mapsHref && (
                 <a href={mapsHref} target="_blank" rel="noreferrer" className={btn}>
                   <Navigation {...IC} className="text-slate-500" />
@@ -814,6 +916,17 @@ function TimeFirstReceipt(d: Data) {
             </p>
           )}
           {(!pay.live || (pay.paidOnline && pay.paid > 0)) && <Row label="حق ویزیت">{d.amount}</Row>}
+          {pay.officeLive && !pay.paidOnline && phase !== 'cancelled' && (
+            <Row label="حق ویزیت" testId="receipt-office-fee">
+              {pay.paid > 0 ? (
+                <>
+                  {d.amount} <span className="text-xs font-normal text-slate-500">(پرداخت در مطب)</span>
+                </>
+              ) : (
+                <span className="font-normal text-slate-500">پرداخت در مطب</span>
+              )}
+            </Row>
+          )}
           {pay.live && pay.pending && phase !== 'cancelled' && !(pay.paidOnline && pay.paid > 0) && (
             <Row label="حق ویزیت" testId="receipt-pay-pending">
               <span className="font-normal text-slate-500">وضعیت پرداخت در حال بررسی</span>
@@ -838,7 +951,7 @@ function TimeFirstReceipt(d: Data) {
           <div className="flex items-center justify-between px-4 py-3">
             <span className="text-xs text-slate-500">کد پیگیری</span>
             <Copy value={String(t.reference_code)} className="items-center [&_svg]:!w-4 [&_svg]:!h-4 [&_svg]:text-slate-400">
-              <span className="text-[15px] font-medium tracking-wide text-slate-900">{t.reference_code}</span>
+              <span className="text-[13px] font-medium text-slate-900">{t.reference_code}</span>
             </Copy>
           </div>
         )}
@@ -915,7 +1028,6 @@ function TimeFirstReceipt(d: Data) {
         </a>
       )}
 
-
       {/* cancelling: the page's own flow (a logged-out link visitor is asked to log in); the money is told in the cancel sheet */}
       {d.actions?.onCancel && ahead && d.ready !== false && (
         <button
@@ -943,19 +1055,29 @@ export function feeReportHref(d: { t: any; viewer?: 'owner' | 'link'; bookId?: u
   if (d.viewer === 'link') return null;
   const code = d.t?.reference_code;
   if (code == null || code === '') return null;
-  if (!Number.isFinite(d.visitMs) || d.now <= d.visitMs || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
+  // from an hour before the visit (owner 2026-11-12: «یه ساعت قبل ویزیته باید اون … باشه») until 90 days after it
+  if (!Number.isFinite(d.visitMs) || d.now < d.visitMs - HOUR || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
   const ref = String(d.bookId ?? d.t?.book_id ?? '').slice(0, 64);
   const okRef = /^[A-Za-z0-9_.:-]{1,64}$/.test(ref);
-  return `/visit-fee-report/?tracking_code=${encodeURIComponent(String(code))}&source=receipt${okRef ? `&source_ref=${encodeURIComponent(ref)}` : ''}`;
+  return `/visit-fee-report/?tracking_code=${encodeURIComponent(String(code))}&source=receipt${
+    okRef ? `&source_ref=${encodeURIComponent(ref)}` : ''
+  }`;
 }
+
+/** «9101575900» → «09101575900»: the API drops the leading zero of an Iranian mobile */
+export const mobileText = (cell: unknown) => {
+  const s = String(cell ?? '').trim();
+  return /^9\d{9}$/.test(s) ? `0${s}` : s;
+};
 
 function PayLine({ d }: { d: Data }) {
   const { phase, pay, report } = d;
   if (phase === 'cancelled') return null;
-  // live: after the visit (and within the 90 days the backend accepts) the question links to /visit-fee-report;
-  // only for the booking's own patient (a shared-link viewer is not the owner)
-  if (pay.live && (phase === 'passed' || d.now > d.visitMs)) {
-    const href = feeReportHref(d);
+  // live: from an hour before the visit (and within the 90 days the backend accepts) the question links to
+  // /visit-fee-report; only for the booking's own patient (a shared-link viewer is not the owner)
+  if (pay.live && (phase === 'soon' || phase === 'passed' || d.now >= d.visitMs - HOUR)) {
+    // only for a new-payment booking, as before the receipt was widened to every in-person booking
+    const href = isNewPaymentBooking(d.t, d.bookId) ? feeReportHref(d) : null;
     if (!href) return null;
     return (
       <p className="flex items-center justify-between gap-2 text-xs text-slate-600" data-testid="receipt-pay-note">
@@ -969,6 +1091,22 @@ function PayLine({ d }: { d: Data }) {
       </p>
     );
   }
+  // live, paid in the office: before the visit the patient is told this is the real amount and nothing else is due
+  if (pay.officeLive && !pay.paidOnline && (phase === 'booked' || phase === 'upcoming'))
+    return (
+      <div className="flex flex-col gap-1.5 text-xs leading-5 text-amber-800" data-testid="receipt-office-note">
+        <p className="flex items-start gap-1.5">
+          <Wallet {...IC} size={14} className="mt-[3px] shrink-0" />
+          <span>حق ویزیت را روز مراجعه در مطب می‌پردازید.</span>
+        </p>
+        <p className="flex items-start gap-1.5">
+          <CheckCircle2 {...IC} size={14} className="mt-[3px] shrink-0" />
+          <span>
+            {pay.paid > 0 ? 'مبلغ واقعی پرداخت شما همین است و ' : ''}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
+          </span>
+        </p>
+      </div>
+    );
   // live before the visit: a reassurance only when the backend says it was paid online; no office line
   if (pay.live && (!pay.paidOnline || (phase !== 'booked' && phase !== 'upcoming'))) return null;
   if (pay.office) {
@@ -1138,15 +1276,7 @@ export function ReceiptCancelSheet(props: {
       {(info?.doctor || when) && (
         <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50" data-testid="receipt-cancel-visit">
           <span className="w-10 h-10 overflow-hidden rounded-full shrink-0 bg-slate-200">
-            {props.avatar && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={props.avatar}
-                alt=""
-                className="object-cover w-full h-full"
-                onError={e => (e.currentTarget.style.display = 'none')}
-              />
-            )}
+            <DoctorAvatarImg src={props.avatar} />
           </span>
           <div className="min-w-0">
             {info?.doctor && <p className="text-sm font-semibold truncate text-slate-900">{info.doctor}</p>}

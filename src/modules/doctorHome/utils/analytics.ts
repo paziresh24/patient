@@ -9,6 +9,7 @@ type DoctorHomeFeature =
   | 'growth_path_step'
   | 'growth_path_action'
   | 'online_visit_toggle'
+  | 'online_visit_widget_confirm'
   | 'online_visit_guard_blocked'
   | 'online_visit_guard_sheet_close'
   | 'online_visit_guard_chat_click'

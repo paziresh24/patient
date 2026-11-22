@@ -71,6 +71,9 @@ export const SelectUserWrapper = (props: SelectTimeWrapperProps) => {
         onSelect={handleSelect}
         onTrack={onTrack}
       />
+      {/* the footer below is fixed to the screen on a phone: leave its height empty at the end of the page so the last
+          card and «دریافت نوبت برای فرد دیگر» can be scrolled up above it (never hidden under it) */}
+      <div aria-hidden="true" data-testid="select-step-footer-spacer" className={classNames('md:hidden', pricePreviewOn ? 'h-56' : 'h-32')} />
       <div
         className={classNames(
           'fixed bottom-0 right-0 flex flex-col w-full p-4 space-y-3 bg-white border-t border-slate-100 md:space-y-0 md:items-center md:justify-between md:flex-row md:p-0 md:static md:w-auto md:bg-transparent shadow-card',

@@ -97,23 +97,25 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
   });
 
-  it('Mohammad 2026-11-16: every doctor (new card) shows «اولین نوبت», not «آخرین بازدید»; presence is still read as on main', async () => {
+  it('Mohammad 2026-11-16: every doctor (new card) shows «اولین نوبت», not «آخرین بازدید»; no presence request (Mohammad 2026-11-20)', async () => {
     const presenceCalls = () =>
       ((global as unknown as { fetch: jest.Mock }).fetch.mock.calls as unknown[][]).map(a => String(a[0])).filter(u => u.includes('doctor-search-cards'));
     on('icon');
     const c = await renderedV2(<ProductCard slug="dr-c" title="دیگری" actionButtons={BOTH} />);
-    await waitFor(() => expect(presenceCalls()).toHaveLength(1));
+    await new Promise(r => setTimeout(r, 600));
+    expect(presenceCalls()).toHaveLength(0);
     expect(c.textContent).toContain('ویزیت آنلایناولین نوبت:');
     expect(c.textContent).not.toContain('آخرین بازدید');
   });
 
-  it('flag on, a card the design has no state for stays today\'s card and keeps its presence request', async () => {
+  it('flag on, a card the design has no state for stays today\'s card, with no presence request (Mohammad 2026-11-20)', async () => {
     const presenceCalls = () =>
       ((global as unknown as { fetch: jest.Mock }).fetch.mock.calls as unknown[][]).map(a => String(a[0])).filter(u => u.includes('doctor-search-cards'));
     on('icon');
     const odd = [BOTH[0], { title: 'نوبت دهی تلفنی', outline: true, url: '/x' }, BOTH[1]];
     const c = await rendered(<ProductCard slug="dr-odd" title="دیگری" actionButtons={odd} />);
-    await waitFor(() => expect(presenceCalls()).toHaveLength(1));
+    await new Promise(r => setTimeout(r, 600));
+    expect(presenceCalls()).toHaveLength(0);
     expect(v2(c)).toBeNull();
   });
 

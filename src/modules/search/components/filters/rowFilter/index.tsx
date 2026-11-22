@@ -362,10 +362,14 @@ export const MobileRowFilter = () => {
     const activeCount = dynamicFilters.filter(item => item.isActive && !['sortBy', 'category'].includes(item.name)).length;
     const modern = all.map(item => ({ ...item, modern: true, opens: item.name !== 'filters' && item.type !== 'switch' }));
     const [first, ...rest] = modern;
+    // Rollout run 9 (48 h): «نوع خدمت», «میزان تخصص» and «نوع نتایج» were applied about half as often in this row as in today's
+    // (220 → 117 visitors), so they sit right after «زمان نوبت» — before the neighbourhood and the switches — instead of at the far
+    // end of the row. The first chip stays the icon with a count (owner 2026-11-19: no «فیلترها» text on it).
+    const lead = ['category', 'sortBy', 'freeturn', 'turn_type', 'gender', 'degree', 'result_type'];
+    const place = (name?: string) => (lead.includes(String(name)) ? lead.indexOf(String(name)) : lead.length);
     return [
       { ...first, iconOnly: true, badge: activeCount },
-      ...rest.filter(item => item.name !== 'result_type'),
-      ...rest.filter(item => item.name === 'result_type'),
+      ...sortBy(rest, item => place(item.name)),
       { name: 'all_filters', title: 'همه فیلترها', modern: true, handleClick: openFullSheet },
     ];
   }, [filters, newFilterSheet]);

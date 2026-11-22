@@ -92,7 +92,7 @@ describe('مقاومت و اولویت', () => {
   it('دادهٔ ذخیره‌شدهٔ غیررشته‌ای (اسلاگ/نام) صفحه را نمی‌اندازد', async () => {
     saveVisitFeeV2State({ ...held({ name: { bad: 1 } as any, type: 1 }), doctor: { name: 42 as any, slug: { x: 1 } as any } });
     mount();
-    await screen.findByText('مرکز');
+    await screen.findByTestId('factor-top-card');
     expect(mockValidate).not.toHaveBeenCalled();
   });
 
@@ -114,5 +114,16 @@ describe('مقاومت و اولویت', () => {
     expect(screen.queryByText('اتاق دیزاین محصول ۵۴۳-قانع')).toBeNull();
     await waitFor(() => expect(mockValidate).toHaveBeenCalledWith('row-slug'));
     expect(mockValidate).not.toHaveBeenCalledWith(SLUG);
+    // نوبتِ rollout حتی با ردیفِ جزئیات کارتِ تازه را می‌گیرد (live 2026-11-19: بهرام اردانی کارتِ قدیم دید)
+    expect(screen.getByTestId('factor-top-card')).toBeTruthy();
+    expect(screen.queryByText('زمان نوبت')).toBeNull();
+  });
+
+  it('بی نگه‌داشت (نوبتِ عادی، بیرون از rollout) ⇒ همان کارتِ قدیم', async () => {
+    mockRows = [{ doctor_name: 'الف', doctor_family: 'ب', center_name: 'مطب قدیم', book_time_string: '1405/08/30 08:00', expertises: [] }];
+    mount();
+    await screen.findByText('مطب قدیم');
+    expect(screen.queryByTestId('factor-top-card')).toBeNull();
+    expect(screen.getByText('زمان نوبت')).toBeTruthy();
   });
 });

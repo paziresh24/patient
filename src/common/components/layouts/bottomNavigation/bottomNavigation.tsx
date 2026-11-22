@@ -1,6 +1,6 @@
 import haptic from '@/common/utils/haptics';
 import { HAMI_PAGE_PATHNAMES } from '@/modules/hami/hamiRoutes';
-import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
+import { useUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { useChatsUnreadCount } from '@/common/apis/services/hami/chatsUnreadCount';
 import { useChatsUnreadLiveSocket } from '@/common/apis/services/hami/chatsUnreadLiveSocket';
 import { useDoctorDeviceCached } from '@/common/hooks/useDoctorDeviceCached';
@@ -25,6 +25,15 @@ import HomeIcon from '../../icons/home';
 import SearchIcon from '../../icons/search';
 import UserCircle from '../../icons/userCircle';
 import { NavProfileIcon, NavSearchIcon } from './navIcons';
+import { isDoctorAssistantUser } from '@/modules/doctorAssistant/audience';
+import {
+  DoctorAssistantLayer,
+  DoctorAssistantNotice,
+  NavAssistantIcon,
+  useDoctorAssistantBusy,
+  useDoctorAssistantPolling,
+} from '@/modules/doctorAssistant/DoctorAssistant';
+import { useDoctorAssistant } from '@/modules/doctorAssistant/store';
 
 const unreadBadgeLabel = (count: number) => (count > 99 ? '+۹۹' : String(count));
 
@@ -54,8 +63,6 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const isLogin = useUserInfoStore(state => state.isLogin);
   const { handleOpenLoginModal } = useLoginModalContext();
   const turnsCount = useUserInfoStore(state => state.turnsCount);
-  const setTurnsCount = useUserInfoStore(state => state.setTurnsCount);
-  const getUserActiveTurnsCount = useGetUserActiveTurnsCount();
   const city = useSearchStore(state => state.city);
   const isApplication = useApplication();
   // New Android app (≥ 9100): floating pill bar like Telegram's (owner, 2026-10-13).
@@ -63,6 +70,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const customize = useCustomize(state => state.customize);
   const deviceCached = useDoctorDeviceCached();
   const isDoctor = hasDoctorIdentity(user, deviceCached);
+  // The badge only exists in the patient menu; doctors/secretaries never read it.
+  useUserActiveTurnsCount(isLogin && !isDoctor);
 
   const { isMobile } = useResponsive();
   // The nav is `md:hidden`: desktop visitors never see the badge, so they never ask Hami for it.
@@ -101,19 +110,11 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   };
 
   useEffect(() => {
-    isLogin && handleGetTurnsCount();
     // Reading chats is what clears the badge: refresh right after leaving them, not on every navigation.
     const inChats = router.pathname.startsWith('/_/chats');
     if (wasInChatsRef.current && !inChats && isLogin && isMobile) chatsUnread.refetch();
     wasInChatsRef.current = inChats;
   }, [router.asPath, isLogin]);
-
-  const handleGetTurnsCount = async () => {
-    const { data } = await getUserActiveTurnsCount.mutateAsync();
-    setTurnsCount({
-      ...data.result,
-    });
-  };
 
   const doctorFullName = `${user.name ?? ''} ${user.family ?? ''}`.trim();
   const doctorMenu = [
@@ -253,7 +254,34 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     doctorMenu.find(item => item.name === 'جستجو'),
     doctorMenu.find(item => item.name === 'پروفایل'),
   ].filter((item): item is NonNullable<typeof item> => !!item);
-  const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorMenu) : menus;
+  // «دستیار» takes the search cell of the bar, for the people on its list only (doctorAssistant/audience) — in the
+  // doctor's bar, and in the patient bar too so the team's own accounts can try it; never in a secretary's.
+  const assistantAllowed = !actingDoctor && isDoctorAssistantUser(user.id);
+  const assistantOpen = useDoctorAssistant(state => state.open);
+  const openAssistant = useDoctorAssistant(state => state.openBar);
+  useDoctorAssistantPolling(assistantAllowed, user.id);
+  const assistantBusy = useDoctorAssistantBusy();
+  // always in the brand colour (the design); a small orange dot while a request is being done
+  const assistantIcon = (isSolid?: boolean) => (
+    <span className="relative text-primary">
+      {assistantBusy && (
+        <i aria-label="درخواست در حال انجام" className="absolute -left-1 -top-0.5 h-[9px] w-[9px] rounded-full bg-amber-500 ring-2 ring-white" />
+      )}
+      <NavAssistantIcon isSolid={isSolid} />
+    </span>
+  );
+  const assistantItem = {
+    name: 'دستیار',
+    icon: assistantIcon(),
+    fillIcon: assistantIcon(true),
+    link: '',
+    pattern: '',
+    privateRoute: true,
+    exact: false,
+  };
+  const doctorItems = assistantAllowed ? doctorMenu.map(item => (item.name === 'جستجو' ? assistantItem : item)) : doctorMenu;
+  const patientItems = assistantAllowed ? menus.map(item => (item.name === 'جستجو' ? assistantItem : item)) : menus;
+  const navItems = isDoctorShell ? (actingDoctor ? secretaryMenu : doctorItems) : patientItems;
 
   const isItemActive = ({ link, pattern, exact }: (typeof navItems)[number]) =>
     exact
@@ -267,7 +295,9 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
     opts?: { flex?: boolean },
   ) => {
     const { icon, fillIcon, name, link, privateRoute } = item;
-    const active = isItemActive(item);
+    const isAssistant = item === assistantItem;
+    const active = isAssistant ? assistantOpen : isItemActive(item);
+    const go = () => (isAssistant ? openAssistant() : handleChangeRoute(link, privateRoute));
 
     return (
       <div
@@ -277,16 +307,16 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
         aria-current={active ? 'page' : undefined}
         onClick={() => {
           if (!active) haptic('selection');
-          handleChangeRoute(link, privateRoute);
+          go();
         }}
-        onKeyDown={e => e.key === 'Enter' && handleChangeRoute(link, privateRoute)}
+        onKeyDown={e => e.key === 'Enter' && go()}
         className={classNames(
           'press flex cursor-pointer flex-col items-center justify-center font-medium text-slate-700 transition-all',
           isFloating
             ? 'relative z-10 h-full w-full min-w-0 gap-1 rounded-full duration-200'
             : ['space-y-1 scale-95', opts?.flex ? 'min-w-0 flex-1' : 'w-[70px]'],
           {
-            '!text-primary': active,
+            '!text-primary': active || isAssistant,
             'font-bold scale-100': active && !isFloating,
             // The highlight is one sliding pill (below), so a bolder label never resizes it.
             'font-bold': active && isFloating,
@@ -303,6 +333,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   };
 
   return (
+    <>
+    {assistantAllowed && <DoctorAssistantLayer />}
     <div
       // a doctor's pill on the site is not the app's «floating» bar: globals.css hides that one outside the app
       data-bottom-nav={isFloating ? (variant || isAppShell ? 'floating' : 'floating-site') : 'docked'}
@@ -326,7 +358,11 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
       )}
       {isFloating ? (
         <div
-          className="pointer-events-auto relative mb-3 grid h-[58px] w-full gap-0.5 rounded-full border border-slate-100 bg-white p-1 shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)]"
+          className={classNames(
+            'pointer-events-auto relative mb-3 grid h-[58px] w-full gap-0.5 rounded-full border border-slate-100 bg-white p-1 shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)]',
+            // the assistant's input takes the pill's place (DoctorAssistantLayer); the pill keeps its room
+            { invisible: assistantOpen && assistantAllowed },
+          )}
           style={{ gridTemplateColumns: `repeat(${navItems.length}, minmax(0, 1fr))` }}
         >
           {/* Telegram-style selection: one pill slides between the equal-width cells (RTL: toward the left).
@@ -341,11 +377,21 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
             }}
           />
           {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
+          {assistantAllowed && <DoctorAssistantNotice />}
         </div>
       ) : (
-        navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))
+        <>
+          {navItems.map((item, index) => renderNavItem(item, `${item.name}-${index}`))}
+          {/* the docked bar (patient bar on the mobile site): the assistant's notice sits just above it */}
+          {assistantAllowed && (
+            <div className="pointer-events-auto absolute inset-x-3 bottom-full h-0">
+              <DoctorAssistantNotice />
+            </div>
+          )}
+        </>
       )}
     </div>
+    </>
   );
 };
 

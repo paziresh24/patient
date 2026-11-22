@@ -7,11 +7,10 @@ import {
 } from '@/common/apis/services/booking/openingQueue';
 import { setTerminal } from '@/common/apis/services/auth/setTerminal';
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
-import type { UserInfo } from '@/modules/login/store/userInfo';
+import { useUserInfoStore, type UserInfo } from '@/modules/login/store/userInfo';
 import { getCookie } from 'cookies-next';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { toast } from 'react-hot-toast';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   RESULT_RETRY_MS,
   openingQueuePhase,
@@ -23,13 +22,20 @@ import {
 } from '../functions/openingQueue';
 
 interface UseOpeningQueueProps {
-  /** flag on, time step of an in-person center with its service chosen */
+  /** flag on, an in-person center */
   enabled: boolean;
   centerId?: string;
+  /**
+   * The window and the ticket are the center's, whatever the service: the profile's box, where the service is chosen
+   * only at entry, passes QUEUE_ANY_SERVICE here and the chosen one to enter().
+   */
   serviceId?: string;
   userCenterId?: string;
   serverId?: string;
 }
+
+/** the hook's serviceId while no service is chosen yet (the queue service does not read it for a window or a ticket) */
+export const QUEUE_ANY_SERVICE = 'any';
 
 /** Ticks on every whole second of the queue's clock while the queue is shown (functions untilNextSecond). */
 const useServerNow = (enabled: boolean) => {
@@ -74,7 +80,10 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
   const recall = useMemo(() => resultStillRecallable(windowQuery.data, serverNow()), [windowQuery.data]);
 
   const queryClient = useQueryClient();
-  const mineKey = useMemo(() => ['opening-queue-mine', params], [params]);
+  // asked again once the visitor signs in on this page (the profile's box signs in at the button): the account may
+  // already hold a ticket of this opening
+  const isLogin = useUserInfoStore(state => state.isLogin);
+  const mineKey = useMemo(() => ['opening-queue-mine', params, isLogin], [params, isLogin]);
   // asked again each time the page opens (a tab left open must not answer from before the entry)
   const mineQuery = useQuery(mineKey, () => getMyOpeningQueueTicket(params), {
     enabled: ready && (active || recall),
@@ -147,7 +156,7 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
   }, [ready, active, !!current, resultAt]);
 
   const enter = useCallback(
-    async (user: UserInfo, { isWebView }: { isWebView: boolean }) => {
+    async (user: UserInfo, { isWebView, serviceId: chosenServiceId }: { isWebView: boolean; serviceId?: string }) => {
       if (entering) return null;
       setEntering(true);
       try {
@@ -156,6 +165,7 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
         const terminal = getCookie('terminal_id');
         const next = await enterOpeningQueue({
           ...params,
+          ...(chosenServiceId && { service_id: chosenServiceId }),
           server_id: serverId ?? '',
           patient_id: String(user.id ?? ''),
           patient: queueBookingForm(user, { isWebView }),
@@ -181,20 +191,6 @@ export const useOpeningQueue = ({ enabled, centerId, serviceId, userCenterId, se
     ready &&
     !(released && current?.state !== 'waiting') &&
     (windowQuery.isLoading || (active && !windowQuery.isError) || !!current || asksMine);
-
-  // someone who came after entry closed waits on «closed»; at result_at the page turns into the usual time step on
-  // its own. Testers did not see why the page changed: one line says it.
-  // only a «closed» that was on screen: while this account's ticket is still being asked the bare phase reads
-  // «closed» for a moment, and a patient with a result who then asks for the turns left was told «صف تمام شد»
-  const wasClosed = useRef(false);
-  useEffect(() => {
-    if (holds && !asksMine && phase === 'closed') wasClosed.current = true;
-    if (current) wasClosed.current = false;
-    if (!holds && wasClosed.current) {
-      wasClosed.current = false;
-      toast('صف تمام شد. اگر نوبتی مانده باشد، همین‌جا می‌بینید.', { duration: 6000 });
-    }
-  }, [holds, phase, asksMine, current]);
 
   return {
     /**

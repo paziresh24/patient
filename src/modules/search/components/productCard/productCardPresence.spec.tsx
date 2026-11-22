@@ -53,32 +53,29 @@ describe('ProductCard + حضورِ پزشک', () => {
     await waitFor(() => expect(container.querySelector('[data-doctor-slug="dr-ali-rezaei"]')).not.toBeNull());
   });
 
-  it('متنِ «آنلاین: X پیش» جای «پاسخ: …» می‌نشیند', async () => {
+  it('Mohammad 2026-11-20: today\'s card shows «اولین نوبت: …» from the search time instead of «پاسخ: …»; no presence request', async () => {
     const fetchMock = mockFetch([{ slug: 'dr-ali-rezaei', online: false, last_seen: '۳۷ دقیقه پیش آنلاین بوده' }]);
-
-    const { container } = render(<ProductCard slug="dr-ali-rezaei" title="دکتر علی رضایی" actionButtons={actionButtons} />);
-
-    await waitFor(() => expect(container.textContent).toContain('آنلاین: ۳۷ دقیقه پیش'));
+    const { container } = render(
+      <ProductCard slug="dr-ali-rezaei" title="دکتر علی رضایی" actionButtons={actionButtons} consultFreeturn={Date.now() / 1000 + 50 * 60} />,
+    );
+    await waitFor(() => expect(container.textContent).toContain('نوبت: تا ۱ ساعت دیگر'));
     expect(container.textContent).not.toContain('پاسخ:');
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await new Promise(r => setTimeout(r, 600)); // past the presence batch window
+    expect(container.textContent).not.toContain('۳۷ دقیقه پیش');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('چند کارتِ همان لیست فقط یک درخواست می‌زنند', async () => {
-    const fetchMock = mockFetch([
-      { slug: 'a', last_seen: '۱ ساعت پیش آنلاین بوده' },
-      { slug: 'b', last_seen: '۲ ساعت پیش آنلاین بوده' },
-    ]);
-
+  it('within 15 minutes: the green «آماده شروع ویزیت»; no time: search\'s own value under «اولین نوبت»', async () => {
+    mockFetch([]);
     const { container } = render(
       <>
-        <ProductCard slug="a" title="الف" actionButtons={actionButtons} />
+        <ProductCard slug="a" title="الف" actionButtons={actionButtons} consultFreeturn={Date.now() / 1000 + 5 * 60} />
         <ProductCard slug="b" title="ب" actionButtons={actionButtons} />
       </>,
     );
-
-    await waitFor(() => expect(container.textContent).toContain('آنلاین: ۲ ساعت پیش'));
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ slugs: ['a', 'b'] });
+    await waitFor(() => expect(container.textContent).toContain('آماده شروع ویزیت'));
+    expect(container.textContent).toContain('نوبت: کمتر از یک ساعت');
+    expect(container.textContent).not.toContain('پاسخ:');
   });
 
   it('نبودنِ سرویس کارت را خراب نمی‌کند', async () => {

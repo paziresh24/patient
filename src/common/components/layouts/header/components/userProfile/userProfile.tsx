@@ -1,6 +1,6 @@
 import { useGetMe } from '@/common/apis/services/auth/me';
 import { useSupportLink } from '@/modules/hami/supportLink';
-import { useGetUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
+import { useUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { getCentersByUserId } from '@/common/apis/services/doctor/centersByUserId';
 import Avatar from '@/common/components/atom/avatar';
 import Button from '@/common/components/atom/button';
@@ -39,7 +39,7 @@ import { useFeatureIsOn, useFeatureValue } from '@growthbook/growthbook-react';
 import useTranslation from 'next-translate/useTranslation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { ReactNode, useRef, useState } from 'react';
 import { useClickAway } from 'react-use';
 const Transition = dynamic(() => import('@/common/components/atom/transition'));
 import useResponsive from '@/common/hooks/useResponsive';
@@ -62,10 +62,10 @@ export const UserProfile = () => {
   const pending = useUserInfoStore(state => state.pending);
   const logout = useUserInfoStore(state => state.logout);
   const { openPublicProfile, isOpening: isOpeningPublicProfile } = useOpenDoctorPublicProfile();
-  const getUserActiveTurnsCount = useGetUserActiveTurnsCount();
-  const setTurnsCount = useUserInfoStore(state => state.setTurnsCount);
   const turnsCount = useUserInfoStore(state => state.turnsCount);
   const [open, setOpen] = useState(false);
+  // Same query as the bottom nav: fetched when the menu opens, reused for the stale window.
+  useUserActiveTurnsCount(isLogin && open);
   const { customize } = useCustomize();
   const isShowPremiumFeatures = useShowPremiumFeatures();
   const redirectToGozargah = useFeatureValue<{
@@ -168,10 +168,6 @@ export const UserProfile = () => {
 
   const menuItems = (isShowDashboard || isDoctor ? dashboardMenuItems : patientMenuItems).filter(item => item.shouldShow);
 
-  useEffect(() => {
-    open && handleGetTurnsCount();
-  }, [open]);
-
   const handleLogin = () => {
     if (redirectToGozargah?.destination) {
       window.location.assign(redirectToGozargah?.destination);
@@ -200,13 +196,6 @@ export const UserProfile = () => {
     });
 
     setPending(false);
-  };
-
-  const handleGetTurnsCount = async () => {
-    const { data } = await getUserActiveTurnsCount.mutateAsync();
-    setTurnsCount({
-      ...data.result,
-    });
   };
 
   return (

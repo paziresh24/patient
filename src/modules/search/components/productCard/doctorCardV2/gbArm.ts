@@ -4,8 +4,11 @@ import {
   CARD_EXP_HOSTS,
   CARD_RING_FEATURE,
   PREVIEW_STORAGE_KEYS,
+  globalCardOfRules,
   isCardRing,
   isPhoneUserAgent,
+  parseGlobalCardValue,
+  type GlobalCard,
   type CardArm,
   type CardRing,
 } from './experiment';
@@ -113,6 +116,8 @@ export type GbArm = {
   meMs: number;
   /** design arms only: the avatar ring colour GrowthBook gives this user (`search:doctor-card-ring`); absent = today's card */
   ring?: CardRing;
+  /** whole-platform mode (`global:<arm>` first rule): the arm is the mode's, not the user's hash */
+  global?: true;
 };
 
 /** Who this login cookie is: from this process's memory, else one lookup within `waitMs`. undefined = unknown (out). */
@@ -198,25 +203,30 @@ export const gbCardArm = async ({
     if (!token) return null;
 
     const { user, ms } = await whoIs(token, me, waitMs);
-    // unknown (slow, failed, breaker), not a login, or a doctor: never in
-    if (!user || user.doctor) return null;
+    // unknown (slow, failed, breaker) or not a login: never in. A doctor: only in whole-platform mode (owner 2026-11-21:
+    // «برای پزشکان روشن باشه … فقط روی دسکتاپ نشون نمیدیم») — the server and the browser (doctor device) then agree
+    if (!user) return null;
+    if (user.doctor && !globalCardOfRules(rules)) return null;
 
     growthbook.setAttributes?.({
       ...(growthbook.getAttributes?.() ?? {}),
       id: user.id,
       user_id: Number.isFinite(Number(user.id)) ? Number(user.id) : user.id,
       logged_in: true,
-      is_doctor: false,
+      is_doctor: user.doctor,
       device: 'mobile',
     });
     const result = growthbook.evalFeature?.(CARD_ROLLOUT_FEATURE);
-    const value = result ? result.value : growthbook.getFeatureValue?.<unknown>(CARD_ROLLOUT_FEATURE, 'off');
+    const raw = result ? result.value : growthbook.getFeatureValue?.<unknown>(CARD_ROLLOUT_FEATURE, 'off');
+    // whole-platform mode: `global:<arm>[:<ring>]` (experiment.ts `parseGlobalCardValue`)
+    const globalCard = parseGlobalCardValue(raw);
+    const value = globalCard ? globalCard.arm : raw;
     if (value !== 'control' && value !== 'design1' && value !== 'design2') return null;
     const exp = result?.experimentResult;
     const expKey = result?.experiment?.key;
     // the ring colour, a split of its own inside the design arms (same attributes, its own feature key => its own seed)
-    let ring: CardRing | undefined;
-    if (value !== 'control') {
+    let ring: CardRing | undefined = globalCard?.ring ?? undefined;
+    if (value !== 'control' && !ring) {
       try {
         const r = growthbook.evalFeature
           ? growthbook.evalFeature(CARD_RING_FEATURE)?.value
@@ -234,7 +244,39 @@ export const gbCardArm = async ({
       variation: typeof exp?.variationId === 'number' ? exp.variationId : null,
       hash: typeof exp?.bucket === 'number' ? exp.bucket : null,
       meMs: ms,
+      ...(globalCard && { global: true as const }),
     };
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Whole-platform mode for a LOGGED-OUT request (no login cookie): the mode's card, or null. The CDN shares this copy with
+ * every logged-out visitor — phones, desktops and crawlers alike — so nothing here reads the user agent: the page is drawn
+ * with both cards and the browser shows one (experiment.ts `CARD_DUAL_ATTR`). Same host and preview rules as `gbCardArm`;
+ * a request carrying a login cookie is `gbCardArm`'s (its own CDN copy). Never throws.
+ */
+export const gbAnonGlobal = ({
+  growthbook: growthbookIn,
+  host,
+  cookies,
+  query,
+}: {
+  growthbook: unknown;
+  host?: string | null;
+  cookies?: Record<string, string | undefined>;
+  query?: Record<string, unknown>;
+}): GlobalCard | null => {
+  try {
+    const growthbook = growthbookIn as MinimalGrowthBook | null | undefined;
+    if (!growthbook?.ready) return null;
+    const card = globalCardOfRules(growthbook.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules);
+    if (!card) return null;
+    if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
+    if (query && PREVIEW_QUERY.some(k => k in query)) return null;
+    if (cookies?.token || cookies?.gozargah_token || cookies?.['gozargah-token']) return null;
+    return card;
   } catch {
     return null;
   }

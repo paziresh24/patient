@@ -74,16 +74,21 @@ const handleDoctorShell = (event, request) =>
     // the exact address, as doctor-shell-sw.js did: /apphome with the launch query and without it are different pages
     // (only the launch one has the splash that takes the doctor home); matching without the query served a page
     // without a splash and the launch stayed on an empty /apphome
+    const startedAt = Date.now();
     const cached = await cache.match(request);
+    let saving = Promise.resolve();
     const network = fetch(request).then(response => {
       if (isHtmlOk(response)) {
-        event.waitUntil(cache.put(request, response.clone()).catch(() => undefined));
-        event.waitUntil(putCopy(PAGES_CACHE, pageKey(request.url), response.clone(), MAX_PAGES));
+        saving = Promise.all([
+          cache.put(request, response.clone()).catch(() => undefined),
+          putCopy(PAGES_CACHE, pageKey(request.url), response.clone(), MAX_PAGES),
+        ]).catch(() => undefined);
+        event.waitUntil(saving);
       }
       return response;
     });
     if (cached && (await assetsSavedFor(cached))) {
-      event.waitUntil(network.catch(() => undefined));
+      event.waitUntil(network.then(fresh => announceNewBuild(event, cached, fresh, () => saving, startedAt, true)).catch(() => undefined));
       return cached;
     }
     try {
@@ -113,6 +118,41 @@ const pageKey = rawUrl => {
 // a redirected response cannot be served for a navigation, so it is never stored
 const isHtmlOk = response => response && response.ok && !response.redirected && (response.headers.get('content-type') || '').includes('text/html');
 const matches = (list, path) => list.some(re => re.test(path));
+
+const buildIdOf = async response => {
+  try {
+    const found = (await response.clone().text()).match(/"buildId":"([^"]+)"/);
+    return found ? found[1] : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * A saved copy was shown (instant launch, offline-first) and the network has just brought a newer build. The page on
+ * screen keeps running the old one — a doctor whose app opened from the copy kept the previous release until a second
+ * launch, and on a weak network for days (2026-11-19: a fix deployed, the doctor still on the old list). Tell the open
+ * pages once the new copy is saved; they switch at a moment that does not interrupt (stalePageGuard's listener).
+ */
+const LAUNCH_SWITCH_MS = 8000;
+const announceNewBuild = async (event, served, fresh, saving, startedAt, atLaunch) => {
+  if (!fresh || !isHtmlOk(fresh)) return;
+  const [was, now] = await Promise.all([buildIdOf(served), buildIdOf(fresh)]);
+  if (!was || !now || was === now) return;
+  await saving();
+  // still the launch (the page has only just appeared): open the new build in its place right away — this also
+  // reaches pages of older builds that do not listen for the message below
+  if (atLaunch && Date.now() - startedAt < LAUNCH_SWITCH_MS && event.resultingClientId) {
+    const client = await self.clients.get(event.resultingClientId);
+    if (client && typeof client.navigate === 'function') {
+      await client.navigate(client.url).catch(() => undefined);
+      return;
+    }
+  }
+  // later: the page switches itself the next time it comes back to the screen (stalePageGuard)
+  const windows = await self.clients.matchAll({ type: 'window' });
+  windows.forEach(client => client.postMessage({ type: 'new-build', buildId: now }));
+};
 
 const trim = async (cacheName, max) => {
   const cache = await caches.open(cacheName);
@@ -185,8 +225,13 @@ const handleNavigation = (event, request) => {
   const key = pageKey(request.url);
   const storable = !matches(NEVER_CACHE, path);
 
+  const startedAt = Date.now();
+  let saving = Promise.resolve();
   const network = fetch(request).then(response => {
-    if (storable && isHtmlOk(response)) event.waitUntil(putCopy(PAGES_CACHE, key, response.clone(), MAX_PAGES));
+    if (storable && isHtmlOk(response)) {
+      saving = putCopy(PAGES_CACHE, key, response.clone(), MAX_PAGES).catch(() => undefined);
+      event.waitUntil(saving);
+    }
     return response;
   });
 
@@ -202,7 +247,7 @@ const handleNavigation = (event, request) => {
         const slow = new Promise(resolve => setTimeout(() => resolve(null), SLOW_NETWORK_MS));
         const first = await Promise.race([network, slow]);
         if (first) return first;
-        event.waitUntil(network.catch(() => undefined));
+        event.waitUntil(network.then(fresh => announceNewBuild(event, saved, fresh, () => saving, startedAt, false)).catch(() => undefined));
         return saved;
       }
       return await network;

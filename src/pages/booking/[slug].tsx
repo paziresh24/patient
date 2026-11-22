@@ -16,7 +16,8 @@ import { buildLocalSpecialistsEvent } from '@/modules/samanBooking/localPrivateS
 import { splunkInstance } from '@/common/services/splunk';
 import Link from 'next/link';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
-import { ProviderRoleBadge } from '@/modules/profile/components/providerRoleBadge';
+import { RoleAvatarFrame } from '@/modules/profile/components/roleAvatarFrame';
+import { isClaimedByCenters } from '@/modules/profile/utils/providerRolePreview';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
 import { isPsychologistProfile, sessionWordingFor } from '@/modules/profile/utils/psychologistWording';
@@ -25,7 +26,7 @@ import moment from 'jalali-moment';
 import { useRouter } from 'next/router';
 import { GetServerSidePropsContext } from 'next/types';
 import { QueryClient, dehydrate } from '@tanstack/react-query';
-import { ReactElement, useCallback, useEffect, useMemo } from 'react';
+import { ReactElement, ReactNode, useCallback, useEffect, useMemo } from 'react';
 import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 import { samanDoctorAvailabilityStatus } from '@/common/apis/services/booking/samanDoctorAvailabilityStatus';
 
@@ -52,13 +53,17 @@ const Booking = () => {
 
   const { data: absentScoreData } = useAbsentScore(slug, !!router.isReady);
 
-  // Personal preview only (?role_badge_navid=1): registry-verified nurse badge under the doctor card.
+  // Rolled out to everyone (owner 2026-11-19): registry-verified nurse ring + label on the doctor card avatar.
   const { role: providerRole } = useVerifiedProviderRole({
+    rollout: true,
+    viaServer: true,
     slug: router.query?.slug?.toString(),
     firstName: profileData?.name,
     lastName: profileData?.family,
   });
-  const roleBadge = providerRole ? <ProviderRoleBadge role={providerRole} align="start" /> : undefined;
+  const wrapAvatar = providerRole
+    ? (avatar: ReactNode) => <RoleAvatarFrame role={providerRole} claimed={isClaimedByCenters(profileData?.centers as any)}>{avatar}</RoleAvatarFrame>
+    : undefined;
 
   const doctorName = useMemo(() => {
     const fromProfile = `${profileData?.name ?? ''} ${profileData?.family ?? ''}`.trim();
@@ -224,14 +229,14 @@ const Booking = () => {
                 )
               }
             >
-              <DoctorInfo className="p-4 rounded-lg bg-slate-100" slug={slug} avatar={doctorAvatarFromPic} extra={roleBadge} />
+              <DoctorInfo className="p-4 rounded-lg bg-slate-100" slug={slug} avatar={doctorAvatarFromPic} wrapAvatar={wrapAvatar} />
             </Link>
           ) : (
             <DoctorInfo
               className="p-4 rounded-lg bg-slate-100"
               slug={router.query?.slug?.toString()}
               avatar={doctorAvatarFromPic}
-              extra={roleBadge}
+              wrapAvatar={wrapAvatar}
             />
           )}
 

@@ -1,5 +1,7 @@
 import {
+  appWidgetStatus,
   isNativePushCapable,
+  launchedByLinkingApp,
   isNativePushEnabled,
   markNativePushEnabled,
   nativePushEnableUrl,
@@ -76,5 +78,32 @@ describe('inline capture before the doctor-home redirect', () => {
     // eslint-disable-next-line no-new-func
     new Function(require('./nativePush').NATIVE_PUSH_INLINE_SCRIPT)();
     expect(isNativePushEnabled()).toBe(false);
+  });
+});
+
+describe('a page the app opened without its launch query (widget, notification, link)', () => {
+  it('counts as in the app when Chrome names the app as referrer, and keeps it for the tab', () => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.localStorage.setItem('p24-app-widget-pin', '1');
+    window.history.replaceState(null, '', '/_/widgets/');
+    Object.defineProperty(document, 'referrer', { value: 'android-app://com.paziresh24.paziresh24/', configurable: true });
+    expect(launchedByLinkingApp()).toBe(true);
+    expect(appWidgetStatus().canPin).toBe(true);
+    // eslint-disable-next-line no-new-func
+    new Function(require('./nativePush').NATIVE_PUSH_INLINE_SCRIPT)();
+    // the next page of the same tab has the site itself as referrer
+    Object.defineProperty(document, 'referrer', { value: 'https://www.paziresh24.com/_/', configurable: true });
+    expect(launchedByLinkingApp()).toBe(true);
+  });
+
+  it('is not the app in a browser tab', () => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+    window.localStorage.setItem('p24-app-widget-pin', '1');
+    window.history.replaceState(null, '', '/_/widgets/');
+    Object.defineProperty(document, 'referrer', { value: 'https://www.google.com/', configurable: true });
+    expect(launchedByLinkingApp()).toBe(false);
+    expect(appWidgetStatus().canPin).toBe(false);
   });
 });

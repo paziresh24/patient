@@ -1,0 +1,123 @@
+import { getDoctorProfile } from '@/modules/doctorPanel/apis/myPatients';
+import { SUPPORT_API_BASE } from '@/modules/hami/app/support/mode';
+
+/**
+ * The assistant is a support ticket underneath (department 4, the doctors' one): the first message files it,
+ * the agent that answers support tickets by default answers it, follow-ups are replies on the same ticket.
+ * Same calls the native doctor request form makes (hami/app/support/DoctorNewRequest.jsx).
+ */
+const DEPARTMENT = 4;
+const SERVICE = 1;
+/** «سایر» of the doctors' department: the agent reads the text, the doctor never picks a subject. */
+const CATEGORY = 21;
+
+const base = () => SUPPORT_API_BASE.replace(/\/$/, '');
+
+export type AssistantMessage = { id: string | number; body: string; createdAt: string; mine: boolean };
+
+/** Support stores message bodies as HTML; the floating card shows plain text. */
+export const plainText = (html: string) =>
+  String(html ?? '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>\s*<p[^>]*>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&zwnj;/g, '‌')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+/** «voice-….webm» / «.m4a» — the extension support uses to show a player. */
+const voiceFileName = (voice: Blob) =>
+  `voice-${Date.now()}.${voice.type.includes('mp4') ? 'm4a' : voice.type.includes('ogg') ? 'ogg' : 'webm'}`;
+
+const errorOf = async (res: Response, fallback: string) => {
+  const json = await res.json().catch(() => ({}));
+  return new Error((json as any)?.message || fallback);
+};
+
+export async function createAssistantTicket(text: string, pageLabel?: string, voice?: Blob | null): Promise<string> {
+  const profile: any = await getDoctorProfile().catch(() => ({}));
+  const form = new FormData();
+  const body = text.trim() || 'پیام صوتی';
+  const firstLine = body.split('\n')[0];
+  form.append('title', firstLine.length > 60 ? `${firstLine.slice(0, 57)}…` : firstLine);
+  form.append('content', pageLabel ? `${body}\n\n(از صفحهٔ «${pageLabel}» در پنل)` : body);
+  if (voice) form.append('attachments[]', voice, voiceFileName(voice));
+  form.append('to_department', String(DEPARTMENT));
+  form.append('ticket_category_id', String(CATEGORY));
+  form.append('service_id', String(SERVICE));
+  form.append('importance', '2');
+  // the agent does the work inside the doctor's own panel: it needs the same «ورود به حساب» a support agent gets
+  form.append('support_login_access', 'yes');
+  const fullName = `${profile?.name ?? ''} ${profile?.family ?? ''}`.trim();
+  const fields: { id: number; value: string }[] = [];
+  if (fullName) fields.push({ id: 13, value: fullName });
+  if (profile?.medical_code) fields.push({ id: 14, value: String(profile.medical_code) });
+  if (fields.length) form.append('custom_fields', JSON.stringify(fields));
+
+  const res = await fetch(`${base()}/tickets`, { method: 'POST', credentials: 'include', body: form });
+  if (!res.ok) throw await errorOf(res, 'درخواست ثبت نشد. دوباره بفرستید.');
+  const json: any = await res.json().catch(() => ({}));
+  if (!json?.data?.id) throw new Error('درخواست ثبت نشد. دوباره بفرستید.');
+  return String(json.data.id);
+}
+
+export async function replyToAssistant(ticketId: string, text: string, voice?: Blob | null): Promise<void> {
+  const form = new FormData();
+  form.append('content', text.trim() || 'پیام صوتی');
+  if (voice) form.append('attachments[]', voice, voiceFileName(voice));
+  const res = await fetch(`${base()}/tickets/${encodeURIComponent(ticketId)}`, {
+    method: 'POST',
+    credentials: 'include',
+    body: form,
+  });
+  if (!res.ok) throw await errorOf(res, 'پیام فرستاده نشد. دوباره بفرستید.');
+}
+
+/** The thread as the doctor sees it: their messages and the answers; private notes and system lines are not theirs. */
+export async function fetchAssistantThread(ticketId: string): Promise<{ ticketId: string; messages: AssistantMessage[] }> {
+  const res = await fetch(`${base()}/tickets/${encodeURIComponent(ticketId)}`, { credentials: 'include' });
+  const json: any = await res.json().catch(() => ({}));
+  // support merges duplicate tickets: follow the one the conversation went on in
+  if (json?.status === 'MERGED' && json?.data?.merged_into_ticket_id) {
+    return fetchAssistantThread(String(json.data.merged_into_ticket_id));
+  }
+  if (!res.ok) throw new Error('خواندن جواب انجام نشد.');
+  const contents: any[] = Array.isArray(json?.data?.contents) ? json.data.contents : [];
+  const messages = contents
+    .filter(m => !m?.system && !m?.private)
+    .map(m => ({
+      id: m.id,
+      body: plainText(m.body),
+      createdAt: String(m.created_at ?? ''),
+      mine: Boolean(m.owner),
+    }))
+    .filter(m => m.body);
+  return { ticketId, messages };
+}
+
+/** Answers that came after the doctor's last message — what the floating card shows. */
+export const answersAfterLastQuestion = (messages: AssistantMessage[]) => {
+  let lastMine = -1;
+  messages.forEach((m, i) => {
+    if (m.mine) lastMine = i;
+  });
+  return messages.slice(lastMine + 1).filter(m => !m.mine);
+};
+
+export type RequestStatus = 'working' | 'needs_you' | 'done';
+
+/**
+ * Where a request stands, as the doctor reads it: no answer yet = the assistant is on it; an answer that ends
+ * in a question = it is waiting for the doctor; any other answer = done.
+ */
+export const statusOf = (messages: AssistantMessage[]): { status: RequestStatus; answers: AssistantMessage[] } => {
+  const answers = answersAfterLastQuestion(messages);
+  if (!answers.length) return { status: 'working', answers };
+  const last = answers[answers.length - 1].body;
+  return { status: /[؟?]\s*$/.test(last) ? 'needs_you' : 'done', answers };
+};

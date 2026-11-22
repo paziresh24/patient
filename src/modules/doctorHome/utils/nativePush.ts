@@ -13,6 +13,9 @@ const OS_KEY = 'p24-os-notifications';
 const LAUNCH_OS_KEY = 'p24-os-notifications-launch';
 /** sessionStorage: a silent link (no question asked) is waiting for the app's answer. */
 const AUTO_KEY = 'p24-native-push-auto';
+/** The app's launch URL: widget=1 a home-screen widget is placed (newer builds: widgets=<count>); widget_pin=1 the launcher can add one (AppStatus). */
+const WIDGET_KEY = 'p24-app-widget';
+const WIDGET_PIN_KEY = 'p24-app-widget-pin';
 /** Fired on window when the app hands over its answer live (TWA message channel). */
 export const NATIVE_PUSH_RESULT_EVENT = 'p24push';
 
@@ -42,7 +45,7 @@ const storage = {
  * New app builds instead post the answer over the TWA message channel without any navigation;
  * only source-less messages (the app's channel, not frames such as widgets) are accepted.
  */
-export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var n=/[?&]notif=([01])(&|$)/.exec(location.search);if(n){localStorage.setItem('${OS_KEY}',n[1]);sessionStorage.setItem('${LAUNCH_OS_KEY}','1');if(n[1]==='0')localStorage.removeItem('${ENABLED_KEY}')}var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m)localStorage.setItem('${PACKAGE_KEY}',m[1]);if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
+export const NATIVE_PUSH_INLINE_SCRIPT = String.raw`try{if(/[?&]push=1(&|$)/.test(location.search))localStorage.setItem('${CAPABLE_KEY}','1');var n=/[?&]notif=([01])(&|$)/.exec(location.search);if(n){localStorage.setItem('${OS_KEY}',n[1]);sessionStorage.setItem('${LAUNCH_OS_KEY}','1');if(n[1]==='0')localStorage.removeItem('${ENABLED_KEY}')}var w=/[?&]widget=([01])(&|$)/.exec(location.search);if(w)localStorage.setItem('${WIDGET_KEY}',w[1]);var wc=/[?&]widgets=(\d+)(&|$)/.exec(location.search);if(wc)localStorage.setItem('${WIDGET_KEY}',+wc[1]>0?'1':'0');var wp=/[?&]widget_pin=([01])(&|$)/.exec(location.search);if(wp)localStorage.setItem('${WIDGET_PIN_KEY}',wp[1]);var m=/^android-app:\/\/(com\.paziresh24\.paziresh24[\w.]*)/.exec(document.referrer);if(m){localStorage.setItem('${PACKAGE_KEY}',m[1]);sessionStorage.setItem('${LAUNCH_OS_KEY}','1')}if(location.hash.indexOf('#p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',location.hash.slice(1));history.replaceState(history.state,'',location.pathname+location.search)}addEventListener('message',function(e){if(e.source!==null)return;var h=function(d){if(typeof d==='string'&&d.indexOf('p24push=')===0){sessionStorage.setItem('${RESULT_KEY}',d);dispatchEvent(new Event('${NATIVE_PUSH_RESULT_EVENT}'))}};if(e.ports&&e.ports[0])e.ports[0].onmessage=function(m){h(m.data)};h(e.data)})}catch(e){}`;
 
 /** Call once per page load: remembers that we run inside a push-capable app build. */
 export const rememberNativePushCapability = () => {
@@ -53,6 +56,13 @@ export const rememberNativePushCapability = () => {
   const os = query.get('notif');
   if (os === '0' || os === '1') storage.set(OS_KEY, os);
   if (os === '0') clearNativePushEnabled();
+  for (const [param, key] of [['widget', WIDGET_KEY], ['widget_pin', WIDGET_PIN_KEY]] as const) {
+    const v = query.get(param);
+    if (v === '0' || v === '1') storage.set(key, v);
+  }
+  // newer app builds say how many widgets are on the home screen
+  const count = query.get('widgets');
+  if (count !== null && /^\d+$/.test(count)) storage.set(WIDGET_KEY, Number(count) > 0 ? '1' : '0');
   const app = /^android-app:\/\/([\w.]+)/.exec(document.referrer)?.[1];
   if (app?.startsWith('com.paziresh24.paziresh24')) storage.set(PACKAGE_KEY, app);
 };
@@ -71,7 +81,13 @@ export const markNativePushEnabled = () => storage.set(ENABLED_KEY, '1');
 export const launchedByLinkingApp = () => {
   if (typeof window === 'undefined') return false;
   try {
-    return window.sessionStorage.getItem(LAUNCH_OS_KEY) === '1' || /[?&]notif=[01](&|$)/.test(window.location.search);
+    // The app's launch URL says notif=0|1; a page the app opens from a widget, a notification or a link has no such
+    // query, but Chrome gives it the app as referrer (android-app://<package>/) — the inline script keeps it per tab.
+    return (
+      window.sessionStorage.getItem(LAUNCH_OS_KEY) === '1' ||
+      /[?&]notif=[01](&|$)/.test(window.location.search) ||
+      /^android-app:\/\/com\.paziresh24\.paziresh24/.test(document.referrer)
+    );
   } catch {
     return false;
   }
@@ -184,4 +200,40 @@ export const canOpenNativePushSettings = () => {
 export const nativePushSettingsUrl = () => {
   const pkg = storage.get(PACKAGE_KEY);
   return pkg ? `intent://settings#Intent;scheme=p24push;package=${pkg};${stayHereFallback()}end` : 'p24push://settings';
+};
+
+/** Web → app command (push/AppCommandActivity): p24push://do/<command>?<query>, through the linking app's package when known. */
+export const nativeAppCommandUrl = (command: string, params: Record<string, string | number | boolean | undefined> = {}) => {
+  const query = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined) query.set(k, String(v));
+  const q = query.toString();
+  const path = `do/${command}${q ? `?${q}` : ''}`;
+  const pkg = storage.get(PACKAGE_KEY);
+  return pkg ? `intent://${path}#Intent;scheme=p24push;package=${pkg};${stayHereFallback()}end` : `p24push://${path}`;
+};
+
+/**
+ * Home-screen widgets, as the app that opened this page reported them on launch (only app builds with widgets say it).
+ * canPin: this app can ask the launcher to add one (p24push://do/widget); placed: one is on the home screen already.
+ */
+export const appWidgetStatus = () => {
+  const inApp = launchedByLinkingApp();
+  return {
+    canPin: inApp && storage.get(WIDGET_PIN_KEY) === '1',
+    placed: storage.get(WIDGET_KEY) === '1',
+  };
+};
+
+/**
+ * Something a home-screen widget shows changed here (e.g. online visit on/off): ask the app to redraw its widgets now.
+ * Only inside an app build that answers p24push links (elsewhere such a link would open Google Play); an app that does
+ * not know «widget-refresh» ignores it, and its widgets catch up on their own next refresh.
+ */
+export const notifyWidgetsChanged = () => {
+  if (!launchedByLinkingApp() || !appWidgetStatus().placed) return;
+  try {
+    window.location.href = nativeAppCommandUrl('widget-refresh');
+  } catch {
+    // the widget refreshes on its own later
+  }
 };

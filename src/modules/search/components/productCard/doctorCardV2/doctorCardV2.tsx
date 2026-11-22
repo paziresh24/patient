@@ -25,6 +25,9 @@ import type { DoctorCardV2Variant } from './config';
 import { ensureDesktopGrid } from './desktopGrid';
 import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
 import { markCardsReady } from './experiment';
+import { useCardRealPrice } from './realCardPrice';
+import { useCardNurseRole } from '@/modules/profile/hooks/useCardNurseRole';
+import { NurseAvatarLabel } from '@/modules/profile/components/roleAvatarFrame/roleAvatarFrame';
 import {
   isOnline,
   type DoctorCardV2Action,
@@ -57,14 +60,15 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 /**
  * Desktop designs (محمد 2026-11-11، از طرح‌های پیشنهادیِ جمنای: «دوس ستونه قبلی عدد 1»، «باکس های کنار هم پایین عدد 2»):
  * link 1 (`icon`) → `split`: profile on the right, the two visit boxes stacked in a fixed column on the left;
- * link 2 (`stack`) → `bottom`: profile on top, the two visit boxes side by side under it.
+ * link 2 (`stack`) → `buttons` (design «و», 2026-11-22): the phone card's profile, an address line, then one row of two
+ * 44px buttons (online in solid blue, in-person white). `bottom` (two big boxes side by side) is no longer picked by a variant.
  * Only a real desktop (wide window AND a mouse): a phone held sideways is wider than 768px but has no hover, so the 2%
  * phone rollout of both designs never gets these layouts. Server and first render are always the phone card.
  */
 export const DESKTOP_LAYOUT_QUERY = '(min-width: 768px) and (hover: hover) and (pointer: fine)';
-export type DesktopLayout = 'split' | 'bottom';
+export type DesktopLayout = 'split' | 'bottom' | 'buttons';
 export const desktopLayoutFor = (variant: DoctorCardV2Variant): DesktopLayout | null =>
-  variant === 'icon' ? 'split' : variant === 'stack' ? 'bottom' : null;
+  variant === 'icon' ? 'split' : variant === 'stack' ? 'buttons' : null;
 const useDesktop = () => {
   const [desk, setDesk] = useState(false);
   useIsoLayoutEffect(() => {
@@ -241,43 +245,8 @@ export const lastSeenValue = (lastSeen?: string | null) => {
   };
 };
 
-/** Tehran wall clock of `ms`: { day: «2026-11-15», hour, minute } (the site's own zone, whatever the phone's). */
-const tehranClock = (ms: number) => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Tehran',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(new Date(ms));
-  const get = (type: string) => parts.find(p => p.type === type)?.value ?? '';
-  return { day: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')), minute: get('minute') };
-};
-
-/**
- * The online box's «اولین نوبت: …» from the earliest free online visit (Mohammad 2026-11-15: «اولین نوبت : تا نیم ساعت دیگر
- * … تا 1 ساعت دیگر … تا 2 ساعت دیگر … بعدشم که ساعت میزنیم … فردا ساعت 15»). `'now'` = bookable within 15 minutes (the green «آماده شروع ویزیت»);
- * null = no time. The time is the one search already builds «پاسخ: …» from (`consult_freeturn`, real slots in production).
- */
-export const onlineFirstTurn = (freeturn: unknown, nowMs: number): string | null => {
-  const at = Number(freeturn) * 1000;
-  if (!(at > 0)) return null;
-  const minutes = (at - nowMs) / 60000;
-  // older than search's own «ready now» window (90 minutes): no time of ours, search's own text decides
-  if (minutes < -90) return null;
-  if (minutes <= 15) return 'now';
-  if (minutes <= 30) return 'تا نیم ساعت دیگر';
-  if (minutes <= 60) return 'تا ۱ ساعت دیگر';
-  if (minutes <= 120) return 'تا ۲ ساعت دیگر';
-  const turn = tehranClock(at);
-  const clock = toFaDigits(turn.minute === '00' ? String(turn.hour) : `${turn.hour}:${turn.minute}`);
-  if (turn.day === tehranClock(nowMs).day) return `امروز ساعت ${clock}`;
-  if (turn.day === tehranClock(nowMs + 24 * 3600 * 1000).day) return `فردا ساعت ${clock}`;
-  const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' }).format(at);
-  return `${date} ساعت ${clock}`;
-};
+import { onlineFirstTurn } from '../firstTurn';
+export { onlineFirstTurn };
 
 /** متنِ داخلِ یک ReactNode (برچسبِ قیمتِ «ویزیت آنلاین: <TomanPrice>۶۱۸٬۰۰۰</TomanPrice>»). */
 export const nodeText = (node: React.ReactNode): string => {
@@ -451,6 +420,10 @@ export interface DoctorCardV2Props {
   /** «پیشنهاد ویزیت آنلاین پذیرش۲۴»: برچسبِ بالای کارتِ پیشنهادی (کارتِ عادی ندارد). */
   topLabel?: string;
   viewerIns?: PersonIns;
+  /** `doctor_<owner>_<server>` نتیجه‌ی جستجو: قیمتِ واقعیِ حضوری (realCardPrice.ts) */
+  searchCardId?: string;
+  /** `fee_liberation_status` نتیجه‌ی جستجو (`rollout` | `none`): پزشک در rolloutِ حق ویزیت آزاد است (realCardPrice.ts) */
+  feeLiberationStatus?: string;
   /** نتیجه‌ی ریسمان برای حالتِ ۵ (فقط وقتی kind === 'external') */
   external?: RismanDoctor;
   /**
@@ -462,6 +435,8 @@ export interface DoctorCardV2Props {
   boxesLoading?: boolean;
   /** Set only by the DR-56 city landing rows (landingRows.tsx `cardDesign`): the card sits in a narrow sideways strip. */
   cardDesign?: DoctorCardV2Variant;
+  /** DR-56, Mohammad's «درمانگران آنلاین» row: the online box alone, no «مشاهده صفحه» under it */
+  onlineBoxOnly?: boolean;
   eventTrigger?: (elementName: string, elementContent: string) => void;
 }
 
@@ -485,6 +460,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     if (!props.boxesLoading) markCardsReady();
   });
   const [openTip, setOpenTip] = useState<string | null>(null);
+  // قیمتِ واقعیِ حضوری (لوتولی، پزشکانِ rollout): فقط در مرورگر و بعد از نخستین نقاشی — realCardPrice.ts
+  const realInPerson = useCardRealPrice(slug, props.searchCardId, props.centers, props.feeLiberationStatus);
   // «اولین نوبت: تا نیم ساعت دیگر» depends on the clock: a page the server drew is first drawn with the server's time (the
   // same text, so hydration matches), then with this phone's (a CDN copy may be older than the visit).
   const [nowMs, setNowMs] = useState(() => props.drawnAt ?? Date.now());
@@ -603,7 +580,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const onlineFirstTime = onlineReply ? onlineFirstTurn(props.consultFreeturn, nowMs) : null;
   const onlineTime = props.inPersonView
     ? null
-    : !onLanding && props.firstTurn
+    : props.firstTurn
     ? onlineFirstTime === 'now' || (!onlineFirstTime && onlineReply && /آنلاین و آماده مشاوره/.test(onlineReply.value))
       ? { label: '', value: READY }
       : { label: 'اولین نوبت: ', value: onlineFirstTime ?? onlineReply?.value ?? UNKNOWN }
@@ -642,9 +619,18 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const avatar = onLanding && avatarBroken ? undefined : realAvatar(props.avatarSrc);
   // محمد 2026-11-16: no text is added to the name (a «(کارشناس)» suffix was never asked for); the expert state (kind) only colours the boxes.
   const name = props.title;
+  // Personal preview only (?role_badge_navid=1, owner 2026-11-19): a registry-verified nurse gets the blue ring and one
+  // small «✓ پرستار» label in place of the corner tick.
+  const nurseRole = useCardNurseRole(slug, props.title);
+  const isNurse = nurseRole?.role === 'nurse';
   // محمد 2026-11-11 (طرحِ عمودی): «یکم وزن فونت اسم رو کمتر کن … فقط یکم» — فونتِ متغیر: ۸۰۰ ← ۷۵۰.
   // like the site's own weight classes (globals.css), the variable font's axis is set too, so no inherited weight wins.
-  const nameWeight = isStack ? "font-[750] [font-variation-settings:'wght'_750]" : 'font-extrabold';
+  const nameWeight =
+    desk === 'buttons'
+      ? "font-semibold [font-variation-settings:'wght'_600]"
+      : isStack
+      ? "font-[750] [font-variation-settings:'wght'_750]"
+      : 'font-extrabold';
 
   // حالتِ ۴: آدرسِ داخلِ کادر نامِ بیمارستان است
   // محمد 2026-11-16: «لطفا ادرس رو همونی که سرچ میفرسته بزن» — every card shows search's own address, as today's card does.
@@ -776,12 +762,20 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
   // طرح: قیمتِ آزادِ خط‌خورده + «i» (تعرفه آزاد / سهم بیمه) + مبلغِ این بیمار. فقط در «پیش‌نمایشِ قیمت» داده دارد.
   const sample = props.pricePreview ? sampleVisitPrice(slug) : null;
+  // قیمتِ واقعی بیرون از پیش‌نمایش: فقط در همان ردیفِ تیترِ «ویزیت حضوری» (بی خطِ تازه، پس بی جابه‌جاییِ صفحه)، قیمتِ فهرست
+  // بی برآوردِ بیمه (هر کارت یک درخواستِ برآوردِ کوکی‌دار نمی‌فرستد).
+  const inlineSample = sample ?? realInPerson;
+  const inlineIns = sample ? props.viewerIns : undefined;
+  // محمد 2026-11-20: «بجز کارد قدیمی کنار هم هم براش بزار» — کادرِ حضوریِ کنارِ هم همان پانویسِ قیمت را می‌گیرد (فقط پزشکِ فلگ).
   const renderInPersonPriceFooter = (borderClass: string, priceColor: string) => {
-    if (!sample) return null;
-    const { share } = personShare(sample, props.viewerIns);
+    if (!inlineSample) return null;
+    const { share } = personShare(inlineSample, inlineIns);
     return (
-      <div className={`mt-1.5 pt-1 border-t ${borderClass} flex items-center justify-between px-0.5`}>
-        <div className="flex items-center gap-1 relative">{share < sample.price && discountInfo(sample.price, share, 'right')}</div>
+      <div
+        className={`mt-1.5 pt-1 border-t ${borderClass} flex items-center justify-between px-0.5`}
+        {...(sample ? {} : { 'data-real-visit-price': '' })}
+      >
+        <div className="flex items-center gap-1 relative">{share < inlineSample.price && discountInfo(inlineSample.price, share, 'right')}</div>
         <div className="flex items-center gap-1">
           <span className={`font-bold ${priceColor} text-[12.5px] md:text-[14px] tracking-tight`}>{faMoney(share)}</span>
           {tomanSign}
@@ -792,11 +786,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
   // باکسِ تکِ حضوری: قیمت در همان ردیفِ تیتر (فقط پیش‌نمایشِ قیمت)
   const inlineInPersonPrice = (() => {
-    if (!sample) return null;
-    const { share } = personShare(sample, props.viewerIns);
+    if (!inlineSample) return null;
+    const { share } = personShare(inlineSample, inlineIns);
     return (
-      <span className="relative flex items-center gap-1 shrink-0">
-        {share < sample.price && discountInfo(sample.price, share, 'left')}
+      <span className="relative flex items-center gap-1 shrink-0" {...(sample ? {} : { 'data-real-visit-price': '' })}>
+        {share < inlineSample.price && discountInfo(inlineSample.price, share, 'left')}
         <span className="font-bold text-[#0f172b] text-[12px] md:text-[13.5px] tracking-tight">{faMoney(share)}</span>
         {tomanSign}
       </span>
@@ -949,9 +943,13 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       ? 'grid grid-cols-1 gap-2'
       : desk === 'bottom'
       ? 'grid grid-cols-2 gap-3 mt-3.5'
+      : desk === 'buttons'
+      ? 'grid grid-cols-2 gap-2.5 mt-3.5'
       : `grid grid-cols-2 gap-2 md:gap-3 mt-2.5${stacked ? ' md:grid-cols-1 md:gap-2' : ''}`;
   // one box alone: in the side column it fills it; under the profile it keeps the width of one of the two boxes
-  const single = desk === 'split' ? '' : desk === 'bottom' ? 'mt-3.5 grid grid-cols-2 gap-3' : 'mt-2.5';
+  // `buttons`: a lone service is a full-width button (one column)
+  const single =
+    desk === 'split' ? '' : desk === 'bottom' ? 'mt-3.5 grid grid-cols-2 gap-3' : desk === 'buttons' ? 'mt-3.5 grid grid-cols-1' : 'mt-2.5';
   // آقای قانع، پیش‌نمایشِ قیمت (`?visit_price_preview=1`): دکمه‌ی حضوریِ کارت پروفایل را رد می‌کند و مثلِ دکمه‌ی پروفایل
   // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
   // نسخه‌ی واقعی هم (محمد 2026-11-09: «کاری که اون کرده رو پیدا کنی … همونو بیاری»): همان کدِ آقای قانع، بی‌تغییر.
@@ -1054,6 +1052,60 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </Link>
   );
 
+  // Design «و» (desktop, stack): the two services as 44px buttons. Same <a> and href as the boxes; the status text and the price
+  // are the same data. A lone service fills the row.
+  const BTN = 'h-11 rounded-lg px-3.5 flex items-center justify-between gap-2.5 min-w-0 transition-colors cursor-pointer group';
+  const onlineButton = (
+    <Link href={cleanLink(online?.url)} onClick={go(online)} className={`${BTN} bg-[#2563EB] hover:bg-[#1D4ED8] text-white`}>
+      <span className="flex items-center gap-1.5 min-w-0">
+        <span className="text-[14px] font-bold whitespace-nowrap shrink-0">ویزیت آنلاین</span>
+        {onlineTime && (
+          <>
+            <span aria-hidden className="opacity-60 shrink-0">·</span>
+            <span className={`text-[11.5px] ${LIGHT_TIME} opacity-90 truncate min-w-0`}>
+              {onlineTime.label}
+              {onlineTime.value}
+            </span>
+          </>
+        )}
+      </span>
+      <span className="flex items-center gap-1.5 shrink-0">
+        {props.price &&
+          (amount ? (
+            <>
+              <span className="text-[14.5px] font-bold text-white tracking-tight">{amount}</span>
+              <Toman className="text-[12px] text-white" />
+            </>
+          ) : (
+            <span className="text-[14.5px] font-bold text-white tracking-tight">{props.price}</span>
+          ))}
+        <ChevronLeft className="w-4 h-4" strokeWidth={2.25} />
+      </span>
+    </Link>
+  );
+  const inPersonButton = (
+    <Link
+      href={cleanLink(inPerson?.url)}
+      {...inPersonClick}
+      className={`${BTN} bg-white border border-[#E2E8F0] hover:border-[#8ec5ff]${vppBox}`}
+    >
+      {inPersonTap}
+      <span className="flex items-center gap-1.5 min-w-0">
+        <span className="text-[14px] font-semibold [font-variation-settings:'wght'_600] text-[#1d293d] whitespace-nowrap shrink-0">نوبت حضوری</span>
+        {inPersonTime && (
+          <>
+            <span aria-hidden className="text-[#90a1b9] shrink-0">·</span>
+            <span className={`text-[11.5px] ${LIGHT_TIME} text-[#62748e] truncate min-w-0`}>{inPersonTime.value}</span>
+          </>
+        )}
+      </span>
+      <span className="flex items-center gap-1.5 shrink-0">
+        {inlineInPersonPrice}
+        <ChevronLeft className="w-4 h-4 text-[#45556c] group-hover:text-[#2563EB] transition-colors" strokeWidth={2.25} />
+      </span>
+    </Link>
+  );
+
   const viewPageBox = (
   <Link
     href={profileHref}
@@ -1129,9 +1181,16 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
   if ((kind === 'both' || kind === 'expert_both') && noSlotInfo) {
     // محمد 2026-11-16: آنلاین + حضوریِ بی‌نوبت ⇒ فقط کادرِ آنلاین (باکسِ اطلاعات نه).
-    boxes = <div className={single}>{onlineRow}</div>;
+    boxes = <div className={single}>{desk === 'buttons' ? onlineButton : onlineRow}</div>;
   } else if ((kind === 'clinic' || kind === 'hospital') && noSlotInfo) {
     boxes = <div className={single}>{noSlotInfo}</div>;
+  } else if ((kind === 'both' || kind === 'expert_both') && desk === 'buttons') {
+    boxes = (
+      <div className={gap}>
+        {onlineButton}
+        {inPersonButton}
+      </div>
+    );
   } else if ((kind === 'both' || kind === 'expert_both') && desk) {
     // دسکتاپ: همان دو کادرِ افقیِ طرحِ دوم؛ در `split` زیرِ هم در ستونِ چپ، در `bottom` کنارِ هم زیرِ مشخصات
     boxes = (
@@ -1183,7 +1242,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         )}
       </div>
     );
-  } else if (kind === 'online_only' && onLanding) {
+  } else if (kind === 'online_only' && onLanding && !props.onlineBoxOnly) {
     // DR-56 rows (owner 2026-11-13): an online-only doctor gets the profile box under the online one, like the others' two boxes
     boxes = (
       <div className="mt-2.5 flex flex-col gap-2">
@@ -1192,7 +1251,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     );
   } else if (kind === 'online_only') {
-    boxes = <div className={single}>{onlineRow}</div>;
+    boxes = <div className={single}>{desk === 'buttons' ? onlineButton : onlineRow}</div>;
   } else if ((kind === 'clinic' || kind === 'hospital') && onLanding) {
     // DR-56 rows (owner 2026-11-13: «برای پزشکانی که ویزیت انلاین ندارند … کادر مشاهده صفحه رو میزاریم»): no online visit ⇒ the
     // profile box takes the online box's place, so the card is not half empty beside its neighbours.
@@ -1203,7 +1262,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     );
   } else if (kind === 'clinic' || kind === 'hospital') {
-    boxes = <div className={single}>{inPersonRow}</div>;
+    boxes = <div className={single}>{desk === 'buttons' ? inPersonButton : inPersonRow}</div>;
   } else if (kind === 'external' && props.external) {
     // محمد 2026-11-09: «مشاهده صفحه» با آدرس زیرش، «نوبت‌دهی در دکترتو» با «اولین نوبت» زیرش؛ متن‌های دیگر حذف.
     const ext = props.external;
@@ -1362,6 +1421,15 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   ) : (
     noTags
   );
+  // `buttons`: one address line under the tags, only when an in-person box is on the card (search's own address; a hospital's name)
+  const hasInPersonBox = (kind === 'both' || kind === 'expert_both' || kind === 'clinic' || kind === 'hospital') && !noSlotInfo;
+  const addressLine =
+    desk === 'buttons' && hasInPersonBox && address ? (
+      <div className="mt-2 flex items-center gap-1 min-w-0 text-[12px] text-[#62748e]" title={address} data-card-address-line="">
+        <MapPin className="w-3 h-3 shrink-0" strokeWidth={1.75} />
+        <span className="truncate min-w-0">{address}</span>
+      </div>
+    ) : null;
   const profile = (
     <div className={desk === 'split' ? 'min-w-0 flex-1 flex flex-col' : 'min-w-0'}>
       {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
@@ -1378,8 +1446,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           >
             <div
               className={`w-[72px] h-[72px] md:w-[76px] md:h-[76px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
-                props.avatarVerifiedTick
-                  ? onLanding
+                isNurse && props.avatarVerifiedTick
+                  ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
+                  : props.avatarVerifiedTick
+                  ? onLanding || desk === 'buttons'
                     ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
                     : props.ringTone === 'blue'
                     ? // نیمی از هر بازوی طرح (آزمایشِ رنگ، 2026-11-14): همان آبیِ پیش از 2026-11-14
@@ -1408,8 +1478,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
             {/* تیک آبی فقط برای پزشک تأییدشده. محمد 2026-11-09: «اون تیک زیاد از پروفایل رفته بیرون، باید بیاد داخل‌تر» —
                 مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
-            {props.avatarVerifiedTick && (
-              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${onLanding || props.ringTone === 'blue' ? (isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]') : 'bg-[#94a3b8]'} text-white flex items-center justify-center border-2 border-white`}>
+            {isNurse && <NurseAvatarLabel size="sm" tick={!!props.avatarVerifiedTick} />}
+            {props.avatarVerifiedTick && !isNurse && (
+              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${onLanding || desk === 'buttons' || props.ringTone === 'blue' ? (isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]') : 'bg-[#94a3b8]'} text-white flex items-center justify-center border-2 border-white`}>
                 {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                 <svg
                   viewBox="0 0 12 12"
@@ -1488,6 +1559,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
       {/* ۲. تگ‌های علائم و خدمات */}
       {desk !== 'bottom' && tags}
+      {addressLine}
     </div>
   );
   const boxesEl = (
@@ -1503,6 +1575,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           <div className="grid grid-cols-2 gap-3 mt-3.5" aria-hidden>
             <div className="h-[72px] rounded-lg bg-[#f1f5f9] animate-pulse" />
             <div className="h-[72px] rounded-lg bg-[#f1f5f9] animate-pulse" />
+          </div>
+        ) : desk === 'buttons' ? (
+          <div className="grid grid-cols-2 gap-2.5 mt-3.5" aria-hidden>
+            <div className="h-11 rounded-lg bg-[#f1f5f9] animate-pulse" />
+            <div className="h-11 rounded-lg bg-[#f1f5f9] animate-pulse" />
           </div>
         ) : (
           <DoctorCardV2BoxesSkeleton />
@@ -1521,6 +1598,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-card-v2={variant}
       data-dcard-pending={props.boxesLoading ? '' : undefined}
       data-doctor-card-v2-kind={kind}
+      data-doctor-card-v2-desk={desk === 'buttons' ? 'buttons' : undefined}
       data-doctor-card-v2-promoted={props.topLabel ? '' : undefined}
       className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg p-3.5 md:h-full ${SHADOW_SM} border ${
         props.topLabel ? 'border-[#9fdcbc]' : 'border-[#e2e8f0e6]'

@@ -2,6 +2,9 @@ import Skeleton from '@/common/components/atom/skeleton';
 import { useSearchRouter } from '../../hooks/useSearchRouter';
 import { useSearch } from '../../hooks/useSearch';
 import AreaEmptyState from '../areaEmpty';
+import TurnEmptyState from '../turnEmpty';
+import { turnFilterOf, useNearestTurns } from '../../hooks/useNearestTurns';
+import { useFilterSheetPreview } from '../../hooks/useFilterSheetPreview';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import { useSearchStore } from '../../store/search';
 import { Fragment } from '@/common/fragment';
@@ -51,7 +54,14 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
   // Keep the loading skeleton until it is, instead of dropping to an empty column for a few frames
   // (docs/performance.md §۳.۲۱). Only a mount that actually showed the skeleton waits: an SSR/hydrated
   // render never does, so its markup is unchanged.
-  const loadingList = isLoading && !isError && result.length == 0;
+  // Redesigned filters only: «امروز» / «تا فردا» emptied the list — look for the nearest free turns instead of the generic empty
+  // state (hooks/useNearestTurns.ts). A second request, made only then; an area page keeps its own empty state (DR-43).
+  const newFilters = useFilterSheetPreview();
+  const turnEmpty = newFilters && !area && !isLoading && !isError && result.length === 0 && !query.page && !!turnFilterOf(query);
+  const nearest = useNearestTurns({ enabled: turnEmpty });
+  const showNearest = turnEmpty && nearest.result.length > 0;
+
+  const loadingList = (isLoading && !isError && result.length == 0) || nearest.isLoading;
   const [codeReady, setCodeReady] = useState(isResultsCodeReady);
   const [awaitingCode, setAwaitingCode] = useState(false);
   if (loadingList && !codeReady && !awaitingCode) setAwaitingCode(true);
@@ -113,7 +123,33 @@ export const Result = ({ showConsultBanner = false }: { showConsultBanner?: bool
       )}
       {/* DR-43: an empty area page says what happened and offers the two ways out, not «عبارات کامل‌تری وارد کنید» */}
       {!holdForCode && area && result.length === 0 && !isLoading && !isError && <AreaEmptyState />}
-      {!holdForCode && !(area && result.length === 0 && !isError) && (result.length === 0 ? !isLoading : !isError) && (
+      {!holdForCode && showNearest && (
+        <TurnEmptyState shown={nearest.result.length} total={nearest.total}>
+          <SearchGlobalContextsProvider>
+            <Fragment
+              name="SearchResults"
+              props={{
+                // the nearest-turn answer, cut to its first rows: no paging here («دیدن همه» opens the full list)
+                searchResultResponse: {
+                  ...nearest.data,
+                  search: { ...nearest.data?.search, result: nearest.result, total: nearest.result.length },
+                },
+                searchConsultResponse: {},
+                nextPageTrigger: () => undefined,
+                imageSrcPrefix: publicRuntimeConfig.CDN_BASE_URL,
+                location: {
+                  city_name: city?.en_slug,
+                  city_id: city?.id,
+                  ...city,
+                  ...geoLocation,
+                },
+                paginationLoadingStatus: false,
+              }}
+            />
+          </SearchGlobalContextsProvider>
+        </TurnEmptyState>
+      )}
+      {!holdForCode && !showNearest && !nearest.isLoading && !(area && result.length === 0 && !isError) && (result.length === 0 ? !isLoading : !isError) && (
         <SearchGlobalContextsProvider>
           <>
             {isLogin && <CorporateSearchWelcome className="mb-3" />}

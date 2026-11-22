@@ -38,7 +38,7 @@ import { useRouter } from 'next/router';
 import { ReactElement, useEffect, useMemo, useRef, useState } from 'react';
 import { useDebounce } from 'react-use';
 import { growthbook } from '../_app';
-import { getImageUrl } from '@/common/utils/getImageUrl';
+import { resolveCenterProfileImageUrl } from '@/modules/profile/utils/centerProfileImageUrl';
 const Biography = dynamic(() => import('@/modules/profile/views/biography'));
 
 const { publicRuntimeConfig } = config();
@@ -491,7 +491,7 @@ const CenterProfile = ({
     if (profileData?.tell) schema.telephone = profileData.tell;
     const bioText = profileData?.biography ? removeHtmlTagInString(profileData.biography).trim() : '';
     if (bioText) schema.description = bioText;
-    const imageUrl = getImageUrl(profileData.image, publicRuntimeConfig.CDN_BASE_URL);
+    const imageUrl = resolveCenterProfileImageUrl(profileData.image, publicRuntimeConfig.CDN_BASE_URL);
     if (imageUrl) schema.image = imageUrl;
 
     if (profileData?.map?.lat != null && profileData?.map?.lon != null) {
@@ -525,7 +525,7 @@ const CenterProfile = ({
         jsonlds={getJsonlds()}
         openGraph={{
           image: {
-            src: getImageUrl(profileData?.image, publicRuntimeConfig.CDN_BASE_URL),
+            src: resolveCenterProfileImageUrl(profileData?.image, publicRuntimeConfig.CDN_BASE_URL),
             alt: profileData?.name,
             type: 'image/jpeg',
           },
@@ -538,7 +538,7 @@ const CenterProfile = ({
             <Head
               pageViewCount={profileData?.number_of_visits}
               displayName={profileData?.name}
-              image={getImageUrl(profileData?.image, publicRuntimeConfig.CDN_BASE_URL)}
+              image={resolveCenterProfileImageUrl(profileData?.image, publicRuntimeConfig.CDN_BASE_URL)}
               title={`${profileData?.group_expertises?.length ?? 0} تخصص پزشکی`}
               subTitle={`پزشک فعال: ${doctorsTotalHint}`}
               serviceList={(profileData?.expertises ?? [])
@@ -550,6 +550,7 @@ const CenterProfile = ({
                   action: handleShare,
                 },
               ]}
+              variant="center"
               className="shadow-card md:rounded-lg"
             />
           </ErrorBoundary>

@@ -26,7 +26,20 @@ const base = {
   gbCookie: `design2.${idPrint(user)}` as unknown,
   gbArm: () => 'design2' as const,
   gbRing: () => 'blue' as const,
+  rolloutOn: true, // the rules below, with the clinic page's rollout on
 };
+
+describe('clinic page rollout off (Mohammad 2026-11-20: «فعلا رول اوت رو روی صفحه مراکز بیار پایین»)', () => {
+  it('the switch is off: every real visitor gets today\'s card, search is untouched', () => {
+    const { rolloutOn: _on, ...real } = base;
+    expect(centerCardChoice(real)).toBeNull();
+    expect(centerCardChoice({ ...real, globalArm: { arm: 'design2', ring: 'blue' }, phone: true, userId: null })).toBeNull();
+  });
+  it('a QA look still shows a design', () => {
+    const { rolloutOn: _on, ...real } = base;
+    expect(centerCardChoice({ ...real, search: '?dcard_qa=2&dcard_qa_ring=blue' })).toEqual({ arm: 'design2', ring: 'blue', qa: true });
+  });
+});
 
 describe('centerCardChoice — clinic page: only an arm the visitor already holds (owner 2026-11-17)', () => {
   it('a visitor in a design arm from search keeps it, with the live ring', () => {

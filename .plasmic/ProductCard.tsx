@@ -6,7 +6,7 @@ import {
   DefaultProductCardProps
 } from "./plasmic/paziresh_24_search/PlasmicProductCard";
 import { HTMLElementRefOf } from "@plasmicapp/react-web";
-import { applyDoctorPresence } from "@/modules/search/components/productCard/doctorPresence";
+import { applyFirstTurn } from "@/modules/search/components/productCard/doctorPresence";
 import { useDoctorPresence } from "@/modules/search/hooks/useDoctorPresence";
 import { useProgressiveMount } from "@/common/hooks/useProgressiveMount";
 import { getSpecialtyIcon } from "@/modules/search/functions/specialtyIcon";
@@ -19,7 +19,7 @@ import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag, type DoctorCardV2Variant } from "@/modules/search/components/productCard/doctorCardV2/config";
 import { CardErrorBoundary, CardsReadyMark, useCardRing, useCardSsr, useCardView, useCenterCard } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
-import { CARD_PENDING_ATTR, CARD_READY_ATTR, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
+import { CARD_DUAL_BOX_ATTR, CARD_PENDING_ATTR, CARD_READY_ATTR, hiddenDualBox, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
   mayBeExternal,
@@ -95,13 +95,23 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   // A clinic page's doctors list (owner 2026-11-17): the arm the visitor already holds from search, decided once by the list
   // (CenterCardContext). Never on a search page (cardArm decides there); no hide, no failsafe: the list loads in the browser.
   const centerCard = useCenterCard();
-  const center = !cardArm && centerCard ? centerCard : null;
-  const armVariant = cardHeld || cardEntry ? null : variantOfArm(cardArm) ?? (center ? variantOfArm(center.arm) : null);
-  // the ring colour split inside the design arms (doctorCardV2/experiment.ts `CardRing`); null = today's card
-  const searchRing = useCardRing();
-  const cardRing = searchRing ?? (center && center.arm !== "control" ? center.ring : null);
   // the server drew this page in the arm: draw with its answers (risman, GrowthBook), so the browser draws the same
   const cardSsr = useCardSsr();
+  // Whole-platform mode, a logged-out copy (doctorCardV2/experiment.ts `CARD_DUAL_ATTR`, owner 2026-11-19): the server drew
+  // BOTH cards for the page's own search and the pre-paint script shows one (a phone: the design; anyone else: today's
+  // card). Decided from the server's props only, so the server, the hydrating browser and every later render agree.
+  const dualDrawn = !!cardSsr?.dual && isServerDrawnSearch();
+  const center = !cardArm && !dualDrawn && centerCard ? centerCard : null;
+  const armVariant = dualDrawn
+    ? variantOfArm(cardSsr?.arm ?? null)
+    : cardHeld || cardEntry
+    ? null
+    : variantOfArm(cardArm) ?? (center ? variantOfArm(center.arm) : null);
+  // the ring colour split inside the design arms (doctorCardV2/experiment.ts `CardRing`); null = today's card
+  const searchRing = useCardRing();
+  const cardRing = dualDrawn
+    ? cardSsr?.arm !== "control" ? cardSsr?.ring ?? null : null
+    : searchRing ?? (center && center.arm !== "control" ? center.ring : null);
   // only the search the server drew: a later search of the same visit reads fresh answers in the browser
   const ssrDrawn = !!cardSsr && !!armVariant && isServerDrawnSearch();
   // The promoted card's slug from its link: on our preview links any card without one; in a rollout arm only the promoted
@@ -129,24 +139,38 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const v2Actions = (props as { actionButtons?: DoctorCardV2Action[] }).actionButtons;
   const v2Centers = (props as { centers?: DoctorCardV2Center[] }).centers;
   const v2Kind = cardKind(v2Actions, v2Centers);
-  const presence = useDoctorPresence(inPersonView ? undefined : v2Slug);
+  // No presence request any more (Mohammad 2026-11-20): every card shows «اولین نوبت: …» from search's own time.
+  const presence = useDoctorPresence(undefined);
   // «اولین نوبت: …» instead of «آخرین بازدید» on the new card for 25% of doctors (Mohammad 2026-11-16). Presence is still read
   // as on main: a card that ends up drawn as today's card (factor modal, promoted in-person, render error) keeps it.
   const firstTurn = firstTurnDoctor(v2Slug);
   const v2MayBeExternal = !!v2Variant && mayBeExternal(v2Actions);
   const risman = useRisman((props as { searchCardId?: string }).searchCardId, v2MayBeExternal, ssrDrawn ? cardSsr?.risman : undefined);
 
-  const setRefs = React.useCallback(
+  const forwardRef_ = React.useCallback(
     (node: HTMLDivElement | null) => {
-      cardRef.current = node;
       if (typeof ref === "function") ref(node);
       else if (ref) (ref as React.MutableRefObject<HTMLDivElement | null>).current = node;
     },
     [ref]
   );
+  // today's card keeps `cardRef` (presence is applied to it); on a two-card page the caller's ref gets the box on screen
+  const setRefs = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      cardRef.current = node;
+      if (!dualDrawn || hiddenDualBox() !== "d") forwardRef_(node);
+    },
+    [forwardRef_, dualDrawn]
+  );
+  const setDualDesignRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (hiddenDualBox() === "d") forwardRef_(node);
+    },
+    [forwardRef_]
+  );
 
   React.useEffect(() => {
-    applyDoctorPresence(cardRef.current, presence, slug);
+    if (!inPersonView) applyFirstTurn(cardRef.current, (props as { consultFreeturn?: unknown }).consultFreeturn, Date.now(), slug);
   });
   // A design arm's list is hidden before the first paint; a card that stays today's card shows it at once
   // (the new card does so itself once drawn, DoctorCardV2).
@@ -216,7 +240,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   if (v2Variant && v2Slug && !isChatbot && shownKind) {
     const Card = ssrDrawn && !liveFlag ? DoctorCardV2Ssr : DoctorCardV2;
     const p = props as unknown as Omit<DoctorCardV2Props, "variant" | "kind" | "rootRef" | "presence" | "inPersonView" | "actionButtons" | "slug">;
-    return (
+    const design = (
       <CardErrorBoundary arm={cardArm} slug={v2Slug} fallback={renderCurrentCard} center={center}>
       <DoctorCardV2OrCurrent
         slug={v2Slug}
@@ -232,7 +256,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         {...(center ? { flatBoxes: true } : {})}
         boxesLoading={waitingRisman}
         external={risman.data}
-        rootRef={setRefs}
+        rootRef={dualDrawn ? setDualDesignRef : setRefs}
         slug={v2Slug}
         actionButtons={v2Actions as DoctorCardV2Action[]}
         centers={v2Centers}
@@ -249,6 +273,14 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
       />
       </DoctorCardV2OrCurrent>
       </CardErrorBoundary>
+    );
+    if (!dualDrawn) return design;
+    // both cards, one shown by the pre-paint script before the first paint (display:contents: the list lays out as before)
+    return (
+      <>
+        <div {...{ [CARD_DUAL_BOX_ATTR]: "m" }}>{design}</div>
+        <div {...{ [CARD_DUAL_BOX_ATTR]: "d" }}>{renderCurrentCard()}</div>
+      </>
     );
   }
 

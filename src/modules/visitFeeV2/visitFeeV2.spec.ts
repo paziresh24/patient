@@ -14,6 +14,7 @@ import {
   visitFeeV2CenterName,
   VISIT_FEE_V2_BASES,
   VisitFeeV2Error,
+  fetchQuotePayableToman,
 } from './visitFeeV2';
 
 const UC = '3c7bfc72-a09a-4882-af1e-594e7961ae10';
@@ -162,6 +163,9 @@ describe('startVisitFeeV2', () => {
       owner_server: '330782db-15c6-11eb-9a32-005056b09c11_1',
       user_center_id: UC,
       service_id: SERVICE.id,
+      // «پرداخت در مطب» (قطعی): رسید باید بداند مطبی است و مبلغِ پیش‌فاکتور (۱۰۰۰۱۰ ریال) چند تومان بوده
+      office: true,
+      payable_toman: 10001,
     });
     expect(isVisitFeeV2Book('bk3')).toBe(true);
     expect(isVisitFeeV2Book('legacy-book')).toBe(false);
@@ -373,5 +377,21 @@ describe('«ثبت نوبت»: راهِ برگشت به مسیرِ امروز (v
       url.includes('/quotes') ? reply(201, quoteOk) : reply(200, { reservation_id: 'r-uuid', status: 'held', hold_token: hold, hold_expires_at: 'x' }),
     );
     await expect(run().next).resolves.toEqual({ kind: 'go', url: `/factor/${CENTER.id}/c307cf631c0084c`, held: true, bookId: 'c307cf631c0084c' });
+  });
+});
+
+describe('fetchQuotePayableToman — مبلغِ رسیدِ پرداخت در مطب از لوتولی', () => {
+  it('پیش‌فاکتور خوانده شد: ریال ⇒ تومان؛ آدرس owner_server و quote_id را دارد', async () => {
+    mockFetch(() => reply(200, { display: { payable: { amount: 1500000 } } }));
+    expect(await fetchQuotePayableToman('own', 1, 'qt_abc')).toBe(150000);
+    expect(calls[0].url).toContain('/providers/p24-owner-server/own_1/quotes/qt_abc');
+  });
+  it('خطا، ۴۰۴، مبلغ نامعتبر یا شناسهٔ ناجور ⇒ null (عددی ساخته نمی‌شود)', async () => {
+    mockFetch(() => reply(404, {}));
+    expect(await fetchQuotePayableToman('own', 1, 'qt_abc')).toBeNull();
+    mockFetch(() => reply(200, { display: { payable: { amount: 'x' } } }));
+    expect(await fetchQuotePayableToman('own', 1, 'qt_abc')).toBeNull();
+    expect(await fetchQuotePayableToman('own', 1, '../x')).toBeNull();
+    expect(await fetchQuotePayableToman(undefined, 1, 'qt')).toBeNull();
   });
 });

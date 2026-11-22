@@ -7,6 +7,8 @@ import Loading from "@/common/components/atom/loading";
 import { Bell } from "lucide-react";
 import NotificationBell from "@/common/components/layouts/notificationBell";
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
+import { countUnreadChats, keepLoadedPages, unreadMessagesComplete, unreadTabComplete } from "../utils/unreadTab";
+import { pageFrontier, withinFrontier } from "../utils/listFrontier";
 import { getSessionCheck } from "../boot";
 import { useBrowserBackToClose } from "../hooks/useBrowserBackToClose";
 import { flushSync } from "react-dom";
@@ -196,8 +198,6 @@ function mergeFirstPage(loaded, firstPage, sort) {
   return sort([...firstPage, ...loaded.filter((t) => !ids.has(t.id) && time(t) < oldest)]);
 }
 
-const countUnreadChats = (tickets) =>
-  tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true).length;
 
 // the list is paged: the server's count, moved by what changed here since it was read
 function formatUnreadBadge(tickets, announcementUnread = 0, server = null) {
@@ -251,6 +251,8 @@ export default function TicketsSidebar({
   const serverListShownRef = useRef(false);
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  // how far back in time the loaded pages reach (null = the whole list is here, or not known yet)
+  const [listFrontier, setListFrontier] = useState(null);
   // starts true: the first frame is the skeleton, never «گفت‌وگویی یافت نشد» before the first answer
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -313,7 +315,8 @@ export default function TicketsSidebar({
   const [readInUnreadTab, setReadInUnreadTab] = useState(() => new Set());
   const switchListFilter = useCallback((next) => {
     setBetaListFilter(next);
-    setReadInUnreadTab(new Set());
+    // tapping the tab that is already on must not rebuild the list (a new Set did, ~5 s with thousands of chats)
+    setReadInUnreadTab((prev) => (prev.size ? new Set() : prev));
   }, []);
   // const [smartIntakeBannerDismissed, setSmartIntakeBannerDismissed] = useState(false);
   // /** null = هنوز چک نشده؛ true/false = وضعیت دستیار هوشمند */
@@ -402,16 +405,56 @@ export default function TicketsSidebar({
     };
   }, [latestAnnouncement, announcementUnread]);
 
+  // The unread tab filters the loaded pages. With few or no unread chats near the top it used to page through the
+  // whole history (every next page, «loading» all along — minutes for a doctor with years of chats on a slow line).
+  // The server says how many unread chats there are: once that many are loaded, there is nothing more to look for.
+  // The list never says it has reached the end (totalPages is always page + 1), and it does not send that count,
+  // so the unread tab asks the server how many unread messages there are when it opens; once the loaded
+  // pages hold them all it stops, and stays stopped for this visit of the tab even as chats get read.
+  const unreadTabOn = betaListFilter !== "all" && !archiveView;
+  const [serverUnreadMessages, setServerUnreadMessages] = useState(undefined);
+  const [unreadTabDone, setUnreadTabDone] = useState(false);
+  useEffect(() => {
+    setUnreadTabDone(false);
+    setServerUnreadMessages(undefined);
+    if (!unreadTabOn) return undefined;
+    let gone = false;
+    fetch(getApiUrl("/tickets/unread-count"), { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        const total = Number(d?.total);
+        if (!gone) setServerUnreadMessages(Number.isFinite(total) && total >= 0 ? total : null);
+      })
+      .catch(() => {
+        if (!gone) setServerUnreadMessages(null);
+      });
+    return () => {
+      gone = true;
+    };
+  }, [unreadTabOn]);
+  const unreadMessagesLoaded = unreadMessagesComplete(betaListFilter, archiveView, serverUnreadMessages, tickets);
+  useEffect(() => {
+    if (unreadMessagesLoaded) setUnreadTabDone(true);
+  }, [unreadMessagesLoaded]);
+  const unreadAllLoaded =
+    unreadTabComplete(betaListFilter, archiveView, serverUnreadChats, tickets) ||
+    (unreadTabOn && (serverUnreadMessages === undefined || unreadMessagesLoaded || unreadTabDone));
+  const unreadAllLoadedRef = useRef(false);
+  unreadAllLoadedRef.current = unreadAllLoaded;
+
   const displayTickets = useMemo(() => {
     const base =
       betaListFilter !== "all"
         ? tickets.filter((t) => Number(t.unread_count) > 0 || t.marked_unread === true || readInUnreadTab.has(t.id))
         : tickets;
+    // «همه» while older pages are still to come: a row older than the loaded pages reach waits for the page
+    // that gets to its date, instead of sitting at the bottom and sinking with every page (see listFrontier)
+    const inReach = (list) => (betaListFilter === "all" ? withinFrontier(list, listFrontier) : list);
     // while the list itself loads, the skeleton shows instead of this lone row
-    if (archiveView || !announcementTicket || (loading && tickets.length === 0)) return base;
+    if (archiveView || !announcementTicket || (loading && tickets.length === 0)) return inReach(base);
     if (betaListFilter !== "all" && announcementUnread === 0) return base;
-    return sortTickets([...base, announcementTicket]);
-  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets, loading, readInUnreadTab]);
+    return inReach(sortTickets([...base, announcementTicket]));
+  }, [tickets, betaListFilter, archiveView, announcementTicket, announcementUnread, sortTickets, loading, readInUnreadTab, listFrontier]);
 
   // هر فهرست حافظه‌ی خودش را دارد؛ جابه‌جایی بین اصلی و بایگانی فوری است
   const saveList = useCallback((list, more, pageNum) => {
@@ -565,18 +608,24 @@ export default function TicketsSidebar({
         if (isFirstPage) setTickets([]);
         setHasMore(false);
         hasMoreRef.current = false;
+        setListFrontier(null);
         return;
       }
       const data = JSON.parse(text);
       const list = data.status === "OK" && Array.isArray(data.data) ? data.data.map(normalizeSupportTicket) : [];
       const totalPages = data.totalPages ?? (list.length >= PER_PAGE ? 999 : 1);
       const more = pageNum < totalPages;
-      // return, reconnect, unknown chat while scrolled deep: the pages already loaded stay
-      const keepPages = isFirstPage && more && pageRef.current > 1;
+      // return, reconnect, unknown chat while scrolled deep: the pages already loaded stay — only pages this
+      // visit fetched. Pages restored from the device's saved list are replaced, as hami-front does: kept, their
+      // old rows (stale unread counts on months-old closed chats) outlived every refresh and filled the unread tab.
+      const keepPages = keepLoadedPages({ isFirstPage, more, page: pageRef.current, restoredFromDevice: cachedTicketsShownRef.current });
       if (!keepPages) {
         setHasMore(more);
         hasMoreRef.current = more;
         markLoadMoreFailed(false);
+        // a fresh page 1 starts the frontier over; every next page can only reach further back
+        const reach = pageFrontier(list);
+        setListFrontier((prev) => (!more ? null : isFirstPage || prev == null || reach == null ? reach : Math.min(prev, reach)));
       }
       const sortedList = sortTicketsRef.current(applyLocalReadToTickets(list));
       const firstPageList = keepPages
@@ -997,7 +1046,9 @@ export default function TicketsSidebar({
       if (anchor) saveTicketsListAnchor(anchor.ticketId, anchor.offset);
     }, 150);
     if (loading) return;
-    if (!hasMore || loadingNextRef.current || loadMoreFailedRef.current) return;
+    if (!hasMore || loadingNextRef.current || loadMoreFailedRef.current || unreadAllLoadedRef.current) return;
+    // ChatsList still has loaded rows to draw: no next page yet
+    if (el.hasAttribute("data-rows-pending")) return;
     const { scrollTop, scrollHeight, clientHeight } = el;
     const nearBottom = scrollHeight - clientHeight <= scrollTop + SCROLL_LOAD_THRESHOLD;
     if (nearBottom) {
@@ -1006,7 +1057,7 @@ export default function TicketsSidebar({
   }, [hasMore, loading, fetchTickets]);
 
   useEffect(() => {
-    if (!isOpen || !hasMore || loading || loadMoreFailed || loadingNextRef.current) return;
+    if (!isOpen || !hasMore || loading || loadMoreFailed || loadingNextRef.current || unreadAllLoaded) return;
     let observer = null;
     const id = setTimeout(() => {
       const listEl = listRef.current;
@@ -1017,6 +1068,8 @@ export default function TicketsSidebar({
           const [e] = entries;
           if (!e?.isIntersecting) return;
           if (!hasMoreRef.current || loadingNextRef.current || loadMoreFailedRef.current) return;
+          if (unreadAllLoadedRef.current) return;
+          if (listEl.hasAttribute("data-rows-pending")) return;
           fetchTickets(pageRef.current + 1);
         },
         { root: listEl, rootMargin: "200px 0px", threshold: 0 }
@@ -1027,7 +1080,7 @@ export default function TicketsSidebar({
       clearTimeout(id);
       if (observer) observer.disconnect();
     };
-  }, [isOpen, hasMore, loading, loadingMore, loadMoreFailed, tickets.length, fetchTickets]);
+  }, [isOpen, hasMore, loading, loadingMore, loadMoreFailed, tickets.length, fetchTickets, unreadAllLoaded]);
 
   const retryNextPage = useCallback(() => {
     markLoadMoreFailed(false);
@@ -1579,7 +1632,6 @@ export default function TicketsSidebar({
             loadMoreError={loadMoreFailed}
             onRetryMore={retryNextPage}
             // the unread tab filters what is loaded: with nothing to show yet, the next pages decide
-            moreRowsPending={betaListFilter !== "all" && hasMore && !loadMoreFailed}
             emptyText={
               archiveView
                 ? "گفت‌وگوی بایگانی‌شده‌ای ندارید."
@@ -1610,6 +1662,7 @@ export default function TicketsSidebar({
             onArchiveBulk={betaArchiveEnabled ? handleArchiveBulk : null}
             archiveView={archiveView}
             topContent={listTopContent}
+            rowsResetKey={`${betaListFilter}|${archiveView ? "archive" : "main"}`}
           />
         )}
         </div>

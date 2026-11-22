@@ -1,6 +1,7 @@
 import { UNIVERSITY_OF_CENTER } from './universityCenters';
 import {
-  bookableSuggestions,
+  realTurnSuggestions,
+  samanOpenCandidates,
   profileSuggestionMode,
   showAsideOnlineRecommend,
   universityCity,
@@ -9,6 +10,7 @@ import {
   universityCandidates,
   universityContext,
   universityContextOfCenter,
+  universityEmptyLink,
 } from './rank';
 
 // Real Isfahan (mui) centers from universityCenters.ts: 272 = Feiz eye hospital, 305 and 501 = other mui centers.
@@ -119,7 +121,85 @@ describe('universityCandidates', () => {
   });
 });
 
-describe('bookableSuggestions', () => {
+describe('place order (owner 2026-11-19: Isfahan first, then other cities nearest first)', () => {
+  const own = expertisesOf({ expertises: EYE });
+  // real mui centers; their places come from the hits, as in the search index (map + city_name)
+  const ISF_OTHER = '270';
+  const KASHAN = '271';
+  const NAJAFABAD = '12fe38ec-7e4a-11eb-8bac-005056b09c11';
+  const FAR = '1cd55951-63fb-11ed-8dd2-005056ade667';
+  const at = (id: string, city: string, lat: number, lon: number) => ({ id, name: `بیمارستان ${city} ${id}`, city_name: city, map: { lat, lon } });
+  const placed = (title: string, expertises: any[], center: any, turn = FUTURE) => ({
+    ...hit(title, expertises, [center.id], { [center.id]: turn }),
+    centers: [center],
+  });
+  const feiz = at(FEIZ, 'اصفهان', 32.66, 51.67);
+  const list = universityCandidates(
+    [
+      placed('kashan same', EYE, at(KASHAN, 'کاشان', 33.98, 51.43)), // ~148 km
+      placed('far same', EYE, at(FAR, 'شهرضا', 32.0, 51.87), FUTURE - 100), // ~75 km, soonest turn
+      placed('najafabad same', EYE, at(NAJAFABAD, 'نجف آباد', 32.63, 51.36)), // ~29 km
+      placed('isfahan close', [exp('گلوکوم', 'چشم پزشکی', 'فلوشیپ')], at(ISF_OTHER, 'اصفهان', 32.64, 51.69)),
+      placed('isfahan same', EYE, at(ISF_OTHER, 'اصفهان', 32.64, 51.69), FUTURE + 999),
+      placed('feiz close', [exp('گلوکوم', 'چشم پزشکی', 'فلوشیپ')], feiz),
+      placed('feiz same', EYE, feiz, FUTURE + 999),
+    ],
+    ctx,
+    own,
+    'self',
+    NOW,
+  );
+  it('own center → same city (same expertise first) → other cities by distance, whatever the turn time', () => {
+    expect(list.map(c => c.hit.title)).toEqual([
+      'feiz same',
+      'feiz close',
+      'isfahan same',
+      'isfahan close',
+      'najafabad same',
+      'far same',
+      'kashan same',
+    ]);
+  });
+  it('keeps the distance and same-city facts for the card and the events', () => {
+    const byTitle = Object.fromEntries(list.map(c => [c.hit.title, c]));
+    expect(byTitle['isfahan same'].sameCity).toBe(true);
+    expect(byTitle['najafabad same'].sameCity).toBe(false);
+    expect(Math.round(byTitle['najafabad same'].distanceKm!)).toBeGreaterThan(20);
+    expect(Math.round(byTitle['najafabad same'].distanceKm!)).toBeLessThan(40);
+    expect(byTitle['kashan same'].distanceKm!).toBeGreaterThan(byTitle['far same'].distanceKm!);
+  });
+  it('two hospitals of one city sort together, by that city\'s nearest hospital', () => {
+    const KASHAN_2 = '26b47476-5d5f-11f0-a777-fa163e8a0bb8';
+    const together = universityCandidates(
+      [
+        placed('kashan far hospital', EYE, at(KASHAN_2, 'کاشان', 34.1, 51.5), FUTURE - 50), // a little further, sooner turn
+        placed('far', EYE, at(FAR, 'شهرضا', 32.0, 51.87)),
+        placed('kashan near hospital', EYE, at(KASHAN, 'کاشان', 33.98, 51.43)),
+      ],
+      ctx,
+      own,
+      'self',
+      NOW,
+      undefined,
+      [{ id: FEIZ, location: { lat: 32.66, lon: 51.67 }, city: 'اصفهان' }],
+    );
+    expect(together.map(c => c.hit.title)).toEqual(['far', 'kashan far hospital', 'kashan near hospital']);
+  });
+  it('the page\'s own center location is used when no hit carries the own center', () => {
+    const noOwnInHits = universityCandidates(
+      [placed('kashan', EYE, at(KASHAN, 'کاشان', 33.98, 51.43)), placed('najafabad', EYE, at(NAJAFABAD, 'نجف آباد', 32.63, 51.36))],
+      ctx,
+      own,
+      'self',
+      NOW,
+      undefined,
+      [{ id: FEIZ, location: { lat: 32.66, lon: 51.67 }, city: 'اصفهان' }],
+    );
+    expect(noOwnInHits.map(c => c.hit.title)).toEqual(['najafabad', 'kashan']);
+  });
+});
+
+describe('who is shown: Saman picks whom to check, the real turn decides', () => {
   const own = expertisesOf({ expertises: EYE });
   const candidates = universityCandidates(
     [
@@ -134,27 +214,38 @@ describe('bookableSuggestions', () => {
     'self',
     NOW,
   );
-  const status = (center: string, ok: boolean, slot: string | null = null) => ({
-    centers: [{ id: center, availability_status: { booking_available: ok, nearest_time_slot: slot } }],
-  });
+  const status = (center: string, ok: boolean) => ({ centers: [{ id: center, availability_status: { booking_available: ok } }] });
+  const byTitle: Record<string, any> = {
+    a: { centers: [status(FEIZ, false).centers[0], status(OFFICE, true).centers[0]] }, // open only at his office
+    b: status(FEIZ, true),
+    c: status(FEIZ, true),
+    d: status(OTHER_MUI, true),
+    e: undefined, // Saman did not answer: skipped, never assumed
+  };
+  const open = samanOpenCandidates(candidates, candidates.map(c => byTitle[c.hit.title]));
 
-  it('only doctors Saman says are bookable AT the counted university center; earliest first within a tier; at most 3', () => {
-    const byTitle: Record<string, any> = {
-      a: { centers: [status(FEIZ, false).centers[0], status(OFFICE, true).centers[0]] }, // bookable only at his office
-      b: status(FEIZ, true, '2026-11-20T10:00:00+03:30'),
-      c: status(FEIZ, true, '2026-11-19T09:00:00+03:30'),
-      d: status(OTHER_MUI, true, '2026-11-19T08:00:00+03:30'),
-      e: undefined, // Saman did not answer: skipped, never assumed bookable
-    };
-    const shown = bookableSuggestions(candidates, candidates.map(c => byTitle[c.hit.title]));
-    expect(shown.map(s => [s.hit.title, s.tier, s.centerId])).toEqual([
-      ['c', 1, FEIZ],
-      ['b', 1, FEIZ],
-      ['d', 3, OTHER_MUI],
+  it('checks only doctors Saman calls open AT a counted university center, in candidate order', () => {
+    expect(open.map(c => [c.hit.title, c.centerId])).toEqual([
+      ['b', FEIZ],
+      ['c', FEIZ],
+      ['d', OTHER_MUI],
     ]);
   });
-  it('nobody bookable → nothing', () => {
-    expect(bookableSuggestions(candidates, candidates.map(() => status(FEIZ, false)))).toEqual([]);
+  it('shows only those with a real free turn (Saman open but no free time = not shown — Dr. Jamshidian)', () => {
+    const shown = realTurnSuggestions(open, [null, { from: NOW + 500, serviceId: 's-c' }, { from: NOW + 100, serviceId: 's-d' }]);
+    expect(shown.map(s => [s.hit.title, s.slot, s.serviceId])).toEqual([
+      ['c', NOW + 500, 's-c'],
+      ['d', NOW + 100, 's-d'], // own center first even with a later turn
+    ]);
+  });
+  it('same place and expertise: the sooner real turn first (Dr. Barfi: Erfani 1 آذر before Attaran 14 آذر)', () => {
+    const shown = realTurnSuggestions(open, [{ from: NOW + 900, serviceId: 's-b' }, { from: NOW + 300, serviceId: 's-c' }, null]);
+    expect(shown.map(s => s.hit.title)).toEqual(['c', 'b']);
+  });
+  it('a check not answered (undefined) is never shown; at most 3', () => {
+    expect(realTurnSuggestions(open, [undefined, undefined, undefined])).toEqual([]);
+    const many = [...open, ...open].map((c, i) => ({ ...c, slug: `${c.slug}${i}` }));
+    expect(realTurnSuggestions(many, many.map(() => ({ from: NOW + 1, serviceId: 's' })))).toHaveLength(3);
   });
 });
 
@@ -204,7 +295,7 @@ describe('live-check regressions (2026-11-18, 36 real university doctors)', () =
     expect(servicePage).toHaveLength(2);
   });
 
-  it('within a tier, the earliest indexed turn is checked first (only SAMAN_CHECKED are confirmed)', () => {
+  it('same place and expertise: the earliest indexed turn is checked first (only SAMAN_CHECKED are read)', () => {
     const list = universityCandidates(
       [hit('late', EYE, [OTHER_MUI], { [OTHER_MUI]: FUTURE + 5000 }), hit('soon', EYE, [OTHER_MUI], { [OTHER_MUI]: FUTURE })],
       ctx,
@@ -263,5 +354,20 @@ describe('wiring decisions (profile card, aside, partner sites)', () => {
   it('a doctor whose name contains «بخش» is still a doctor (no service-word false positive)', () => {
     const list = universityCandidates([hit('الله بخش کریمی', EYE, [FEIZ], { [FEIZ]: FUTURE })], ctx, expertisesOf({ expertises: EYE }), 'self', NOW, 'خودش');
     expect(list).toHaveLength(1);
+  });
+});
+
+describe('universityEmptyLink', () => {
+  it('links the doctor\'s own university center page, never an office', () => {
+    const centers = [
+      { id: OFFICE, slug: 'office-x', name: 'مطب' },
+      { id: FEIZ, slug: 'بیمارستان-فیض', name: 'بیمارستان فیض' },
+    ];
+    expect(universityEmptyLink(centers, ctx)).toEqual({
+      title: 'همهٔ پزشکان بیمارستان فیض',
+      href: `/center/${encodeURIComponent('بیمارستان-فیض')}/`,
+    });
+    expect(universityEmptyLink([{ id: OFFICE, slug: 'office-x' }], ctx)).toBeUndefined();
+    expect(universityEmptyLink(centers, null)).toBeUndefined();
   });
 });

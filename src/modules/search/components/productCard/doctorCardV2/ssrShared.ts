@@ -17,7 +17,7 @@ export const presenceOf = <P>(map: Record<string, P | null> | undefined, slug: s
     ? { presence: map[plainSlug(slug)] ?? null, resolved: true }
     : undefined;
 
-/** Share of doctors whose new card shows «اولین نوبت: …» instead of «آخرین بازدید» (Mohammad 2026-11-16: 25%, then «برسه به کل کسانی که توی رول اوت کنونی کارد های جدیدم هستن» = all). */
+/** Share of doctors whose new card shows «اولین نوبت: …» instead of «آخرین بازدید» (Mohammad 2026-11-16: 25%, then «برسه به کل کسانی که توی رول اوت کنونی کارد های جدیدم هستن» = all; 2026-11-19 a 50/50 test was taken back the same evening: «قبلشش … روی همه کاردارول اوت بوده … اولین نوبت درست باشه»). */
 export const FIRST_TURN_PERCENT = 100;
 
 /**

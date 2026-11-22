@@ -11,6 +11,8 @@ interface ServiceCardProps {
     badge?: ReactNode;
     hint?: ReactNode;
   };
+  /** above the description: what the card has to say first (the opening queue's status line) */
+  top?: ReactNode;
   body?: {
     description: Array<string | undefined>;
   };
@@ -32,7 +34,7 @@ interface ServiceCardProps {
 }
 
 export const ServiceCard = (props: ServiceCardProps) => {
-  const { header, footer, body, alert } = props;
+  const { header, footer, body, alert, top } = props;
   return (
     <Card className="!p-0 !py-4 space-y-3 !rounded-none md:!rounded-lg">
       {header && (
@@ -51,6 +53,7 @@ export const ServiceCard = (props: ServiceCardProps) => {
           )}
         </div>
       )}
+      {top && <div className="px-4">{top}</div>}
       {body && body.description?.length > 0 && (
         <ul className="flex flex-col px-3 py-1 mx-4 space-y-1 border-r-2 border-slate-200">
           {body.description?.map(item => (

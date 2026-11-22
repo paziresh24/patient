@@ -75,12 +75,12 @@ import HospitalIcon from '@/common/components/icons/hospital';
 import LocationIcon from '@/common/components/icons/location';
 import ElementIcon from '@/common/components/icons/element';
 import { BookmarkIcon } from '@/common/components/icons/bookmark';
-import { ROW_SORTS, RowSort, sortCards } from './landingMeasures';
+import { blendCards, ONLINE_NOW_TITLE, onlineNowRow, randomRowTitle, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
-import { NearMeChip } from './landingNearMe';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
 import { useLandingOwnArm, useLandingOwnDesign } from './landingDesign';
+import { AREA_PILL } from './landingTiles';
 import { useCardView } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 
 export interface RowsProps {
@@ -206,6 +206,19 @@ const ListSkeleton = ({ title, chips = false }: { title: string; chips?: boolean
   </Card>
 );
 
+/** Our design: the neighbourhood line at the top while its sources load (same height, nothing moves when it arrives). */
+const AreasBarSkeleton = () => (
+  <div className="flex items-center gap-2.5 h-11 -me-2 md:me-0" data-testid="landing-box-pending" aria-busy>
+    <Text as="h2" fontSize="sm" fontWeight="bold" className="shrink-0">
+      {AREAS_LINE_LABEL}
+    </Text>
+    <span aria-hidden className="w-px h-5 shrink-0 bg-slate-200" />
+    {[0, 1, 2, 3].map(i => (
+      <Skeleton key={i} w="3.5rem" h="0.875rem" rounded="full" className="shrink-0" />
+    ))}
+  </div>
+);
+
 /**
  * Mohammad 2026-11-11: «میخوام دیزاین جدید کارت ها در طرح دوم رو روی این کارد ها پیاده کنی». The rows' doctor cards are
  * drawn as design 2 of the new search card. It needs the card's slug and its raw buttons (the online-visit button
@@ -228,6 +241,12 @@ export const v2Actions = (card: LandingCard) =>
  * price line, without the badges the row's title already says (`noBadges`: none at all). Every card of a row is as
  * tall as the tallest.
  */
+/** our design, «درمانگران آنلاین»: the card's online-visit button alone (never an in-person one that happened to come first) */
+const onlineAction = <T extends { title?: string }>(actions: T[]) => {
+  const online = actions.filter(a => String(a?.title ?? '').includes('آنلاین'));
+  return online.length ? online.slice(0, 1) : actions.slice(0, 1);
+};
+
 /** our link: the line under the title of a row's last card (owner 2026-11-15: psychologists' line is his) */
 const END_ALL_SUBTITLES: Record<string, string> = {
   recommended_psychologist: 'متخصصان سلامت روان را متناسب با نیازتان پیدا کنید',
@@ -242,6 +261,8 @@ const endAllSubtitle = (id: string) => END_ALL_SUBTITLES[id] ?? 'همه پزشک
 
 /** our link: the neighbourhoods box title (owner 2026-11-15: «پزشک در محله شما» → «محله شما») */
 const AREAS_TITLE_PREVIEW = 'محله شما';
+/** our design, the line under the banner (owner 2026-11-17, second round: «محله») */
+const AREAS_LINE_LABEL = 'محله:';
 
 const DoctorCards = ({
   block,
@@ -253,7 +274,10 @@ const DoctorCards = ({
   extra,
   ctx,
   endAll,
+  onlineOnly = false,
 }: {
+  /** our design, «درمانگران آنلاین»: only the online-visit button, so the card draws the online box alone */
+  onlineOnly?: boolean;
   /** our link: «مشاهده همه» as the carousel's last card instead of the header link (owner 2026-11-14) */
   endAll?: { id: string; href: string; title: string; total?: number; onAll: () => void };
   block: string;
@@ -294,13 +318,13 @@ const DoctorCards = ({
           key={String(card.id ?? i)}
           // The card is a column with its buttons pushed to the bottom: every card of a row has them on one line
           // whatever it shows above (owner, 2026-10-30).
-          className={
+          className={`${onlineOnly ? 'self-start [&>*]:!h-auto ' : ''}${
             v2On(card)
               ? // the row's frame stays (a card the new design does not cover falls back to today's card inside it); the new
                 // card drops its own border and its search-list margins (-mx/-my), and keeps its own layout
                 'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*:not([data-doctor-card-v2])]:flex [&>*:not([data-doctor-card-v2])]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto [&>[data-doctor-card-v2]]:!m-0 [&>[data-doctor-card-v2]]:!w-full [&>[data-doctor-card-v2]]:!border-0'
               : 'flex w-[85%] shrink-0 snap-start overflow-hidden border rounded-lg border-slate-200 md:w-[20rem] [&>*]:w-full [&>*]:h-full [&>*]:flex [&>*]:flex-col [&_[class*=actionButtonsContainer]]:mt-auto'
-          }
+          }`}
           data-testid="landing-row-card"
           onClickCapture={cardClick(onClick, block, card, i + 1, extra)}
         >
@@ -314,7 +338,13 @@ const DoctorCards = ({
             rateCount={card.rates_count as number | undefined}
             price={priceOf(card)}
             badges={noBadges ? [] : shownBadges(card.badges, hideBadges)}
-            actionButtons={v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline')}
+            actionButtons={
+              onlineOnly
+                ? onlineAction(v2On(card) ? v2Actions(card) : cardActions(card.actions, ctx.cta === 'outline'))
+                : v2On(card)
+                ? v2Actions(card)
+                : cardActions(card.actions, ctx.cta === 'outline')
+            }
             address={
               (showAddress ? cardAddress(card.display_address) : hereCity ? cardAddress(card.display_address, hereCity) : '') || undefined
             }
@@ -325,10 +355,15 @@ const DoctorCards = ({
                   cardDesign: LANDING_CARD_DESIGN,
                   slug: card.slug,
                   centers: card.centers,
+                  // «اولین نوبت: …» in the online box, as on the search list (Mohammad 2026-11-19)
+                  consultFreeturn: card.consult_freeturn as number | string | undefined,
                   // the search list's own id (`_id`, e.g. doctor_<uuid>_1): risman looks the doctor up by it
                   searchCardId: card._id ?? card.id,
+                  // semantic-search: this doctor is in the free-visit-fee rollout ⇒ the card asks Luthuli for the price
+                  feeLiberationStatus: card.fee_liberation_status,
                   keywordTags: { user_priority_1: (card.keyword_tags_user_priority_1 as string[] | undefined) ?? [] },
                   avatarVerifiedTick: !card.is_bulk && card.is_bulk !== undefined,
+                  ...(onlineOnly ? { onlineBoxOnly: true } : {}),
                 } as object)
               : {})}
           />
@@ -340,7 +375,12 @@ const DoctorCards = ({
           href={endAll.href}
           onClick={endAll.onAll}
           data-testid="landing-row-end-all"
-          className="relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-6"
+          className={
+            onlineOnly
+              ? // the «online» row's cards are short (one box): a compact end card, so it never makes the row taller than them
+                'relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-3 [&>span:nth-of-type(5)]:hidden [&>span:last-child]:!mt-3'
+              : 'relative flex flex-col items-center justify-center overflow-hidden text-center border shrink-0 snap-start w-[70%] md:w-[16rem] rounded-lg border-[#DBE6FF] bg-gradient-to-b from-[#F3F7FF] via-white to-white px-5 py-6'
+          }
         >
           {/* two soft blue circles behind the photos: the card reads as the row's end, not one more doctor */}
           <span aria-hidden className="absolute rounded-full -top-16 -end-12 w-44 h-44 bg-primary/[0.07]" />
@@ -385,6 +425,8 @@ const DoctorRow = ({
   extra,
   ctx,
   sortable = false,
+  blend = false,
+  onlineOnly = false,
 }: {
   id: string;
   title: string;
@@ -401,11 +443,16 @@ const DoctorRow = ({
   ctx: LandingCtx;
   /** our link, the first row only: three sort chips over the same cards */
   sortable?: boolean;
+  /** our design, the first row only: the soonest online visit blended with quality, no chips (`blendCards`) */
+  blend?: boolean;
+  /** our design, «درمانگران آنلاین»: the cards show the online-visit box only */
+  onlineOnly?: boolean;
 }) => {
   const onClick = clicker(ctx);
   // the online visit first by default (owner 2026-11-12, our link: the page leads to the online visit, not the office)
   const [sort, setSort] = useState<RowSort | null>(sortable ? 'online' : null);
-  const shown = sortable && sort ? sortCards(cards, sort) : cards;
+  const blended = useMemo(() => (blend ? blendCards(cards) : cards), [blend, cards]);
+  const shown = blend ? blended : sortable && sort ? sortCards(cards, sort) : cards;
   const rowPreview = useLandingMobilePreview();
   return (
     <Impression ctx={ctx} blockId={id} position={position} extra={extra}>
@@ -448,6 +495,7 @@ const DoctorRow = ({
             hereCity={hereCity}
             extra={extra}
             ctx={ctx}
+            onlineOnly={onlineOnly}
             endAll={rowPreview && allHref ? { id, href: allHref, title, total, onAll: () => onClick(id, 'all', 'all', 0, allHref, extra) } : undefined}
           />
         </LandingBox>
@@ -508,13 +556,20 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     queries: pickSpecialties.map(sp => ({
       queryKey: [LANDING_QUERY_KEY, citySlug, { ...onlineParams, text: sp.text, limit: String(PICK_POOL) }],
       queryFn: () => search({ route: citySlug, query: { ...onlineParams, text: sp.text, limit: String(PICK_POOL), ref: LANDING_REF } }),
-      enabled: pickNear,
+      // our design shows «online now» there instead (tenth round): no «منتخب بیماران» requests
+      enabled: pickNear && !preview,
       staleTime: STALE,
       refetchOnMount: false,
       refetchOnWindowFocus: false,
     })),
   });
 
+  // Our design (owner 2026-11-19, tenth round): instead of «منتخب بیماران», doctors free for an online visit right now —
+  // any specialty, free within 30 minutes, 50+ ratings and 95%+ satisfaction, in the blended order of the first row.
+  // One request (the city's online list), asked only when the row is about to be seen.
+  // the visitor's bookmarks (the box lower on the page asks for them; this only reads that cache)
+  const bookmarkList = useQuery([LANDING_QUERY_KEY, 'bookmarks', userId], () => getBookmarksList(), { enabled: false });
+  const onlineNowQuery = useLandingSearch(citySlug, { turn_type: 'consult', limit: String(ONLINE_NOW_POOL) }, preview && pickNear);
   // A specialty drawn once per visit and kept for the tab: Back from one of its doctors finds the same row
   // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
   const [randomSpecialty] = useState(() =>
@@ -564,7 +619,16 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     // Our link only (live 2026-11-12, «گفتاردرمانی کودکان»: four of five cards were «آدرس و اطلاعات بیشتر» or another site):
     // the day's specialty row shows only doctors who can be booked here, online or in person.
     const random = pickCards(preview ? result(randomQuery).filter(bookableHere) : result(randomQuery), { size: SHELF_SIZE, seen });
-    return { your, shelfRows, pick, random };
+    // every doctor shown anywhere else on the page, collected first: the «online» row never repeats one (eleventh round)
+    const elsewhere = new Set<string>([
+      ...your.map(cardKey),
+      ...shelfRows.flatMap(row => row.cards.map(cardKey)),
+      ...pick.map(cardKey),
+      ...random.map(cardKey),
+      ...((bookmarkList.data?.data?.result ?? []) as LandingCard[]).map(b => cardKey({ url: (b as { doctor_url?: string }).doctor_url } as LandingCard)),
+    ]);
+    const onlineNow = preview ? onlineNowRow(result(onlineNowQuery), elsewhere, SHELF_SIZE) : [];
+    return { your, shelfRows, pick, random, onlineNow };
   }, [
     yours.dataUpdatedAt,
     yoursElsewhere.dataUpdatedAt,
@@ -572,6 +636,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     rows.map(r => r.dataUpdatedAt).join('|'),
     pickRows.map(r => r.dataUpdatedAt).join('|'),
     randomQuery.dataUpdatedAt,
+    onlineNowQuery.dataUpdatedAt,
+    bookmarkList.dataUpdatedAt,
     shelves,
     cityName,
     preview,
@@ -644,7 +710,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     <div className={`flex flex-col w-full ${preview ? 'space-y-6' : 'space-y-9'}`} data-testid="landing-rows">
       {/* Our link: neighbourhoods first, above the doctors (review 2026-11-11, second pass: between two doctor rows it read
           as an island; a visitor looks for «where» before «who»). */}
-      {preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} preview />}
+      {/* our design: the neighbourhoods are at the top of the page now, under the search box (landingV0, owner 2026-11-17) */}
       {preview && beforeFirst}
       {/* The room is kept until the first row is chosen, and dropped if no row has a doctor (no blank under the
           symptoms). */}
@@ -657,7 +723,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
         {firstReady ? (
           firstIndex >= 0 &&
           (preview && isValidElement(candidates[firstIndex])
-            ? cloneElement(candidates[firstIndex] as ReactElement, { sortable: true })
+            ? // our design (owner 2026-11-17): no sort chips; the soonest online visit blended with quality (landingMeasures)
+              cloneElement(candidates[firstIndex] as ReactElement, { blend: true })
             : candidates[firstIndex])
         ) : (
           <RowSkeleton />
@@ -666,6 +733,23 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       {preview && afterFirst}
       {later}
       {/* «منتخب بیماران»: one doctor per most wanted specialty (owner, 2026-11-06); room kept while it loads. */}
+      {preview ? (
+        <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.onlineNow.length || !pickNear ? '' : '!mt-0'}>
+          {picked.onlineNow.length > 0 ? (
+            <DoctorRow
+              id="online_now"
+              title={ONLINE_NOW_TITLE}
+              cards={picked.onlineNow}
+              onlineOnly
+              allHref={landingUrl(base, { turn_type: 'consult', sortBy: 'clinic_first_freeturn' }, 'online_now', 0)}
+              position={pos('patients_pick')}
+              ctx={ctx}
+            />
+          ) : (
+            pickNear && onlineNowQuery.isLoading && onlineNowQuery.fetchStatus !== 'idle' && <RowSkeleton />
+          )}
+        </div>
+      ) : (
       <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.pick.length || !pickNear ? '' : '!mt-0'}>
         {picked.pick.length > 0 ? (
           <DoctorRow
@@ -681,6 +765,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
           pickNear && pickRows.some(q => q.isLoading && q.fetchStatus !== 'idle') && <RowSkeleton />
         )}
       </div>
+      )}
       {!online && !national && <Hospitals citySlug={citySlug} position={pos('hospitals')} ctx={ctx} preview={preview} />}
       {preview && afterHospitals}
       {!preview && !online && !national && <Areas categories={categories} cityName={cityName} position={pos('areas')} ctx={ctx} />}
@@ -694,7 +779,12 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
           {picked.random.length > 0 ? (
             <DoctorRow
               id="random_specialty"
-              title={randomSpecialtyTitle(randomSpecialty.label, cityName, online)}
+              title={
+                // our design (owner 2026-11-19): no «پیشنهاد امروز: » before the specialty
+                preview
+                  ? randomRowTitle(randomSpecialty.label, cityName, online)
+                  : randomSpecialtyTitle(randomSpecialty.label, cityName, online)
+              }
               cards={picked.random}
               allHref={
                 randomSpecialty.slug
@@ -762,9 +852,15 @@ const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | 
   return drawn;
 };
 
+const ONLINE_NOW_POOL = 60;
 const BOOKMARKS_SHOWN = 6;
-/** our link: bookmarks shown before «نمایش … پزشک دیگر» */
-const BOOKMARKS_PREVIEW = 3;
+/**
+ * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده بقیه»
+ * (so the button never hides a single doctor)
+ */
+const BOOKMARKS_PREVIEW = 4;
+const BOOKMARKS_WHOLE = 5;
+export const bookmarksShown = (total: number, opened: boolean) => (opened || total <= BOOKMARKS_WHOLE ? total : BOOKMARKS_PREVIEW);
 const BOOKMARKS_ALL = '/patient/bookmarks/';
 
 /**
@@ -800,16 +896,17 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
   // development only: `?dr56demo=1` shows the box as if signed in, to see its design
   const demo =
     preview && process.env.NODE_ENV === 'development' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('dr56demo');
+  const demoCount = demo ? Number(new URLSearchParams(window.location.search).get('dr56demo')) || BOOKMARKS_DEMO.length : 0;
   const items = (
     demo
-      ? BOOKMARKS_DEMO
+      ? Array.from({ length: demoCount }, (_, i) => ({ ...BOOKMARKS_DEMO[i % BOOKMARKS_DEMO.length], id: String(i + 1) }))
       : ((data?.data?.result ?? []) as { id?: string; doctor_url?: string; [key: string]: unknown }[])
   )
     .filter(item => item?.doctor_url)
     .slice(0, preview ? 30 : BOOKMARKS_SHOWN);
   if ((!isLogin && !demo) || !items.length) return null;
   // our link (owner 2026-11-15): no «مشاهده همه»; the first three, and the rest open under them like the hospitals
-  const shown = preview && !bmMore ? items.slice(0, BOOKMARKS_PREVIEW) : items;
+  const shown = preview ? items.slice(0, bookmarksShown(items.length, bmMore)) : items;
   return (
     <Impression ctx={ctx} blockId="bookmarks" position={position}>
       <LandingBox
@@ -837,7 +934,7 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
             </Link>
           ))}
         </div>
-        {preview && !bmMore && items.length > BOOKMARKS_PREVIEW && (
+        {preview && shown.length < items.length && (
           <button
             type="button"
             className="flex items-center justify-center w-full gap-1 pt-2 text-xs font-medium text-primary"
@@ -848,7 +945,7 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
             }}
             data-testid="landing-bookmarks-more"
           >
-            {`نمایش ${toFa(items.length - BOOKMARKS_PREVIEW)} پزشک دیگر`}
+            مشاهده بقیه
             <ChevronIcon dir="bottom" />
           </button>
         )}
@@ -885,9 +982,10 @@ const Hospitals = ({
         title={HOSPITALS_TITLE}
         // our link (owner 2026-11-15): «مشاهده همه» at the foot, and on a phone only once «نمایش … مرکز دیگر» was opened
         // desktop: the header link as everywhere; phones: none in the header (it is at the foot, after the expand)
-        allHref={allHref}
-        onAll={() => onClick('hospitals', 'all', 'all', 0, allHref)}
-        className={preview ? 'max-md:[&>div:first-child>a]:hidden' : undefined}
+        // our design (owner 2026-11-17): never a «مشاهده همه» beside the title; it is at the foot — on a phone only once
+        // «نمایش … مرکز دیگر» was opened, so the two buttons are never on screen together; on desktop (all rows shown) always
+        allHref={preview ? undefined : allHref}
+        onAll={preview ? undefined : () => onClick('hospitals', 'all', 'all', 0, allHref)}
         testId="landing-row-hospitals"
       >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
@@ -948,7 +1046,7 @@ const Hospitals = ({
             onClick={() => onClick('hospitals', 'all', 'all', 0, allHref)}
             className={`${
               !more && centers.length > HOSPITALS_MOBILE ? 'hidden' : 'flex'
-            } md:hidden items-center justify-center w-full gap-1 pt-2 text-xs font-medium text-primary`}
+            } md:flex items-center justify-center w-full gap-1 pt-2 text-xs font-medium text-primary`}
             data-testid="landing-hospitals-all"
           >
             مشاهده همه
@@ -971,7 +1069,7 @@ const areasOf = (data: any): AreaItem[] =>
  * needs a specialty (DR-43) and a pair without doctors is a 404, so: the city's neighbourhoods with the most
  * doctors (from its largest specialties), then, for the chosen one, the specialties that really have doctors there.
  */
-const Areas = ({
+export const Areas = ({
   categories,
   cityName,
   position,
@@ -1062,14 +1160,16 @@ const Areas = ({
     // The marker is the box's own skeleton, so its room is there before the box: a visitor scrolling fast never
     // sees it pushed in (live 2026-10-29: CLS 0.276 once, on a cold cache). A city without neighbourhood pages
     // loses the room while it is still 600px below the screen.
+    // our design: one line at the top of the page, so its room is one line too
+    const pending = preview ? <AreasBarSkeleton /> : <ListSkeleton title={AREAS_TITLE} chips />;
     if (!near)
       return (
         <div ref={nearRef} data-testid="landing-areas-pending">
-          <ListSkeleton title={preview ? AREAS_TITLE_PREVIEW : AREAS_TITLE} chips />
+          {pending}
         </div>
       );
     const sourcesLoading = lists.slice(0, AREA_SOURCES).some(q => q.isLoading && q.fetchStatus !== 'idle');
-    return sourcesLoading ? <ListSkeleton title={preview ? AREAS_TITLE_PREVIEW : AREAS_TITLE} chips /> : null;
+    return sourcesLoading ? pending : null;
   }
   const loading = !!area && lists.some(q => q.isLoading && q.fetchStatus !== 'idle');
   const failed = !!area && lists.every(q => q.isError);
@@ -1083,6 +1183,106 @@ const Areas = ({
     setAllOpened(true);
     all.handleOpen();
   };
+  const areaSheets = (
+    <>
+      {allOpened && (
+        <Modal title={AREAS_TITLE_PREVIEW} {...all.modalProps} fullScreen bodyClassName="!pt-0" name="dr56-areas-all">
+          <SheetSearch value={areaQuery} onChange={setAreaQuery} placeholder={`جستجو در ${chips.length.toLocaleString('fa-IR')} محله`} />
+          <div className="flex flex-col" data-testid="landing-row-areas-all">
+            {chips
+              .map((a, i) => ({ a, i }))
+              .filter(({ a }) => !faKey(areaQuery) || faKey(a.title ?? '').includes(faKey(areaQuery)))
+              .map(({ a, i }) => (
+                <SheetRow key={a.value} label={a.title ?? ''} icon={<LocationIcon className="w-4 h-4" />} onClick={() => choose(a, i + 1, true)} />
+              ))}
+            {chips.every(a => faKey(areaQuery) && !faKey(a.title ?? '').includes(faKey(areaQuery))) && (
+              <Text className="py-6 text-sm text-center text-slate-500">محله‌ای با «{areaQuery}» پیدا نشد</Text>
+            )}
+          </div>
+        </Modal>
+      )}
+      <Modal title={area ? `پزشکان ${area.title}` : ''} {...modalProps} name="dr56-areas">
+        <div className="flex flex-col divide-y divide-slate-100" data-testid="landing-areas-list">
+          {loading && !here.length && <Text fontSize="sm">در حال بارگذاری…</Text>}
+          {failed && <Text fontSize="sm">فهرست تخصص‌ها نیامد؛ دوباره امتحان کنید.</Text>}
+          {!loading && !failed && !here.length && <Text fontSize="sm">برای این محله هنوز صفحه تخصصی نداریم.</Text>}
+          {here.map(({ sp, item }, i) => {
+            const href = landingUrl(`${sp.url}${area?.value}/`, {}, 'areas', i + 1);
+            return (
+              <Link
+                key={sp.url}
+                href={href}
+                shallow
+                scroll
+                className="flex items-center justify-between py-2 min-h-[44px]"
+                onClick={() => {
+                  onClick('areas', 'specialty', sp.url, i + 1, href, { area: area?.value });
+                  handleClose();
+                }}
+              >
+                <Text fontSize="sm">{sp.title}</Text>
+                <Text fontSize="xs" className="text-slate-500">
+                  {(item.count ?? 0).toLocaleString('fa-IR')} پزشک
+                </Text>
+              </Link>
+            );
+          })}
+        </div>
+      </Modal>
+    </>
+  );
+  if (preview)
+    // Our design (owner 2026-11-17: «محله شما» right under the search box, minimal and beautiful; no «اطراف من»): one white
+    // line — the title, a hairline, then the neighbourhoods as plain words that scroll sideways and «مشاهده همه» at the end.
+    return (
+      <Impression ctx={ctx} blockId="areas" position={position}>
+        <nav
+          aria-label={AREAS_TITLE_PREVIEW}
+          className="flex items-center gap-2.5 h-11 -me-2 md:me-0"
+          data-testid="landing-row-areas"
+        >
+          <h2 className="flex items-center gap-1 text-sm font-bold shrink-0 text-slate-800">
+            <LocationIcon className="w-4 h-4 text-primary" />
+            {AREAS_LINE_LABEL}
+          </h2>
+          <div className="flex-1 min-w-0">
+            <Scroller count={strip.length + 1} inner="flex items-center gap-2 overflow-x-auto h-11 no-scroll pe-2">
+              {/* «همه»: the city as a whole — the page already is that (no neighbourhood filter), so it is the chosen state */}
+              <span
+                aria-current="true"
+                className="flex items-center h-9 px-3 text-sm font-medium border rounded-lg shrink-0 bg-[#EEF3FF] border-primary/40 text-primary"
+                data-testid="landing-area-all"
+              >
+                همه
+              </span>
+              {strip.map((a, i) => (
+                <button
+                  type="button"
+                  key={a.value}
+                  className={AREA_PILL}
+                  aria-haspopup="dialog"
+                  onClick={() => choose(a, i + 1, false)}
+                  data-testid="landing-area"
+                >
+                  {a.title}
+                </button>
+              ))}
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={openAll}
+                className="flex items-center h-9 gap-0.5 px-2 text-sm font-medium whitespace-nowrap shrink-0 text-primary"
+                data-testid="landing-areas-see-all"
+              >
+                {SEE_ALL}
+                <ChevronIcon dir="left" className="w-3.5 h-3.5" />
+              </button>
+            </Scroller>
+          </div>
+        </nav>
+        {areaSheets}
+      </Impression>
+    );
   return (
     <Impression ctx={ctx} blockId="areas" position={position}>
       <LandingBox
@@ -1097,7 +1297,6 @@ const Areas = ({
       >
         {/* one sideways row, like the specialty box (owner, 2026-10-30) */}
         <Scroller count={strip.length} inner="flex pb-1 overflow-x-auto no-scroll space-s-2">
-          {preview && <NearMeChip ctx={ctx} />}
           {strip.map((a, i) => (
             // a real button: reachable by keyboard, now that the strip scrolls sideways
             <button

@@ -11,9 +11,12 @@ export const DESKTOP_GRID_STYLE_ID = 'doctor-card-v2-desktop-grid';
 
 // Plasmic در صفحه‌ی واقعی `data-plasmic-name` را در DOM نمی‌گذارد (روی سایت دیده شد، 2026-11-09)؛ فقط کلاسِ CSS-moduleِ
 // خوانا می‌ماند: `PlasmicSearchResults_resultCardsVerticalStack2__<hash>`.
-const LIST = '[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([data-doctor-card-v2])';
+// a two-card page showing today's card (whole-platform mode, logged out, desktop: `data-dcard-dual="d"`) keeps today's layout:
+// its hidden design cards must not turn this layout on
+const NOT_DUAL_D = 'html:not([data-dcard-dual="d"]) ';
+const LIST = `${NOT_DUAL_D}[class*="PlasmicSearchResults_resultCardsVerticalStack2"]:has([data-doctor-card-v2])`;
 // the promoted «پیشنهاد ویزیت آنلاین» card sits above the list in its own stack: same width, so its edges line up
-const TOP = '[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([data-doctor-card-v2])';
+const TOP = `${NOT_DUAL_D}[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([data-doctor-card-v2])`;
 
 /**
  * Width of the list on desktop; the site's results column is ~884px wide at 1280. 700 → 820 on 2026-11-11 for the two
@@ -21,8 +24,17 @@ const TOP = '[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]:has([
  */
 export const DESKTOP_LIST_MAX = 820;
 
+/**
+ * Design «و» (stack on desktop, owner 2026-11-22): no max width, so the cards' edges line up with the logo and the login button.
+ * Only a list whose card really drew the «buttons» layout (`data-doctor-card-v2-desk`, set after matchMedia in a layout effect):
+ * the icon design keeps its 820px list, and a tablet without a mouse keeps the phone card at 820px as before.
+ */
+export const DESKTOP_LIST_MAX_BUTTONS: number | null = null;
+const BUTTONS = '[data-doctor-card-v2-desk="buttons"]';
+
 export const DESKTOP_GRID_CSS = `@media (min-width: 768px) {
 ${LIST}, ${TOP} { width: 100%; max-width: ${DESKTOP_LIST_MAX}px; margin-right: 0 !important; margin-left: auto !important; }
+${LIST}:has(${BUTTONS}), ${TOP}:has(${BUTTONS}) { max-width: ${DESKTOP_LIST_MAX_BUTTONS == null ? 'none' : `${DESKTOP_LIST_MAX_BUTTONS}px`}; }
 ${LIST} { row-gap: 14px; }
 ${LIST} > *, ${TOP} > * { width: 100%; min-width: 0; }
 ${LIST} [data-doctor-card-v2], ${TOP} [data-doctor-card-v2] { margin-top: 0; margin-bottom: 0; }

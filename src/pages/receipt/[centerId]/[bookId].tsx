@@ -53,7 +53,8 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
-import { isNewPaymentBooking } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { bookCommerceV2, isBookingOwner, isNewPaymentBooking, isReceiptPreviewOn, officeVisitBook, RECEIPT_REDESIGN_ALL_FLAG } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { fetchQuotePayableToman } from '@/modules/visitFeeV2/visitFeeV2';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
 import { getOnlineVisitTimelineState, OnlineVisitTimelineState } from '@/modules/receipt/utils/onlineVisitTimeline';
@@ -74,6 +75,7 @@ import WarningIcon from '@/common/components/icons/warning';
 import Loading from '@/common/components/atom/loading/loading';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
 import { isPaymentSettling, receiptKatibeInvoiceIds, useGetBookingInvoiceAny } from '@/modules/receipt/apis/bookingInvoice';
+import { checkoutReceiptIds, checkoutReceiptMoney, useGetCheckoutReceipt } from '@/modules/receipt/apis/checkoutReceipt';
 import { getReceiptShareUrl } from '@/common/apis/services/booking/getReceiptShareUrl';
 import { apiGatewayClient, drProfileClient, hamdastClient } from '@/common/apis/client';
 import { getAppointmentDoctor } from '@/common/apis/services/booking/getAppointmentDoctor';
@@ -1148,6 +1150,10 @@ const Receipt = () => {
   const bookSlugForRollout: string | undefined = bookDetailsData?.doctor?.slug || undefined;
   const rolloutSlugResolved = !bookSlugForRollout || (doctorProfileResolved && doctorProfileResolvedFor === bookSlugForRollout);
   // the new payment already decided the rollout when the booking was made: read its mark, never ask again
+  // widening to every in-person booking: the GrowthBook flag (off by default) or this browser's own preview
+  const receiptRedesignAll = useFeatureIsOn(RECEIPT_REDESIGN_ALL_FLAG);
+  const [receiptPreview, setReceiptPreview] = useState(false);
+  useEffect(() => setReceiptPreview(isLogin && isReceiptPreviewOn(user?.id)), [isLogin, user?.id]);
   const receiptRolloutOn = useMemo(
     () =>
       !!bookDetailsData &&
@@ -1156,8 +1162,8 @@ const Receipt = () => {
       !bookDetailsData?.is_book_request &&
       bookDetailsData?.book_status !== 'requested' &&
       bookDetailsData?.services?.[0]?.service_type_id != 9 &&
-      isNewPaymentBooking(bookDetailsData, bookId),
-    [bookDetailsData, centerId, bookId],
+      (isNewPaymentBooking(bookDetailsData, bookId) || receiptRedesignAll || receiptPreview),
+    [bookDetailsData, centerId, bookId, receiptRedesignAll, receiptPreview],
   );
   // the redesign's doctor photo, the same in the ticket and in its cancel sheet (receiptDoctorAvatar is empty when
   // the URL holds the reference code)
@@ -1175,7 +1181,10 @@ const Receipt = () => {
   const refundChoice = useRefundDestinationChoice({
     // Katibe finds the booking only by the core's reference code (tbl_transfer metadata.book_id; the UUID from «نوبت‌های من»
     // answers 404 and the choice never shows). The live receipt (server-1 offices only) asks with it; others as before.
-    bookId: (receiptLive && bookDetailsData?.reference_code ? String(bookDetailsData.reference_code) : bookId) as string,
+    // only for a new-payment booking: an older one keeps its UUID, as before the receipt was widened
+    bookId: (receiptLive && isNewPaymentBooking(bookDetailsData, bookId) && bookDetailsData?.reference_code
+      ? String(bookDetailsData.reference_code)
+      : bookId) as string,
     isOpen: removeModalProps.isOpen,
     // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
     // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
@@ -1198,7 +1207,8 @@ const Receipt = () => {
   // live: whether it was paid online and how much, only from the backend and only for the patient's own session
   // (like the invoice page: never for a ?pincode= link visitor). The cancellation policy speaks only where this page
   // already trusts it (server_id ≠ 1); otherwise Katibe's invoice (paid and consistent) is the only «paid» signal.
-  const liveOwner = receiptLive && isLogin && !pincode;
+  // only the account that owns the booking (sub-users included) asks Katibe and the policy for its money
+  const liveOwner = receiptLive && isLogin && !pincode && isBookingOwner(bookDetailsData, user?.id);
   const livePolicyTrusted = liveOwner && bookDetailsData?.doctor?.server_id != 1;
   useEffect(() => {
     if (livePolicyTrusted && !getCancellationPolicyStatus.isFetched && !getCancellationPolicyStatus.isFetching) getCancellationPolicyStatus.refetch();
@@ -1207,18 +1217,48 @@ const Receipt = () => {
   // (not logged in) stops: ask with the reference code first, then the booking's own id, then the URL's
   const liveInvoiceIds = useMemo(() => receiptKatibeInvoiceIds(bookDetailsData, bookId), [bookDetailsData, bookId]);
   const liveInvoice = useGetBookingInvoiceAny(liveInvoiceIds, liveOwner);
+  // منبعِ واحدِ مبلغ و وضعیت: فاکتورِ چک‌اوتِ کتیبه (receipt_id = book_id)، برای آنلاین و پرداخت در مطب، روی هر دستگاه.
+  // نبودش (نوبتِ قدیمی، ۴۰۴/۴۰۰ یا هنوز برای مطب روشن نشده) ⇒ مسیرهای قبلی پایین.
+  const checkoutIds = useMemo(() => checkoutReceiptIds(bookDetailsData, bookId), [bookDetailsData, bookId]);
+  const checkoutReceipt = useGetCheckoutReceipt(checkoutIds, liveOwner);
+  const checkoutMoney = liveOwner ? checkoutReceiptMoney(checkoutReceipt.data) : null;
+  // «پرداخت در مطب» روی دستگاهی که نوبت را نگرفته و فاکتورِ چک‌اوت ندارد: مبلغ را از پیش‌فاکتورِ لوتولی بخوان (quote_jti در پاسخ رسید است)
+  const officeBookNow = officeVisitBook(bookDetailsData, bookId);
+  const officeQuoteId = bookCommerceV2(bookDetailsData)?.quote_jti;
+  const officeQuote = useQuery(
+    ['receiptOfficeQuote', bookDetailsData?.doctor?.id, bookDetailsData?.doctor?.server_id, officeQuoteId],
+    () => fetchQuotePayableToman(bookDetailsData?.doctor?.id, bookDetailsData?.doctor?.server_id, officeQuoteId),
+    {
+      enabled: liveOwner && !checkoutMoney && officeBookNow.office && officeBookNow.toman == null && typeof officeQuoteId === 'string',
+      staleTime: 10 * 60 * 1000,
+      refetchOnWindowFocus: false,
+      retry: 1,
+    },
+  );
   const receiptLiveMoney = useMemo(() => {
     if (!receiptLive) return undefined;
     const policy = livePolicyTrusted ? getCancellationPolicyStatus.data?.data : undefined;
     const inv = liveOwner ? liveInvoice.data : undefined;
     const invPaid = !!inv && inv.state === 'paid' && inv.consistent && Number(inv.paid_amount) > 0;
+    // «پرداخت در مطب»: پولی آنلاین نرفته؛ مبلغِ همین نوبت و جملهٔ «مبلغِ دیگری لازم نیست» را نشان بده
+    const officeBook = officeVisitBook(bookDetailsData, bookId);
+    if (checkoutMoney)
+      return {
+        office: checkoutMoney.office,
+        officeToman: checkoutMoney.office ? checkoutMoney.toman : null,
+        isPaid: checkoutMoney.paidOnline,
+        paidToman: checkoutMoney.paidOnline ? checkoutMoney.toman : null,
+        paymentPending: false,
+      };
     return {
+      office: officeBook.office && !invPaid && !policy?.is_paid,
+      officeToman: officeBook.toman ?? officeQuote.data ?? null,
       isPaid: policy ? !!policy.is_paid : invPaid ? true : undefined,
       paidToman: invPaid ? Math.round(Number(inv!.paid_amount) / 10) : null,
       // recorded but not confirmed yet; a booking with no online payment (no invoice, or a cancelled one) is not «pending»
       paymentPending: !invPaid && !bookDetailsData?.is_deleted && isPaymentSettling(inv),
     };
-  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data]);
+  }, [receiptLive, liveOwner, livePolicyTrusted, getCancellationPolicyStatus.data, liveInvoice.data, bookDetailsData, bookId, officeQuote.data, checkoutMoney]);
   const statusText = useMemo(() => {
     if (turnStatus.deletedTurn && turnStatus.requestedTurn) return 'درخواست شما لغو شده است';
     if (turnStatus.deletedTurn) return 'نوبت شما لغو شده است';

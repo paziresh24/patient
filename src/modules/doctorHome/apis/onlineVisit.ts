@@ -1,5 +1,6 @@
 import { apiGatewayClient } from '@/common/apis/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { refreshMyWidgets } from '@/common/apis/services/notifications/widgetRefresh';
 
 // قرارداد عین سوییچ «مراجعین من» در نلسون‌فرانت (services/bookListApi.ts، ۲۰۲۶-۱۰-۱۲).
 
@@ -68,6 +69,7 @@ export const toggleCanBooking = async (userCenterId: string, currentCanBooking: 
     can_booking: String(currentCanBooking),
     user_center_id: userCenterId,
   });
+  refreshMyWidgets();
   const rows = unwrapItems<{ can_booking?: number | string }>(data);
   return Number(rows[0]?.can_booking ?? 0);
 };
@@ -109,6 +111,8 @@ export const enableOnlineVisitGuarded = async (userCenterId: string): Promise<On
   const { data } = await apiGatewayClient.post(
     `${LUTHULI_PROXY_BASE}/online-visit-booking/user-centers/${userCenterId}/enable`,
   );
+  // ویجت ویزیت آنلاین گوشی همین حالا وضعیت تازه را نشان دهد
+  refreshMyWidgets();
   return data ?? {};
 };
 
@@ -117,6 +121,8 @@ export const disableOnlineVisitGuarded = async (userCenterId: string): Promise<O
   const { data } = await apiGatewayClient.post(
     `${LUTHULI_PROXY_BASE}/online-visit-booking/user-centers/${userCenterId}/disable`,
   );
+  // ویجت ویزیت آنلاین گوشی همین حالا وضعیت تازه را نشان دهد
+  refreshMyWidgets();
   return data ?? {};
 };
 

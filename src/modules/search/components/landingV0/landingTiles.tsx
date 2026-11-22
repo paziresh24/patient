@@ -23,7 +23,22 @@ export const CHIP = '!py-2.5 !px-3.5 !text-sm';
  * start. Desktop: as before (its arrows sit on the box edge).
  */
 export const BLEED =
-  '[&_[data-testid=landing-scroller]]:-mx-4 [&_[data-testid=landing-scroller]]:px-4 [&_[data-testid=landing-scroller]]:scroll-px-4 md:[&_[data-testid=landing-scroller]]:mx-0 md:[&_[data-testid=landing-scroller]]:px-0';
+  '[&_[data-testid=landing-scroller]]:-mx-2 [&_[data-testid=landing-scroller]]:px-2 [&_[data-testid=landing-scroller]]:scroll-px-2 md:[&_[data-testid=landing-scroller]]:mx-0 md:[&_[data-testid=landing-scroller]]:px-0';
+/**
+ * Our design, thirteenth round (2026-11-20): one white canvas, no card around a section — a section is its title and its
+ * content, apart from the next by space; only what is tapped keeps a frame (1px border, 8px corners). The sections sit
+ * flush with the search box's edges (8px from the screen) on phones, so a sideways strip (BLEED) runs to the screen's edge.
+ */
+export const FLAT = '!p-0 !bg-transparent !rounded-none !shadow-none';
+/** our design: the frame of a thing that is tapped (a doctor card, a row, a cell) */
+export const TAP_FRAME = 'bg-white border border-slate-200 rounded-lg';
+/**
+ * Round 14 (owner 2026-11-20: «محله:» did not belong with the search box over it): the neighbourhood pills in the search box's
+ * own tone — its 8px corners and #E5E5E5 line, 14px text, 36px tall.
+ */
+export const AREA_PILL =
+  'flex items-center h-9 px-3 shrink-0 whitespace-nowrap rounded-lg border border-[#E5E5E5] bg-white text-sm text-slate-700 md:hover:border-primary/40 md:hover:text-primary';
+
 const ALL_LINK = 'flex items-center gap-1 text-xs font-medium shrink-0 text-primary';
 /** The sheet's closing slide; a page change after it is not undone by the sheet's scroll restore. */
 export const SHEET_CLOSE_MS = 350;
@@ -59,8 +74,10 @@ export const LandingBox = ({
   children: ReactNode;
 }) => {
   const Box = bare ? BareBox : Card;
+  // our design (ninth round): one card treatment on the whole page — rounded-xl like the top's boxes
+  const own = useLandingOwnDesign();
   return (
-    <Box className={`${bare ? 'flex flex-col space-y-2.5' : 'space-y-3'} min-w-0 ${className}`} data-testid={testId}>
+    <Box className={`${bare ? 'flex flex-col space-y-2.5' : 'space-y-3'} min-w-0 ${className}${own && !bare ? ` ${FLAT}` : ''}`} data-testid={testId}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col min-w-0">
           {titleIcon ? (
@@ -298,25 +315,38 @@ const Chip = ({
   item,
   onClick,
   chipClass,
+  withIcon = false,
 }: {
   item: BoxItem;
   onClick: (event: { preventDefault: () => void }) => void;
   chipClass: string;
+  /** our design: the item's own icon, tiny, at the chip's start (the specialties) */
+  withIcon?: boolean;
 }) => (
   <Link href={item.href} shallow scroll onClick={onClick} className="shrink-0" data-testid="landing-chip">
-    <Chips className={`${chipClass} ${CHIP}`}>{item.label}</Chips>
+    <Chips
+      className={`${chipClass} ${CHIP}`}
+      icon={
+        withIcon && item.icon ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={item.icon} alt="" width={16} height={16} loading="lazy" decoding="async" className="object-contain w-4 h-4 shrink-0" />
+        ) : undefined
+      }
+    >
+      {item.label}
+    </Chips>
   </Link>
 );
 
 type Kind = 'tiles' | 'chips' | 'list';
 const DEFAULT_CHIP = '!bg-white !text-slate-700 border border-slate-200';
-const one = (kind: Kind, chipClass: string, item: BoxItem, onClick: (event: { preventDefault: () => void }) => void) =>
+const one = (kind: Kind, chipClass: string, item: BoxItem, onClick: (event: { preventDefault: () => void }) => void, chipIcons = false) =>
   kind === 'tiles' ? (
     <Tile key={item.id} item={item} onClick={onClick} />
   ) : kind === 'list' ? (
     <ListItem key={item.id} item={item} onClick={onClick} />
   ) : (
-    <Chip key={item.id} item={item} chipClass={chipClass} onClick={onClick} />
+    <Chip key={item.id} item={item} chipClass={chipClass} onClick={onClick} withIcon={chipIcons} />
   );
 
 /**
@@ -440,8 +470,9 @@ export const ItemsSheet = ({
     handleClose();
     window.setTimeout(() => router?.push(item.href, undefined, { shallow: true, scroll: true }), SHEET_CLOSE_MS);
   };
-  if (preview && kind === 'chips') {
-    // our link: a long list (symptoms, …) searched like the site's city picker, one row each
+  if (preview) {
+    // our link: a long list (symptoms, …) searched like the site's city picker, one row each; the specialty lists too
+    // (owner 2026-11-17: «گروه‌های تخصصی»'s «مشاهده همه» had no search), each row with its icon
     const key = faKey(query);
     const shown = items.map((item, i) => ({ item, i })).filter(({ item }) => !key || faKey(item.label).includes(key));
     return (
@@ -473,7 +504,19 @@ export const ItemsSheet = ({
         ) : (
         <div className="flex flex-col" data-testid={`${testId}-all`}>
           {shown.map(({ item, i }) => (
-            <SheetRow key={item.id} label={item.label} href={item.href} onClick={tap(item, i + 1)} />
+            <SheetRow
+              key={item.id}
+              label={item.label}
+              href={item.href}
+              onClick={tap(item, i + 1)}
+              icon={
+                kind === 'chips' ? undefined : item.icon ? (
+                  <img src={item.icon} alt="" width={22} height={22} loading="lazy" decoding="async" className="object-contain w-[22px] h-[22px]" />
+                ) : (
+                  <span className="text-xs font-bold text-primary">{item.label.slice(0, 1)}</span>
+                )
+              }
+            />
           ))}
           {!shown.length && <Text className="py-6 text-sm text-center text-slate-500">چیزی با «{query}» پیدا نشد</Text>}
         </div>
@@ -522,8 +565,11 @@ export const ItemsBox = ({
   onItem,
   onOpenAll,
   siteSearch,
+  chipIcons = false,
 }: {
   siteSearch?: { cityId?: string; citySlug?: string; placeholder: string };
+  /** our design: each chip with its item's tiny icon at the start */
+  chipIcons?: boolean;
   title: string;
   items: BoxItem[];
   kind: Kind;
@@ -610,10 +656,16 @@ export const ItemsBox = ({
           }
         >
           {strip.map((item, i) =>
-            one(kind, chipClass, item, event => {
-              onItem(item, i + 1, false);
-              if (onTap?.(item)) event.preventDefault();
-            }),
+            one(
+              kind,
+              chipClass,
+              item,
+              event => {
+                onItem(item, i + 1, false);
+                if (onTap?.(item)) event.preventDefault();
+              },
+              chipIcons,
+            ),
           )}
           {allChip && hasMore && (
             <button

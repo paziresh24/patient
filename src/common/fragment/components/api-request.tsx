@@ -16,6 +16,15 @@ import { getInbox, isLegacyInboxUrl, toLegacyInboxBody } from '@/common/apis/ser
  */
 const UNIVERSITY_SCOPED_URL = /\/seapi\/v1\/(search|suggestion)|\/qs\/index\//;
 
+/**
+ * The search -> profile navigation preview and then the real page each mount a ProfileHead (so two ApiRequest
+ * for the same bookmark lookup) ~0.3s apart. The first one is already done by then, so with the default
+ * staleTime of 0 the second sent the request again. A short staleTime lets the second mount reuse the result;
+ * it is limited to this one idempotent lookup, and `refresh()` (refetch) ignores it, so a toggle still updates.
+ */
+const REMOUNT_REUSE_URL = /\/api\/isBookmark(\?|$)/;
+const REMOUNT_REUSE_MS = 10_000;
+
 type ApiRequestType = {
   method: 'GET' | 'POST' | 'DELETE' | 'PUT' | 'PATCH';
   url: string;
@@ -49,8 +58,6 @@ export const ApiRequest = forwardRef((props: ApiRequestType, ref): any => {
     onSuccess,
   } = props;
   const fragmentConfig = useSelector('Fragment');
-  const growthbookContext = useSelector('Growthbook');
-  const growthbookReady = growthbookContext?.isReady ?? true;
   const partnerKey = useCustomize(state => state.customize?.partnerKey);
 
   const scopedParams = useMemo(() => {
@@ -75,7 +82,10 @@ export const ApiRequest = forwardRef((props: ApiRequestType, ref): any => {
   );
 
   const { data, isLoading, isInitialLoading, isError, refetch } = useQuery(
-    [method, url, scopedParams, body, config, fragmentConfig?.apiConfig, fragmentConfig?.previewApiConfig, growthbookReady],
+    // GrowthBook readiness is deliberately not part of the key: it flipped false -> true ~2s after load and re-sent
+    // every request that mounted before the flags (POST /api/isBookmark went out twice). A request that really
+    // depends on a flag has it in its url/params/body, which already re-key it.
+    [method, url, scopedParams, body, config, fragmentConfig?.apiConfig, fragmentConfig?.previewApiConfig],
     () => reuqestFn(fetchProps),
     {
       onError(err) {
@@ -89,6 +99,7 @@ export const ApiRequest = forwardRef((props: ApiRequestType, ref): any => {
         onSuccess?.(data?.data);
       },
       keepPreviousData: false,
+      staleTime: typeof url === 'string' && REMOUNT_REUSE_URL.test(url) ? REMOUNT_REUSE_MS : 0,
       refetchOnWindowFocus: false,
       retry: false,
     },

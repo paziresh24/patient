@@ -8,6 +8,10 @@ import {
 import { HTMLElementRefOf } from '@plasmicapp/react-web';
 import DoctorAvatarLightbox from '@/modules/profile/components/head/doctorAvatarLightbox';
 import { useProfileDataStore } from '@/modules/profile/store/profileData';
+import { useRouter } from 'next/router';
+import { useCurrentProviderRole } from '@/modules/profile/store/providerRole';
+import { RoleAvatarFrame } from '@/modules/profile/components/roleAvatarFrame';
+import { isClaimedByCenters } from '@/modules/profile/utils/providerRolePreview';
 import {
   canPreviewDoctorProfileImage,
   displayedDoctorProfileImageUrl,
@@ -25,6 +29,14 @@ function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
   React.useEffect(() => {
     setImageFailed(false);
   }, [imageUrl]);
+
+  // Registry-verified role (personal preview only), matched to this page's slug so a previous profile's
+  // role never shows during client navigation.
+  const routeSlug = useRouter()?.query?.slug?.toString();
+  const verifiedRole = useCurrentProviderRole(routeSlug);
+
+  const profileCenters = useProfileDataStore(state => state.centers);
+  const claimed = isClaimedByCenters(profileCenters as any);
 
   const displayImageUrl = displayedDoctorProfileImageUrl(imageUrl, gender, imageFailed);
   const lightboxSrc = displayImageUrl ? toDoctorProfileLightboxSrc(displayImageUrl) : '';
@@ -50,8 +62,9 @@ function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
         {...props}
         imageUrl={displayImageUrl}
         avatar={{
-          wrap: node =>
-            canPreview ? (
+          wrap: avatarNode => {
+            const node = <RoleAvatarFrame role={verifiedRole} claimed={claimed}>{avatarNode}</RoleAvatarFrame>;
+            return canPreview ? (
               <button
                 type="button"
                 className="relative inline-flex shrink-0 cursor-pointer rounded-full border-0 bg-transparent p-0 touch-manipulation focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
@@ -62,7 +75,8 @@ function ProfileInfo_(props: ProfileInfoProps, ref: HTMLElementRefOf<'div'>) {
               </button>
             ) : (
               node
-            ),
+            );
+          },
           props: {
             onImageError: () => setImageFailed(true),
           },
