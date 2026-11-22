@@ -332,9 +332,9 @@ function DoctorCardV2OrCurrent({
   // waited for (a slow phone used to wait 3–5 s for GrowthBook on a search inside the site)
   const liveSlugs: string[] | null = FACTOR_MODAL_SLUGS as string[];
   const loading = false;
-  // decided once, with the first real value: a value that arrives or changes later never turns a card on screen into
-  // another. Not loaded yet (null): the rollout waits (its failsafe keeps today's card if it never comes); the
-  // preview links decide with what they have, as before.
+  // decided once, with the first value (the list is in the code, so that is the first render). The waiting and failsafe
+  // paths below date from the GrowthBook list and no longer run (`loading` is always false); kept so the card's
+  // decision logic stays byte for byte what main does.
   const decided = React.useRef<string[] | null | undefined>(undefined);
   // never a box left blank: once the list is shown (a card mounted later, GrowthBook never answering) it decides now
   const revealed = typeof document !== "undefined" && document.documentElement.hasAttribute(CARD_READY_ATTR);

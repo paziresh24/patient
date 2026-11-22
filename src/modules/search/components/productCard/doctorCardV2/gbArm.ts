@@ -42,7 +42,7 @@ export const CARD_ROLLOUT_FEATURE = 'search:doctor-card-rollout';
  */
 export const CARD_ROLLOUT_IN_CODE: { defaultValue: string; rules: Array<{ force: string }> } = Object.freeze({
   defaultValue: 'off',
-  rules: [Object.freeze({ force: 'global:design2:blue' })],
+  rules: Object.freeze([Object.freeze({ force: 'global:design2:blue' })]),
 }) as never;
 
 /**
