@@ -93,20 +93,74 @@ const rich = (text: string | undefined, bold: string | undefined): ReactNode =>
 const RADIUS: Record<string, string> = { r14: '14px', r16: '16px', pill: '999px' };
 const pad = (p?: number[]) => (p ? `${p[1]}px ${p[2]}px ${p[3]}px ${p[0]}px` : undefined);
 
+/**
+ * The tree for the widget's real size, as the app's HomeWidget.fit: a block with «hideBelowWidth» / «hideBelowHeight» is
+ * left out when the widget is narrower / shorter than that, one with «hideAboveWidth» / «hideAboveHeight» (a compact
+ * variant) when it is wider / taller.
+ */
+export const fitToSize = (block: WidgetBlock | undefined, width: number, height: number): WidgetBlock | undefined => {
+  if (!block) return undefined;
+  if ((block.hideBelowHeight ?? 0) > height || (block.hideBelowWidth ?? 0) > width) return undefined;
+  if (block.hideAboveWidth !== undefined && width > block.hideAboveWidth) return undefined;
+  if (block.hideAboveHeight !== undefined && height > block.hideAboveHeight) return undefined;
+  if (!block.children) return block;
+  return { ...block, children: block.children.map(c => fitToSize(c, width, height)).filter((c): c is WidgetBlock => !!c) };
+};
+
+/**
+ * A row of tiles («itemWidth»), as the app's CustomLayout: as many to a row as fit the width (at most «maxColumns»), in
+ * as many rows as fit the height (at most «wrap»); what does not fit is left out from the end.
+ */
+export const tileGrid = (block: WidgetBlock, width: number, height: number) => {
+  const item = block.itemWidth ?? 0;
+  let cols = item > 0 ? Math.max(1, Math.floor(width / item)) : Infinity;
+  if ((block.maxColumns ?? 0) > 0) cols = Math.min(cols, block.maxColumns as number);
+  const gap = Math.max(0, block.rowGap ?? 0);
+  let rows = Math.max(1, block.wrap ?? 1);
+  if (block.itemHeight && height > 0) rows = Math.min(rows, Math.max(1, Math.floor((height + gap) / (block.itemHeight + gap))));
+  const kids = block.children ?? [];
+  const shown = cols === Infinity ? kids : kids.slice(0, cols * rows);
+  const lines: WidgetBlock[][] = [];
+  const per = cols === Infinity ? Math.max(1, shown.length) : cols;
+  for (let i = 0; i < shown.length; i += per) lines.push(shown.slice(i, i + per));
+  return { lines, cols: per, gap };
+};
+
+type Room = { width: number; height: number };
+
 /** The new design's blocks (frame «bare»), the same rules as the app's CustomLayout (ui=2). */
-const BlockV2 = ({ block, theme, axis }: { block: WidgetBlock; theme: Theme; axis: 'column' | 'row' }) => {
+const BlockV2 = ({ block, theme, axis, room }: { block: WidgetBlock; theme: Theme; axis: 'column' | 'row'; room: Room }) => {
   const grow = block.grow ? { flex: '1 1 0%', minWidth: 0, minHeight: 0 } : {};
   switch (block.type) {
     case 'column':
     case 'row': {
       const isRow = block.type === 'row';
       const g = block.gravity;
+      const p = block.padding ?? [0, 0, 0, 0];
+      const inner = { width: Math.max(1, room.width - p[0] - p[2]), height: Math.max(1, room.height - p[1] - p[3]) };
+      if (isRow && block.itemWidth) {
+        const { lines, cols, gap } = tileGrid(block, inner.width, inner.height);
+        return (
+          <div className="flex flex-col items-center" style={{ ...grow, alignSelf: 'stretch', padding: pad(block.padding), rowGap: gap }}>
+            {lines.map((line, r) => (
+              <div key={r} className="flex flex-row items-start" style={{ justifyContent: r === 0 && (g === 'center' || g === 'middle') ? 'center' : 'flex-start' }}>
+                {line.map((child, i) => <BlockV2 key={i} block={child} theme={theme} axis="row" room={{ width: block.itemWidth as number, height: inner.height }} />)}
+                {/* a shorter row after the first keeps the columns */}
+                {r > 0 && Array.from({ length: cols - line.length }, (_, i) => <span key={`e${i}`} className="shrink-0" style={{ width: block.itemWidth }} />)}
+              </div>
+            ))}
+          </div>
+        );
+      }
       return (
         <div
           className={classNames('flex', isRow ? 'flex-row items-center' : 'flex-col')}
           style={{
             ...grow,
-            ...(!isRow && !block.grow && axis === 'column' ? { alignSelf: 'stretch' } : {}),
+            // a column in a column spans its width (growing only adds height), as the app's match_parent
+            ...(!isRow && axis === 'column' ? { alignSelf: 'stretch' } : {}),
+            // a block with its own width (a time / badge column) keeps it and never shrinks
+            ...(block.width ? { width: block.width, flexShrink: 0 } : {}),
             ...(isRow && axis === 'column' ? { alignSelf: 'stretch' } : {}),
             justifyContent: g === 'middle' || g === 'center' ? 'center' : undefined,
             alignItems: !isRow ? (g === 'center' ? 'center' : 'flex-start') : 'center',
@@ -116,7 +170,7 @@ const BlockV2 = ({ block, theme, axis }: { block: WidgetBlock; theme: Theme; axi
             cursor: block.url ? 'pointer' : undefined,
           }}
         >
-          {block.children?.map((child, i) => <BlockV2 key={i} block={child} theme={theme} axis={block.type as 'column' | 'row'} />)}
+          {block.children?.map((child, i) => <BlockV2 key={i} block={child} theme={theme} axis={block.type as 'column' | 'row'} room={inner} />)}
         </div>
       );
     }
@@ -182,8 +236,10 @@ const BlockV2 = ({ block, theme, axis }: { block: WidgetBlock; theme: Theme; axi
     case 'text':
       return (
         <span
-          className={classNames('max-w-full truncate', { 'font-bold': block.bold })}
+          className={classNames('max-w-full', (block.maxLines ?? 3) === 1 ? 'truncate' : 'overflow-hidden', { 'font-bold': block.bold })}
           style={{
+            // the app draws 3 lines unless the template says otherwise
+            ...((block.maxLines ?? 3) > 1 ? { display: '-webkit-box', WebkitBoxOrient: 'vertical' as const, WebkitLineClamp: block.maxLines ?? 3 } : {}),
             fontSize: block.size,
             lineHeight: 1.5,
             color: color(block.color, theme),
@@ -235,6 +291,8 @@ export const WidgetPreview = ({
   if (spec.frame === 'bare') {
     // p24_widget_bare.xml: 24px corners, no padding or header of its own; the tree keeps the spacing grid
     const fs = spec.frame_style;
+    const fp = fs?.padding;
+    const fitted = fitToSize(view, box.width, box.height);
     const surface = color(fs?.background, theme) ?? spec.background ?? (theme === 'dark' ? '#1C1C22' : '#FFFFFF');
     const clear = /^#[0-9a-f]{6}00$/i.test(surface);
     return (
@@ -244,7 +302,7 @@ export const WidgetPreview = ({
         style={{ width: box.width, height: box.height, background: clear ? 'transparent' : surface, borderRadius: fs?.radius ?? 24, padding: pad(fs?.padding) }}
         aria-label={spec.title}
       >
-        {view && <BlockV2 block={view} theme={theme} axis="column" />}
+        {fitted && <BlockV2 block={fitted} theme={theme} axis="column" room={{ width: box.width - (fp?.[0] ?? 0) - (fp?.[2] ?? 0), height: box.height - (fp?.[1] ?? 0) - (fp?.[3] ?? 0) }} />}
       </div>
     );
   }
