@@ -1,0 +1,74 @@
+import { isNewAppShell } from '@/common/utils/newAppShell';
+import { create } from 'zustand';
+
+/**
+ * The doctor a visitor asked to hear about on the website, kept on this phone until the app opens.
+ * The Android app is a Trusted Web Activity: it runs in the same Chrome and shares this localStorage,
+ * so the app's first page can read what the website left here without any login on the website.
+ */
+const PENDING_KEY = 'p24-doctor-wait-pending';
+/** A stale ask (installed weeks later, or never) is not brought up again. */
+const PENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export type WaitSearch = { route: string; query: Record<string, string> };
+
+export type WaitDoctor = {
+  slug: string;
+  name: string;
+  image?: string;
+  expertise?: string;
+  /** Searches for doctors like this one who have turns now (same as the profile's substitute doctor). */
+  similar: WaitSearch[];
+};
+
+type Pending = WaitDoctor & { at: number };
+
+export const savePendingWait = (doctor: WaitDoctor, now = Date.now()) => {
+  try {
+    window.localStorage.setItem(PENDING_KEY, JSON.stringify({ ...doctor, at: now }));
+  } catch {
+    // storage blocked (private tab): the app simply opens normally
+  }
+};
+
+export const peekPendingWait = (now = Date.now()): WaitDoctor | null => {
+  try {
+    const raw = window.localStorage.getItem(PENDING_KEY);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Pending;
+    if (!value?.slug || typeof value.at !== 'number' || now - value.at > PENDING_TTL_MS) {
+      window.localStorage.removeItem(PENDING_KEY);
+      return null;
+    }
+    const { at: _at, ...doctor } = value;
+    return { ...doctor, similar: Array.isArray(doctor.similar) ? doctor.similar : [] };
+  } catch {
+    return null;
+  }
+};
+
+export const clearPendingWait = () => {
+  try {
+    window.localStorage.removeItem(PENDING_KEY);
+  } catch {
+    // nothing to clear
+  }
+};
+
+export type WaitPlatform = 'app' | 'android' | 'ios' | 'desktop';
+
+/** Where the visitor is: inside our Android app, Android browser, iPhone/iPad (no app), or a computer. */
+export const waitPlatform = (ua = typeof navigator === 'undefined' ? '' : navigator.userAgent): WaitPlatform => {
+  if (isNewAppShell()) return 'app';
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && typeof document !== 'undefined' && 'ontouchend' in document)) {
+    return 'ios';
+  }
+  if (/Android/i.test(ua)) return 'android';
+  return 'desktop';
+};
+
+/** Open while one of the wait sheets is on screen, so the substitute doctor's auto-popup does not cover it. */
+export const useDoctorWaitSheet = create<{ open: boolean; setOpen: (open: boolean) => void }>(set => ({
+  open: false,
+  setOpen: open => set({ open }),
+}));
