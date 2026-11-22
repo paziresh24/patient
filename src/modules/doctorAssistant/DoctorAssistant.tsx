@@ -3,10 +3,13 @@ import haptic from '@/common/utils/haptics';
 import classNames from '@/common/utils/classNames';
 import { useSupportPolling } from '@/modules/hami/app/support/useSupportPolling';
 import { useRouter } from 'next/router';
-import { useEffect, useRef, useState } from 'react';
+import { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AssistantAttachment, AssistantMessage, VOICE_ONLY_BODY } from './api';
 import { badgeOf, useDoctorAssistant } from './store';
+
+/** useLayoutEffect in the browser (measured before paint, no jump), useEffect on the server (no warning). */
+const useLayoutEffectSafe = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
  * «دستیار» in the doctor's bottom bar (owner-approved design v4 «الف», 2026-11-22 — /workspace/work/doctor-assistant/v4.html):
@@ -828,18 +831,64 @@ export const DoctorAssistantBadge = () => {
   );
 };
 
-/** Above the bar, while it is closed: the assistant's answer when it comes. */
+/** Where the tail points: the centre of the «دستیار» item that is on screen, in the card's own coordinates. */
+const useTailX = (cardRef: RefObject<HTMLDivElement>, active: boolean) => {
+  const [x, setX] = useState<number | null>(null);
+  useLayoutEffectSafe(() => {
+    if (!active) return undefined;
+    const measure = () => {
+      const card = cardRef.current;
+      if (!card) return;
+      const anchors = Array.from(document.querySelectorAll<HTMLElement>('[data-assistant-anchor]'));
+      const box = card.getBoundingClientRect();
+      // the bar the card belongs to (the site's first frame draws two; only one is visible)
+      const anchor = anchors
+        .map(el => el.getBoundingClientRect())
+        .filter(r => r.width > 0)
+        .sort((p, q) => Math.abs(p.top - box.bottom) - Math.abs(q.top - box.bottom))[0];
+      if (!anchor) return setX(null);
+      const centre = anchor.left + anchor.width / 2 - box.left;
+      setX(Math.min(box.width - 22, Math.max(22, centre)));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [active]);
+  return x;
+};
+
+/**
+ * Above the bar, while it is closed: the assistant's answer when it comes — a speech bubble whose tail points at
+ * «دستیار» (owner, 2026-11-22: «یک دم داشته باشه که بفهمه این از همان دستیار هست»).
+ */
 export const DoctorAssistantNotice = () => {
   const { notice, openBar } = useDoctorAssistant();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const tailX = useTailX(cardRef, Boolean(notice));
   if (!notice) return null;
   return (
     <div
+      ref={cardRef}
       role="status"
       className={classNames(
-        'pointer-events-auto absolute inset-x-0 bottom-full mb-2 flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-3 text-[12.5px] leading-[1.75] text-slate-600 animate-[assistant-in_200ms_cubic-bezier(0.2,0,0,1)]',
+        'pointer-events-auto absolute inset-x-0 bottom-full mb-3 flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-3 text-[12.5px] leading-[1.75] text-slate-600 animate-[assistant-in_220ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none',
         CARD_SHADOW,
       )}
+      // grows out of its tail, i.e. out of «دستیار»
+      style={tailX !== null ? { transformOrigin: `${tailX}px 100%` } : undefined}
     >
+      {tailX !== null && (
+        <svg
+          aria-hidden
+          width="20"
+          height="9"
+          viewBox="0 0 20 9"
+          className="absolute top-full -mt-px drop-shadow-[0_3px_2px_rgb(15_23_42_/_0.08)]"
+          style={{ left: tailX - 10 }}
+        >
+          <path d="M0 0h20c-3.2 0-5.6 1.6-7.6 4.6L10 8.4 7.6 4.6C5.6 1.6 3.2 0 0 0z" fill="#fff" />
+        </svg>
+      )}
       <span
         aria-hidden
         className={classNames(

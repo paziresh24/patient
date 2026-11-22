@@ -308,6 +308,8 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
           go();
         }}
         onKeyDown={e => e.key === 'Enter' && go()}
+        // what the assistant's notice points its tail at
+        data-assistant-anchor={isAssistant ? '' : undefined}
         className={classNames(
           'press flex cursor-pointer flex-col items-center justify-center font-medium text-slate-700 transition-all',
           isFloating
