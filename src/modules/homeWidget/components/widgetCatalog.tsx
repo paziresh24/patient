@@ -1,37 +1,15 @@
 import AppBar from '@/common/components/layouts/appBar';
 import { SETTINGS_PAGE_BG, SettingsActionRow, SettingsSection } from '@/common/components/settings/settingsList';
 import classNames from '@/common/utils/classNames';
-import { ChevronLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import { WidgetKindItem } from '../types';
-import { WALLPAPER, carry } from './controls';
+import { WidgetKindItem, WidgetSize } from '../types';
+import { carry } from './controls';
 import WidgetPreview, { WIDGET_BOX } from './widgetPreview';
 
-/** The card's preview: the medium widget (4×1) at its real proportions, exactly as wide as the card's text column. */
-const ScaledPreview = ({ kind }: { kind: WidgetKindItem }) => {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(326);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const read = () => setWidth(el.clientWidth || 326);
-    read();
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
-    ro?.observe(el);
-    return () => ro?.disconnect();
-  }, []);
-  const scale = width / WIDGET_BOX.medium.width;
-  return (
-    <div ref={ref} className="pointer-events-none w-full" style={{ height: WIDGET_BOX.medium.height * scale }}>
-      <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
-        <WidgetPreview spec={kind.preview} size="medium" />
-      </div>
-    </div>
-  );
-};
-
 const APP_URL = 'https://www.paziresh24.com/app';
+const GAP = 14;
 
 /** Kinds in the server's order, grouped by the server's sections (the page keeps no list of its own). */
 export const groupBySection = (kinds: WidgetKindItem[]) => {
@@ -44,31 +22,76 @@ export const groupBySection = (kinds: WidgetKindItem[]) => {
   return groups;
 };
 
-const KindCard = ({ kind, query }: { kind: WidgetKindItem; query: Record<string, string | undefined> }) => (
-  <SettingsSection>
+const fits = (kind: WidgetKindItem, size: WidgetSize) => !kind.sizes?.length || kind.sizes.includes(size);
+
+/**
+ * The size each kind is shown at, like the iOS widget gallery: the first two kinds that come as a square sit side by
+ * side, every other kind full width (its 4×1, or its first size when it has none). A lone square would leave a hole,
+ * so it goes full width too.
+ */
+export const galleryLayout = (kinds: WidgetKindItem[]): { kind: WidgetKindItem; size: WidgetSize }[] => {
+  const squares = kinds.filter(k => fits(k, 'square')).slice(0, 2);
+  const paired = squares.length === 2 ? squares : [];
+  return kinds.map(kind => ({
+    kind,
+    size: paired.includes(kind) ? 'square' : fits(kind, 'medium') ? 'medium' : kind.sizes?.[0] ?? 'medium',
+  }));
+};
+
+/** The width the gallery has, so each widget is drawn at its real proportions and as large as the column allows. */
+const useWidth = () => {
+  const ref = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(358);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setWidth(el.clientWidth || 358);
+    read();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(read) : null;
+    ro?.observe(el);
+    return () => ro?.disconnect();
+  }, []);
+  return { ref, width };
+};
+
+/** One widget as it sits on the home screen, with its name under it; the whole cell opens its page. */
+const GalleryCell = ({
+  kind,
+  size,
+  width,
+  query,
+}: {
+  kind: WidgetKindItem;
+  size: WidgetSize;
+  width: number;
+  query: Record<string, string | undefined>;
+}) => {
+  const box = WIDGET_BOX[size];
+  const half = size === 'square' || size === 'small';
+  const room = half ? (width - GAP) / 2 : width;
+  const scale = Math.min(1, room / box.width);
+  return (
     <Link
       href={`/_/widgets/${kind.id}/${carry(query)}`}
       data-kind={kind.id}
-      className="-mb-1 block transition-colors active:bg-black/[0.06]"
+      data-size={size}
+      className={classNames('flex flex-col items-center transition-transform active:scale-[0.97]', !half && 'col-span-2')}
     >
-      <div className={`px-4 py-4 ${WALLPAPER}`}>
-        <ScaledPreview kind={kind} />
+      <div className="pointer-events-none" style={{ width: box.width * scale, height: box.height * scale }}>
+        <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
+          <WidgetPreview spec={kind.preview} size={size} />
+        </div>
       </div>
-      <span className="flex min-h-[64px] items-center gap-3 px-4 py-2.5">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="text-[15px] leading-[23px] text-[#222]">{kind.title}</span>
-          {kind.description && <span className="mt-0.5 text-[12.5px] leading-[19px] text-[#767c86]">{kind.description}</span>}
-        </span>
-        <ChevronLeft size={18} className="shrink-0 text-[#c4c4c7]" aria-hidden />
-      </span>
+      <span className="mt-2 text-[12.5px] font-medium leading-5 text-[#6c6c70]">{kind.title}</span>
     </Link>
-  </SettingsSection>
-);
+  );
+};
 
 /**
- * /_/widgets/: every widget kind this user may place, in the server's sections (doctor / the user's own / general) and
- * order, each with a live preview drawn from the server's design. A patient never gets doctor kinds (the server's rule).
- * Outside the Android app (nothing can be placed from here) a card at the top says where widgets come from.
+ * /_/widgets/: every widget kind this user may place, drawn as it will sit on the home screen (the server's design and
+ * the user's own data), in the server's order — the iOS widget gallery: no cards or rows around them, only the name.
+ * A patient never gets doctor kinds (the server's rule). Outside the Android app (nothing can be placed from here) a
+ * card at the top says where widgets come from.
  */
 export const WidgetCatalog = ({
   kinds,
@@ -79,29 +102,33 @@ export const WidgetCatalog = ({
   query: Record<string, string | undefined>;
   /** inside an app build that can add a widget (or opened by a placed widget) */
   canPin: boolean;
-}) => (
-  <div dir="rtl" className={classNames('min-h-screen', SETTINGS_PAGE_BG)}>
-    <AppBar title="ویجت‌ها" notification={false} largeTitle className="!bg-[#F2F2F2] !shadow-none" />
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-3 pb-8 pt-1">
-      {canPin ? (
-        <p className="px-4 text-[13px] leading-5 text-[#767c86]">
-          {query.id ? 'برای این ویجت یکی را انتخاب کنید.' : 'ویجت را انتخاب کنید، تنظیمش کنید و به صفحهٔ اصلی گوشی اضافه کنید.'}
-        </p>
-      ) : (
-        <SettingsSection footer="ویجت‌ها را فقط از داخل اپ اندروید پذیرش۲۴ می‌توانید به صفحهٔ اصلی گوشی اضافه کنید.">
-          <SettingsActionRow icon={Download} title="دریافت اپ پذیرش۲۴" onClick={() => window.location.assign(APP_URL)} />
-        </SettingsSection>
-      )}
-      {groupBySection(kinds).map(group => (
-        <section key={group.id} data-section={group.id} className="flex flex-col gap-3">
-          <h2 className="px-4 text-[13px] font-semibold leading-5 text-primary">{group.title}</h2>
-          {group.kinds.map(kind => (
-            <KindCard key={kind.id} kind={kind} query={query} />
-          ))}
-        </section>
-      ))}
+}) => {
+  const { ref, width } = useWidth();
+  const groups = groupBySection(kinds);
+  return (
+    <div dir="rtl" className={classNames('min-h-screen', SETTINGS_PAGE_BG)}>
+      <AppBar title="ویجت‌ها" notification={false} largeTitle className="!bg-[#F2F2F2] !shadow-none" />
+      <div ref={ref} className="mx-auto flex w-full max-w-lg flex-col gap-7 px-4 pb-10 pt-3">
+        {!canPin && (
+          <SettingsSection footer="ویجت‌ها را فقط از داخل اپ اندروید پذیرش۲۴ می‌توانید به صفحهٔ اصلی گوشی اضافه کنید.">
+            <SettingsActionRow icon={Download} title="دریافت اپ پذیرش۲۴" onClick={() => window.location.assign(APP_URL)} />
+          </SettingsSection>
+        )}
+        {canPin && query.id && <p className="text-center text-[14px] leading-6 text-[#6c6c70]">کدام ویجت این‌جا نشان داده شود؟</p>}
+        {groups.map(group => (
+          <section key={group.id} data-section={group.id} className="flex flex-col gap-3">
+            {/* one role sees one section: its name would only repeat the page's */}
+            {groups.length > 1 && <h2 className="text-[13px] font-medium leading-5 text-[#6c6c70]">{group.title}</h2>}
+            <div className="grid grid-cols-2 gap-x-[14px] gap-y-6">
+              {galleryLayout(group.kinds).map(({ kind, size }) => (
+                <GalleryCell key={kind.id} kind={kind} size={size} width={width - 32} query={query} />
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 export default WidgetCatalog;

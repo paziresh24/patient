@@ -75,4 +75,6 @@ export type WidgetKindItem = {
   /** Its place on the page, from the server (the page keeps no list of its own). */
   section: { id: string; title: string };
   order: number;
+  /** The sizes this kind is meant for (the server's list); absent = every size. */
+  sizes?: WidgetSize[];
 };
