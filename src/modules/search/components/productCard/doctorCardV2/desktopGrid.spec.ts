@@ -1,4 +1,4 @@
-import { DESKTOP_GRID_CSS, DESKTOP_GRID_STYLE_ID, DESKTOP_LIST_MAX, ensureDesktopGrid } from './desktopGrid';
+import { DESKTOP_GRID_CSS, DESKTOP_GRID_STYLE_ID, DESKTOP_LIST_MAX, DESKTOP_LIST_MAX_BUTTONS, ensureDesktopGrid } from './desktopGrid';
 
 describe('desktop list of the new card: one per row, narrower, next to the filters', () => {
   afterEach(() => document.getElementById(DESKTOP_GRID_STYLE_ID)?.remove());
@@ -20,5 +20,12 @@ describe('desktop list of the new card: one per row, narrower, next to the filte
     expect(DESKTOP_LIST_MAX).toBeLessThan(884);
     // next to the filters (right, RTL), not centred (Mohammad 2026-11-10)
     expect(DESKTOP_GRID_CSS).toMatch(/margin-right: 0 !important; margin-left: auto !important/);
+  });
+
+  it('design «و» (buttons): no max width, so card edges line up with the logo and the login button; only for lists that drew it', () => {
+    expect(DESKTOP_LIST_MAX_BUTTONS).toBeNull();
+    expect(DESKTOP_GRID_CSS).toMatch(/:has\(\[data-doctor-card-v2-desk="buttons"\]\)[^{]*\{ max-width: none; \}/);
+    // the other designs keep their 820px list
+    expect(DESKTOP_GRID_CSS).toContain(`max-width: ${DESKTOP_LIST_MAX}px`);
   });
 });

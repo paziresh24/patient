@@ -24,8 +24,17 @@ const TOP = `${NOT_DUAL_D}[class*="PlasmicSearchResults_topSuggestedCardVertical
  */
 export const DESKTOP_LIST_MAX = 820;
 
+/**
+ * Design «و» (stack on desktop, owner 2026-11-22): no max width, so the cards' edges line up with the logo and the login button.
+ * Only a list whose card really drew the «buttons» layout (`data-doctor-card-v2-desk`, set after matchMedia in a layout effect):
+ * the icon design keeps its 820px list, and a tablet without a mouse keeps the phone card at 820px as before.
+ */
+export const DESKTOP_LIST_MAX_BUTTONS: number | null = null;
+const BUTTONS = '[data-doctor-card-v2-desk="buttons"]';
+
 export const DESKTOP_GRID_CSS = `@media (min-width: 768px) {
 ${LIST}, ${TOP} { width: 100%; max-width: ${DESKTOP_LIST_MAX}px; margin-right: 0 !important; margin-left: auto !important; }
+${LIST}:has(${BUTTONS}), ${TOP}:has(${BUTTONS}) { max-width: ${DESKTOP_LIST_MAX_BUTTONS == null ? 'none' : `${DESKTOP_LIST_MAX_BUTTONS}px`}; }
 ${LIST} { row-gap: 14px; }
 ${LIST} > *, ${TOP} > * { width: 100%; min-width: 0; }
 ${LIST} [data-doctor-card-v2], ${TOP} [data-doctor-card-v2] { margin-top: 0; margin-bottom: 0; }
