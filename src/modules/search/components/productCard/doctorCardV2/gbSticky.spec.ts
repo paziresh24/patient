@@ -32,6 +32,11 @@ import {
   readCardView,
 } from './experiment';
 import { cardSsrFor } from './ssr';
+import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
+
+// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
+beforeAll(() => __setCardFixed(null));
+afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 const USER = '123456';
 const OTHER = '999999';

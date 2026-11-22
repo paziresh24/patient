@@ -5,6 +5,11 @@ import { __resetRismanCache } from './gate';
 import { CARD_ARM_ATTR, CARD_READY_ATTR, __holdCurrentSearch, __resetCardArm, __setCardExpStart } from './experiment';
 import { act, render, waitFor } from '@testing-library/react';
 import React from 'react';
+import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
+
+// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
+beforeAll(() => __setCardFixed(null));
+afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 // production value of the flag (fetched 2026-11-09): []; null = GrowthBook not loaded yet
 let factorSlugs: string[] | null = [];

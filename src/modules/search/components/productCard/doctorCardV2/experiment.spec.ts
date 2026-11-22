@@ -30,6 +30,11 @@ import {
   CARD_SSR_GB_ATTR,
 } from './experiment';
 import { landingBucket } from '../../landingV0/landingVariant';
+import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
+
+// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
+beforeAll(() => __setCardFixed(null));
+afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 // A scheduled window for these tests; the code itself ships unscheduled (see the safety test below).
 const TEST_START = '2026-11-10T10:00:00+03:30';

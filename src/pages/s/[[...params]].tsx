@@ -9,7 +9,14 @@ import {
   trackCardArmError,
   trackCardArmView,
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
-import { CARD_EXP_HOSTS, isPhoneUserAgent, noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import {
+  CARD_EXP_HOSTS,
+  cardFixed,
+  FACTOR_MODAL_SLUGS,
+  isPhoneUserAgent,
+  noteCardUser,
+  searchKeyOf,
+} from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
 import { gbAnonGlobal, gbCardArm, isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import {
@@ -692,7 +699,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let showPlasmicConsultBanner: boolean = false;
     let listingSeoRoutes: Array<string | null> = [];
     // null unless the server's GrowthBook really loaded: a page is never drawn in an arm on a guessed value
-    let factorModalSlugs: unknown = null;
+    // (the fixed card, cardFixed(): the list is in the code, so the page is drawn with it even when GrowthBook failed to load)
+    let factorModalSlugs: unknown = cardFixed() ? [...FACTOR_MODAL_SLUGS] : null;
     // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
     let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
     // whole-platform mode on a logged-out request (doctorCardV2/gbArm.ts `gbAnonGlobal`): null unless that GrowthBook rule is first
@@ -716,8 +724,9 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       showPlasmicConsultBanner = growthbook.isOn('search_plasmic_consult_banner');
       listingSeoRoutes =
         growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
-      // read for the card rollout only (the card's own GrowthBook value; doctorCardV2/ssr.ts)
-      if (growthbook.ready) factorModalSlugs = growthbook.getFeatureValue<string[]>('search-online-visit-factor-modal', []);
+      // read for the card rollout only (the card's own GrowthBook value; doctorCardV2/ssr.ts). The fixed card (cardFixed())
+      // takes it from the code: no GrowthBook wait, the same list the browser card uses.
+      if (!cardFixed() && growthbook.ready) factorModalSlugs = growthbook.getFeatureValue<string[]>('search-online-visit-factor-modal', []);
       // card rollout: the arm GrowthBook gives a logged-in phone visitor (doctorCardV2/gbArm.ts); off in GrowthBook ⇒ null, nothing asked
       filterGbArm = gbFilterArm({
         growthbook,
@@ -726,7 +735,8 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
         query: rawQuery,
       });
-      if (Array.isArray(factorModalSlugs)) {
+      // the fixed card asks nothing about the visitor (no login lookup, no GrowthBook arm)
+      if (Array.isArray(factorModalSlugs) && !cardFixed()) {
         cardAnon = gbAnonGlobal({
           growthbook,
           host,

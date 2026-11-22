@@ -19,6 +19,11 @@ import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from './config';
 import { CARD_ARM_ATTR, CARD_READY_ATTR, CARD_RING_ATTR, CARD_SSR_ATTR, __resetCardArm, __setCardExpStart } from './experiment';
 import { DoctorCardV2 } from './doctorCardV2';
 import { __resetRismanCache } from './gate';
+import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
+
+// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
+beforeAll(() => __setCardFixed(null));
+afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 // react-dom/server needs TextEncoder, which jsdom does not give
 Object.assign(global, { TextEncoder: require('util').TextEncoder, TextDecoder: require('util').TextDecoder });

@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { CARD_QA_RING_PARAM, idPrint, isCardRing, ssrCardArm, type GlobalCard } from './experiment';
+import { cardFixed, CARD_QA_RING_PARAM, idPrint, isCardRing, ssrCardArm, type GlobalCard } from './experiment';
 import type { GbArm } from './gbArm';
 import { mayBeExternal, type DoctorCardV2Action, type RismanDoctor } from './gate';
 import type { CardSsr } from './cardExperimentClient';
@@ -270,6 +270,8 @@ export const cardSsrFor = async ({
     const ring =
       decided.arm === 'control'
         ? undefined
+        : decided.fixed
+        ? cardFixed()?.ring
         : decided.gb
         ? gb?.ring
         : decided.dual && !decided.qa
@@ -279,6 +281,7 @@ export const cardSsrFor = async ({
         : undefined;
     // whole-platform mode: a logged-out copy holds both cards (the browser shows one); a logged-in page is marked only
     const mode = {
+      ...(decided.fixed && { fixed: true as const }),
       ...(decided.dual && { dual: true as const }),
       ...(((decided.dual && !decided.qa) || gb?.global) && { global: true as const }),
     };

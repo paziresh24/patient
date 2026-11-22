@@ -37,6 +37,7 @@ import {
   CARD_GLOBAL_ATTR,
   CARD_SSR_DUAL_ATTR,
   CARD_SSR_GLOBAL_ATTR,
+  CARD_SSR_FIXED_ATTR,
   globalCardOfRules,
   hiddenDualBox,
   parseGlobalCardValue,
@@ -93,6 +94,8 @@ export interface CardSsr {
   dual?: true;
   /** drawn in whole-platform mode (logged in or out) */
   global?: true;
+  /** drawn with the fixed card of every /s/* page (experiment.ts `cardFixed()`): no cookie, no leak, no GrowthBook */
+  fixed?: true;
 }
 export const CardSsrContext = createContext<CardSsr | null>(null);
 export const useCardSsr = () => useContext(CardSsrContext);
@@ -404,6 +407,7 @@ export const CardExperimentPrePaint = () => {
             ...(ssr.gb && { [CARD_SSR_GB_ATTR]: '' }),
             ...(ssr.dual && { [CARD_SSR_DUAL_ATTR]: '' }),
             ...(ssr.global && { [CARD_SSR_GLOBAL_ATTR]: '' }),
+            ...(ssr.fixed && { [CARD_SSR_FIXED_ATTR]: '' }),
             ...(ssr.ring && ssr.arm !== 'control' && { [CARD_SSR_RING_ATTR]: ssr.ring }),
             // when and for whom the server drew it: a page drawn in the last 15 minutes keeps the arm (dcard_gb) to the end of the phase
             ...(ssr.gb && ssr.gbPrint && ssr.gbInfo?.drawnAt && { [CARD_SSR_AT_ATTR]: String(ssr.gbInfo.drawnAt), [CARD_SSR_PRINT_ATTR]: ssr.gbPrint }),

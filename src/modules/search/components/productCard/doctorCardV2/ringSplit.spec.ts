@@ -34,6 +34,11 @@ import {
 import { CARD_ROLLOUT_FEATURE, __resetMeBreaker, gbCardArm } from './gbArm';
 import { cardSsrFor } from './ssr';
 import { ringInBrowser } from './cardExperimentClient';
+import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
+
+// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
+beforeAll(() => __setCardFixed(null));
+afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 const USER = '123456';
 const OTHER = '999999';

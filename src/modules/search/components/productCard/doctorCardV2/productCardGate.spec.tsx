@@ -4,6 +4,11 @@ import { DOCTOR_CARD_V2_SLUGS, __resetDoctorCardV2Flag } from './config';
 import { render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { TextDecoder, TextEncoder } from 'util';
+import { CARD_FIXED_DEFAULT, __setCardFixed } from './experiment';
+
+// the measured rollout's own path (before the fixed card, experiment.ts `cardFixed()`); the fixed card: fixedCard.spec.ts
+beforeAll(() => __setCardFixed(null));
+afterAll(() => __setCardFixed(CARD_FIXED_DEFAULT));
 
 jest.mock('next/router', () => ({ useRouter: () => ({ query: {} }) }));
 let mockFactorModal: string[] | null = null;

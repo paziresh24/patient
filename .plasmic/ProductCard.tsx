@@ -19,7 +19,7 @@ import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag, type DoctorCardV2Variant } from "@/modules/search/components/productCard/doctorCardV2/config";
 import { CardErrorBoundary, CardsReadyMark, useCardRing, useCardSsr, useCardView, useCenterCard } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
-import { CARD_DUAL_BOX_ATTR, CARD_PENDING_ATTR, CARD_READY_ATTR, hiddenDualBox, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
+import { CARD_DUAL_BOX_ATTR, cardFixed, CARD_PENDING_ATTR, CARD_READY_ATTR, FACTOR_MODAL_SLUGS, hiddenDualBox, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
   mayBeExternal,
@@ -348,7 +348,8 @@ function DoctorCardV2OrCurrent({
   // a box below the screen may still be waiting when the list is shown (only the cards in sight hold it, owner
   // 2026-11-16): it decides the moment the list is shown, never stays blank (independent review)
   const [stopWaiting, setStopWaiting] = React.useState(false);
-  const waiting = decided.current === undefined && !known && loading && waitForValue && !revealed && !stopWaiting;
+  // the fixed card (cardFixed()): the list is in the code (FACTOR_MODAL_SLUGS), never waited for
+  const waiting = !cardFixed() && decided.current === undefined && !known && loading && waitForValue && !revealed && !stopWaiting;
   React.useEffect(() => {
     if (!waiting || typeof document === "undefined") return;
     const root = document.documentElement;
@@ -358,6 +359,7 @@ function DoctorCardV2OrCurrent({
     // while the list is hidden the failsafe decides (today's card for that search), as before
     return () => mo.disconnect();
   }, [waiting]);
+  if (cardFixed()) return hasOnlineBox && FACTOR_MODAL_SLUGS.includes(slug) ? current() : children;
   if (decided.current === undefined && known) decided.current = known;
   if (decided.current === undefined && (!loading || !waitForValue || revealed || stopWaiting)) decided.current = liveSlugs;
   if (decided.current === undefined) return <PendingNewCard />;
