@@ -31,7 +31,7 @@ import {
   DoctorAssistantLayer,
   DoctorAssistantNotice,
   NavAssistantIcon,
-  useDoctorAssistantBusy,
+  DoctorAssistantBadge,
   useDoctorAssistantPolling,
 } from '@/modules/doctorAssistant/DoctorAssistant';
 import { useDoctorAssistant } from '@/modules/doctorAssistant/store';
@@ -261,13 +261,10 @@ export const BottomNavigation = ({ variant }: { variant?: 'floating' | 'docked' 
   const assistantOpen = useDoctorAssistant(state => state.open);
   const openAssistant = useDoctorAssistant(state => state.openBar);
   useDoctorAssistantPolling(assistantAllowed, user.id);
-  const assistantBusy = useDoctorAssistantBusy();
-  // always in the brand colour (the design); a small orange dot while a request is being done
+  // always in the brand colour (the design); its badge says what is waiting there (DoctorAssistantBadge)
   const assistantIcon = (isSolid?: boolean) => (
     <span className="relative text-primary">
-      {assistantBusy && (
-        <i aria-label="درخواست در حال انجام" className="absolute -left-1 -top-0.5 h-[9px] w-[9px] animate-pulse rounded-full bg-amber-500 ring-2 ring-white motion-reduce:animate-none" />
-      )}
+      <DoctorAssistantBadge />
       <NavAssistantIcon isSolid={isSolid} />
     </span>
   );

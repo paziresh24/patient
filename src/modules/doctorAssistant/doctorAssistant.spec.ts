@@ -122,7 +122,7 @@ describe('doctorAssistant requests', () => {
     await useDoctorAssistant.getState().refreshAll();
     state = useDoctorAssistant.getState();
     expect(state.requests[0]).toMatchObject({ status: 'needs_you', answers: 1 });
-    expect(state.notice).toEqual({ kind: 'answer', ticketId: '55', title: 'مرخصی ثبت شد', body: '۲ نوبت دارید؛ پیامک بدهم؟' });
+    expect(state.notice).toEqual({ kind: 'answer', ticketId: '55', title: 'مرخصی ثبت شد', body: '۲ نوبت دارید؛ پیامک بدهم؟', question: true });
 
     // the same answer again is not news
     useDoctorAssistant.getState().dismissNotice();
@@ -224,5 +224,42 @@ describe('doctorAssistant hint', () => {
     expect(hintReason('/_', false, { ...fresh, intro: 3, last: 0 }, now)).toBeNull();
     // once they have used it, only the manual-task pages
     expect(hintReason('/_', true, fresh, now)).toBeNull();
+  });
+});
+
+describe('doctorAssistant badge', () => {
+  const r = (over: Record<string, unknown>) => ({ id: '1', title: 't', createdAt: Date.now(), status: 'done', lastAnswer: '', answers: 0, ...over }) as any;
+
+  it('says what waits on «دستیار»', () => {
+    const { badgeOf } = jest.requireActual('./store') as typeof import('./store');
+    expect(badgeOf([])).toBeNull();
+    expect(badgeOf([r({ status: 'working' })])).toEqual({ kind: 'working' });
+    expect(badgeOf([r({ answers: 2, seen: 0 }), r({ id: '2', answers: 1, seen: 1 })])).toEqual({ kind: 'unread', count: 2, question: false });
+    expect(badgeOf([r({ status: 'needs_you', answers: 1, seen: 0 })])).toEqual({ kind: 'unread', count: 1, question: true });
+    // saved before there was «seen»: nothing old turns into unread
+    expect(badgeOf([r({ answers: 3 })])).toBeNull();
+  });
+
+  it('keeps an answer unread until the conversation is opened, also across a reload', async () => {
+    const { useDoctorAssistant, badgeOf } = jest.requireActual('./store') as typeof import('./store');
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      json: async () => ({ status: 'OK', data: { contents: [{ id: 1, body: 'x', owner: true }, { id: 2, body: 'ساعت شنبه چند؟', owner: false }] } }),
+    })) as unknown as typeof fetch;
+    localStorage.setItem('doctor-assistant:requests:404', JSON.stringify([{ id: '7', title: 'x', createdAt: Date.now(), status: 'working', lastAnswer: '', answers: 0, seen: 0 }]));
+    useDoctorAssistant.setState({ userId: null, open: false, notice: null });
+    useDoctorAssistant.getState().hydrate('404');
+    await useDoctorAssistant.getState().refreshAll();
+    expect(badgeOf(useDoctorAssistant.getState().requests)).toEqual({ kind: 'unread', count: 1, question: true });
+    expect(useDoctorAssistant.getState().notice).toMatchObject({ question: true });
+
+    // reload: still unread
+    useDoctorAssistant.setState({ userId: null, requests: [] });
+    useDoctorAssistant.getState().hydrate('404');
+    expect(badgeOf(useDoctorAssistant.getState().requests)).toEqual({ kind: 'unread', count: 1, question: true });
+
+    useDoctorAssistant.getState().openBar();
+    expect(badgeOf(useDoctorAssistant.getState().requests)).toBeNull();
+    expect(JSON.parse(localStorage.getItem('doctor-assistant:requests:404') || '[]')[0].seen).toBe(1);
   });
 });

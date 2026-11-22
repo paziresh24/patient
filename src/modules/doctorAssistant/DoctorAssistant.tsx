@@ -6,7 +6,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AssistantAttachment, AssistantMessage, VOICE_ONLY_BODY } from './api';
-import { useDoctorAssistant } from './store';
+import { badgeOf, useDoctorAssistant } from './store';
 
 /**
  * «دستیار» in the doctor's bottom bar (owner-approved design v4 «الف», 2026-11-22 — /workspace/work/doctor-assistant/v4.html):
@@ -796,8 +796,37 @@ export const useDoctorAssistantPolling = (enabled: boolean, userId?: string | nu
   useSupportPolling(refreshAll, open ? 8000 : 20000, enabled && (anyOpen || open));
 };
 
-/** A request is in progress: the small orange dot on «دستیار». */
-export const useDoctorAssistantBusy = () => useDoctorAssistant(state => state.requests.some(r => r.status === 'working'));
+/** What «دستیار» in the bar shows: unread answers (blue badge, «؟» for a question), or work in progress (orange dot). */
+export const useDoctorAssistantBadge = () => {
+  const requests = useDoctorAssistant(state => state.requests);
+  return badgeOf(requests);
+};
+
+const persianDigits = (n: number) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
+
+/** The badge drawn on the nav icon (it sits in the icon's 24px box, top-left in RTL like the app's other badges). */
+export const DoctorAssistantBadge = () => {
+  const badge = useDoctorAssistantBadge();
+  if (!badge) return null;
+  if (badge.kind === 'working')
+    return (
+      <i
+        role="status"
+        aria-label="درخواست در حال انجام"
+        className="absolute -left-1 -top-0.5 h-[9px] w-[9px] animate-pulse rounded-full bg-amber-500 ring-2 ring-white motion-reduce:animate-none"
+      />
+    );
+  return (
+    <span
+      key={`${badge.count}-${badge.question}`}
+      role="status"
+      aria-label={badge.question ? 'دستیار از شما سؤالی پرسیده' : `${persianDigits(badge.count)} جواب تازه از دستیار`}
+      className="absolute -left-2 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
+    >
+      {badge.question ? '؟' : persianDigits(badge.count)}
+    </span>
+  );
+};
 
 /** Above the bar, while it is closed: the assistant's answer when it comes. */
 export const DoctorAssistantNotice = () => {
@@ -811,15 +840,22 @@ export const DoctorAssistantNotice = () => {
         CARD_SHADOW,
       )}
     >
-      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
-        ✓
+      <span
+        aria-hidden
+        className={classNames(
+          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold',
+          // a question waits for the doctor; anything else is done
+          notice.question ? 'bg-primary/10 text-primary' : 'bg-green-100 text-green-700',
+        )}
+      >
+        {notice.question ? '؟' : '✓'}
       </span>
       <div className="min-w-0 flex-1">
         <b className="block text-[13px] text-slate-900">{notice.title}</b>
         {notice.body ? <span className="line-clamp-2">{notice.body}</span> : null}
       </div>
       <button type="button" className="shrink-0 whitespace-nowrap text-[13px] font-bold text-primary" onClick={openBar}>
-        دیدن
+        {notice.question ? 'جواب دادن' : 'دیدن'}
       </button>
     </div>
   );
