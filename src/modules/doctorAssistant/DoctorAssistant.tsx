@@ -6,7 +6,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AssistantAttachment, AssistantMessage, VOICE_ONLY_BODY } from './api';
-import { useDoctorAssistant } from './store';
+import { badgeOf, useDoctorAssistant } from './store';
 
 /**
  * «دستیار» in the doctor's bottom bar (owner-approved design v4 «الف», 2026-11-22 — /workspace/work/doctor-assistant/v4.html):
@@ -21,7 +21,6 @@ const SUGGESTIONS = ['مرخصی می‌خواهم', 'ساعت کاری را ع�
 /** Above the keyboard. Samsung's keyboard toolbar sits ~15px over what visualViewport reports (measured on an S24 FE). */
 const KEYBOARD_GAP = 24;
 const SURFACE_SHADOW = 'shadow-[0_10px_40px_rgb(15_23_42_/_0.18),0_1px_2px_rgb(15_23_42_/_0.06)]';
-const CARD_SHADOW = 'shadow-[0_10px_30px_rgb(15_23_42_/_0.14)]';
 const BUBBLE_SHADOW = 'shadow-[0_1px_3px_rgb(15_23_42_/_0.10)]';
 /** How long closing plays before the layer leaves (backdrop fades, the surface sinks back into the bar). */
 const EXIT_MS = 200;
@@ -681,7 +680,7 @@ export const DoctorAssistantLayer = () => {
 
         <div
           className={classNames(
-            'shrink-0 origin-bottom rounded-[28px] bg-white px-3.5 pb-2.5 pt-3.5 motion-reduce:animate-none',
+            'shrink-0 origin-bottom-left rounded-[28px] bg-white px-3.5 pb-2.5 pt-3.5 motion-reduce:animate-none',
             leaving
               ? 'animate-[assistant-bar-out_200ms_cubic-bezier(0.4,0,1,1)_both]'
               : 'animate-[assistant-bar_260ms_cubic-bezier(0.2,0,0,1)]',
@@ -796,32 +795,196 @@ export const useDoctorAssistantPolling = (enabled: boolean, userId?: string | nu
   useSupportPolling(refreshAll, open ? 8000 : 20000, enabled && (anyOpen || open));
 };
 
-/** A request is in progress: the small orange dot on «دستیار». */
-export const useDoctorAssistantBusy = () => useDoctorAssistant(state => state.requests.some(r => r.status === 'working'));
+/** What waits on the assistant: unread answers («؟» for a question), or work in progress. */
+export const useDoctorAssistantBadge = () => {
+  const requests = useDoctorAssistant(state => state.requests);
+  return badgeOf(requests);
+};
 
-/** Above the bar, while it is closed: the assistant's answer when it comes. */
-export const DoctorAssistantNotice = () => {
+const persianDigits = (n: number) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
+
+/**
+ * «دستیار» is its own round button beside the bar, not a cell of it (owner, 2026-11-22, after Digikala's support
+ * button): it is something always at hand, not a place to go. The composer grows out of it.
+ * Its state is on it: a turning ring while a request is being done, a badge for unread answers («؟» for a question).
+ */
+export const DoctorAssistantFab = ({ className }: { className?: string }) => {
+  const { open, openBar } = useDoctorAssistant();
+  const badge = useDoctorAssistantBadge();
+  return (
+    <div className={classNames('pointer-events-auto relative shrink-0', open && 'invisible', className)}>
+      <DoctorAssistantHint />
+      <button
+        type="button"
+        aria-label="دستیار"
+        data-assistant-anchor=""
+        onClick={() => {
+          haptic('selection');
+          openBar();
+        }}
+        className="press relative flex h-[58px] w-[58px] items-center justify-center rounded-full bg-gradient-to-br from-[#8b5cf6] to-primary text-white shadow-[0_6px_18px_rgb(56_97_251_/_0.35),0_1px_3px_rgb(0_0_0_/_0.10)] transition-transform active:scale-90"
+      >
+        <NavAssistantIcon isSolid size={26} />
+        {badge?.kind === 'working' && (
+          <span
+            role="status"
+            aria-label="درخواست در حال انجام"
+            className="pointer-events-none absolute -inset-[4px] animate-spin rounded-full border-[2.5px] border-amber-400/25 border-t-amber-500 [animation-duration:1.4s] motion-reduce:animate-none"
+          />
+        )}
+        {badge?.kind === 'unread' && (
+          <span
+            key={`${badge.count}-${badge.question}`}
+            role="status"
+            aria-label={badge.question ? 'دستیار از شما سؤالی پرسیده' : `${persianDigits(badge.count)} جواب تازه از دستیار`}
+            className="absolute -right-0.5 -top-0.5 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#ef4056] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
+          >
+            {badge.question ? '؟' : persianDigits(badge.count)}
+          </span>
+        )}
+      </button>
+    </div>
+  );
+};
+
+const ChevronIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+    <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
+
+/**
+ * The assistant's answer, while it is closed: a dark strip that slides up from behind the bar (owner, 2026-11-22,
+ * after Digikala's), with the assistant's star so it reads as its voice; a tap opens the conversation.
+ * It sits in the bar's own box, behind it (the bar covers its lower edge).
+ */
+export const DoctorAssistantNotice = ({ docked }: { docked?: boolean }) => {
   const { notice, openBar } = useDoctorAssistant();
   if (!notice) return null;
   return (
-    <div
+    <button
+      type="button"
       role="status"
+      onClick={() => {
+        haptic('selection');
+        openBar();
+      }}
       className={classNames(
-        'pointer-events-auto absolute inset-x-0 bottom-full mb-2 flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-3 text-[12.5px] leading-[1.75] text-slate-600 animate-[assistant-in_200ms_cubic-bezier(0.2,0,0,1)]',
-        CARD_SHADOW,
+        'pointer-events-auto absolute flex items-center gap-2 bg-[#232323] pe-3 ps-4 text-right text-white animate-[assistant-strip_340ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none',
+        docked
+          ? // the site's docked bar: a capsule beside the floating button, as if it says it
+            'bottom-[calc(100%_+_19px)] left-[86px] right-3 h-11 rounded-full shadow-[0_6px_18px_rgb(0_0_0_/_0.18)]'
+          : // the app's pill: a strip whose lower edge hides behind the pill and the button
+            'inset-x-0 bottom-[calc(100%_-_28px)] -z-10 rounded-t-[26px] pb-[36px] pt-2.5 shadow-[0_-4px_16px_rgb(0_0_0_/_0.12)]',
       )}
     >
-      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-green-100 text-green-700">
-        ✓
+      <span
+        aria-hidden
+        className={classNames(
+          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold',
+          notice.question ? 'bg-white text-primary' : 'bg-gradient-to-br from-[#8b5cf6] to-primary text-white',
+        )}
+      >
+        {notice.question ? '؟' : <NavAssistantIcon isSolid size={14} />}
       </span>
-      <div className="min-w-0 flex-1">
-        <b className="block text-[13px] text-slate-900">{notice.title}</b>
-        {notice.body ? <span className="line-clamp-2">{notice.body}</span> : null}
-      </div>
-      <button type="button" className="shrink-0 whitespace-nowrap text-[13px] font-bold text-primary" onClick={openBar}>
-        دیدن
-      </button>
-    </div>
+      <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-6">
+        {notice.title}
+        {notice.body ? <span className="font-normal text-white/70"> — {notice.body}</span> : null}
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-bold text-white/90">
+        {notice.question ? 'جواب دادن' : 'دیدن'}
+        <ChevronIcon />
+      </span>
+    </button>
+  );
+};
+
+const HINT_TEXT = 'هر کاری در پنل دارید، اینجا بنویسید';
+const HINT_DELAY_MS = 1500;
+const HINT_SHOW_MS = 6000;
+/** A doctor who never asked the assistant anything sees it now and then: at most this many times, a day apart. */
+const HINT_MAX_INTRO = 3;
+const HINT_INTRO_GAP_MS = 20 * 60 * 60 * 1000;
+/** Pages where the doctor does by hand what the assistant could do: the hint shows there once each. */
+const MANUAL_TASK_PAGES = [
+  '/dashboard/apps/drapp/vacation',
+  '/dashboard/apps/drapp/workhours',
+  '/dashboard/apps/drapp/setting',
+  '/dashboard/apps/drapp/service',
+];
+
+type HintMemory = { intro: number; last: number; pages: string[] };
+const hintKey = (userId: string) => `doctor-assistant:hint:${userId}`;
+const readHint = (userId: string): HintMemory => {
+  try {
+    const m = JSON.parse(localStorage.getItem(hintKey(userId)) || 'null');
+    if (m && typeof m.intro === 'number') return { intro: m.intro, last: Number(m.last) || 0, pages: Array.isArray(m.pages) ? m.pages : [] };
+  } catch {
+    // unreadable: as if never shown
+  }
+  return { intro: 0, last: 0, pages: [] };
+};
+
+/**
+ * When to point at «دستیار» (owner, 2026-11-22: the tooltip, «در شرایطی»): only while it is closed and nothing else
+ * is above the bar, and either (1) on a page where the doctor is about to do by hand what the assistant can do —
+ * once per page, or (2) for a doctor who has not asked it anything yet — up to three times, a day apart.
+ * Pure, for the spec.
+ */
+export const hintReason = (
+  pathname: string,
+  hasRequests: boolean,
+  memory: HintMemory,
+  now: number,
+): { kind: 'page'; page: string } | { kind: 'intro' } | null => {
+  const page = MANUAL_TASK_PAGES.find(p => pathname.startsWith(p));
+  if (page && !memory.pages.includes(page)) return { kind: 'page', page };
+  if (!hasRequests && memory.intro < HINT_MAX_INTRO && now - memory.last > HINT_INTRO_GAP_MS) return { kind: 'intro' };
+  return null;
+};
+
+/** The tooltip above the «دستیار» button. */
+export const DoctorAssistantHint = () => {
+  const router = useRouter();
+  const { userId, open, notice, requests } = useDoctorAssistant();
+  const [visible, setVisible] = useState(false);
+  const hasRequests = requests.length > 0;
+
+  useEffect(() => {
+    setVisible(false);
+    if (!userId || open || notice) return undefined;
+    const reason = hintReason(router.pathname, hasRequests, readHint(userId), Date.now());
+    if (!reason) return undefined;
+    let hide = 0;
+    const show = window.setTimeout(() => {
+      const m = readHint(userId);
+      const next =
+        reason.kind === 'page' ? { ...m, pages: [...m.pages, reason.page] } : { ...m, intro: m.intro + 1, last: Date.now() };
+      try {
+        localStorage.setItem(hintKey(userId), JSON.stringify(next));
+      } catch {
+        // shown anyway; it may show again
+      }
+      setVisible(true);
+      hide = window.setTimeout(() => setVisible(false), HINT_SHOW_MS);
+    }, HINT_DELAY_MS);
+    return () => {
+      window.clearTimeout(show);
+      window.clearTimeout(hide);
+    };
+  }, [userId, open, notice, hasRequests, router.pathname]);
+
+  if (!visible || open) return null;
+  // the button is at the screen's left edge: the tooltip opens to the right of it, its arrow over the button's middle
+  return (
+    <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%_+_10px)] left-0 z-20">
+      <span className="block origin-bottom-left animate-[assistant-hint_2.2s_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none">
+        <span className="relative block whitespace-nowrap rounded-[10px] bg-[#1f1f1f] px-3 py-2 text-[12px] font-medium leading-5 text-white shadow-[0_6px_20px_rgb(0_0_0_/_0.18)]">
+          {HINT_TEXT}
+          <i aria-hidden className="absolute left-[23px] top-full h-0 w-0 border-x-[6px] border-t-[6px] border-x-transparent border-t-[#1f1f1f]" />
+        </span>
+      </span>
+    </span>
   );
 };
 

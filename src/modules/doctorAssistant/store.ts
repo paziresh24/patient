@@ -28,9 +28,24 @@ export type AssistantRequest = {
   lastAnswer: string;
   /** answers counted so far: more than this on a refresh = something new to tell the doctor */
   answers: number;
+  /** of those, how many the doctor has seen (opened the conversation since); the rest show as the blue badge */
+  seen?: number;
 };
 
-export type AssistantNotice = { kind: 'answer'; ticketId: string; title: string; body: string };
+export type AssistantNotice = { kind: 'answer'; ticketId: string; title: string; body: string; question?: boolean };
+
+/**
+ * What «دستیار» in the bar shows (owner, 2026-11-22: «نشانه‌ها رو بذار»): a blue badge while an answer is unread —
+ * «؟» when the assistant asked the doctor something, otherwise how many; else an orange dot while it is working.
+ * Unread survives a reload (it is in the saved requests) and clears when the conversation is opened.
+ */
+export type AssistantBadge = { kind: 'unread'; count: number; question: boolean } | { kind: 'working' } | null;
+export const badgeOf = (requests: AssistantRequest[]): AssistantBadge => {
+  const unseen = (r: AssistantRequest) => Math.max(0, r.answers - (r.seen ?? r.answers));
+  const count = requests.reduce((sum, r) => sum + unseen(r), 0);
+  if (count) return { kind: 'unread', count, question: requests.some(r => r.status === 'needs_you' && unseen(r) > 0) };
+  return requests.some(r => r.status === 'working') ? { kind: 'working' } : null;
+};
 
 /** The conversation shown when «دستیار» opens: the latest ticket's messages, after what earlier tickets said. */
 export type AssistantThread = { ticketId: string; earlier: AssistantMessage[]; messages: AssistantMessage[] };
@@ -135,8 +150,12 @@ export const useDoctorAssistant = create<State>((set, get) => ({
     set({ userId, requests, thread: loadThread(userId, requests[0]) });
   },
 
-  // the answer the notice told about is in the conversation that opens now
-  openBar: () => set({ open: true, error: '', notice: null }),
+  // the answer the notice told about is in the conversation that opens now: everything is seen
+  openBar: () => {
+    const requests = get().requests.map(r => ({ ...r, seen: r.answers }));
+    save(get().userId, requests);
+    set({ open: true, error: '', notice: null, requests });
+  },
   closeBar: () => set({ open: false }),
   setDraft: draft => set({ draft }),
   setVoice: voice => set({ voice }),
@@ -162,7 +181,7 @@ export const useDoctorAssistant = create<State>((set, get) => ({
       if (current) {
         try {
           await replyToAssistant(current.id, text, voice?.blob);
-          next = requests.map(r => (r.id === current.id ? { ...r, status: 'working' as const, answers: 0 } : r));
+          next = requests.map(r => (r.id === current.id ? { ...r, status: 'working' as const, answers: 0, seen: 0 } : r));
           const base = thread?.ticketId === current.id ? thread : { ticketId: current.id, earlier: [], messages: [] };
           nextThread = { ...base, messages: [...base.messages, mine] };
         } catch (e) {
@@ -173,7 +192,7 @@ export const useDoctorAssistant = create<State>((set, get) => ({
       if (!next) {
         const id = await createAssistantTicket(text, pageLabel, voice?.blob);
         const title = (text.split('\n')[0] || VOICE_ONLY_BODY).slice(0, 80);
-        next = [{ id, title, createdAt: Date.now(), status: 'working', lastAnswer: '', answers: 0 }, ...requests];
+        next = [{ id, title, createdAt: Date.now(), status: 'working', lastAnswer: '', answers: 0, seen: 0 }, ...requests];
         nextThread = { ticketId: id, earlier: thread ? [...thread.earlier, ...thread.messages] : [], messages: [mine] };
       }
       save(userId, next);
@@ -209,9 +228,12 @@ export const useDoctorAssistant = create<State>((set, get) => ({
       const lastAnswer = res.answers.length ? res.answers[res.answers.length - 1].body : r.lastAnswer;
       if (res.answers.length > r.answers) {
         const { title, body } = firstLines(lastAnswer);
-        notice = { kind: 'answer', ticketId: res.current, title: title || 'دستیار جواب داد', body };
+        notice = { kind: 'answer', ticketId: res.current, title: title || 'دستیار جواب داد', body, question: res.status === 'needs_you' };
       }
-      return { ...r, id: res.current, status: res.status, lastAnswer, answers: res.answers.length };
+      const answers = res.answers.length;
+      // read where it arrives when the conversation is open; otherwise it waits as unread
+      const seen = get().open ? answers : Math.min(r.seen ?? r.answers, answers);
+      return { ...r, id: res.current, status: res.status, lastAnswer, answers, seen };
     });
     const head = get().requests[0];
     const fresh = head && results.find(x => x?.id === head.id);
