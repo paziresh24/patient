@@ -3,6 +3,7 @@ import { NATIVE_PUSH_INLINE_SCRIPT } from '@/modules/doctorHome/utils/nativePush
 import { APP_LAUNCH_REFERRER_INLINE_SCRIPT } from '@/common/utils/appLaunchShell';
 import { NEW_APP_SHELL_INLINE_SCRIPT } from '@/common/utils/newAppShell';
 import { STALE_PAGE_GUARD_SCRIPT } from '@/modules/offline/stalePageGuard';
+import { METRIKA_STUB_SCRIPT } from '@/common/services/metrika/metrika';
 import { APP_BRIDGE_INLINE_SCRIPT } from '@/common/utils/appBridge';
 import {
   APP_SPLASH_ALIGN_JS,
@@ -44,6 +45,8 @@ const CustomDocument: NextComponentType = (props: any) => {
             __html: 'window.clarity=window.clarity||function(){(window.clarity.q=window.clarity.q||[]).push(arguments)};',
           }}
         />
+        {/* Yandex Metrika's queue stub: GTM's ym(…, "reachGoal") tags and our page views queue here until tag.js loads (services/metrika/metrika.ts). */}
+        <script dangerouslySetInnerHTML={{ __html: METRIKA_STUB_SCRIPT }} />
         {/* Before the doctor-home redirect below, which would drop the app's ?push=1 marker. */}
         <script dangerouslySetInnerHTML={{ __html: APP_BRIDGE_INLINE_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: NATIVE_PUSH_INLINE_SCRIPT }} />
