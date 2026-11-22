@@ -71,7 +71,7 @@ describe('سرِ فاکتورِ نوبتِ نگه‌داشتهٔ حق ویزیت
   it('مطبِ شخصی ⇒ «مطب · آدرس» (نامِ پزشک بالای کارت هست)، نه نامِ خامِ رکوردِ مرکز', async () => {
     saveVisitFeeV2State(held({ name: 'اتاق دیزاین محصول ۵۴۳-قانع', type: 1, address: 'تهران، شهر زیبای تهران' }));
     mount();
-    await screen.findByText('مطب · تهران، شهر زیبای تهران');
+    await screen.findByText('مطب در تهران، شهر زیبای تهران');
     expect(screen.queryByText('اتاق دیزاین محصول ۵۴۳-قانع')).toBeNull();
   });
 

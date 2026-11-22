@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
-import FactorTopCard, { friendlyDay } from './factorTopCard';
+import FactorTopCard, { friendlyDay, officeLine } from './factorTopCard';
 
 jest.mock('@/common/hooks/useDoctorExpertise', () => ({ useDoctorExpertise: () => ({ data: [{ alias_title: 'طراح محصول' }] }) }));
 describe('FactorTopCard', () => {
@@ -33,6 +33,15 @@ describe('friendlyDay & office row', () => {
   });
   it('office ⇒ «مطب · address», not the doctor name again', () => {
     render(<FactorTopCard fullName="دکتر نمونه" date="امروز" time="۰۸:۰۰" centerName="مطب دکتر نمونه" isOffice address="تهران، ولیعصر" />);
-    expect(screen.getByTestId('factor-top-card__center').textContent).toBe('مطب · تهران، ولیعصر');
+    expect(screen.getByTestId('factor-top-card__center').textContent).toBe('مطب در تهران، ولیعصر');
+  });
+});
+
+describe('officeLine', () => {
+  it('long address is cut like the search card', () => {
+    const l = officeLine('تهران,خیابان ولیعصر، بالاتر از میدان ونک، کوچه نهم، پلاک ۱۲، طبقه سوم');
+    expect(l.startsWith('مطب در تهران، خیابان')).toBe(true);
+    expect(l.endsWith('…')).toBe(true);
+    expect(l.length).toBeLessThan(42);
   });
 });

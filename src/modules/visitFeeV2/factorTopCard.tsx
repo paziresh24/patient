@@ -6,6 +6,7 @@ import DoctorIcon from '@/common/components/icons/doctor';
 import LocationIcon from '@/common/components/icons/location';
 import { useDoctorExpertise } from '@/common/hooks/useDoctorExpertise';
 import getDisplayDoctorExpertise from '@/common/utils/getDisplayDoctorExpertise';
+import { displayAddress, shortAddress } from '@/modules/search/components/productCard/doctorCardV2/doctorCardV2';
 
 /** When the hold has no service title (ordinary booking), the row reads this — Mohammad's wording, 2026-11-19. */
 export const DEFAULT_SERVICE_TITLE = 'ویزیت درمانی';
@@ -23,6 +24,14 @@ type Props = {
   /** Personal office (center type 1): the doctor's name is already above, so the row reads «مطب · address». */
   isOffice?: boolean;
   address?: string;
+};
+
+/** «مطب در تهران، ولیعصر…»: same short address as the search card (displayAddress + shortAddress). */
+export const officeLine = (address?: string) => {
+  const a = displayAddress(address);
+  if (!a) return 'مطب';
+  const { text, cut } = shortAddress(a);
+  return `مطب در ${text}${cut ? '…' : ''}`;
 };
 
 /** «امروز» / «فردا» / «پنجشنبه ۳۰ آبان» for a jalali-moment in fa locale (Tehran time). */
@@ -79,8 +88,8 @@ export const FactorTopCard = ({ avatar, fullName, slug, serviceTitle, date, time
         <div className="flex items-center space-s-2" data-testid="factor-top-card__center">
           <LocationIcon className="w-5 h-5 text-slate-500 shrink-0" />
           {isOffice || centerName ? (
-            <Text fontSize="sm" className="text-slate-600 line-clamp-2">
-              {isOffice ? (address ? `مطب · ${address}` : 'مطب') : centerName}
+            <Text fontSize="sm" className="text-slate-600 line-clamp-1">
+              {isOffice ? officeLine(address) : centerName}
             </Text>
           ) : (
             <Skeleton w="9rem" h="0.8rem" rounded="full" />
