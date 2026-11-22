@@ -3,13 +3,10 @@ import haptic from '@/common/utils/haptics';
 import classNames from '@/common/utils/classNames';
 import { useSupportPolling } from '@/modules/hami/app/support/useSupportPolling';
 import { useRouter } from 'next/router';
-import { RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AssistantAttachment, AssistantMessage, VOICE_ONLY_BODY } from './api';
 import { badgeOf, useDoctorAssistant } from './store';
-
-/** useLayoutEffect in the browser (measured before paint, no jump), useEffect on the server (no warning). */
-const useLayoutEffectSafe = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 /**
  * «دستیار» in the doctor's bottom bar (owner-approved design v4 «الف», 2026-11-22 — /workspace/work/doctor-assistant/v4.html):
@@ -24,7 +21,6 @@ const SUGGESTIONS = ['مرخصی می‌خواهم', 'ساعت کاری را ع�
 /** Above the keyboard. Samsung's keyboard toolbar sits ~15px over what visualViewport reports (measured on an S24 FE). */
 const KEYBOARD_GAP = 24;
 const SURFACE_SHADOW = 'shadow-[0_10px_40px_rgb(15_23_42_/_0.18),0_1px_2px_rgb(15_23_42_/_0.06)]';
-const CARD_SHADOW = 'shadow-[0_10px_30px_rgb(15_23_42_/_0.14)]';
 const BUBBLE_SHADOW = 'shadow-[0_1px_3px_rgb(15_23_42_/_0.10)]';
 /** How long closing plays before the layer leaves (backdrop fades, the surface sinks back into the bar). */
 const EXIT_MS = 200;
@@ -684,7 +680,7 @@ export const DoctorAssistantLayer = () => {
 
         <div
           className={classNames(
-            'shrink-0 origin-bottom rounded-[28px] bg-white px-3.5 pb-2.5 pt-3.5 motion-reduce:animate-none',
+            'shrink-0 origin-bottom-left rounded-[28px] bg-white px-3.5 pb-2.5 pt-3.5 motion-reduce:animate-none',
             leaving
               ? 'animate-[assistant-bar-out_200ms_cubic-bezier(0.4,0,1,1)_both]'
               : 'animate-[assistant-bar_260ms_cubic-bezier(0.2,0,0,1)]',
@@ -799,7 +795,7 @@ export const useDoctorAssistantPolling = (enabled: boolean, userId?: string | nu
   useSupportPolling(refreshAll, open ? 8000 : 20000, enabled && (anyOpen || open));
 };
 
-/** What «دستیار» in the bar shows: unread answers (blue badge, «؟» for a question), or work in progress (orange dot). */
+/** What waits on the assistant: unread answers («؟» for a question), or work in progress. */
 export const useDoctorAssistantBadge = () => {
   const requests = useDoctorAssistant(state => state.requests);
   return badgeOf(requests);
@@ -807,106 +803,99 @@ export const useDoctorAssistantBadge = () => {
 
 const persianDigits = (n: number) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[+d]);
 
-/** The badge drawn on the nav icon (it sits in the icon's 24px box, top-left in RTL like the app's other badges). */
-export const DoctorAssistantBadge = () => {
+/**
+ * «دستیار» is its own round button beside the bar, not a cell of it (owner, 2026-11-22, after Digikala's support
+ * button): it is something always at hand, not a place to go. The composer grows out of it.
+ * Its state is on it: a turning ring while a request is being done, a badge for unread answers («؟» for a question).
+ */
+export const DoctorAssistantFab = ({ className }: { className?: string }) => {
+  const { open, openBar } = useDoctorAssistant();
   const badge = useDoctorAssistantBadge();
-  if (!badge) return null;
-  if (badge.kind === 'working')
-    return (
-      <i
-        role="status"
-        aria-label="درخواست در حال انجام"
-        className="absolute -left-1 -top-0.5 h-[9px] w-[9px] animate-pulse rounded-full bg-amber-500 ring-2 ring-white motion-reduce:animate-none"
-      />
-    );
   return (
-    <span
-      key={`${badge.count}-${badge.question}`}
-      role="status"
-      aria-label={badge.question ? 'دستیار از شما سؤالی پرسیده' : `${persianDigits(badge.count)} جواب تازه از دستیار`}
-      className="absolute -left-2 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
-    >
-      {badge.question ? '؟' : persianDigits(badge.count)}
-    </span>
+    <div className={classNames('pointer-events-auto relative shrink-0', open && 'invisible', className)}>
+      <DoctorAssistantHint />
+      <button
+        type="button"
+        aria-label="دستیار"
+        data-assistant-anchor=""
+        onClick={() => {
+          haptic('selection');
+          openBar();
+        }}
+        className="press relative flex h-[58px] w-[58px] items-center justify-center rounded-full bg-gradient-to-br from-[#8b5cf6] to-primary text-white shadow-[0_6px_18px_rgb(56_97_251_/_0.35),0_1px_3px_rgb(0_0_0_/_0.10)] transition-transform active:scale-90"
+      >
+        <NavAssistantIcon isSolid size={26} />
+        {badge?.kind === 'working' && (
+          <span
+            role="status"
+            aria-label="درخواست در حال انجام"
+            className="pointer-events-none absolute -inset-[4px] animate-spin rounded-full border-[2.5px] border-amber-400/25 border-t-amber-500 [animation-duration:1.4s] motion-reduce:animate-none"
+          />
+        )}
+        {badge?.kind === 'unread' && (
+          <span
+            key={`${badge.count}-${badge.question}`}
+            role="status"
+            aria-label={badge.question ? 'دستیار از شما سؤالی پرسیده' : `${persianDigits(badge.count)} جواب تازه از دستیار`}
+            className="absolute -right-0.5 -top-0.5 flex h-[19px] min-w-[19px] items-center justify-center rounded-full bg-[#ef4056] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
+          >
+            {badge.question ? '؟' : persianDigits(badge.count)}
+          </span>
+        )}
+      </button>
+    </div>
   );
 };
 
-/** Where the tail points: the centre of the «دستیار» item that is on screen, in the card's own coordinates. */
-const useTailX = (cardRef: RefObject<HTMLDivElement>, active: boolean) => {
-  const [x, setX] = useState<number | null>(null);
-  useLayoutEffectSafe(() => {
-    if (!active) return undefined;
-    const measure = () => {
-      const card = cardRef.current;
-      if (!card) return;
-      const anchors = Array.from(document.querySelectorAll<HTMLElement>('[data-assistant-anchor]'));
-      const box = card.getBoundingClientRect();
-      // the bar the card belongs to (the site's first frame draws two; only one is visible)
-      const anchor = anchors
-        .map(el => el.getBoundingClientRect())
-        .filter(r => r.width > 0)
-        .sort((p, q) => Math.abs(p.top - box.bottom) - Math.abs(q.top - box.bottom))[0];
-      if (!anchor) return setX(null);
-      const centre = anchor.left + anchor.width / 2 - box.left;
-      setX(Math.min(box.width - 22, Math.max(22, centre)));
-    };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
-  }, [active]);
-  return x;
-};
+const ChevronIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden>
+    <path d="M15 6l-6 6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+  </svg>
+);
 
 /**
- * Above the bar, while it is closed: the assistant's answer when it comes — a speech bubble whose tail points at
- * «دستیار» (owner, 2026-11-22: «یک دم داشته باشه که بفهمه این از همان دستیار هست»).
+ * The assistant's answer, while it is closed: a dark strip that slides up from behind the bar (owner, 2026-11-22,
+ * after Digikala's), with the assistant's star so it reads as its voice; a tap opens the conversation.
+ * It sits in the bar's own box, behind it (the bar covers its lower edge).
  */
-export const DoctorAssistantNotice = () => {
+export const DoctorAssistantNotice = ({ docked }: { docked?: boolean }) => {
   const { notice, openBar } = useDoctorAssistant();
-  const cardRef = useRef<HTMLDivElement>(null);
-  const tailX = useTailX(cardRef, Boolean(notice));
   if (!notice) return null;
   return (
-    <div
-      ref={cardRef}
+    <button
+      type="button"
       role="status"
+      onClick={() => {
+        haptic('selection');
+        openBar();
+      }}
       className={classNames(
-        'pointer-events-auto absolute inset-x-0 bottom-full mb-3 flex items-center gap-2.5 rounded-[20px] bg-white px-3.5 py-3 text-[12.5px] leading-[1.75] text-slate-600 animate-[assistant-in_220ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none',
-        CARD_SHADOW,
+        'pointer-events-auto absolute flex items-center gap-2 bg-[#232323] pe-3 ps-4 text-right text-white animate-[assistant-strip_340ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none',
+        docked
+          ? // the site's docked bar: a capsule beside the floating button, as if it says it
+            'bottom-[calc(100%_+_19px)] left-[86px] right-3 h-11 rounded-full shadow-[0_6px_18px_rgb(0_0_0_/_0.18)]'
+          : // the app's pill: a strip whose lower edge hides behind the pill and the button
+            'inset-x-0 bottom-[calc(100%_-_28px)] -z-10 rounded-t-[26px] pb-[36px] pt-2.5 shadow-[0_-4px_16px_rgb(0_0_0_/_0.12)]',
       )}
-      // grows out of its tail, i.e. out of «دستیار»
-      style={tailX !== null ? { transformOrigin: `${tailX}px 100%` } : undefined}
     >
-      {tailX !== null && (
-        <svg
-          aria-hidden
-          width="20"
-          height="9"
-          viewBox="0 0 20 9"
-          className="absolute top-full -mt-px drop-shadow-[0_3px_2px_rgb(15_23_42_/_0.08)]"
-          style={{ left: tailX - 10 }}
-        >
-          <path d="M0 0h20c-3.2 0-5.6 1.6-7.6 4.6L10 8.4 7.6 4.6C5.6 1.6 3.2 0 0 0z" fill="#fff" />
-        </svg>
-      )}
       <span
         aria-hidden
         className={classNames(
-          'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[15px] font-bold',
-          // a question waits for the doctor; anything else is done
-          notice.question ? 'bg-primary/10 text-primary' : 'bg-green-100 text-green-700',
+          'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-bold',
+          notice.question ? 'bg-white text-primary' : 'bg-gradient-to-br from-[#8b5cf6] to-primary text-white',
         )}
       >
-        {notice.question ? '؟' : '✓'}
+        {notice.question ? '؟' : <NavAssistantIcon isSolid size={14} />}
       </span>
-      <div className="min-w-0 flex-1">
-        <b className="block text-[13px] text-slate-900">{notice.title}</b>
-        {notice.body ? <span className="line-clamp-2">{notice.body}</span> : null}
-      </div>
-      <button type="button" className="shrink-0 whitespace-nowrap text-[13px] font-bold text-primary" onClick={openBar}>
+      <span className="min-w-0 flex-1 truncate text-[13px] font-medium leading-6">
+        {notice.title}
+        {notice.body ? <span className="font-normal text-white/70"> — {notice.body}</span> : null}
+      </span>
+      <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-bold text-white/90">
         {notice.question ? 'جواب دادن' : 'دیدن'}
-      </button>
-    </div>
+        <ChevronIcon />
+      </span>
+    </button>
   );
 };
 
@@ -954,7 +943,7 @@ export const hintReason = (
   return null;
 };
 
-/** The tooltip above «دستیار» in the bar; a tap on it opens the assistant (it sits inside the nav item). */
+/** The tooltip above the «دستیار» button. */
 export const DoctorAssistantHint = () => {
   const router = useRouter();
   const { userId, open, notice, requests } = useDoctorAssistant();
@@ -986,15 +975,13 @@ export const DoctorAssistantHint = () => {
   }, [userId, open, notice, hasRequests, router.pathname]);
 
   if (!visible || open) return null;
+  // the button is at the screen's left edge: the tooltip opens to the right of it, its arrow over the button's middle
   return (
-    <span
-      role="tooltip"
-      className="pointer-events-none absolute bottom-[calc(100%_+_10px)] left-1/2 z-20 -translate-x-1/2"
-    >
-      <span className="block origin-bottom animate-[assistant-hint_2.2s_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none">
+    <span role="tooltip" className="pointer-events-none absolute bottom-[calc(100%_+_10px)] left-0 z-20">
+      <span className="block origin-bottom-left animate-[assistant-hint_2.2s_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none">
         <span className="relative block whitespace-nowrap rounded-[10px] bg-[#1f1f1f] px-3 py-2 text-[12px] font-medium leading-5 text-white shadow-[0_6px_20px_rgb(0_0_0_/_0.18)]">
           {HINT_TEXT}
-          <i aria-hidden className="absolute left-1/2 top-full -ml-[6px] h-0 w-0 border-x-[6px] border-t-[6px] border-x-transparent border-t-[#1f1f1f]" />
+          <i aria-hidden className="absolute left-[23px] top-full h-0 w-0 border-x-[6px] border-t-[6px] border-x-transparent border-t-[#1f1f1f]" />
         </span>
       </span>
     </span>
