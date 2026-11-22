@@ -383,8 +383,10 @@ export const cardArmFor = ({
 };
 
 /** The arm the card draws: design 1 = side by side (`icon`), design 2 = stacked (`stack`); control keeps today's card. */
-export const variantOfArm = (arm: CardArm | null): 'icon' | 'stack' | null =>
-  arm === 'design1' ? 'icon' : arm === 'design2' ? 'stack' : null;
+export const variantOfArm = (arm: CardArm | null): 'stack' | null =>
+  // «کنار هم» (design 1) was removed 2026-11-22 (owner: «کنار هم بره»): an arm that still names it (a QA look `?dcard_qa=1`,
+  // an old cookie) draws «زیرِ هم», never today's card and never an empty box
+  arm === 'design1' || arm === 'design2' ? 'stack' : null;
 
 /**
  * The inline script that runs before the first paint (same split as `cardArmFor`, kept in sync by a test). It hides

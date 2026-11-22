@@ -79,10 +79,10 @@ describe('ProductCard in the measured rollout (the arm the pre-paint script set)
     expect(c.querySelector('[data-doctor-card-v2]')).toBeNull();
   });
 
-  it('design 1: the real-data card, side by side; the list is shown once it is drawn', async () => {
+  it('design 1 («کنار هم» removed 2026-11-22): the real-data card «زیرِ هم»; the list is shown once it is drawn', async () => {
     const c = await cardOf('design1');
     await waitFor(() => expect(c.querySelector('[data-doctor-card-v2]')).not.toBeNull());
-    expect(c.querySelector('[data-doctor-card-v2]')!.getAttribute('data-doctor-card-v2')).toBe('icon');
+    expect(c.querySelector('[data-doctor-card-v2]')!.getAttribute('data-doctor-card-v2')).toBe('stack');
     // real data: no in-person «اولین نوبت: نامشخص», Mr. Ghane's booking tap on the in-person box
     expect(c.textContent).not.toContain('نامشخص');
     expect(c.textContent).toContain('اولین نوبت: فردا');

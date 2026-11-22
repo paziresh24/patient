@@ -98,8 +98,8 @@ describe('card rollout: who is in which arm', () => {
     expect(cardArmFor({ ...base, terminalId: t, phone: false })).toBeNull(); // desktop or tablet: never in an arm
   });
 
-  it('design 1 = side by side, design 2 = stacked, control = today’s card', () => {
-    expect(variantOfArm('design1')).toBe('icon');
+  it('design 2 = stacked, design 1 («کنار هم» removed 2026-11-22) = stacked too, control = today’s card', () => {
+    expect(variantOfArm('design1')).toBe('stack');
     expect(variantOfArm('design2')).toBe('stack');
     expect(variantOfArm('control')).toBeNull();
     expect(variantOfArm(null)).toBeNull();

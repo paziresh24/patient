@@ -13,7 +13,10 @@ import { useEffect, useState } from 'react';
 // 'text' = طرحِ اول با برچسبِ متنی. محمد 2026-11-09: «پیشفرض بج هارو … همون ایکون ها … دوتا طرح … کاملا جدا».
 // 'wide' = طرحِ سوم (محمد 2026-11-09: «یه دیزاین … کاملا متفاوت و زیبا برای دکستاپ»): در دسکتاپ دو ستون — مشخصات در راست،
 // پنلِ نوبت‌گیری با عرضِ ثابت در چپ؛ در موبایل مثلِ طرحِ دوم.
-export type DoctorCardV2Variant = 'text' | 'icon' | 'stack' | 'wide';
+// «کنار هم» (`icon`، و `text` که همان طرح با برچسبِ متنی است) 2026-11-22 حذف شد (محمد: «کنار هم بره»؛ عکس‌هایش پیش از حذف
+// گرفته شد): هیچ راهی دیگر به آن نمی‌رسد؛ پیش‌نمایش‌های طرحِ اول (`=1`، `=text`، مقدارِ ذخیره‌شده‌ی قدیمی) «زیرِ هم» نشان می‌دهند.
+// `text` در نوع می‌ماند چون شاخه‌های مشترکِ کامپوننت (با `wide`) هنوز آن را می‌شناسند؛ هیچ ورودی‌ای آن را برنمی‌گرداند.
+export type DoctorCardV2Variant = 'text' | 'stack' | 'wide';
 
 // محمد 2026-11-09: «هیچکسی این رو نبینه … فقط خودمون و هرکسی که بخواد» — هیچ پزشکی برای همه روشن نیست؛ فقط فلگِ مرورگر.
 // روشن‌کردن برای یک پزشک (همه‌ی بازدیدکننده‌هایش می‌بینند) تصمیمِ جدای محمد است.
@@ -58,11 +61,12 @@ export const readDoctorCardV2Flag = (
       else
         storage.setItem(
           FLAG_KEY,
-          v === 'text' ? 'text' : v === '2' || v === 'stack' ? 'stack' : v === '3' || v === 'wide' ? 'wide' : 'icon',
+          v === '3' || v === 'wide' ? 'wide' : 'stack',
         );
     }
     const stored = storage?.getItem(FLAG_KEY);
-    return stored === 'icon' || stored === 'text' || stored === 'stack' || stored === 'wide' ? stored : null;
+    // a browser that stored «کنار هم» (`icon`/`text`, before 2026-11-22) gets «زیرِ هم»
+    return stored === 'wide' ? 'wide' : stored === 'stack' || stored === 'icon' || stored === 'text' ? 'stack' : null;
   } catch {
     return null;
   }
@@ -110,10 +114,11 @@ export const readDoctorCardLiveFlag = (
     if (m && storage) {
       const v = decodeURIComponent(m[1]);
       if (v === '0' || v === 'off') storage.removeItem(LIVE_KEY);
-      else storage.setItem(LIVE_KEY, v === '2' || v === 'stack' ? 'stack' : 'icon');
+      else storage.setItem(LIVE_KEY, 'stack');
     }
     const stored = storage?.getItem(LIVE_KEY);
-    return stored === 'icon' || stored === 'stack' ? stored : null;
+    // «کنار هم» (`icon`, `=1`) is gone: a browser that stored it gets «زیرِ هم»
+    return stored === 'icon' || stored === 'stack' ? 'stack' : null;
   } catch {
     return null;
   }

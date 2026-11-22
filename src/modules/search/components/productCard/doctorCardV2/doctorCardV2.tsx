@@ -59,16 +59,15 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 /**
  * Desktop designs (محمد 2026-11-11، از طرح‌های پیشنهادیِ جمنای: «دوس ستونه قبلی عدد 1»، «باکس های کنار هم پایین عدد 2»):
- * link 1 (`icon`) → `split`: profile on the right, the two visit boxes stacked in a fixed column on the left;
- * link 2 (`stack`) → `buttons` (design «و», 2026-11-22): the phone card's profile, an address line, then one row of two
+ * `stack` → `buttons` (design «و», 2026-11-22): the phone card's profile, an address line, then one row of two
  * 44px buttons (online in solid blue, in-person white). `bottom` (two big boxes side by side) is no longer picked by a variant.
  * Only a real desktop (wide window AND a mouse): a phone held sideways is wider than 768px but has no hover, so the 2%
  * phone rollout of both designs never gets these layouts. Server and first render are always the phone card.
  */
 export const DESKTOP_LAYOUT_QUERY = DESKTOP_CARD_QUERY;
-export type DesktopLayout = 'split' | 'bottom' | 'buttons';
-export const desktopLayoutFor = (variant: DoctorCardV2Variant): DesktopLayout | null =>
-  variant === 'icon' ? 'split' : variant === 'stack' ? 'buttons' : null;
+// «کنار هم» (`icon` → `split`) removed 2026-11-22 (owner: «کنار هم بره»; screenshots of it kept before removal)
+export type DesktopLayout = 'bottom' | 'buttons';
+export const desktopLayoutFor = (variant: DoctorCardV2Variant): DesktopLayout | null => (variant === 'stack' ? 'buttons' : null);
 const useDesktop = () => {
   const [desk, setDesk] = useState(false);
   useIsoLayoutEffect(() => {
@@ -939,9 +938,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // طرحِ دوم و سوم: خدمت‌ها زیرِ هم؛ در ستونِ نوبت‌گیریِ دسکتاپ دو باکسِ نوبتِ خارجی هم زیرِ هم
   const stacked = variant === 'stack' || wide;
   const gap =
-    desk === 'split'
-      ? 'grid grid-cols-1 gap-2'
-      : desk === 'bottom'
+    desk === 'bottom'
       ? 'grid grid-cols-2 gap-3 mt-3.5'
       : desk === 'buttons'
       ? 'grid grid-cols-2 gap-2.5 mt-3.5'
@@ -949,7 +946,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // one box alone: in the side column it fills it; under the profile it keeps the width of one of the two boxes
   // `buttons`: a lone service is a full-width button (one column)
   const single =
-    desk === 'split' ? '' : desk === 'bottom' ? 'mt-3.5 grid grid-cols-2 gap-3' : desk === 'buttons' ? 'mt-3.5 grid grid-cols-1' : 'mt-2.5';
+    desk === 'bottom' ? 'mt-3.5 grid grid-cols-2 gap-3' : desk === 'buttons' ? 'mt-3.5 grid grid-cols-1' : 'mt-2.5';
   // آقای قانع، پیش‌نمایشِ قیمت (`?visit_price_preview=1`): دکمه‌ی حضوریِ کارت پروفایل را رد می‌کند و مثلِ دکمه‌ی پروفایل
   // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
   // نسخه‌ی واقعی هم (محمد 2026-11-09: «کاری که اون کرده رو پیدا کنی … همونو بیاری»): همان کدِ آقای قانع، بی‌تغییر.
@@ -1192,7 +1189,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     );
   } else if ((kind === 'both' || kind === 'expert_both') && desk) {
-    // دسکتاپ: همان دو کادرِ افقیِ طرحِ دوم؛ در `split` زیرِ هم در ستونِ چپ، در `bottom` کنارِ هم زیرِ مشخصات
+    // دسکتاپ (`bottom`): همان دو کادرِ افقیِ طرحِ دوم، کنارِ هم زیرِ مشخصات
     boxes = (
       <div className={desk === 'bottom' ? 'grid grid-cols-2 gap-3 mt-3.5 items-stretch' : 'flex flex-col gap-2'}>
         {renderOnlineRow(true)}
@@ -1406,7 +1403,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </div>
   );
   const tags = keywords.length > 0 ? (
-    <div className={desk === 'split' ? 'mt-auto pt-3' : 'mt-2.5'}>
+    <div className="mt-2.5">
       <ScrollRow className="flex items-center gap-1">
         {keywords.map((keyword, index) => (
           <span
@@ -1431,7 +1428,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     ) : null;
   const profile = (
-    <div className={desk === 'split' ? 'min-w-0 flex-1 flex flex-col' : 'min-w-0'}>
+    <div className="min-w-0">
       {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
       <div className="relative">
         <div className="flex items-start gap-3 min-w-0">
@@ -1566,7 +1563,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <div
       className={
         // در کارتِ مربعیِ دسکتاپ کادرها پایینِ کارت می‌نشینند تا دو کارتِ یک ردیف هم‌تراز باشند.
-        desk === 'split' ? 'h-full flex flex-col justify-center' : 'md:mt-auto'
+        'md:mt-auto'
       }
     >
       {props.boxesLoading ? (
@@ -1626,19 +1623,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             <CardActionsV2 slug={slug} title={props.title} />
           </div>
         )}
-        {desk === 'split' ? (
-          // `split`: ستونِ مشخصات (راست) | خطِ جداکننده | ستونِ کادرها (چپ، ۴۲٪ تا ۳۴۰px؛ در دسکتاپِ باریک مشخصات له نشود)
-          <div className="flex items-stretch gap-4 flex-1">
-            {profile}
-            <div aria-hidden className="w-px shrink-0 bg-[#eef2f6]" />
-            <div className="w-[42%] max-w-[340px] shrink-0">{boxesEl}</div>
-          </div>
-        ) : (
-          <>
-            {profile}
-            {boxesEl}
-          </>
-        )}
+        {profile}
+        {boxesEl}
       </div>
     </div>
   );
