@@ -12,7 +12,7 @@ import { RowSwitch } from '@/modules/doctorHome/components/profileSettings/chatS
 import { nativeAppCommandUrl } from '@/modules/doctorHome/utils/nativePush';
 import { Building2, UserRound } from 'lucide-react';
 import { useRouter } from 'next/router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import ActionsOrder from './actionsOrder';
 import { useCanPinWidget } from '../useCanPinWidget';
 import { rememberPin } from '../pendingPin';
@@ -61,7 +61,6 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
   const [saving, setSaving] = useState(false);
   // outside the app a p24push link would only open Google Play: there the button sends to the app instead
   const canPin = useCanPinWidget(widgetId);
-  const prefersDark = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches, []);
   // Every change asks the service again: the preview is drawn there with these settings (the last one stays meanwhile).
   const live = useWidgetGallery(
     {
@@ -73,7 +72,8 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
     sample,
   );
   const preview = live.data?.find(k => k.id === kind.id)?.preview ?? kind.preview;
-  const theme = values.theme === 'dark' || (values.theme === 'auto' && prefersDark) ? 'dark' : 'light';
+  // dark only when the user picks it: «auto» shows the light design, like the gallery
+  const theme = values.theme === 'dark' ? 'dark' : 'light';
   // Opened for a placed widget (or with its size): that size only; inside the app every size this kind is meant for.
   const pickable: WidgetSize[] = widgetId || givenSize ? [size] : SIZE_ORDER.filter(sz => !kind.sizes?.length || kind.sizes.includes(sz));
 

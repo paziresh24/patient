@@ -112,9 +112,8 @@ export const WidgetCatalog = ({
   canPin: boolean;
 }) => {
   const { ref, width } = useWidth();
-  // the widgets follow the phone's dark mode (their «auto» theme), so they look as they will on the home screen
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  useEffect(() => setTheme(window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'), []);
+  // always the light design here (the owner, 2026-11-22: no dark previews on this page)
+  const theme = 'light' as const;
   const groups = groupBySection(kinds);
   const grid = gridScale(width - 32);
   return (
