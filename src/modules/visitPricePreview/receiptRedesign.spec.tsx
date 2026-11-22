@@ -592,13 +592,19 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
       />,
     );
 
-  it('live with a locked rule (prepaid, full refund until 5 hours): the deadline row from the locked rule', () => {
+  it('live with a locked rule (prepaid, full refund until 5 hours): no deadline row, the rule sits in «قوانین»', () => {
     liveT({ commerce_v2: RULE5 });
-    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/مهلت لغو با بازگشت کامل وجه\s*تا /);
+    expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
+    fireEvent.click(screen.getByTestId('receipt-rules'));
+    expect(document.body.textContent).toContain('تا ۵ ساعت قبل از زمان نوبت');
   });
-  it('live, the locked deadline already gone: «گذشته است»', () => {
-    liveT({ commerce_v2: RULE5 }, NOW + 3 * HOUR);
-    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/گذشته است/);
+  it('the rule sentence: hours and the exact time; none without a full-refund window', () => {
+    const { cancelRuleText } = jest.requireActual('./receiptRedesign');
+    expect(cancelRuleText(5, { day: '۲ آذر', time: '۰۵:۰۰' })).toBe(
+      'اگر نوبت را تا ۵ ساعت قبل از زمان نوبت (یعنی تا ۲ آذر، ساعت ۰۵:۰۰) لغو کنید، کل مبلغ پرداختی به شما برمی‌گردد. بعد از آن، با لغو نوبت مبلغی برنمی‌گردد.',
+    );
+    expect(cancelRuleText(0, null)).toBeNull();
+    expect(cancelRuleText(null, null)).toBeNull();
   });
   it('live without a usable locked rule (absent, null, partial tier, pay at office): no deadline row, as today', () => {
     for (const c of [

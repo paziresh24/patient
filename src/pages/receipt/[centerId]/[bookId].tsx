@@ -1426,6 +1426,8 @@ const Receipt = () => {
   // never wait on Luthuli: today's receipt shows at once for every doctor; only an office in the rollout
   // switches to the redesign when Luthuli answers (owner 2026-11-17: no loader across the platform)
 
+  const receiptPending = getReceiptDetails.isLoading && !bookDetailsData?.book_id;
+
   return (
     <>
       <Seo title="رسید نوبت" noIndex />
@@ -1441,7 +1443,31 @@ const Receipt = () => {
           </div>
         </div>
       )}
-      <div className={classNames('flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10', { 'md:justify-center': ticketReceipt })}>
+      {/* until the booking arrives, which receipt it gets is unknown: a neutral placeholder, never today's receipt
+          skeleton (it flashed the old layout before the new one, owner 2026-11-22: «انگار لودینگ قبض قبلی نشون میده») */}
+      {receiptPending && (
+        <div className="w-full max-w-[480px] mx-auto px-5 pt-5 md:px-0 md:py-10" aria-busy="true" data-testid="receipt-pending">
+          <div className="flex flex-col gap-4 p-4 bg-white border border-solid rounded-2xl border-slate-200">
+            <div className="flex items-center gap-3">
+              <Skeleton w="3rem" h="3rem" rounded="full" />
+              <div className="flex flex-col gap-2">
+                <Skeleton w="9rem" h="1rem" rounded="md" />
+                <Skeleton w="6rem" h="0.8rem" rounded="md" />
+              </div>
+            </div>
+            <Skeleton w="100%" h="1rem" rounded="md" />
+            <Skeleton w="80%" h="1rem" rounded="md" />
+            <Skeleton w="100%" h="1rem" rounded="md" />
+            <Skeleton w="60%" h="1rem" rounded="md" />
+          </div>
+        </div>
+      )}
+      <div
+        className={classNames('flex flex-col-reverse items-start w-full max-w-screen-lg mx-auto md:flex-row space-s-0 md:space-s-5 md:py-10', {
+          'md:justify-center': ticketReceipt,
+          hidden: receiptPending,
+        })}
+      >
         {/* the redesigned receipt is one column on desktop too (its ticket carries the doctor); there it sits on the page
             itself, without the white frame around it */}
         <div

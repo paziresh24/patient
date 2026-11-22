@@ -788,7 +788,9 @@ function TimeFirstReceipt(d: Data) {
   // like today's «نوبت مجدد» (the booking's own slug first; the resolved one only when the booking has none)
   const rebookSlug = t.doctor?.slug || d.doctorSlug;
   // the refund deadline: its date while open; «گذشته» only while the visit is still days away
-  const showDeadline = !pay.office && !!deadline && (phase === 'booked' || phase === 'upcoming') && (d.freeCancel || phase === 'upcoming');
+  // live: the deadline is a rule, not a row (owner 2026-11-22: «مهلت لغو … اینجا نمیتونی بنویسی … بیمار گیج میشه … بزار یکی از قوانین باشه»)
+  const showDeadline = !live && !pay.office && !!deadline && (phase === 'booked' || phase === 'upcoming') && (d.freeCancel || phase === 'upcoming');
+  const lockedHours = live && !pay.office && phase !== 'cancelled' ? lockedRefundHours(t) : null;
   const STRIP: Record<ReceiptPhase, string> = {
     booked: 'bg-green-50 text-green-700',
     upcoming: 'bg-primary/5 text-primary',
@@ -803,7 +805,7 @@ function TimeFirstReceipt(d: Data) {
     passed: <Clock {...IC} />,
     cancelled: <XCircle {...IC} />,
   };
-  const rules = d.baseRules?.filter(Boolean) ?? [];
+  const rules = [cancelRuleText(lockedHours, deadline), ...(d.baseRules ?? [])].filter(Boolean) as string[];
   const bottomBtn =
     'flex items-center justify-center gap-1.5 h-10 rounded-xl border border-solid border-slate-200 bg-white text-sm font-medium disabled:opacity-60';
   const btn =
@@ -1354,4 +1356,14 @@ export function useReceiptRedesign(
   // a booking request (not yet a booking) keeps today's receipt: its own status, buttons and «لغو درخواست»
   if (turnData.is_book_request || turnData.book_status === 'requested' || turnData.services?.[0]?.service_type_id == 9) return null;
   return mode;
+}
+
+/**
+ * The locked cancellation rule as one plain sentence for «قوانین»: until N hours before the visit the whole amount comes
+ * back, after that nothing. null when there is no such rule (not prepaid, no or partial rule).
+ */
+export function cancelRuleText(hours: number | null | undefined, deadline?: { day: string; time: string } | null): string | null {
+  if (hours == null || !(hours > 0)) return null;
+  const when = deadline ? ` (یعنی تا ${deadline.day}، ساعت ${deadline.time})` : '';
+  return `اگر نوبت را تا ${fa(hours)} ساعت قبل از زمان نوبت${when} لغو کنید، کل مبلغ پرداختی به شما برمی‌گردد. بعد از آن، با لغو نوبت مبلغی برنمی‌گردد.`;
 }
