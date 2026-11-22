@@ -15,11 +15,10 @@ import { useRouter } from "next/router";
 import Link from "next/link";
 import styles from "@/modules/search/components/productCard/productCardCompact.module.css";
 import dynamic from "next/dynamic";
-import { useFeatureValue, useGrowthBook } from "@growthbook/growthbook-react";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag, type DoctorCardV2Variant } from "@/modules/search/components/productCard/doctorCardV2/config";
 import { CardErrorBoundary, CardsReadyMark, useCardRing, useCardSsr, useCardView, useCenterCard } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
-import { CARD_DUAL_BOX_ATTR, CARD_PENDING_ATTR, CARD_READY_ATTR, hiddenDualBox, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
+import { CARD_DUAL_BOX_ATTR, CARD_PENDING_ATTR, CARD_READY_ATTR, FACTOR_MODAL_SLUGS, hiddenDualBox, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
 import {
   cardKind,
   mayBeExternal,
@@ -329,16 +328,10 @@ function DoctorCardV2OrCurrent({
   known?: string[];
   children: React.ReactElement;
 }) {
-  const liveSlugs = useFeatureValue<string[] | null>("search-online-visit-factor-modal", null);
-  const gb = useGrowthBook();
-  // null while loading, or for good when the flag is missing: wait only while GrowthBook is really still loading
-  let configured = false; // GrowthBook off on this deploy (no client key): nothing will ever load, nothing to wait for
-  try {
-    configured = !!gb?.getApiInfo?.()?.[1];
-  } catch {
-    configured = false;
-  }
-  const loading = liveSlugs === null && configured && !gb?.ready;
+  // the list is in the code (FACTOR_MODAL_SLUGS, was GrowthBook's search-online-visit-factor-modal): never loading, never
+  // waited for (a slow phone used to wait 3–5 s for GrowthBook on a search inside the site)
+  const liveSlugs: string[] | null = FACTOR_MODAL_SLUGS as string[];
+  const loading = false;
   // decided once, with the first real value: a value that arrives or changes later never turns a card on screen into
   // another. Not loaded yet (null): the rollout waits (its failsafe keeps today's card if it never comes); the
   // preview links decide with what they have, as before.

@@ -1,0 +1,123 @@
+/**
+ * @jest-environment jsdom
+ * @jest-environment-options {"url": "https://www.paziresh24.com/s/tehran/psychiatry/"}
+ */
+/**
+ * The card rollout's rule and the factor-modal list live in the code (owner 2026-11-22: «من فقط میخوام همه چیو بیارم تو
+ * کد»): the site does exactly what it did with GrowthBook's `search:doctor-card-rollout` = `global:design2:blue` (phones,
+ * patients and doctors: «زیرِ هم» with the blue ring; desktop: today's card; a logged-out page: the two-card copy), and
+ * turning the rule off in GrowthBook — or GrowthBook not loading at all — changes nothing.
+ */
+import { CARD_ROLLOUT_FEATURE, CARD_ROLLOUT_IN_CODE, __resetMeBreaker, codeCardGrowthBook, gbAnonGlobal, gbCardArm, type MeUser } from './gbArm';
+import { armInBrowser, globalArmInBrowser, ringInBrowser, rolloutLiveInBrowser } from './cardExperimentClient';
+import { FACTOR_MODAL_SLUGS, globalCardOfRules } from './experiment';
+
+// the app's own GrowthBook in the browser: rule turned off (no rules) and not even loaded — the card must not care
+jest.mock('@/common/growthbook/client', () => ({ growthbook: { ready: false, getFeatures: () => ({}) } }));
+
+const PHONE = 'Mozilla/5.0 (Linux; Android 13; SM-A515F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36';
+const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
+const patient: MeUser = { id: 123456, provider: { job_title: null, centers: [] } };
+const doctor: MeUser = { id: 777, provider: { job_title: 'doctor', centers: [] } };
+const base = (over: Record<string, unknown> = {}) =>
+  ({
+    growthbook: codeCardGrowthBook(),
+    host: 'www.paziresh24.com',
+    userAgent: PHONE,
+    cookies: { token: 'tok-1' },
+    query: {},
+    me: jest.fn(async () => patient),
+    ...over,
+  } as Parameters<typeof gbCardArm>[0]);
+
+beforeEach(() => __resetMeBreaker());
+
+describe('the rule in the code is the one GrowthBook served on 2026-11-22', () => {
+  it('force global:design2:blue for everyone (first rule, no condition), factor-modal list empty', () => {
+    expect(CARD_ROLLOUT_IN_CODE).toEqual({ defaultValue: 'off', rules: [{ force: 'global:design2:blue' }] });
+    expect(globalCardOfRules(CARD_ROLLOUT_IN_CODE.rules)).toEqual({ arm: 'design2', ring: 'blue' });
+    expect(FACTOR_MODAL_SLUGS).toEqual([]);
+  });
+});
+
+describe('server: the arm from the code, never from the request\'s GrowthBook', () => {
+  it('a logged-in phone (patient or doctor): design2 with the blue ring, whole-platform mode', async () => {
+    expect(await gbCardArm(base())).toMatchObject({ arm: 'design2', ring: 'blue', global: true, userId: '123456' });
+    expect(await gbCardArm(base({ cookies: { token: 'tok-2' }, me: jest.fn(async () => doctor) }))).toMatchObject({ arm: 'design2', ring: 'blue' });
+  });
+  it('a desktop or a logged-out request: no logged-in arm (desktop keeps today\'s card; logged out is the two-card copy)', async () => {
+    expect(await gbCardArm(base({ userAgent: DESKTOP }))).toBeNull();
+    expect(await gbCardArm(base({ cookies: {} }))).toBeNull();
+    expect(gbAnonGlobal({ growthbook: codeCardGrowthBook(), host: 'www.paziresh24.com', cookies: {}, query: {} })).toEqual({ arm: 'design2', ring: 'blue' });
+    expect(gbAnonGlobal({ growthbook: codeCardGrowthBook(), host: 'www.paziresh24.com', cookies: { token: 'x' }, query: {} })).toBeNull();
+  });
+  it('previews and other hosts stay out, as before', async () => {
+    expect(await gbCardArm(base({ query: { doctor_card_live: 'icon' } }))).toBeNull();
+    expect(await gbCardArm(base({ host: 'p24-patient.darkube.app' }))).toBeNull();
+    expect(gbAnonGlobal({ growthbook: codeCardGrowthBook(), host: 'www.paziresh24.com', cookies: {}, query: { visit_price_preview: '1' } })).toBeNull();
+  });
+  it('the code GrowthBook holds only the rollout rule and never touches anything else', () => {
+    const g = codeCardGrowthBook();
+    expect(g.ready).toBe(true);
+    expect(Object.keys(g.getFeatures?.() ?? {})).toEqual([CARD_ROLLOUT_FEATURE]);
+    expect(g.getFeatureValue?.('search-online-visit-factor-modal', 'fallback')).toBe('fallback');
+  });
+});
+
+describe('browser: the same rule, with the app\'s GrowthBook off and not loaded', () => {
+  it('whole-platform mode, live, design2 + blue for any user', () => {
+    expect(globalArmInBrowser()).toEqual({ arm: 'design2', ring: 'blue' });
+    expect(rolloutLiveInBrowser()).toBe(true);
+    expect(armInBrowser('123456')).toBe('design2');
+    expect(armInBrowser(777)).toBe('design2');
+    expect(ringInBrowser('123456')).toBe('blue');
+  });
+});
+
+describe('the page the server draws is the same as with GrowthBook\'s rule of 2026-11-22', () => {
+  // GrowthBook's real payload for the feature on 2026-11-22 (its later rules never apply: the first one forces everyone)
+  const LIVE = {
+    defaultValue: 'off',
+    rules: [
+      { force: 'global:design2:blue' },
+      { condition: { logged_in: true, device: 'mobile', is_doctor: false, user_id: { $in: [187184, 4650831] } }, force: 'design1' },
+      { condition: { logged_in: true, device: 'mobile', is_doctor: false }, force: 'design1', coverage: 0.0099, hashAttribute: 'user_id' },
+    ],
+  };
+  const liveGb = () => {
+    const { GrowthBook } = jest.requireActual('@growthbook/growthbook-react');
+    const g = new GrowthBook({ features: { [CARD_ROLLOUT_FEATURE]: LIVE, 'search-online-visit-factor-modal': { defaultValue: [] } } });
+    return g;
+  };
+  const { cardSsrFor } = jest.requireActual('./ssr') as typeof import('./ssr');
+  const NOW = 1_795_000_000_000;
+  const reads = { get: async () => null, channels: async () => [], presence: async () => [], now: NOW };
+  const page = async (gbOf: () => unknown, factorModalSlugs: unknown, req: { userAgent: string; cookies: Record<string, string | undefined> }) => {
+    __resetMeBreaker();
+    const common = { host: 'www.paziresh24.com', cookies: req.cookies, query: {} };
+    const gbArm = await gbCardArm({ ...common, growthbook: gbOf(), userAgent: req.userAgent, me: jest.fn(async () => patient) });
+    const anon = gbAnonGlobal({ ...common, growthbook: gbOf() });
+    return cardSsrFor({ ...common, searchData: { search: { result: [] } }, factorModalSlugs, gb: gbArm, anon, ...reads });
+  };
+  const CASES: Array<{ name: string; userAgent: string; cookies: Record<string, string | undefined> }> = [
+    { name: 'logged-out phone', userAgent: PHONE, cookies: {} },
+    { name: 'logged-out desktop', userAgent: DESKTOP, cookies: {} },
+    { name: 'logged-in phone', userAgent: PHONE, cookies: { token: 'tok-9' } },
+    { name: 'logged-in desktop', userAgent: DESKTOP, cookies: { token: 'tok-9' } },
+  ];
+  it.each(CASES)('$name: identical page props', async ({ userAgent, cookies }) => {
+    const live = liveGb();
+    await live.loadFeatures?.().catch?.(() => undefined);
+    const before = await page(() => live, live.getFeatureValue('search-online-visit-factor-modal', []), { userAgent, cookies });
+    const after = await page(() => codeCardGrowthBook(), [...FACTOR_MODAL_SLUGS], { userAgent, cookies });
+    // `meMs` is how long the login lookup took (a measurement, not part of the drawn page)
+    const timeless = (p: unknown) => JSON.parse(JSON.stringify(p ?? null).replace(/"meMs":\d+/g, '"meMs":0'));
+    expect(timeless(after)).toEqual(timeless(before));
+  });
+  it('the cases above cover the three pages of today: two-card (logged out), design2 (logged-in phone), today\'s card (logged-in desktop)', async () => {
+    const out = await page(() => codeCardGrowthBook(), [], { userAgent: DESKTOP, cookies: {} });
+    expect(out).toMatchObject({ arm: 'design2', dual: true, global: true, ring: 'blue' });
+    expect(await page(() => codeCardGrowthBook(), [], { userAgent: PHONE, cookies: { token: 't' } })).toMatchObject({ arm: 'design2', gb: true, ring: 'blue' });
+    expect(await page(() => codeCardGrowthBook(), [], { userAgent: DESKTOP, cookies: { token: 't' } })).toBeNull();
+  });
+});

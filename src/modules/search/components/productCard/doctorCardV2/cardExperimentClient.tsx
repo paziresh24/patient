@@ -59,7 +59,7 @@ import {
   isHeldSearch,
 } from './experiment';
 import type { RismanDoctor } from './gate';
-import { CARD_ROLLOUT_FEATURE, isAppWebViewUserAgent } from './gbArm';
+import { CARD_ROLLOUT_FEATURE, CARD_ROLLOUT_IN_CODE, isAppWebViewUserAgent } from './gbArm';
 import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
 
 /**
@@ -153,7 +153,7 @@ export const cardArmEnv = () => {
 export const globalArmInBrowser = (given?: BrowserGb | null): GlobalCard | null => {
   try {
     // the app's own GrowthBook singleton, required lazily (as in rolloutLiveInBrowser)
-    const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
+    const gb: BrowserGb | undefined = given === undefined ? CODE_CARD_GB : given ?? undefined;
     if (!gb?.ready) return null;
     return globalCardOfRules(gb.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules);
   } catch {
@@ -167,11 +167,15 @@ export const globalArmInBrowser = (given?: BrowserGb | null): GlobalCard | null 
  * lasts to the end of the phase, a stop must still reach everyone). Unknown or not loaded ⇒ false.
  */
 type BrowserGb = { ready?: boolean; getFeatures?: () => Record<string, { rules?: unknown[] } | undefined> };
+/**
+ * The rollout rule the browser reads (`CARD_ROLLOUT_IN_CODE`, the same as the server's): no longer the app's GrowthBook, so
+ * nothing waits for it to load and turning the rule off in GrowthBook changes nothing.
+ */
+const CODE_CARD_GB: BrowserGb = { ready: true, getFeatures: () => ({ [CARD_ROLLOUT_FEATURE]: CARD_ROLLOUT_IN_CODE }) };
 export const rolloutLiveInBrowser = (given?: BrowserGb | null): boolean => {
   try {
     // the app's own GrowthBook singleton (`_app` loads it); required lazily so this module never evaluates it on its own
-    // eslint-disable-next-line @typescript-eslint/no-var-requires, global-require
-    const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
+    const gb: BrowserGb | undefined = given === undefined ? CODE_CARD_GB : given ?? undefined;
     if (!gb?.ready) return false;
     const rules = gb.getFeatures?.()?.['search:doctor-card-rollout']?.rules;
     return Array.isArray(rules) && rules.length > 0;
@@ -189,7 +193,7 @@ export const rolloutLiveInBrowser = (given?: BrowserGb | null): boolean => {
 export const ringInBrowser = (userId: string | number, given?: BrowserGb | null): CardRing | null => {
   try {
     // the app's own GrowthBook singleton, required lazily (as in rolloutLiveInBrowser)
-    const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
+    const gb: BrowserGb | undefined = given === undefined ? CODE_CARD_GB : given ?? undefined;
     if (!gb?.ready) return null;
     // whole-platform mode carries its own ring (`global:<arm>:<ring>`), as on the server (`gbCardArm`)
     const globalRing = globalCardOfRules(gb.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules)?.ring;
@@ -245,8 +249,7 @@ export const conditionOnShared = (condition: unknown): boolean => {
 export const armInBrowser = (userId: string | number, given?: BrowserGb | null): LiveArm | null => {
   let own: GrowthBook | null = null;
   try {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires, global-require
-    const gb: BrowserGb | undefined = given === undefined ? require('@/common/growthbook/client').growthbook : given ?? undefined;
+    const gb: BrowserGb | undefined = given === undefined ? CODE_CARD_GB : given ?? undefined;
     if (!gb?.ready) return null;
     const feature = gb.getFeatures?.()?.[CARD_ROLLOUT_FEATURE];
     if (!feature || !Array.isArray(feature.rules) || feature.rules.length === 0) return null;

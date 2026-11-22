@@ -4,6 +4,7 @@ import { DOCTOR_CARD_V2_SLUGS, __resetDoctorCardV2Flag } from './config';
 import { render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { TextDecoder, TextEncoder } from 'util';
+import { FACTOR_MODAL_SLUGS } from './experiment';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ query: {} }) }));
 let mockFactorModal: string[] | null = null;
@@ -232,11 +233,12 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(kindOf(await renderedV2(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />))).toBe('both');
   });
 
-  it('a doctor listed for the online-visit factor modal keeps the current card', async () => {
+  it('the factor-modal list is in the code (empty, as GrowthBook served it on 2026-11-22): GrowthBook\'s list is no longer read', async () => {
+    expect(FACTOR_MODAL_SLUGS).toEqual([]);
     on();
-    mockFactorModal = [SALEHI];
+    mockFactorModal = [SALEHI]; // a doctor added in GrowthBook changes nothing now
     const c = await rendered(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />);
     await settle();
-    expect(v2(c)).toBeNull();
+    expect(v2(c)).not.toBeNull();
   });
 });

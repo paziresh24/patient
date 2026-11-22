@@ -11,7 +11,8 @@ import {
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
 import { CARD_EXP_HOSTS, isPhoneUserAgent, noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
-import { gbAnonGlobal, gbCardArm, isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
+import { FACTOR_MODAL_SLUGS } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import { codeCardGrowthBook, gbAnonGlobal, gbCardArm, isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import {
   FILTER_ROLLOUT_FEATURE,
   ALL_PHONES_ARM,
@@ -691,8 +692,9 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     let showPlasmicSort: boolean = false;
     let showPlasmicConsultBanner: boolean = false;
     let listingSeoRoutes: Array<string | null> = [];
-    // null unless the server's GrowthBook really loaded: a page is never drawn in an arm on a guessed value
-    let factorModalSlugs: unknown = null;
+    // the card's factor-modal list and rollout rule are in the code (doctorCardV2: FACTOR_MODAL_SLUGS, CARD_ROLLOUT_IN_CODE):
+    // the page is drawn the same whether or not GrowthBook loaded, and whatever its rules say
+    const factorModalSlugs: unknown = [...FACTOR_MODAL_SLUGS];
     // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
     let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
     // whole-platform mode on a logged-out request (doctorCardV2/gbArm.ts `gbAnonGlobal`): null unless that GrowthBook rule is first
@@ -716,8 +718,6 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       showPlasmicConsultBanner = growthbook.isOn('search_plasmic_consult_banner');
       listingSeoRoutes =
         growthbook.getFeatureValue<{ routes: Array<string | null> }>('search:listing-seo-experiment', { routes: [] })?.routes ?? [];
-      // read for the card rollout only (the card's own GrowthBook value; doctorCardV2/ssr.ts)
-      if (growthbook.ready) factorModalSlugs = growthbook.getFeatureValue<string[]>('search-online-visit-factor-modal', []);
       // card rollout: the arm GrowthBook gives a logged-in phone visitor (doctorCardV2/gbArm.ts); off in GrowthBook ⇒ null, nothing asked
       filterGbArm = gbFilterArm({
         growthbook,
@@ -726,21 +726,24 @@ export const getServerSideProps: GetServerSideProps = withCSR(
         cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
         query: rawQuery,
       });
-      if (Array.isArray(factorModalSlugs)) {
-        cardAnon = gbAnonGlobal({
-          growthbook,
-          host,
-          cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
-          query: rawQuery,
-        });
-        cardGbArm = gbCardArm({
-          growthbook,
-          host,
-          userAgent: context.req.headers['user-agent'],
-          cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
-          query: rawQuery,
-        });
-      }
+    } catch (error) {
+      console.error(error);
+    }
+    // card rollout (doctorCardV2/gbArm.ts): the rule in the code (`codeCardGrowthBook`), not the request's GrowthBook
+    try {
+      cardAnon = gbAnonGlobal({
+        growthbook: codeCardGrowthBook(),
+        host,
+        cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
+        query: rawQuery,
+      });
+      cardGbArm = gbCardArm({
+        growthbook: codeCardGrowthBook(),
+        host,
+        userAgent: context.req.headers['user-agent'],
+        cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
+        query: rawQuery,
+      });
     } catch (error) {
       console.error(error);
     }

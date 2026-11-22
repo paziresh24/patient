@@ -61,6 +61,13 @@ export const isPhoneUserAgent = (ua: unknown) => /Mobi/i.test(String(ua ?? ''));
 export const CARD_EXP_HOSTS = ['www.paziresh24.com'];
 
 /**
+ * The doctors whose online box opens the factor modal (today's card) instead of the new card. Was GrowthBook's
+ * `search-online-visit-factor-modal`; its value on 2026-11-22 was empty (default `[]`, no rules). In the code now, so no
+ * card waits for GrowthBook (a slow phone waited 3–5 s on a search inside the site) and both cards read the same list.
+ */
+export const FACTOR_MODAL_SLUGS: readonly string[] = Object.freeze([]);
+
+/**
  * Owner 2026-11-10: «نمیخوام این پرشه … داشته باشیم … تا میتونی کمش کن و درستش کن این تاخیر رو». A card drawn in the browser
  * comes only after the page has hydrated (~4-5s on a phone, measured on the live site: hydration is one long task, then
  * React #418 makes it redraw the whole page), so a visitor in a design arm either waited for the list or saw today's card
