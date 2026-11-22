@@ -1,3 +1,4 @@
+import { isPWA } from '@/common/utils/isPwa';
 import { isNewAppShell } from '@/common/utils/newAppShell';
 import { create } from 'zustand';
 
@@ -10,6 +11,14 @@ const PENDING_KEY = 'p24-doctor-wait-pending';
 /** A stale ask (installed weeks later, or never) is not brought up again. */
 const PENDING_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+/**
+ * Profiles that show the button while it is tried out (owner 2026-11-22: his own profile first).
+ * Empty = every member doctor without in-person booking.
+ */
+export const DOCTOR_WAIT_PILOT_SLUGS: string[] = ['دکتر-امیرحسین-بیگی'];
+
+export const doctorWaitOpenFor = (slug: string) => DOCTOR_WAIT_PILOT_SLUGS.length === 0 || DOCTOR_WAIT_PILOT_SLUGS.includes(slug);
+
 export type WaitSearch = { route: string; query: Record<string, string> };
 
 export type WaitDoctor = {
@@ -17,7 +26,9 @@ export type WaitDoctor = {
   name: string;
   image?: string;
   expertise?: string;
-  /** Searches for doctors like this one who have turns now (same as the profile's substitute doctor). */
+  /** The city the doctor works in (Persian), for the «same city» heading. */
+  city?: string;
+  /** Doctors like this one who have in-person turns now: [0] same city + same specialty (in-person only). */
   similar: WaitSearch[];
 };
 
@@ -55,11 +66,15 @@ export const clearPendingWait = () => {
   }
 };
 
-export type WaitPlatform = 'app' | 'android' | 'ios' | 'desktop';
+export type WaitPlatform = 'app' | 'old-app' | 'android' | 'ios' | 'desktop';
 
-/** Where the visitor is: inside our Android app, Android browser, iPhone/iPad (no app), or a computer. */
+/**
+ * Where the visitor is: inside our Android app, inside an older app build (no native push, so it can never
+ * tell them), Android browser, iPhone/iPad (no app), or a computer.
+ */
 export const waitPlatform = (ua = typeof navigator === 'undefined' ? '' : navigator.userAgent): WaitPlatform => {
   if (isNewAppShell()) return 'app';
+  if (isPWA()) return 'old-app';
   if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && typeof document !== 'undefined' && 'ontouchend' in document)) {
     return 'ios';
   }

@@ -19,10 +19,10 @@ import queryStirng from 'querystring';
 import { useInView } from 'react-intersection-observer';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import BulkService from './bulk';
-import type { WaitDoctor } from '@/modules/doctorWait/pending';
+import { doctorWaitOpenFor, type WaitDoctor } from '@/modules/doctorWait/pending';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import getConfig from 'next/config';
-import buildSubstituteDoctorSearch, { SUBSTITUTE_DOCTOR_SEARCH_REF } from '@/common/utils/buildSubstituteDoctorSearch';
+import { buildSubstituteDoctorSearchText, SUBSTITUTE_DOCTOR_SEARCH_REF } from '@/common/utils/buildSubstituteDoctorSearch';
 import SubstituteDoctorButton from '@/modules/samanBooking/SubstituteDoctorButton';
 import PartnerSubstituteDoctorButton from '@/modules/samanBooking/PartnerSubstituteDoctorButton';
 import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '@/modules/booking/functions/bookingOpeningFlag';
@@ -422,18 +422,25 @@ export const Services = ({
   // «وقتی نوبت داد خبرم کنید»: only for a doctor who is a Paziresh24 member (an own centre, status 1).
   // An imported, never-claimed profile (status 2) has never given a turn here, so nobody is promised one.
   const waitDoctor = useMemo<WaitDoctor | undefined>(() => {
-    if (!centers?.some((center: any) => center?.status === 1)) return undefined;
+    if (!doctorWaitOpenFor(slug)) return undefined;
+    // in-person visits only (owner 2026-11-22): the doctor needs an own (member) office, not just online visits
+    if (!centers?.some((center: any) => center?.status === 1 && center?.id !== CENTERS.CONSULT)) return undefined;
     const groupSlug: string | undefined = expertises?.group_expertises?.[0]?.en_slug;
     const city = substituteCity(doctor?.city_en_slug, centers) || doctor?.city_en_slug;
     const similar: WaitDoctor['similar'] = [];
-    if (city && groupSlug) similar.push({ route: `${decodeURIComponent(city)}/${groupSlug}`, query: { ref: SUBSTITUTE_DOCTOR_SEARCH_REF } });
-    similar.push(buildSubstituteDoctorSearch(expertises?.expertises, doctor?.city_en_slug));
+    // same city + same specialty, in-person turns only (the search's own «نوبت حضوری» filter)
+    if (city && groupSlug)
+      similar.push({
+        route: `${decodeURIComponent(city)}/${groupSlug}`,
+        query: { turn_type: 'non-consult', ref: SUBSTITUTE_DOCTOR_SEARCH_REF, text: buildSubstituteDoctorSearchText(expertises?.expertises) },
+      });
     return {
       slug,
       name: doctor?.display_name ?? '',
       // the app reads this later on another page, so the picture needs its full address
       image: getImageUrl(doctor?.image, getConfig()?.publicRuntimeConfig?.CDN_BASE_URL) || undefined,
       expertise: expertises?.expertises?.[0]?.alias_title ?? expertises?.group_expertises?.[0]?.name ?? undefined,
+      city: centers?.find((center: any) => center?.status === 1 && center?.id !== CENTERS.CONSULT && center?.city)?.city ?? undefined,
       similar,
     };
   }, [centers, expertises, doctor?.city_en_slug, doctor?.display_name, doctor?.image, slug]);

@@ -2,18 +2,23 @@ import Button from '@/common/components/atom/button';
 import Modal from '@/common/components/atom/modal';
 import Text from '@/common/components/atom/text';
 import BellIcon from '@/common/components/icons/bell';
-import CheckIcon from '@/common/components/icons/check';
+import BellCheckIcon from '@/common/components/icons/bellCheck';
+import Switch from '@/common/components/atom/switch';
+import classNames from '@/common/utils/classNames';
 import { APP_STORES } from '@/modules/appDownload/constants/stores';
-import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
+import { useEffect, useRef, useState } from 'react';
+import { appInstalled, appIntentUrl, goTo } from '../appLink';
 import { clearPendingWait, savePendingWait, useDoctorWaitSheet, waitPlatform, type WaitDoctor, type WaitPlatform } from '../pending';
 import { sendWaitEvent, useDoctorWait } from '../useDoctorWait';
 
 const doctorTitle = (name: string) => `دکتر ${name.replace(/^دکتر\s+/, '').trim()}`;
 
 /**
- * «وقتی نوبت داد خبرم کنید» under a doctor (a Paziresh24 member) who has no online booking now.
- * Only the app can tell the patient (notifications live there): on an Android phone's browser it invites
- * to install the app and leaves the doctor on the phone. Computers and iPhones see nothing (owner 2026-11-22).
+ * «وقتی نوبت داد خبرم کنید» under a doctor (a Paziresh24 member) who has no in-person booking now.
+ * Only the app can tell the patient (notifications live there). On an Android phone's browser: if the app
+ * is on the phone it opens this profile in the app and starts the wait there; if not, it invites to install
+ * and leaves the doctor on the phone for the app's first open. Computers and iPhones see nothing.
  */
 export const DoctorWaitButton = ({ doctor }: { doctor: WaitDoctor }) => {
   const [platform, setPlatform] = useState<WaitPlatform | null>(null);
@@ -34,29 +39,52 @@ const WaitButton = ({ onClick, loading }: { onClick: () => void; loading?: boole
   </Button>
 );
 
+/** Inside the app: one row with a switch — on means we tell the patient when the doctor opens booking. */
 const AppWait = ({ doctor }: { doctor: WaitDoctor }) => {
   const wait = useDoctorWait(doctor.slug, doctor.name);
-  const begin = () => {
-    sendWaitEvent('click', { slug: doctor.slug, platform: 'app' });
-    void wait.start().then(ok => ok && clearPendingWait());
+  const toggle = (on: boolean, via = 'app') => {
+    if (on) {
+      sendWaitEvent('click', { slug: doctor.slug, platform: via });
+      void wait.start().then(ok => ok && clearPendingWait());
+    } else void wait.stop();
   };
 
-  if (wait.isWaiting) {
-    return (
-      <div className="flex items-center gap-3 p-3 rounded-lg border border-green-200 bg-green-50">
-        <span className="flex items-center justify-center w-8 h-8 rounded-full bg-white text-green-600 shrink-0">
-          <CheckIcon className="w-4 h-4" />
-        </span>
-        <Text fontSize="sm" fontWeight="semiBold" className="flex-1">
-          وقتی نوبت داد، خبرتان می‌کنیم
-        </Text>
-        <Button size="sm" variant="text" className="!text-slate-500" loading={wait.busy} onClick={() => void wait.stop()}>
-          دیگر خبر نده
-        </Button>
-      </div>
-    );
-  }
-  return <WaitButton loading={wait.busy} onClick={begin} />;
+  // Opened from the website's button (`?wait=1`): start the wait once, as if the switch was turned on here.
+  const router = useRouter();
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current || router.query.wait !== '1' || wait.isLoading) return;
+    autoStarted.current = true;
+    if (!wait.isWaiting) toggle(true, 'app_from_site');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.query.wait, wait.isLoading, wait.isWaiting]);
+
+  return (
+    <div
+      className={classNames(
+        'flex items-center gap-3 p-3 rounded-2xl border transition-colors',
+        wait.isWaiting ? 'border-primary/20 bg-primary/5' : 'border-slate-200 bg-white',
+      )}
+    >
+      <span
+        className={classNames(
+          'flex items-center justify-center w-10 h-10 rounded-full shrink-0',
+          wait.isWaiting ? 'bg-primary text-white' : 'bg-slate-100 text-slate-600',
+        )}
+      >
+        {wait.isWaiting ? <BellCheckIcon className="w-5 h-5" /> : <BellIcon className="w-5 h-5" />}
+      </span>
+      <Text fontSize="sm" fontWeight="semiBold" className="flex-1">
+        {wait.isWaiting ? 'وقتی نوبت داد، خبرتان می‌کنیم' : 'وقتی نوبت داد خبرم کنید'}
+      </Text>
+      <Switch
+        aria-label="وقتی نوبت داد خبرم کنید"
+        checked={wait.isWaiting}
+        disabled={wait.busy || wait.isLoading}
+        onChange={e => toggle(e.target.checked)}
+      />
+    </div>
+  );
 };
 
 const WebWait = ({ doctor }: { doctor: WaitDoctor }) => {
@@ -66,15 +94,35 @@ const WebWait = ({ doctor }: { doctor: WaitDoctor }) => {
     setOpenState(value);
     setSheetOpen(value);
   };
-  const begin = () => {
-    sendWaitEvent('click', { slug: doctor.slug, platform: 'android' });
+  const invite = () => {
     savePendingWait(doctor);
     setOpen(true);
   };
+  const begin = async () => {
+    const installed = await appInstalled();
+    sendWaitEvent('click', { slug: doctor.slug, platform: 'android', app_installed: installed });
+    if (installed === false) return invite();
+    // The app is here (or Chrome cannot tell): open this profile in it and start the wait there.
+    // Without the app, Chrome comes back to this page with ?wait=install, which opens the invite.
+    const back = new URL(window.location.href);
+    back.searchParams.set('wait', 'install');
+    goTo(appIntentUrl(`/dr/${encodeURIComponent(doctor.slug)}/?wait=1`, back.toString()));
+  };
+
+  // Back from an intent link that found no app.
+  const router = useRouter();
+  const invited = useRef(false);
+  useEffect(() => {
+    if (invited.current || router.query.wait !== 'install') return;
+    invited.current = true;
+    sendWaitEvent('click', { slug: doctor.slug, platform: 'android', app_installed: false, via: 'intent_fallback' });
+    invite();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.query.wait]);
 
   return (
     <>
-      <WaitButton onClick={begin} />
+      <WaitButton onClick={() => void begin()} />
       <Modal name="doctor-wait" title="خبرش را در اپ می‌دهیم" noHeader isOpen={open} onClose={() => setOpen(false)} bodyClassName="px-4 pt-2 pb-5">
         <InstallInvite doctor={doctor} onLater={() => setOpen(false)} />
       </Modal>

@@ -35,8 +35,9 @@ export const useDoctorWait = (slug: string, doctorName: string, { enabled = true
     onSuccess: () => queryClient.invalidateQueries(doctorWaitsQueryKey),
   });
 
+  // Turning the wait on shows its own state on screen (the sheet's done view, the profile row), so no
+  // success toast; only a refused notification permission needs a word.
   useEffect(() => {
-    if (prompt.outcome === 'granted') toast.success('خبرتان می‌کنیم');
     if (prompt.outcome === 'denied') toast('بدون اجازهٔ اعلان، خبرش به شما نمی‌رسد. از تنظیمات گوشی روشنش کنید.');
     if (prompt.outcome) prompt.dismissOutcome();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -47,7 +48,6 @@ export const useDoctorWait = (slug: string, doctorName: string, { enabled = true
       await add.mutateAsync();
       sendWaitEvent('subscribed', { slug, ask_permission: prompt.canAsk });
       if (prompt.canAsk) prompt.enable();
-      else toast.success('خبرتان می‌کنیم');
       return true;
     } catch {
       toast.error('ثبت نشد؛ دوباره امتحان کنید.');
@@ -55,13 +55,29 @@ export const useDoctorWait = (slug: string, doctorName: string, { enabled = true
     }
   }, [add, prompt, slug]);
 
-  /** Resolves true once the wait is on (after sign-in when needed). */
+  /**
+   * Resolves true once the wait is on (after sign-in when needed), false when it failed or the
+   * patient closed the sign-in. `onLogin(true)` fires while the sign-in sheet is up, so a sheet that
+   * started it can step aside instead of showing two sheets on top of each other.
+   */
   const start = useCallback(
-    () =>
+    ({ onLogin }: { onLogin?: (open: boolean) => void } = {}) =>
       new Promise<boolean>(resolve => {
         if (isLogin) return void subscribe().then(resolve);
         sendWaitEvent('login_needed', { slug });
-        handleOpenLoginModal({ state: true, postLogin: () => void subscribe().then(resolve) });
+        onLogin?.(true);
+        handleOpenLoginModal({
+          state: true,
+          postLogin: () =>
+            void subscribe().then(ok => {
+              onLogin?.(false);
+              resolve(ok);
+            }),
+          onClose: () => {
+            onLogin?.(false);
+            resolve(false);
+          },
+        });
       }),
     [handleOpenLoginModal, isLogin, slug, subscribe],
   );

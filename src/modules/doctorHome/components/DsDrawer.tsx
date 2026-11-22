@@ -222,7 +222,7 @@ const MobileDrawerPanel = ({
         />
         <Drawer.Content
           className={classNames(
-            'fixed inset-x-0 bottom-0 flex flex-col rounded-t-[24px] bg-white outline-none',
+            'fixed inset-x-0 bottom-0 flex flex-col rounded-t-[24px] bg-white outline-none focus:outline-none focus-visible:outline-none',
             fullHeight ? 'h-[90dvh] max-h-[90dvh]' : 'max-h-[90dvh]',
           )}
           style={{ zIndex: DRAWER_BASE_Z + 1 + level * 10 }}
