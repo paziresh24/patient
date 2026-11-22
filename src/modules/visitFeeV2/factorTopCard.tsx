@@ -1,4 +1,5 @@
 import Avatar from '@/common/components/atom/avatar';
+import { useEffect, useRef, useState } from 'react';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text/text';
 import CalenderIcon from '@/common/components/icons/calender';
@@ -32,6 +33,49 @@ export const officeLine = (address?: string) => {
   if (!a) return 'مطب';
   const { text, cut } = shortAddress(a);
   return `مطب در ${text}${cut ? '…' : ''}`;
+};
+
+/** Office row: the short address; when it was cut, a tap shows the whole address in a tooltip (like the search card). */
+const OfficeText = ({ isOffice, address, centerName }: { isOffice?: boolean; address?: string; centerName?: string }) => {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  const full = displayAddress(address);
+  const cut = !!isOffice && !!full && shortAddress(full).cut;
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => ref.current && !ref.current.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, [open]);
+  const text = isOffice ? officeLine(address) : centerName;
+  if (!cut)
+    return (
+      <Text fontSize="sm" className="text-slate-600 line-clamp-1">
+        {text}
+      </Text>
+    );
+  return (
+    <span ref={ref} className="relative min-w-0">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        aria-expanded={open}
+        className="text-sm text-right text-slate-600 line-clamp-1"
+        data-testid="factor-top-card__address-toggle"
+      >
+        {text}
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className="absolute right-0 z-10 p-2 mt-1 text-xs leading-5 text-white rounded-md shadow-card top-full w-max max-w-[16rem] bg-slate-800"
+          data-testid="factor-top-card__address-full"
+        >
+          {full}
+        </span>
+      )}
+    </span>
+  );
 };
 
 /** «امروز» / «فردا» / «پنجشنبه ۳۰ آبان» for a jalali-moment in fa locale (Tehran time). */
@@ -88,9 +132,7 @@ export const FactorTopCard = ({ avatar, fullName, slug, serviceTitle, date, time
         <div className="flex items-center space-s-2" data-testid="factor-top-card__center">
           <LocationIcon className="w-5 h-5 text-slate-500 shrink-0" />
           {isOffice || centerName ? (
-            <Text fontSize="sm" className="text-slate-600 line-clamp-1">
-              {isOffice ? officeLine(address) : centerName}
-            </Text>
+            <OfficeText isOffice={isOffice} address={address} centerName={centerName} />
           ) : (
             <Skeleton w="9rem" h="0.8rem" rounded="full" />
           )}

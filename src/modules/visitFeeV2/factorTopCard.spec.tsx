@@ -45,3 +45,18 @@ describe('officeLine', () => {
     expect(l.length).toBeLessThan(42);
   });
 });
+
+describe('address tooltip', () => {
+  const { fireEvent } = require('@testing-library/react');
+  it('cut address: tap shows the whole address', () => {
+    const long = 'تهران,خیابان ولیعصر، بالاتر از میدان ونک، کوچه نهم، پلاک ۱۲، طبقه سوم';
+    render(<FactorTopCard fullName="د" date="امروز" time="۰۸:۰۰" isOffice address={long} />);
+    expect(screen.queryByTestId('factor-top-card__address-full')).toBeNull();
+    fireEvent.click(screen.getByTestId('factor-top-card__address-toggle'));
+    expect(screen.getByTestId('factor-top-card__address-full').textContent).toContain('پلاک ۱۲، طبقه سوم');
+  });
+  it('short address: no toggle', () => {
+    render(<FactorTopCard fullName="د" date="امروز" time="۰۸:۰۰" isOffice address="تهران,ونک" />);
+    expect(screen.queryByTestId('factor-top-card__address-toggle')).toBeNull();
+  });
+});
