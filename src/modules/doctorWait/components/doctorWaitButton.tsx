@@ -75,7 +75,7 @@ const WebWait = ({ doctor }: { doctor: WaitDoctor }) => {
   return (
     <>
       <WaitButton onClick={begin} />
-      <Modal name="doctor-wait" title="" isOpen={open} onClose={() => setOpen(false)} bodyClassName="px-4 pb-5">
+      <Modal name="doctor-wait" title="خبرش را در اپ می‌دهیم" noHeader isOpen={open} onClose={() => setOpen(false)} bodyClassName="px-4 pt-2 pb-5">
         <InstallInvite doctor={doctor} onLater={() => setOpen(false)} />
       </Modal>
     </>
