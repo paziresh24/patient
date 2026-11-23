@@ -1,5 +1,4 @@
 import { ReactElement, Ref, useEffect, useMemo, useRef, useState } from 'react';
-import type { BotAvatarProps } from 'bot-avatars';
 import type { VoiceBeamProps } from 'voice-glow';
 import type { CaptureRequest, DistortionWaveHandle, DistortionWaveProps, snapshot as snapshotFn } from 'distortion-waves';
 
@@ -48,6 +47,8 @@ const useFx = () => {
   return fx;
 };
 
+const GLOW_FADE_MS = 500;
+
 /** Loudness 0–1 of what the microphone hears right now. */
 const levelOf = (analyser: AnalyserNode, buf: Uint8Array) => {
   analyser.getByteTimeDomainData(buf);
@@ -64,16 +65,28 @@ const levelOf = (analyser: AnalyserNode, buf: Uint8Array) => {
  * at rest, rising with the doctor's voice while recording, one beam sweeping side to side while the assistant works.
  */
 export const AssistantScreenGlow = ({
+  active,
   analyser,
   working,
   bottom,
 }: {
+  /** shown at all: it fades out when this turns false, then stops drawing */
+  active: boolean;
   analyser: AnalyserNode | null;
   working: boolean;
   /** px above the screen's bottom edge (the keyboard), so the glow rises from what the doctor sees */
   bottom: number;
 }) => {
   const { VoiceBeam } = useFx();
+  const [mounted, setMounted] = useState(active);
+  useEffect(() => {
+    if (active) {
+      setMounted(true);
+      return undefined;
+    }
+    const t = window.setTimeout(() => setMounted(false), GLOW_FADE_MS);
+    return () => window.clearTimeout(t);
+  }, [active]);
   const analyserRef = useRef(analyser);
   const workingRef = useRef(working);
   analyserRef.current = analyser;
@@ -91,7 +104,7 @@ export const AssistantScreenGlow = ({
     () => () => workingRef.current ? { gather: 1, offset: Math.sin(performance.now() / 650) * 0.85, stretch: 0.25, heldLevel: 0.55 } : null,
     [],
   );
-  if (!VoiceBeam) return null;
+  if (!VoiceBeam || !mounted) return null;
   return (
     <VoiceBeam
       aria-hidden
@@ -99,8 +112,8 @@ export const AssistantScreenGlow = ({
       theme="light"
       level={level}
       motion={motion}
-      className="pointer-events-none !absolute inset-x-0 top-0"
-      style={{ bottom }}
+      className="pointer-events-none !absolute inset-x-0 top-0 transition-opacity duration-500"
+      style={{ bottom, opacity: active ? 1 : 0 }}
     >
       <div className="h-full w-full" />
     </VoiceBeam>
@@ -140,7 +153,60 @@ const pictureOfPanel = async (request: CaptureRequest): Promise<HTMLCanvasElemen
   return canvas;
 };
 
-const drawPanel = async ({ width, height, scale }: CaptureRequest): Promise<HTMLCanvasElement> => {
+/**
+ * The panel pictured ahead of time (owner: «چرا بعضی اوقات اون انیمیشن ورود رو نشون نمیده» — the picture taken at the
+ * tap was often not ready in time, and the wave was dropped): taken while the doctor is idle on the panel, so a tap
+ * starts the wave at once. Good for a while, as long as the page has not scrolled or resized since.
+ */
+type Picture = { canvas: HTMLCanvasElement; width: number; height: number; scale: number; scrollY: number; at: number };
+let warm: Picture | null = null;
+let warming: Promise<Picture | null> | null = null;
+const WARM_FRESH_MS = 120_000;
+const isFresh = (p: Picture | null, width = window.innerWidth, height = window.innerHeight): p is Picture =>
+  !!p &&
+  Date.now() - p.at < WARM_FRESH_MS &&
+  p.scrollY === Math.round(window.scrollY) &&
+  Math.abs(p.width - width) <= 2 &&
+  Math.abs(p.height - height) <= 2;
+
+export const warmPanelPicture = (): Promise<Picture | null> => {
+  if (typeof window === 'undefined' || !fx.snapshot || document.hidden || window.scrollY > MAX_SCROLL) return Promise.resolve(null);
+  if (isFresh(warm)) return Promise.resolve(warm);
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const scale = Math.min(2, window.devicePixelRatio || 1);
+  const scrollY = Math.round(window.scrollY);
+  warming ??= drawPanel({ width, height, scale })
+    .then(canvas => (warm = { canvas, width, height, scale, scrollY, at: Date.now() }))
+    .catch(() => null)
+    .finally(() => {
+      warming = null;
+    });
+  return warming;
+};
+
+/** The warm picture at the size the wave asks for (a resize is one drawImage). */
+const fitted = (p: Picture, { width, height, scale }: CaptureRequest) => {
+  if (p.scale === scale && p.width === width && p.height === height) return p.canvas;
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(width * scale));
+  c.height = Math.max(1, Math.round(height * scale));
+  c.getContext('2d')?.drawImage(p.canvas, 0, 0, c.width, c.height);
+  return c;
+};
+
+/** For the opening wave: the warm picture if it is still true to the screen (or about to be), else one taken now. */
+const panelForOpening = async (request: CaptureRequest): Promise<HTMLCanvasElement> => {
+  const ready = isFresh(warm, request.width, request.height) ? warm : await warming;
+  if (isFresh(ready ?? null, request.width, request.height)) {
+    const canvas = fitted(ready as Picture, request);
+    lastPanel = { canvas, key: keyOf(request) };
+    return canvas;
+  }
+  return pictureOfPanel(request);
+};
+
+const drawPanel = async ({ width, height, scale }: Pick<CaptureRequest, 'width' | 'height' | 'scale'>): Promise<HTMLCanvasElement> => {
   const root = document.getElementById('__next');
   const shot = fx.snapshot;
   if (!root || !shot) throw new Error('no panel to picture');
@@ -152,6 +218,8 @@ const drawPanel = async ({ width, height, scale }: CaptureRequest): Promise<HTML
     background: getComputedStyle(document.body).backgroundColor || '#fff',
     // only what is on screen: anything above or below it is left out of the picture
     skip: el => {
+      // the character's circle is not in the picture: the wave leaves from it, and it comes back on its own after
+      if (el.closest?.('[data-assistant-anchor]')) return true;
       const r = el.getBoundingClientRect();
       return r.bottom < -40 || r.top > height + 40;
     },
@@ -192,7 +260,7 @@ export const AssistantOpenWave = ({ onReady }: { onReady: () => void }) => {
     const r = document.querySelector('[data-assistant-anchor]')?.getBoundingClientRect();
     return r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : undefined;
   }, []);
-  const capture = useMemo(() => (request: CaptureRequest) => request.slot === 'revealed' ? clear(request) : pictureOfPanel(request), []);
+  const capture = useMemo(() => (request: CaptureRequest) => request.slot === 'revealed' ? clear(request) : panelForOpening(request), []);
 
   useEffect(() => {
     let done = false;
@@ -349,53 +417,115 @@ const LOGO_OUTLINE =
   'M86.34 45.78L86.25 44.30L86.15 42.81L86.07 41.32L85.98 39.84L85.88 38.35L85.80 36.85L85.71 35.37L85.52 33.90L85.14 32.45L84.56 31.08L83.78 29.81L82.85 28.66L81.77 27.63L80.56 26.76L79.34 25.91L78.11 25.05L76.90 24.20L75.67 23.35L74.44 22.51L73.20 21.68L71.94 20.89L70.67 20.11L69.39 19.36L68.09 18.63L66.77 17.93L65.44 17.26L64.10 16.60L62.75 15.97L61.39 15.37L60.03 14.76L58.67 14.15L57.31 13.54L55.95 12.94L54.59 12.33L53.19 11.81L51.75 11.48L50.26 11.36L48.77 11.41L47.30 11.67L45.89 12.14L44.53 12.75L43.18 13.36L41.82 13.98L40.46 14.59L39.11 15.21L37.74 15.82L36.39 16.44L35.05 17.09L33.72 17.76L32.40 18.46L31.10 19.18L29.81 19.93L28.54 20.69L27.27 21.49L26.03 22.31L24.79 23.14L23.57 23.98L22.33 24.83L21.10 25.67L19.87 26.51L18.64 27.35L17.51 28.31L16.52 29.42L15.69 30.65L15.03 31.99L14.58 33.41L14.32 34.87L14.22 36.36L14.12 37.85L14.04 39.33L13.95 40.83L13.86 42.31L13.77 43.80L13.68 45.29L13.64 46.77L13.63 48.26L13.62 49.76L13.63 51.24L13.64 52.73L13.65 54.23L13.75 55.71L13.83 57.20L13.92 58.69L14.01 60.17L14.10 61.66L14.19 63.15L14.27 64.63L14.46 66.11L14.85 67.55L15.43 68.92L16.21 70.19L17.14 71.35L18.23 72.37L19.43 73.24L20.65 74.10L21.88 74.95L23.09 75.80L24.31 76.66L25.55 77.50L26.79 78.32L28.04 79.12L29.32 79.90L30.60 80.64L31.91 81.37L33.23 82.07L34.54 82.75L35.89 83.41L37.24 84.04L38.60 84.64L39.96 85.25L41.32 85.85L42.68 86.46L44.04 87.06L45.41 87.67L46.79 88.20L48.24 88.53L49.73 88.64L51.22 88.59L52.69 88.33L54.10 87.87L55.46 87.25L56.81 86.64L58.17 86.03L59.53 85.41L60.89 84.80L62.25 84.19L63.60 83.56L64.94 82.91L66.27 82.24L67.59 81.54L68.89 80.83L70.19 80.08L71.46 79.31L72.72 78.52L73.97 77.70L75.20 76.86L76.43 76.02L77.66 75.18L78.89 74.34L80.12 73.50L81.35 72.65L82.48 71.70L83.47 70.59L84.31 69.35L84.95 68.01L85.41 66.60L85.67 65.13L85.78 63.64L85.87 62.15L85.95 60.67L86.04 59.18L86.14 57.69L86.23 56.21L86.32 54.72L86.36 53.23L86.36 51.74L86.37 50.25L86.37 48.76L86.36 47.27Z';
 const BOT_SCALE = 1 / 0.84;
 const BOT_BLUE = '#3861fb';
-type BotModule = { BotAvatar: (props: BotAvatarProps) => ReactElement };
-let bot: BotModule | null = null;
-let botLoading: Promise<void> | null = null;
-const loadBot = () => {
-  botLoading ??= import('bot-avatars')
-    .then(m => {
-      bot = { BotAvatar: m.BotAvatar as unknown as BotModule['BotAvatar'] };
-    })
-    .catch(() => {
-      botLoading = null;
-    });
-  return botLoading;
+/**
+ * The character, played back rather than computed (owner, 2026-11-23: «خیلی کنده کلا این انیمیشن‌ها … روی موبایل»):
+ * drawing the fabric body live (bot-avatars) took ~80% of a mid phone's main thread at every moment, assistant open
+ * or not. Each state was recorded once from the library itself — same outline, blue, fabric, white face and motion,
+ * looping seamlessly — into a sprite sheet (public/images/doctor-assistant), and is played at 20 fps on a small
+ * canvas: one drawImage a frame. A sheet loads only when its state is first shown.
+ */
+type BotMode = 'idle' | 'busy' | 'done' | 'question' | 'offline';
+type Sheet = { src: string; frames: number };
+const SHEETS: Record<'idle' | 'busy' | 'done' | 'offline', Sheet> = {
+  idle: { src: '/images/doctor-assistant/bot-idle.webp', frames: 182 },
+  busy: { src: '/images/doctor-assistant/bot-busy.webp', frames: 118 },
+  done: { src: '/images/doctor-assistant/bot-done.webp', frames: 139 },
+  offline: { src: '/images/doctor-assistant/bot-offline.webp', frames: 99 },
+};
+/** The sheets' layout: square frames of FRAME px (the library's canvas, 1.5× the body, at 2×), SHEET_COLS a row. */
+const FRAME = 114;
+const SHEET_COLS = 12;
+const FPS = 20;
+const sheetOf = (mode: BotMode) => SHEETS[mode === 'question' ? 'done' : mode];
+const images = new Map<string, HTMLImageElement>();
+const imageOf = (src: string) => {
+  let img = images.get(src);
+  if (!img) {
+    img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    images.set(src, img);
+  }
+  return img;
 };
 
-export const AssistantBot = ({ mode, size }: { mode: 'idle' | 'busy' | 'done' | 'question' | 'offline'; size: number }) => {
-  const [, arrived] = useState(0);
+export const AssistantBot = ({ mode, size, paused = false }: { mode: BotMode; size: number; paused?: boolean }) => {
+  const body = Math.round(size * BOT_SCALE);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [ready, setReady] = useState(false);
+  const sheet = sheetOf(mode);
+
   useEffect(() => {
-    if (bot) return undefined;
+    const img = imageOf(sheet.src);
     let alive = true;
-    loadBot().then(() => alive && arrived(n => n + 1));
+    if (img.complete && img.naturalWidth) setReady(true);
+    else {
+      setReady(false);
+      img.addEventListener('load', () => alive && setReady(true), { once: true });
+    }
     return () => {
       alive = false;
     };
-  }, []);
-  if (!bot) {
-    // the same body, still, until the character has loaded
+  }, [sheet.src]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const img = imageOf(sheet.src);
+    if (!ready || !canvas) return undefined;
+    const px = Math.round(body * 1.5 * Math.min(2, window.devicePixelRatio || 1));
+    canvas.width = px;
+    canvas.height = px;
+    const g = canvas.getContext('2d');
+    if (!g) return undefined;
+    const draw = (i: number) => {
+      g.clearRect(0, 0, px, px);
+      g.drawImage(img, (i % SHEET_COLS) * FRAME, Math.floor(i / SHEET_COLS) * FRAME, FRAME, FRAME, 0, 0, px, px);
+    };
+    const still = paused || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    draw(0);
+    if (still) return undefined;
+    let raf = 0;
+    let visible = true;
+    const start = performance.now();
+    let last = -1;
+    const tick = (now: number) => {
+      raf = requestAnimationFrame(tick);
+      if (!visible || document.hidden) return;
+      const i = Math.floor(((now - start) / 1000) * FPS) % sheet.frames;
+      if (i === last) return;
+      last = i;
+      draw(i);
+    };
+    raf = requestAnimationFrame(tick);
+    const io = typeof IntersectionObserver === 'function' ? new IntersectionObserver(e => (visible = e[0]?.isIntersecting ?? true)) : null;
+    io?.observe(canvas);
+    return () => {
+      cancelAnimationFrame(raf);
+      io?.disconnect();
+    };
+  }, [ready, sheet, body, paused]);
+
+  if (!ready) {
+    // the same body, still, until its sheet has loaded
     return (
-      <svg aria-hidden width={Math.round(size * BOT_SCALE)} height={Math.round(size * BOT_SCALE)} viewBox="0 0 100 100">
+      <svg aria-hidden width={body} height={body} viewBox="0 0 100 100">
         <path d={LOGO_OUTLINE} fill={BOT_BLUE} />
         <ellipse cx="42.4" cy="45" rx="3" ry="4.2" fill="#fff" />
         <ellipse cx="57.6" cy="45" rx="3" ry="4.2" fill="#fff" />
       </svg>
     );
   }
-  const { BotAvatar } = bot;
+  // the library's own box: 1.5× the body, the body a little below its centre, so hops have room above
   return (
-    <BotAvatar
+    <canvas
+      ref={canvasRef}
       aria-hidden
-      type="hexagon"
-      path={LOGO_OUTLINE}
-      color={BOT_BLUE}
-      // white face: the library's own dark ink is too faint on our blue (owner: «چشم‌های مشکی کنتراست خوبی نداره»)
-      ink="#fff"
-      shading="fabric"
-      size={Math.round(size * BOT_SCALE)}
-      state={mode === 'busy' ? 'working' : mode === 'offline' ? 'sleeping' : 'default'}
-      face={mode === 'done' || mode === 'question' ? 'mouth' : 'eyes'}
+      className="pointer-events-none block shrink-0"
+      style={{
+        width: body * 1.5,
+        height: body * 1.5,
+        margin: `${-body * 0.35}px ${-body * 0.25}px ${-body * 0.15}px`,
+      }}
     />
   );
 };
