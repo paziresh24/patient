@@ -856,9 +856,12 @@ export const DoctorAssistantFab = ({ className }: { className?: string }) => {
           haptic('selection');
           openBar();
         }}
-        className="press relative flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-white shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)] transition-transform active:scale-90"
+        className="press relative flex h-[58px] w-[58px] items-center justify-center rounded-full border border-slate-100 bg-white shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)] transition-transform active:scale-90"
       >
-        <AssistantBot mode={mode} size={32} />
+        {/* not clipped by the circle: when it hops, it leaves it (owner: «نباید این دایره کات کنه») */}
+        <span aria-hidden className="pointer-events-none flex">
+          <AssistantBot mode={mode} size={32} />
+        </span>
         {/* the state, for screen readers (the character shows it) */}
         <span role="status" className="sr-only">
           {mode === 'busy'
