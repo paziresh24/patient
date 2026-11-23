@@ -3,10 +3,10 @@ import haptic from '@/common/utils/haptics';
 import classNames from '@/common/utils/classNames';
 import { useSupportPolling } from '@/modules/hami/app/support/useSupportPolling';
 import { useRouter } from 'next/router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AssistantAttachment, AssistantMessage, VOICE_ONLY_BODY } from './api';
-import { AssistantBot, AssistantOpenWave, AssistantScreenGlow, preloadAssistantFx } from './effects';
+import { AssistantBot, AssistantCloseWave, AssistantOpenWave, AssistantScreenGlow, canCloseWithWave, preloadAssistantFx } from './effects';
 import { badgeOf, useDoctorAssistant } from './store';
 
 /**
@@ -449,8 +449,8 @@ const MessageBubble = ({ message, onImage }: { message: AssistantMessage; onImag
  * globe and runs up the screen (effects.tsx), the panel softens, the glass rises, the field follows (320ms), then the
  * conversation from the newest message upward, each a beat after the one below it.
  */
-const CONTENT_MS = 420;
-const STEP_MS = 55;
+const CONTENT_MS = 200;
+const STEP_MS = 40;
 const CASCADE = 6;
 
 /**
@@ -459,7 +459,7 @@ const CASCADE = 6;
  * there. Nothing above the field is ever faded or cut (owner: «بالای اینپوت فید نباشه»).
  * No handle, no header, no avatar on every message (owner: «اون خط بالا … خوب نیست», «کره تکرار شده خوب نیست»).
  */
-const Conversation = () => {
+const Conversation = ({ leaving }: { leaving: boolean }) => {
   const thread = useDoctorAssistant(state => state.thread);
   const working = useDoctorAssistant(state => state.requests[0]?.status === 'working');
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -498,7 +498,11 @@ const Conversation = () => {
         aria-live="polite"
         // the conversation takes the whole height above the field, with no fade at its top: the messages simply scroll
         // off the screen like the chats page (owner: «اون فید شدنشون بین پنل و گفتگوها خوب نیست، چت‌ها رو بیشتر نشون بده»)
-        className="-mx-1 mb-2 min-h-0 overflow-y-auto overscroll-contain px-1 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className={classNames(
+          '-mx-1 mb-2 min-h-0 overflow-y-auto overscroll-contain px-1 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+          // closing: the conversation sinks toward the field and fades, the way it rose
+          leaving && 'animate-[assistant-list-out_200ms_cubic-bezier(0.4,0,1,1)_both] motion-reduce:animate-none',
+        )}
       >
         <div className="flex flex-col">
           {all.map((m, i) => {
@@ -547,22 +551,43 @@ const Conversation = () => {
   );
 };
 
-/** Keeps the layer on screen for its closing animation after `open` turns false. */
+/** Told when the assistant has fully gone, so the character's circle can come back (DoctorAssistantFab). */
+const CLOSED_EVENT = 'doctor-assistant:closed';
+
+/**
+ * Keeps the layer on screen for its closing animation after `open` turns false: the exit (EXIT_MS) and, where it can
+ * run, the closing wave until it ends.
+ */
 const useLeaving = (open: boolean) => {
   const [leaving, setLeaving] = useState(false);
-  const wasOpen = useRef(open);
+  const [wave, setWave] = useState(false);
+  const [exiting, setExiting] = useState(false);
+  const [prevOpen, setPrevOpen] = useState(open);
+  // decided while rendering, not in an effect: the frame `open` turns false must already be the leaving one, or the
+  // layer would vanish for a frame and come back (its messages remounted, scrolled to the top)
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    setLeaving(!open && !reduce);
+    setExiting(!open && !reduce);
+    setWave(!open && !reduce && canCloseWithWave());
+  }
   useEffect(() => {
-    if (open) setLeaving(false);
-    const closed = wasOpen.current && !open;
-    wasOpen.current = open;
-    if (!closed) return undefined;
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) return undefined;
-    setLeaving(true);
-    const t = window.setTimeout(() => setLeaving(false), EXIT_MS);
+    if (!exiting) return undefined;
+    // closing is felt as well as seen (owner: «خوبه که یه haptic هم داشته باشه»)
+    haptic('selection');
+    const t = window.setTimeout(() => setExiting(false), EXIT_MS);
     return () => window.clearTimeout(t);
-  }, [open]);
-  return leaving;
+  }, [exiting]);
+  const gone = !open && !leaving;
+  useEffect(() => {
+    if (leaving && !exiting && !wave) setLeaving(false);
+  }, [leaving, exiting, wave]);
+  useEffect(() => {
+    if (gone && !prevOpen) window.dispatchEvent(new Event(CLOSED_EVENT));
+  }, [gone, prevOpen]);
+  const waveDone = useCallback(() => setWave(false), []);
+  return { leaving, wave, waveDone };
 };
 
 const PILL_SHADOW = 'shadow-[0_1px_3px_rgb(15_23_42_/_0.08),0_8px_24px_rgb(15_23_42_/_0.08)]';
@@ -579,7 +604,7 @@ export const DoctorAssistantLayer = () => {
   const keyboard = useKeyboardInset(open);
   // Back (the phone's button or the browser's) closes the assistant, like every sheet in the app
   useSheetHistory(open, closeBar, 'assistant');
-  const leaving = useLeaving(open);
+  const { leaving, wave: closeWave, waveDone } = useLeaving(open);
   const mic = useVoiceRecorder();
   const chatting = Boolean(thread);
   const working = useDoctorAssistant(state => state.requests[0]?.status === 'working') || sending;
@@ -615,8 +640,8 @@ export const DoctorAssistantLayer = () => {
 
   // one button: stop while recording, send once there is something, otherwise the mic
   const action = mic.recording ? 'stop' : hasContent || !mic.supported ? 'send' : 'mic';
-  // delays written out: Tailwind only builds class names it can read whole (320ms = after the wave and the glass)
-  const enter = 'animate-[assistant-bar_300ms_cubic-bezier(0.2,0,0,1)_320ms_both]';
+  // delays written out: Tailwind only builds class names it can read whole (140ms = just after the glass starts; owner: «کمی کنده باز شدنش … حالت طبیعیش کن»)
+  const enter = 'animate-[assistant-bar_280ms_cubic-bezier(0.2,0,0,1)_140ms_both]';
   const exit = 'animate-[assistant-bar-out_180ms_cubic-bezier(0.4,0,1,1)_both]';
 
   return createPortal(
@@ -639,7 +664,7 @@ export const DoctorAssistantLayer = () => {
               aria-hidden
               className={classNames(
                 'pointer-events-none absolute inset-0 backdrop-blur-[16px] motion-reduce:animate-none',
-                leaving ? 'animate-[assistant-fade-out_220ms_ease-in_both]' : 'animate-[assistant-fade_320ms_ease-out_120ms_both]',
+                leaving ? 'animate-[assistant-fade-out_220ms_ease-in_both]' : 'animate-[assistant-fade_260ms_ease-out_40ms_both]',
               )}
               style={{ background: 'rgb(244 246 250 / 0.94)' }}
             />
@@ -667,7 +692,7 @@ export const DoctorAssistantLayer = () => {
                     'pointer-events-none absolute -bottom-[200px] -top-[88px] left-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] right-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] -z-10 backdrop-blur-[16px] motion-reduce:animate-none',
                     leaving
                       ? 'animate-[assistant-glass-out_220ms_cubic-bezier(0.4,0,1,1)_both]'
-                      : 'animate-[assistant-glass_420ms_cubic-bezier(0.2,0,0,1)_220ms_both]',
+                      : 'animate-[assistant-glass_380ms_cubic-bezier(0.2,0,0,1)_80ms_both]',
                   )}
                   style={{
                     background: 'rgb(244 246 250 / 0.94)',
@@ -677,7 +702,7 @@ export const DoctorAssistantLayer = () => {
                 />
               )}
               {chatting ? (
-                <Conversation />
+                <Conversation leaving={leaving} />
               ) : draft.trim() ? null : (
                 <div className={classNames('mb-2.5 flex flex-wrap gap-1.5', leaving && 'animate-[assistant-fade-out_200ms_ease-in_both]')}>
                   {SUGGESTIONS.map((s, i) => (
@@ -773,7 +798,7 @@ export const DoctorAssistantLayer = () => {
                     className={classNames(
                       'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 motion-reduce:animate-none',
                       PILL_SHADOW,
-                      leaving ? exit : 'animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)_380ms_both]',
+                      leaving ? exit : 'animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)_180ms_both]',
                     )}
                     onClick={mic.toggle}
                   >
@@ -803,6 +828,7 @@ export const DoctorAssistantLayer = () => {
         </>
       )}
       {open && !leaving && <AssistantOpenWave onReady={() => setShown(true)} />}
+      {leaving && closeWave && <AssistantCloseWave onDone={waveDone} />}
     </div>,
     document.body,
   );
@@ -843,6 +869,25 @@ export const DoctorAssistantFab = ({ className }: { className?: string }) => {
     const t = window.setTimeout(() => preloadAssistantFx(), 2500);
     return () => window.clearTimeout(t);
   }, []);
+  // the circle stays away until the assistant has fully gone, then the character pops back into it
+  const [away, setAway] = useState(false);
+  const [back, setBack] = useState(0);
+  useEffect(() => {
+    if (open) setAway(true);
+  }, [open]);
+  useEffect(() => {
+    if (open || !away) return undefined;
+    const comeBack = () => {
+      setAway(false);
+      setBack(n => n + 1);
+    };
+    window.addEventListener(CLOSED_EVENT, comeBack);
+    const t = window.setTimeout(comeBack, 2500);
+    return () => {
+      window.removeEventListener(CLOSED_EVENT, comeBack);
+      window.clearTimeout(t);
+    };
+  }, [open, away]);
   const badge = useDoctorAssistantBadge();
   const online = useOnline();
   const mode: GlobeMode = !online
@@ -855,7 +900,7 @@ export const DoctorAssistantFab = ({ className }: { className?: string }) => {
     ? 'busy'
     : 'idle';
   return (
-    <div className={classNames('pointer-events-auto relative shrink-0', open && 'invisible', className)}>
+    <div className={classNames('pointer-events-auto relative shrink-0', (open || away) && 'invisible', className)}>
       <DoctorAssistantHint />
       <DoctorAssistantNotice />
       <button
@@ -863,13 +908,20 @@ export const DoctorAssistantFab = ({ className }: { className?: string }) => {
         aria-label="دستیار"
         data-assistant-anchor=""
         onClick={() => {
-          haptic('selection');
+          haptic('impact');
           openBar();
         }}
         className="press relative flex h-[58px] w-[58px] items-center justify-center rounded-full border border-slate-100 bg-white shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)] transition-transform active:scale-90"
       >
         {/* not clipped by the circle: when it hops, it leaves it (owner: «نباید این دایره کات کنه») */}
-        <span aria-hidden className="pointer-events-none flex">
+        <span
+          key={back}
+          aria-hidden
+          className={classNames(
+            'pointer-events-none flex',
+            back > 0 && 'animate-[assistant-pop_340ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none',
+          )}
+        >
           <AssistantBot mode={mode} size={32} />
         </span>
         {/* the state, for screen readers (the character shows it) */}
