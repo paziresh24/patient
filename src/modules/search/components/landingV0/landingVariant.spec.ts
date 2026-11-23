@@ -91,8 +91,8 @@ describe('DR-56 — the split between the two designs (owner 2026-11-16)', () =>
   });
 
   it('reads the share: unset = 50, unreadable or 0 = off, capped at 100', () => {
-    expect(parseOwnShare(undefined)).toBe(50);
-    expect(parseOwnShare('')).toBe(50);
+    expect(parseOwnShare(undefined)).toBe(100);
+    expect(parseOwnShare('')).toBe(100);
     expect(parseOwnShare('0')).toBe(0);
     expect(parseOwnShare('abc')).toBe(0);
     expect(parseOwnShare('-5')).toBe(0);

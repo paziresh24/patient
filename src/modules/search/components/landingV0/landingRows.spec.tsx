@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { LandingRows, TrustLine } from './landingRows';
+import { Areas, LandingRows, TrustLine } from './landingRows';
 import { blockPosition, landingBlocks, TRUST_ACTIVE } from './landingContent';
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
 
@@ -589,6 +589,24 @@ describe('DR-56 rows on the in-person landing', () => {
     last.mockRestore();
     expect(textOnly.pathname).toBe('/s/tehran/');
     expect(textOnly.searchParams.get('text')).toBe(presenceSpecialties[presenceSpecialties.length - 1].text);
+  });
+
+  it('our neighbourhood line (desktop, owner 2026-11-23): «مشاهده همه» is quiet, and gone on desktop when every neighbourhood is already on the line', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <Areas categories={categories} cityName="تهران" position={1} ctx={ctx} preview />
+      </QueryClientProvider>,
+    );
+    const row = await screen.findByTestId('landing-row-areas');
+    await waitFor(() => expect(within(row).queryByText('تجریش')).not.toBeNull());
+    const seeAll = within(row).getByTestId('landing-areas-see-all');
+    // the phone keeps it exactly as before
+    expect(seeAll.className).toContain('text-sm font-medium');
+    expect(seeAll.className).toContain('text-primary');
+    // desktop: quiet grey, and hidden here (two neighbourhoods, both already on the line)
+    expect(seeAll.className).toContain('md:text-slate-500');
+    expect(seeAll.className).toContain('md:hidden');
   });
 
   it('opens every neighbourhood under «مشاهده همه», and a tap there opens that neighbourhood', async () => {

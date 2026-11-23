@@ -116,10 +116,11 @@ export const ctaCookieFor = (search: string): string | null => {
 };
 
 /**
- * `SEARCH_LANDING_V0M_SHARE`: the part (0..100) of the new-landing share that gets Mohammad's design. Unset = 50 (two equal
+ * `SEARCH_LANDING_V0M_SHARE`: the part (0..100) of the new-landing share that gets Mohammad's design. Unset = 100: his design
+ * replaces `v0` for the whole share (Mohammad 2026-11-23: «طرح من رو کامل جایگزین طرح آقای قانع کن»; before: 50, two equal
  * halves); `0` turns his design off and gives the whole share back to `v0`; anything unreadable = 0 (off, never a guess).
  */
-export const DEFAULT_OWN_SHARE = 50;
+export const DEFAULT_OWN_SHARE = 100;
 export const parseOwnShare = (raw: unknown): number => {
   if (raw === undefined || raw === null || String(raw).trim() === '') return DEFAULT_OWN_SHARE;
   const n = Number.parseInt(String(raw).trim(), 10);

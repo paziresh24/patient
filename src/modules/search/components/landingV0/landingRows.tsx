@@ -1277,7 +1277,11 @@ export const Areas = ({
                 type="button"
                 aria-haspopup="dialog"
                 onClick={openAll}
-                className="flex items-center h-9 gap-0.5 px-2 text-sm font-medium whitespace-nowrap shrink-0 text-primary"
+                // desktop (owner 2026-11-23: «چرا مشاهده همه جلو چشمه انقد»): quiet grey text, and gone when the line
+                // already holds every neighbourhood; the phone keeps it exactly as it was
+                className={`flex items-center h-9 gap-0.5 px-2 text-sm font-medium whitespace-nowrap shrink-0 text-primary md:text-xs md:font-normal md:text-slate-500 ${
+                  chips.length > strip.length ? '' : 'md:hidden'
+                }`}
                 data-testid="landing-areas-see-all"
               >
                 {SEE_ALL}
