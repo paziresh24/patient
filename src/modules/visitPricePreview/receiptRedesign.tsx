@@ -104,7 +104,7 @@ export interface ReceiptRedesignProps {
 
 const OFFICE_TIME_NOTE = 'زمان نوبت اعلام شده، برای حضور در مرکز درمانی بوده و با زمان ویزیت تفاوت دارد.';
 const REPORT_LINK = 'در مطب پرداخت جداگانه‌ای برای حق ویزیت داشتید؟';
-/** Mohammad's own words (2026-11-12) for the question shown from an hour before the visit */
+/** Mohammad's own words (2026-11-12) for the question shown from two hours before the visit */
 const REPORT_QUESTION = 'در مطب هزینه دیگری پرداخت کردید؟';
 
 /** «دکتر دکتر …» (the doctor's own name already starts with it) → one «دکتر». */
@@ -788,7 +788,9 @@ function TimeFirstReceipt(d: Data) {
   // like today's «نوبت مجدد» (the booking's own slug first; the resolved one only when the booking has none)
   const rebookSlug = t.doctor?.slug || d.doctorSlug;
   // the refund deadline: its date while open; «گذشته» only while the visit is still days away
-  const showDeadline = !pay.office && !!deadline && (phase === 'booked' || phase === 'upcoming') && (d.freeCancel || phase === 'upcoming');
+  // live: the deadline is a rule, not a row (owner 2026-11-22: «مهلت لغو … اینجا نمیتونی بنویسی … بیمار گیج میشه … بزار یکی از قوانین باشه»)
+  const showDeadline = !live && !pay.office && !!deadline && (phase === 'booked' || phase === 'upcoming') && (d.freeCancel || phase === 'upcoming');
+  const lockedHours = live && !pay.office && phase !== 'cancelled' && phase !== 'passed' ? lockedRefundHours(t) : null;
   const STRIP: Record<ReceiptPhase, string> = {
     booked: 'bg-green-50 text-green-700',
     upcoming: 'bg-primary/5 text-primary',
@@ -803,7 +805,8 @@ function TimeFirstReceipt(d: Data) {
     passed: <Clock {...IC} />,
     cancelled: <XCircle {...IC} />,
   };
-  const rules = d.baseRules?.filter(Boolean) ?? [];
+  // a brand that hides its terms (baseRules undefined) gets no «قوانین» section for this rule alone
+  const rules = (d.baseRules ? [cancelRuleText(lockedHours, deadline), ...d.baseRules] : []).filter(Boolean) as string[];
   const bottomBtn =
     'flex items-center justify-center gap-1.5 h-10 rounded-xl border border-solid border-slate-200 bg-white text-sm font-medium disabled:opacity-60';
   const btn =
@@ -902,9 +905,6 @@ function TimeFirstReceipt(d: Data) {
         </div>
 
         <Cut />
-
-        {/* cancelled: where the money went, right above the invoice (inside the ticket, so the downloaded receipt has it) */}
-        {phase === 'cancelled' && d.refund}
 
         {/* the invoice */}
         <div className="px-4 py-3 space-y-2" data-testid="receipt-money">
@@ -1050,13 +1050,16 @@ function TimeFirstReceipt(d: Data) {
  * a plain reminder until the visit. Nothing once the booking is cancelled.
  */
 const FEE_REPORT_MAX_AGE_MS = 90 * 24 * 3600 * 1000;
-/** Link to «گزارش مبلغ متفاوت در مطب» for the booking's own patient, only after the visit and within 90 days (what the backend accepts). */
+/** how long before the visit «گزارش دهید» appears (owner 2026-11-22) */
+export const FEE_REPORT_LEAD_MS = 2 * HOUR;
+
+/** Link to «گزارش مبلغ متفاوت در مطب» for the booking's own patient, from two hours before the visit and within 90 days after (what the backend accepts). */
 export function feeReportHref(d: { t: any; viewer?: 'owner' | 'link'; bookId?: unknown; visitMs: number; now: number }): string | null {
   if (d.viewer === 'link') return null;
   const code = d.t?.reference_code;
   if (code == null || code === '') return null;
-  // from an hour before the visit (owner 2026-11-12: «یه ساعت قبل ویزیته باید اون … باشه») until 90 days after it
-  if (!Number.isFinite(d.visitMs) || d.now < d.visitMs - HOUR || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
+  // from two hours before the visit (owner 2026-11-22: «باید برابر زمان 2 ساعت باشه قبل از ویزیت») until 90 days after it
+  if (!Number.isFinite(d.visitMs) || d.now < d.visitMs - FEE_REPORT_LEAD_MS || d.now - d.visitMs > FEE_REPORT_MAX_AGE_MS) return null;
   const ref = String(d.bookId ?? d.t?.book_id ?? '').slice(0, 64);
   const okRef = /^[A-Za-z0-9_.:-]{1,64}$/.test(ref);
   return `/visit-fee-report/?tracking_code=${encodeURIComponent(String(code))}&source=receipt${
@@ -1073,12 +1076,14 @@ export const mobileText = (cell: unknown) => {
 function PayLine({ d }: { d: Data }) {
   const { phase, pay, report } = d;
   if (phase === 'cancelled') return null;
-  // live: from an hour before the visit (and within the 90 days the backend accepts) the question links to
+  // live: from two hours before the visit (and within the 90 days the backend accepts) the question links to
   // /visit-fee-report; only for the booking's own patient (a shared-link viewer is not the owner)
-  if (pay.live && (phase === 'soon' || phase === 'passed' || d.now >= d.visitMs - HOUR)) {
-    // only for a new-payment booking, as before the receipt was widened to every in-person booking
-    const href = isNewPaymentBooking(d.t, d.bookId) ? feeReportHref(d) : null;
-    if (!href) return null;
+  const reportWindow = !!pay.live && (phase === 'soon' || phase === 'passed' || d.now >= d.visitMs - FEE_REPORT_LEAD_MS);
+  // only for a new-payment booking, as before the receipt was widened to every in-person booking
+  const href = reportWindow && isNewPaymentBooking(d.t, d.bookId) ? feeReportHref(d) : null;
+  // no link (shared-link viewer, an older booking): before the visit the lines below still speak; at or after it, nothing
+  if (reportWindow && !href && (phase === 'soon' || phase === 'passed')) return null;
+  if (href) {
     return (
       <p className="flex items-center justify-between gap-2 text-xs text-slate-600" data-testid="receipt-pay-note">
         <span className="flex items-center gap-1.5">
@@ -1098,12 +1103,6 @@ function PayLine({ d }: { d: Data }) {
         <p className="flex items-start gap-1.5">
           <Wallet {...IC} size={14} className="mt-[3px] shrink-0" />
           <span>حق ویزیت را روز مراجعه در مطب می‌پردازید.</span>
-        </p>
-        <p className="flex items-start gap-1.5">
-          <CheckCircle2 {...IC} size={14} className="mt-[3px] shrink-0" />
-          <span>
-            {pay.paid > 0 ? 'مبلغ واقعی پرداخت شما همین است و ' : ''}نیازی به پرداخت مبلغ دیگری بابت حق ویزیت نیست.
-          </span>
         </p>
       </div>
     );
@@ -1354,4 +1353,14 @@ export function useReceiptRedesign(
   // a booking request (not yet a booking) keeps today's receipt: its own status, buttons and «لغو درخواست»
   if (turnData.is_book_request || turnData.book_status === 'requested' || turnData.services?.[0]?.service_type_id == 9) return null;
   return mode;
+}
+
+/**
+ * The locked cancellation rule as one plain sentence for «قوانین»: until N hours before the visit the whole amount comes
+ * back, after that nothing. null when there is no such rule (not prepaid, no or partial rule).
+ */
+export function cancelRuleText(hours: number | null | undefined, deadline?: { day: string; time: string } | null): string | null {
+  if (hours == null || !(hours > 0)) return null;
+  const when = deadline ? ` (یعنی تا ${deadline.day}، ساعت ${deadline.time})` : '';
+  return `اگر نوبت را تا ${fa(hours)} ساعت قبل از زمان نوبت${when} لغو کنید، کل مبلغ پرداختی به شما برمی‌گردد. بعد از آن، با لغو نوبت مبلغی برنمی‌گردد.`;
 }

@@ -532,8 +532,8 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect((await screen.findByTestId('receipt-office-fee')).textContent).toMatch(/۱۵۰٬۰۰۰.*پرداخت در مطب/);
     const note = screen.getByTestId('receipt-office-note').textContent ?? '';
     expect(note).toMatch(/روز مراجعه در مطب/);
-    expect(note).toMatch(/مبلغ واقعی پرداخت شما همین است/);
-    expect(note).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+    // one sentence only (owner 2026-11-22)
+    expect(note).not.toMatch(/مبلغ واقعی|نیازی به پرداخت/);
     expect(screen.queryByText(/آنلاین پرداخت شد/)).toBeNull();
   });
 
@@ -541,7 +541,7 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     live({ office: true, officeToman: null });
     expect((await screen.findByTestId('receipt-office-fee')).textContent).toBe('حق ویزیتپرداخت در مطب');
     expect(screen.getByTestId('receipt-office-note').textContent).not.toMatch(/مبلغ واقعی/);
-    expect(screen.getByTestId('receipt-office-note').textContent).toMatch(/نیازی به پرداخت مبلغ دیگری/);
+    expect(screen.getByTestId('receipt-office-note').textContent).toBe('حق ویزیت را روز مراجعه در مطب می‌پردازید.');
   });
 
   it('paid online is never shown as office', async () => {
@@ -580,10 +580,11 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
       { until_hours_before: 0, refund_percent: 0 },
     ],
   };
-  const liveT = (extra: any, visitMs = NOW + 30 * HOUR) =>
+  const liveT = (extra: any, visitMs = NOW + 30 * HOUR, rules?: string[]) =>
     render(
       <ReceiptRedesign
         design="mine"
+        baseRules={rules}
         live={{ isPaid: true, paidToman: 350000 }}
         turnData={real(visitMs, extra)}
         centerId="1"
@@ -592,13 +593,23 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
       />,
     );
 
-  it('live with a locked rule (prepaid, full refund until 5 hours): the deadline row from the locked rule', () => {
-    liveT({ commerce_v2: RULE5 });
-    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/مهلت لغو با بازگشت کامل وجه\s*تا /);
+  it('live with a locked rule (prepaid, full refund until 5 hours): no deadline row, the rule sits in «قوانین»', () => {
+    const r = liveT({ commerce_v2: RULE5 });
+    // a brand that hides its terms: no «قوانین» for this rule alone
+    expect(screen.queryByTestId('receipt-rules')).toBeNull();
+    r.unmount();
+    liveT({ commerce_v2: RULE5 }, NOW + 30 * HOUR, ['قانون مطب']);
+    expect(screen.queryByTestId('receipt-free-cancel')).toBeNull();
+    fireEvent.click(screen.getByTestId('receipt-rules'));
+    expect(document.body.textContent).toContain('تا ۵ ساعت قبل از زمان نوبت');
   });
-  it('live, the locked deadline already gone: «گذشته است»', () => {
-    liveT({ commerce_v2: RULE5 }, NOW + 3 * HOUR);
-    expect(screen.getByTestId('receipt-free-cancel').textContent).toMatch(/گذشته است/);
+  it('the rule sentence: hours and the exact time; none without a full-refund window', () => {
+    const { cancelRuleText } = jest.requireActual('./receiptRedesign');
+    expect(cancelRuleText(5, { day: '۲ آذر', time: '۰۵:۰۰' })).toBe(
+      'اگر نوبت را تا ۵ ساعت قبل از زمان نوبت (یعنی تا ۲ آذر، ساعت ۰۵:۰۰) لغو کنید، کل مبلغ پرداختی به شما برمی‌گردد. بعد از آن، با لغو نوبت مبلغی برنمی‌گردد.',
+    );
+    expect(cancelRuleText(0, null)).toBeNull();
+    expect(cancelRuleText(null, null)).toBeNull();
   });
   it('live without a usable locked rule (absent, null, partial tier, pay at office): no deadline row, as today', () => {
     for (const c of [
@@ -692,8 +703,12 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     expect(a.getAttribute('href')).toContain(`tracking_code=${encodeURIComponent(String(real(NOW).reference_code))}`);
   });
 
-  it('live: the fee-report link shows from an hour before the visit (owner 2026-11-12), pay-at-office too', async () => {
-    let r = live({ isPaid: true, paidToman: 350000 }, NOW + 30 * 60 * 1000);
+  it('live: the fee-report link shows from two hours before the visit (owner 2026-11-22), pay-at-office too', async () => {
+    let r = live({ isPaid: true, paidToman: 350000 }, NOW + 110 * 60 * 1000);
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
+    r.unmount();
+    r = live({ isPaid: true, paidToman: 350000 }, NOW + 30 * 60 * 1000);
     await screen.findByTestId('receipt-ticket');
     expect(screen.getByTestId('receipt-fee-report')).toBeTruthy();
     r.unmount();
@@ -703,7 +718,7 @@ describe("live rollout on Luthuli's offices: every visitor, real data only", () 
     r.unmount();
   });
 
-  it('live: no fee-report link more than an hour before the visit, after 90 days, or for a shared-link viewer', async () => {
+  it('live: no fee-report link more than two hours before the visit, after 90 days, or for a shared-link viewer', async () => {
     let r = live({ isPaid: true, paidToman: 350000 }, NOW + 3 * HOUR);
     await screen.findByTestId('receipt-ticket');
     expect(screen.queryByTestId('receipt-fee-report')).toBeNull();
