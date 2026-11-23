@@ -316,6 +316,24 @@ describe('the opening of an in-person center on the doctor profile', () => {
     expect(screen.queryByText('برای علی رضایی')).toBeNull();
   });
 
+  it('no turn because of our side: said plainly, first in line next time, no «register earlier»', () => {
+    const none = ticket('t-no', { state: 'not_booked', reason_kind: 'ours', next_opening: WINDOW.next_opening });
+    queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: none }) };
+    render(draw());
+    expect(screen.getByText('به‌دلیل مشکلی از سمت ما، نوبت برای شما ثبت نشد.')).toBeTruthy();
+    expect(screen.getByText('در نوبت‌دهی بعدی این پزشک، درخواست شما پیش از بقیه بررسی می‌شود.')).toBeTruthy();
+    expect(screen.queryByText('تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود.')).toBeNull();
+    expect(screen.queryByText('هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.')).toBeNull();
+  });
+
+  it('no turn for the patient’s own reason: no priority promised', () => {
+    const none = ticket('t-no', { state: 'not_booked', reason_kind: 'patient' });
+    queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: none }) };
+    render(draw());
+    expect(box()?.textContent).toContain('سامانهٔ پزشک نوبت را برای این مراجعه‌کننده ثبت نکرد');
+    expect(box()?.textContent).not.toContain('اولویت');
+  });
+
   it('a second center without an opening keeps its usual card while the first is in its own', () => {
     queues = {
       '200': queue({ phase: 'open', now: at(3) }),
