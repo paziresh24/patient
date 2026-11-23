@@ -4,6 +4,7 @@ import { useSearch } from '@/modules/search/hooks/useSearch';
 import { getCookie } from 'cookies-next';
 import { useSearchRouter } from '@/modules/search/hooks/useSearchRouter';
 import getConfig from 'next/config';
+import Router from 'next/router';
 import { ReactNode } from 'react';
 import {
   LANDING_HOSTS,
@@ -49,6 +50,44 @@ export const landingReserveScript = (percent: number, national = false): string 
   `if(on)document.documentElement.setAttribute('${LANDING_HTML_ATTR}','');}catch(e){}})();`;
 
 /**
+ * The visitor's terminal as this page view began: the one the pre-paint script decided with.
+ *
+ * Why (live, 2026-11-23): a first visit has no `terminal_id`, and the page's own search events create one seconds later
+ * (`setTerminal`). The landing code loads after hydration (`dynamic`, no SSR) and decides again on every search reload,
+ * so it read the new cookie and replaced the page the visitor was already reading: the old specialty list swapped for
+ * the new landing mid-scroll (a phone on /s/tehran/, one layout shift of 1.0 at second 19, then the skeletons).
+ * One decision per page view: the cookie is read once, when this module (the page's own bundle, before hydration and
+ * before any search event) is first evaluated, and again only when the visitor goes to another page.
+ */
+let viewTerminal: { id: string | undefined } | null = null;
+export const landingViewTerminal = (): string | undefined => {
+  if (!viewTerminal) viewTerminal = { id: (getCookie('terminal_id') as string | undefined) || undefined };
+  return viewTerminal.id;
+};
+/** A new page view (a navigation): the next decision reads the cookie again. */
+export const newLandingView = () => {
+  viewTerminal = null;
+};
+let beforeNavigation: typeof viewTerminal = null;
+if (typeof window !== 'undefined') {
+  landingViewTerminal();
+  // a shallow change stays on this page (the `?suggest=1` cleanup, a filter): same page view, same decision
+  Router?.events?.on?.('routeChangeStart', (_url: string, options?: { shallow?: boolean }) => {
+    if (options?.shallow) return;
+    beforeNavigation = viewTerminal;
+    newLandingView();
+  });
+  // a navigation that failed or was cancelled leaves the visitor on this page: keep its decision
+  Router?.events?.on?.('routeChangeError', () => {
+    if (beforeNavigation) viewTerminal = beforeNavigation;
+    beforeNavigation = null;
+  });
+  Router?.events?.on?.('routeChangeComplete', () => {
+    beforeNavigation = null;
+  });
+}
+
+/**
  * Is the old list this element sits in hidden by the new landing (`[data-dr56-hide]` under `html[data-dr56]`, the CSS
  * below)? Its cards are then not on screen, so the page sends no card view (impression) for them: they would count
  * as seen and inflate the impressions and the CTR denominator of the arm.
@@ -63,7 +102,7 @@ export const listHiddenByLanding = (el: Element | null | undefined, national = f
   applyPreviewParam();
   if (national && getCookie('new-city')) return false;
   const arm = landingVariant({
-    terminalId: getCookie('terminal_id') as string | undefined,
+    terminalId: landingViewTerminal(),
     percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
     isApp: isPWA() || isNativeWebView(),
     preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
