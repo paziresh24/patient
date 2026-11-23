@@ -16,6 +16,7 @@ import * as React from "react";
 import Head from "next/head";
 import Link, { LinkProps } from "next/link";
 import { useRouter } from "next/router";
+import { useClientMounted } from '@/common/hooks/useClientMounted';
 
 import {
   Flex as Flex__,
@@ -187,6 +188,9 @@ function PlasmicSearch__RenderFunc(props: {
   };
 
   const __nextRouter = useNextRouter();
+  // the hidden «text» node below reads the URL: drawn after mount only, as the server cannot (React #418/#423 on every
+  // free-text search, 2026-11-23)
+  const textClientReady = useClientMounted();
 
   const $ctx = useDataEnv?.() || {};
   const refsRef = React.useRef({});
@@ -2601,6 +2605,7 @@ function PlasmicSearch__RenderFunc(props: {
           {(() => {
             try {
               return (() => {
+                if (!textClientReady) return "";
                 return globalThis.location.href.includes("text=")
                   ? decodeURIComponent(
                       globalThis.location.href.split("text=")[1].split("&")[0]
