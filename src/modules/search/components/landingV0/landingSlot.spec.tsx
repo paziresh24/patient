@@ -1,6 +1,7 @@
 import { render } from '@testing-library/react';
-import { landingReserveScript, LANDING_HTML_ATTR, listHiddenByLanding } from './landingSlot';
+import { landingReserveScript, landingViewTerminal, LANDING_HTML_ATTR, listHiddenByLanding, newLandingView } from './landingSlot';
 import { landingVariant } from './landingVariant';
+import Router from 'next/router';
 
 let query: Record<string, unknown> = { params: ['tehran'] };
 let landing = { isLanding: true, isLoading: false };
@@ -27,6 +28,7 @@ const runScript = (percent: number, { standalone = false, ua }: { standalone?: b
 
 beforeEach(() => {
   clearCookies();
+  newLandingView();
   query = { params: ['tehran'] };
   landing = { isLanding: true, isLoading: false };
 });
@@ -241,16 +243,47 @@ describe('DR-56 the old list the arm hides sends no card views', () => {
     let control = '';
     for (let i = 0; !control; i++) if (landingVariant({ terminalId: `t${i}`, percent: 5, isApp: false }) === 'control') control = `t${i}`;
     document.cookie = `terminal_id=${control}; path=/`;
+    newLandingView(); // another visit
     expect(listHiddenByLanding(row(true))).toBe(false);
     // v0 (the share is 5% in this file's config)
     let v0 = '';
     for (let i = 0; !v0; i++) if (landingVariant({ terminalId: `t${i}`, percent: 5, isApp: false }) === 'v0') v0 = `t${i}`;
     document.cookie = `terminal_id=${v0}; path=/`;
+    newLandingView(); // another visit
     expect(listHiddenByLanding(row(true))).toBe(true);
     // all Iran with a saved city never shows the landing (the page sends the visitor to the city)
     document.cookie = 'new-city=tehran; path=/';
     expect(listHiddenByLanding(row(true), true)).toBe(false);
     expect(listHiddenByLanding(row(true), false)).toBe(true);
+  });
+
+  it('a terminal created during the page view (first visit) does not swap the page the visitor is reading', () => {
+    let v0 = '';
+    for (let i = 0; !v0; i++) if (landingVariant({ terminalId: `t${i}`, percent: 5, isApp: false }) === 'v0') v0 = `t${i}`;
+    // first visit: no terminal when the page loads, the old list is the page
+    expect(landingViewTerminal()).toBeUndefined();
+    expect(listHiddenByLanding(row(true))).toBe(false);
+    // seconds later the search events create one (setTerminal) — same page view: still the old list
+    document.cookie = `terminal_id=${v0}; path=/`;
+    expect(landingViewTerminal()).toBeUndefined();
+    expect(listHiddenByLanding(row(true))).toBe(false);
+    // the next page the visitor opens decides with it
+    newLandingView();
+    expect(landingViewTerminal()).toBe(v0);
+    expect(listHiddenByLanding(row(true))).toBe(true);
+  });
+
+  it('a shallow change keeps the page view; a real navigation reads again; a failed one keeps the old decision', () => {
+    expect(landingViewTerminal()).toBeUndefined();
+    document.cookie = 'terminal_id=t-new; path=/';
+    Router.events.emit('routeChangeStart', '/s/tehran/', { shallow: true });
+    expect(landingViewTerminal()).toBeUndefined();
+    Router.events.emit('routeChangeStart', '/s/tabriz/', { shallow: false });
+    Router.events.emit('routeChangeError', new Error('cancelled'), '/s/tabriz/', { shallow: false });
+    expect(landingViewTerminal()).toBeUndefined();
+    Router.events.emit('routeChangeStart', '/s/tabriz/', { shallow: false });
+    Router.events.emit('routeChangeComplete', '/s/tabriz/', { shallow: false });
+    expect(landingViewTerminal()).toBe('t-new');
   });
 
   it('a preview link hides it at once, and ?dr56=0 brings the cards back', () => {

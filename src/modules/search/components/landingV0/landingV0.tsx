@@ -59,7 +59,7 @@ import { setLandingOwnArm, useLandingOwnDesign } from './landingDesign';
 import { BLEED, BoxItem, ItemsBox, ItemsSheet, Scroller, TAP_FRAME } from './landingTiles';
 import { TriageSheet } from './landingTriage';
 import { Impression, LandingCtx, rememberClick, track, useBackReport } from './landingTrack';
-import { LANDING_HTML_ATTR } from './landingSlot';
+import { LANDING_HTML_ATTR, landingViewTerminal } from './landingSlot';
 import {
   applyPreviewParam,
   CTA_COOKIE,
@@ -197,7 +197,8 @@ const useLandingArm = (eligiblePage: boolean, isLoading: boolean): LandingArm | 
     // A shared link with ?dr56=1 (or 0) turns the preview on (off) for this browser, also on a client-side visit.
     applyPreviewParam();
     const decided = landingVariant({
-      terminalId: getCookie('terminal_id') as string | undefined,
+      // the terminal as this page view began, not the cookie now: never swap the page the visitor is reading (landingSlot)
+      terminalId: landingViewTerminal(),
       percent: parseLandingPercent(publicRuntimeConfig?.SEARCH_LANDING_V0_PERCENT),
       isApp: isPWA() || isNativeWebView(),
       preview: isLandingPreview(getCookie(LANDING_PREVIEW_COOKIE)),
@@ -227,7 +228,7 @@ export const reportedArm = (arm: LandingArm | null | undefined, liveLink: boolea
 
 /** The visitor's card-button style (landingVariant `ctaStyle`): the look link's cookie, else the terminal's half. */
 const currentCtaStyle = (arm?: LandingArm | null) =>
-  ctaStyle({ terminalId: getCookie('terminal_id') as string | undefined, override: getCookie(CTA_COOKIE), preview: arm === 'preview' });
+  ctaStyle({ terminalId: landingViewTerminal(), override: getCookie(CTA_COOKIE), preview: arm === 'preview' });
 
 /** Same transition as the category cards today: next/link, shallow, scroll to top. */
 const LandingLink = ({

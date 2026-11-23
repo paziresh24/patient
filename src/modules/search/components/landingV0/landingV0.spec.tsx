@@ -83,6 +83,8 @@ const load = () => require('./landingV0') as typeof import('./landingV0');
 const params = (link: HTMLElement) => new URL(link.getAttribute('href')!, 'https://www.paziresh24.com').searchParams;
 
 beforeEach(() => {
+  // every case is a new page view: the terminal is read again (landingSlot `landingViewTerminal`)
+  (require('./landingSlot') as typeof import('./landingSlot')).newLandingView();
   sendEvent.mockClear();
   cookie = 'terminal-1';
   previewCookie = undefined;
@@ -294,6 +296,34 @@ describe('DR-56 landing v0 on the page', () => {
     await new Promise(r => setTimeout(r, 20));
     expect(container.innerHTML).toBe('');
     expect(sendEvent).not.toHaveBeenCalled();
+  });
+
+  it('a terminal created while the page is open (first visit) does not swap the page: not on a search reload, not on a late mount', async () => {
+    // live 2026-11-23: the old list was read for 19 s, then the whole page became the landing (one layout shift of 1.0)
+    cookie = undefined;
+    const { LandingV0Top } = load();
+    const { container, rerender } = render(<LandingV0Top />);
+    await new Promise(r => setTimeout(r, 20));
+    expect(container.innerHTML).toBe('');
+    // the search events create the terminal (setTerminal), then the search reloads: the decision runs again
+    cookie = 'terminal-1';
+    landing = { isLanding: true, isLoading: true };
+    rerender(<LandingV0Top />);
+    landing = { isLanding: true, isLoading: false };
+    rerender(<LandingV0Top />);
+    await new Promise(r => setTimeout(r, 20));
+    expect(container.innerHTML).toBe('');
+    expect(document.documentElement.hasAttribute('data-dr56')).toBe(false);
+    // the landing code mounting late (dynamic, no SSR) in the same page view decides the same
+    const late = render(<LandingV0Top />);
+    await new Promise(r => setTimeout(r, 20));
+    expect(late.container.innerHTML).toBe('');
+    expect(sendEvent).not.toHaveBeenCalled();
+    // the next page view uses it
+    (require('./landingSlot') as typeof import('./landingSlot')).newLandingView();
+    late.unmount();
+    render(<LandingV0Top />);
+    expect(await screen.findByTestId('landing-v0')).toBeTruthy();
   });
 
   it('puts the trust line right under the quick actions: the online count online, the active figure in person', async () => {
