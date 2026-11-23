@@ -272,7 +272,7 @@ export const ssrCardArm = ({
   cdnKeysCookie?: boolean;
   /** the arm GrowthBook gave this logged-in phone visitor on the server (`gbArm.ts`); the CDN keys on the login cookie */
   gbArm?: CardArm | null;
-  /** whole-platform mode, a logged-out request (`gbAnonGlobal`): a design arm draws both cards (control: today's page) */
+  /** whole-platform mode with no known user (`cardAnonFor`): a design arm draws both cards (control: today's page) */
   anonGlobalArm?: CardArm | null;
 }): { arm: CardArm; qa: boolean; gb?: true; dual?: true } | null => {
   if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;

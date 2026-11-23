@@ -228,7 +228,7 @@ export const cardSsrFor = async ({
   factorModalSlugs: unknown;
   /** the arm GrowthBook gave this logged-in phone visitor (`gbCardArm`), or null */
   gb?: GbArm | null;
-  /** whole-platform mode on a logged-out request (`gbAnonGlobal`): the page is drawn with both cards */
+  /** whole-platform mode with no known user (`cardAnonFor`: logged out, or a logged-in phone not looked up in time): both cards */
   anon?: GlobalCard | null;
   now?: number;
   get?: RismanGet;
