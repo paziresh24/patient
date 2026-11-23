@@ -127,3 +127,28 @@ describe('RUM web-vitals — payload', () => {
     expect(serialized).toContain('timeToFirstByte');
   });
 });
+
+describe('RUM web-vitals — the element behind the largest shift (CLS only)', () => {
+  const ctx = { pathname: '/s/tehran/', isConsult: false, targetName: 'search', isMobile: true, isApplication: true };
+  const shift = { node: 'div.PlasmicSearchResults_root', before: 'section[landing-row-online]', dy: 193, value: 0.31, t: 21000, path: '/s/tehran/psychiatry/', sinceInput: 1800 };
+
+  it('a CLS payload names it, with the page as a template and no path', () => {
+    const p = buildPayload({ ...metric, name: 'CLS', value: 0.42 }, { ...ctx, shift });
+    expect(p).toMatchObject({
+      shift_node: shift.node,
+      shift_before: 'section[landing-row-online]',
+      shift_dy: 193,
+      shift_value: 0.31,
+      shift_t: 21000,
+      shift_page: 'listing_specialty_city',
+      shift_since_input_ms: 1800,
+    });
+    expect(JSON.stringify(p)).not.toContain('psychiatry');
+  });
+
+  it('other metrics and a CLS with nothing recorded carry no shift fields', () => {
+    expect(buildPayload(metric, { ...ctx, shift })).not.toHaveProperty('shift_node');
+    expect(buildPayload({ ...metric, name: 'CLS' }, { ...ctx, shift: null })).not.toHaveProperty('shift_node');
+    expect(buildPayload({ ...metric, name: 'CLS' }, ctx)).not.toHaveProperty('shift_node');
+  });
+});
