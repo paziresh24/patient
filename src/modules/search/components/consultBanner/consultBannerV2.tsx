@@ -191,13 +191,12 @@ export const ConsultBannerV2 = ({
         <button
           type="button"
           onClick={onButton}
-          className="consult-cta relative inline-flex h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg bg-primary pe-3.5 ps-[18px] text-sm font-bold text-white shadow-[0_6px_16px_-4px_rgba(56,97,251,0.55)] transition active:scale-[0.97]"
+          className="consult-cta inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary pe-3.5 ps-[18px] text-sm font-bold text-white shadow-[0_6px_16px_-4px_rgba(56,97,251,0.55)] transition active:scale-[0.97]"
         >
           شروع گفت‌وگو
           <Chevron />
         </button>
       </div>
-      <style>{`.consult-cta:after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(120%) skewX(-20deg);animation:consult-shine 3.5s ease-in-out infinite}@keyframes consult-shine{0%,70%{transform:translateX(120%) skewX(-20deg)}100%{transform:translateX(-260%) skewX(-20deg)}}@media (prefers-reduced-motion:reduce){.consult-cta:after{animation:none}}`}</style>
     </div>
   );
 };
