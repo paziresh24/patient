@@ -96,7 +96,7 @@ const TopicActions = () => {
 
 /** «پیام راوی»: one card from the doctor's monthly report (pilot doctors only). Strengths are shown in the overview. */
 export const InsightsCards = ({ report }: { report: InsightsReport }) => {
-  const [hello] = report.message.split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+  const [hello] = (report.message ?? '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
   const topic = report.topics?.[0];
   const point = topic?.points?.find(item => item?.t);
   const headline = point?.t ?? hello;

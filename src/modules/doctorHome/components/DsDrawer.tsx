@@ -3,7 +3,7 @@ import ClientOnlyPortal from '@/common/components/layouts/clientOnlyPortal';
 import useResponsive from '@/common/hooks/useResponsive';
 import classNames from '@/common/utils/classNames';
 import { X } from 'lucide-react';
-import { ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ReactNode, createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Drawer, type DialogProps, type WithFadeFromProps, type WithoutFadeFromProps } from 'vaul';
 import { ds } from '../designSystem/tokens';
 import { prefersReducedMotion } from '../utils/a11y';
@@ -11,8 +11,15 @@ import { originTransformOrigin, type OriginRect } from '../utils/sharedElement';
 import { SharedElementFlight } from './sharedElementFlight';
 import { armDismissClickShield } from '../utils/dismissClickShield';
 
-/** growOnScroll: first stop ~60% of the screen, then the full sheet. */
-const GROW_SNAP_POINTS = [0.62, 1];
+/** growOnScroll: first stop high enough that the list below is clearly there, then the full sheet. */
+const GROW_SNAP_POINTS = [0.86, 1];
+
+/**
+ * A growOnScroll sheet hands this to the sheets nested in it. vaul replaces the parent's snap offset with its own
+ * transform while a nested sheet is open, so after the child closes the parent sits at full height; the parent
+ * then switches its snap state to full too, or the list would stay locked as if it were still at the first stop.
+ */
+const NestedClosedContext = createContext<(() => void) | null>(null);
 
 /**
  * بالاتر از هدر/ناوبری (z-40/50) و پایین‌تر از `z-infinity` (999) —
@@ -49,7 +56,7 @@ interface DsDrawerProps {
   /** Panel colour; `grey` for content laid out on the panel's #F2F2F2 page colour (e.g. the reviews page). */
   surface?: 'white' | 'grey';
   /**
-   * Mobile: open at ~60% height and grow to full height as the user scrolls/drags the content up
+   * Mobile: open at ~86% height and grow to full height as the user scrolls/drags the content up
    * (vaul snap points). For long scrolling content such as the reviews page.
    */
   growOnScroll?: boolean;
@@ -223,6 +230,7 @@ const MobileDrawerPanel = ({
   useEffect(() => {
     if (mobileOpen) setSnap(GROW_SNAP_POINTS[0]);
   }, [mobileOpen]);
+  const onNestedClosed = useCallback(() => setSnap(GROW_SNAP_POINTS[GROW_SNAP_POINTS.length - 1]), []);
   const snapProps: (WithFadeFromProps | WithoutFadeFromProps) & Pick<DialogProps, 'activeSnapPoint' | 'setActiveSnapPoint'> = growOnScroll
     ? { snapPoints: GROW_SNAP_POINTS, fadeFromIndex: 0, activeSnapPoint: snap, setActiveSnapPoint: setSnap }
     : {};
@@ -257,6 +265,7 @@ const MobileDrawerPanel = ({
           <div className="flex shrink-0 cursor-grab justify-center pt-3.5 pb-2 active:cursor-grabbing">
             <Drawer.Handle disabled={!dismissible} className={classNames('!h-1 !w-10 !rounded-full transition-transform duration-200 active:scale-95', surface === 'grey' ? '!bg-slate-400' : '!bg-slate-200')} />
           </div>
+          <NestedClosedContext.Provider value={growOnScroll ? onNestedClosed : null}>
           <div
             className={classNames(
               'no-scroll flex min-h-0 flex-col overscroll-contain',
@@ -271,6 +280,7 @@ const MobileDrawerPanel = ({
           >
             {children}
           </div>
+          </NestedClosedContext.Provider>
           {!hasVisibleTitle && <Drawer.Title className="sr-only">{accessibleLabel}</Drawer.Title>}
           {description ? <Drawer.Description className="sr-only">{description}</Drawer.Description> : null}
         </Drawer.Content>
@@ -298,6 +308,12 @@ export const DsDrawer = ({
   growOnScroll = false,
 }: DsDrawerProps) => {
   const { isDesktop } = useResponsive();
+  const parentNestedClosed = useContext(NestedClosedContext);
+  const wasOpenRef = useRef(open);
+  useEffect(() => {
+    if (nested && wasOpenRef.current && !open) parentNestedClosed?.();
+    wasOpenRef.current = open;
+  }, [nested, open, parentNestedClosed]);
   const [desktopVisible, setDesktopVisible] = useState(false);
   const [desktopClosing, setDesktopClosing] = useState(false);
   const [mobileMounted, setMobileMounted] = useState(open);

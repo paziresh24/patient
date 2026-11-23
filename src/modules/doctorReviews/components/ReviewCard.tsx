@@ -42,29 +42,35 @@ const ReplySection = ({ state, inSheet }: { state: ReplyState; inSheet?: boolean
 
   if (isLoading) return <div className="mt-3 h-9 w-32 animate-pulse rounded-lg bg-slate-100" />;
 
-  if (showForm && isDoctor) {
-    return (
-      <div className="mt-3">
-        <textarea
-          aria-label="پاسخ شما"
-          value={draft}
-          onChange={event => setDraft(event.target.value)}
-          rows={3}
-          autoFocus
-          placeholder="پاسخ عمومی شما…"
-          className="w-full resize-none rounded-xl border border-primary bg-white p-3 text-[15px] leading-7 text-slate-800 outline-none ring-4 ring-primary/10"
-        />
-        <div className="mt-2 flex gap-2">
-          <Button variant="primary" className="h-10 flex-1 rounded-lg text-[13px] font-bold" onClick={handleSubmit} loading={busy} disabled={!draft.trim()}>
-            {isEditing ? 'ذخیره ویرایش' : 'ثبت پاسخ'}
-          </Button>
-          <Button variant="text" className="h-10 rounded-lg px-4 text-[13px] font-medium text-slate-600" onClick={closeForm}>
-            انصراف
-          </Button>
-        </div>
+  // Writing or editing the answer happens in its own sheet, like every other action on this page.
+  const formSheet = isDoctor && (
+    <ActionSheet
+      open={showForm}
+      onOpenChange={open => {
+        if (!open) closeForm();
+      }}
+      title={isEditing ? 'ویرایش پاسخ' : 'پاسخ به نظر'}
+      nested={inSheet}
+    >
+      <textarea
+        aria-label="پاسخ شما"
+        value={draft}
+        onChange={event => setDraft(event.target.value)}
+        rows={4}
+        autoFocus
+        placeholder="پاسخ عمومی شما…"
+        className="mt-3 w-full resize-none rounded-xl border border-slate-200 bg-white p-3 text-[15px] leading-7 text-slate-800 outline-none focus:border-primary focus:ring-4 focus:ring-primary/10"
+      />
+      <div className="mt-3 flex gap-2 pb-2">
+        <Button variant="primary" className="h-11 flex-1 rounded-xl text-[14px] font-bold" onClick={handleSubmit} loading={busy} disabled={!draft.trim()}>
+          {isEditing ? 'ذخیره ویرایش' : 'ثبت پاسخ'}
+        </Button>
+        <Button variant="text" className="h-11 rounded-xl px-5 text-[14px] font-medium text-slate-600" onClick={closeForm}>
+          انصراف
+        </Button>
       </div>
-    );
-  }
+    </ActionSheet>
+  );
 
   if (reply) {
     return (
@@ -110,21 +116,25 @@ const ReplySection = ({ state, inSheet }: { state: ReplyState; inSheet?: boolean
             </button>
           </div>
         </ActionSheet>
+        {formSheet}
       </div>
     );
   }
 
   if (!isDoctor) return null;
   return (
-    <button
-      type="button"
-      onClick={openForm}
-      className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-primary/5 px-3.5 text-[13px] font-bold text-primary"
-    >
-      {/* lucide's Reply points left (LTR); mirrored for RTL */}
-      <Reply size={15} strokeWidth={2.2} className="-scale-x-100" aria-hidden />
-      پاسخ
-    </button>
+    <>
+      <button
+        type="button"
+        onClick={openForm}
+        className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-primary/5 px-3.5 text-[13px] font-bold text-primary"
+      >
+        {/* lucide's Reply points left (LTR); mirrored for RTL */}
+        <Reply size={15} strokeWidth={2.2} className="-scale-x-100" aria-hidden />
+        پاسخ
+      </button>
+      {formSheet}
+    </>
   );
 };
 
