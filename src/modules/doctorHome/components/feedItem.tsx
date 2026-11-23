@@ -1,3 +1,4 @@
+import { DoctorReviewsPage } from '@/modules/doctorReviews';
 import { useRouter } from 'next/router';
 import { OfflineState } from '@/modules/offline/OfflineState';
 import { useAppOffline } from '@/modules/offline/useAppOffline';
@@ -14,7 +15,7 @@ import { useSheetRoute } from '../hooks/useSheetRoute';
 import { useSelectedCenterStore } from '../store/selectedCenter';
 import { useSelectedDateStore } from '../store/selectedDate';
 import { useAppointmentsScheduleExpandedStore } from '../store/appointmentsScheduleExpanded';
-import { DOCTOR_PANEL_URLS, RAVI_DOCSIDE_URL } from '../utils/doctorPanelUrls';
+import { DOCTOR_PANEL_URLS } from '../utils/doctorPanelUrls';
 import { mapFeedReviewToRaviReview } from '../utils/mapFeedReviewToRavi';
 import { formatSelectedDateLabel } from '../utils/normalizeNotification';
 import {
@@ -327,11 +328,9 @@ export const ReviewsFeedItem = ({
         className="!p-0"
       >
         {allSheet.open && (
-          <iframe
-            src={RAVI_DOCSIDE_URL}
-            title="راوی؛ نظرات بیماران"
-            className="min-h-0 w-full flex-1 border-0"
-          />
+          <div className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
+            <DoctorReviewsPage mode="sheet" />
+          </div>
         )}
       </DsDrawer>
 

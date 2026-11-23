@@ -149,8 +149,8 @@ export const Dashboard = (props: any) => {
             className="flex md:h-[calc(100vh-80px)] items-center justify-center overflow-y-auto h-full flex-col flex-grow w-full relative"
           >
             {isDoctorProfileReviews ? (
-              <div className="w-full flex-grow overflow-y-auto bg-slate-50">
-                <DoctorReviewsPage />
+              <div className="w-full flex-grow overflow-y-auto bg-slate-100">
+                <DoctorReviewsPage mode="panel" />
               </div>
             ) : (waitingForHamdastMenu || isAppLoading) && (
               <div className="w-full bg-white justify-center flex items-center h-full flex-grow">

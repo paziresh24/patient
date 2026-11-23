@@ -69,7 +69,15 @@ const ReviewSkeleton = () => (
 );
 
 /** Doctor-side reviews dashboard: score overview, AI insight/summary, answer-quality, filters and the review list. */
-export const DoctorReviewsPage = () => {
+interface DoctorReviewsPageProps {
+  /**
+   * `sheet`: inside a doctor-home sheet (its title is screen-reader only) — title shown, no back button.
+   * `panel`: inside the panel's app route — its mobile app bar has title + back, so the header shows on desktop only.
+   */
+  mode?: 'page' | 'sheet' | 'panel';
+}
+
+export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => {
   const { slug, doctorUserId, isLoading: meLoading } = useMyDoctor();
   const previousVisit = usePreviousVisit(slug);
   const [filter, setFilter] = useState<Filter>('all');
@@ -176,7 +184,9 @@ export const DoctorReviewsPage = () => {
   }
 
   if (!slug) {
-    return <div className="mx-auto w-full max-w-3xl p-6 text-center text-sm text-slate-600">برای دیدن نظرات باید با حساب پزشک وارد شوید.</div>;
+    return (
+      <div className="mx-auto w-full max-w-3xl p-6 text-center text-sm text-slate-600">برای دیدن نظرات باید با حساب پزشک وارد شوید.</div>
+    );
   }
 
   const listError = list.isError && reviews.length === 0;
@@ -194,11 +204,26 @@ export const DoctorReviewsPage = () => {
   const insightsAt = dividerAfter >= 0 ? dividerAfter : Math.min(1, visible.length - 1);
 
   return (
-    <div className="w-full bg-slate-100 md:bg-transparent" dir="rtl">
-      <div className="mx-auto grid w-full max-w-lg grid-cols-[2rem_1fr_2rem] items-center px-4 pt-3 md:max-w-5xl md:px-6">
-        <button type="button" onClick={() => window.history.back()} className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-900 shadow-sm" aria-label="بازگشت">
-          <span className="rotate-180">{Icon.chevronLeft}</span>
-        </button>
+    <div className={classNames('w-full bg-slate-100', mode === 'page' && 'md:bg-transparent')} dir="rtl">
+      <div
+        className={classNames(
+          'mx-auto grid w-full max-w-lg grid-cols-[2rem_1fr_2rem] items-center px-4 pt-3 md:max-w-5xl md:px-6',
+          mode === 'panel' && 'hidden md:grid',
+        )}
+      >
+        {/* in a sheet the drag handle closes it; keep the grid cell so the title stays centred */}
+        {mode === 'sheet' ? (
+          <span />
+        ) : (
+          <button
+            type="button"
+            onClick={() => window.history.back()}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-900 shadow-sm"
+            aria-label="بازگشت"
+          >
+            <span className="rotate-180">{Icon.chevronLeft}</span>
+          </button>
+        )}
         <h1 className="text-center text-[17px] font-bold text-slate-900">نظرات بیماران</h1>
       </div>
 
@@ -217,7 +242,11 @@ export const DoctorReviewsPage = () => {
 
         <section className="col-span-12 flex min-w-0 max-w-2xl flex-col gap-3 md:col-span-7">
           <p className="px-1 text-[15px] font-bold text-slate-900">نظرها</p>
-          <div className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-slate-100/90 px-4 py-2 backdrop-blur md:mx-0 md:bg-transparent md:px-0" role="toolbar" aria-label="فیلتر نظرات">
+          <div
+            className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-slate-100/90 px-4 py-2 backdrop-blur md:mx-0 md:bg-transparent md:px-0"
+            role="toolbar"
+            aria-label="فیلتر نظرات"
+          >
             <div className="flex flex-1 rounded-full border border-slate-200/80 bg-slate-100/80 p-0.5">
               {FILTERS.map(item => (
                 <button
@@ -227,7 +256,9 @@ export const DoctorReviewsPage = () => {
                   onClick={() => setFilter(item.key)}
                   className={classNames(
                     'h-9 flex-1 rounded-full text-[13px] transition-colors',
-                    filter === item.key ? 'bg-white font-semibold text-slate-800 shadow-[0_1px_2px_rgba(23,23,23,0.06)]' : 'font-medium text-slate-500',
+                    filter === item.key
+                      ? 'bg-white font-semibold text-slate-800 shadow-[0_1px_2px_rgba(23,23,23,0.06)]'
+                      : 'font-medium text-slate-500',
                   )}
                 >
                   {item.label}
@@ -241,10 +272,24 @@ export const DoctorReviewsPage = () => {
                   centerId ? 'border-primary text-primary' : 'border-slate-200/80 text-slate-600',
                 )}
               >
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth={2}
+                  strokeLinecap="round"
+                  aria-hidden
+                >
                   <path d="M4 6h16M7 12h10M10 18h4" />
                 </svg>
-                <select className="absolute inset-0 cursor-pointer opacity-0" aria-label="انتخاب مرکز" value={centerId} onChange={event => setCenterId(event.target.value)}>
+                <select
+                  className="absolute inset-0 cursor-pointer opacity-0"
+                  aria-label="انتخاب مرکز"
+                  value={centerId}
+                  onChange={event => setCenterId(event.target.value)}
+                >
                   <option value="">همه مراکز</option>
                   {centers.map(id => (
                     <CenterOption key={id} id={id} />
@@ -265,7 +310,11 @@ export const DoctorReviewsPage = () => {
           {listError && (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-100 bg-white p-5 text-center shadow-sm">
               <p className="text-[15px] font-bold text-slate-800">نظرها بارگیری نشد</p>
-              <button type="button" onClick={() => list.refetch()} className="mt-3 inline-flex h-9 items-center rounded-lg border border-primary/40 px-3 text-[13px] font-bold text-primary">
+              <button
+                type="button"
+                onClick={() => list.refetch()}
+                className="mt-3 inline-flex h-9 items-center rounded-lg border border-primary/40 px-3 text-[13px] font-bold text-primary"
+              >
                 تلاش دوباره
               </button>
             </div>
@@ -275,7 +324,13 @@ export const DoctorReviewsPage = () => {
 
           {visible.map((review, index) => (
             <Fragment key={review.id}>
-              <ReviewCard review={review} doctorSlug={slug} doctorUserId={doctorUserId} isNew={isNew(review.createdAt)} onReplyState={reportReply} />
+              <ReviewCard
+                review={review}
+                doctorSlug={slug}
+                doctorUserId={doctorUserId}
+                isNew={isNew(review.createdAt)}
+                onReplyState={reportReply}
+              />
               {index === dividerAfter && (
                 <div className="flex items-center gap-3 py-1" role="separator">
                   <span className="h-px flex-1 bg-primary/30" />
@@ -295,7 +350,11 @@ export const DoctorReviewsPage = () => {
 
           {pagingFailed && (
             <div className="flex justify-center py-2">
-              <button type="button" onClick={() => fetchNextPage()} className="inline-flex h-9 items-center rounded-lg border border-primary/40 px-3 text-[13px] font-bold text-primary">
+              <button
+                type="button"
+                onClick={() => fetchNextPage()}
+                className="inline-flex h-9 items-center rounded-lg border border-primary/40 px-3 text-[13px] font-bold text-primary"
+              >
                 تلاش دوباره
               </button>
             </div>
