@@ -63,7 +63,6 @@ import {
   startVisitFeeV2,
   visitFeeV2Next,
 } from '@/modules/visitFeeV2/visitFeeV2';
-import { MMDP24_BALE_URL, shouldShowMmdpClinicSupport } from '../utils/mmdpClinicSupport';
 
 // Global Store
 import { UserInfo, useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -295,24 +294,6 @@ const BookingSteps = (props: BookingStepsProps) => {
     !!samanAvailability.data &&
     !!enrichedCenters?.length &&
     !getScopedInPersonAvailability(enrichedCenters, samanAvailability.data).bookingAvailable;
-  /** Clinic freeturn-error support — allowlisted doctors only, never consult/online. */
-  // موقتاً برای همه پزشکان غیرفعال شد؛ فقط دکتر طاهری (config.inlineOnBookingError) روشن است — owner 2026-10-29.
-  // برای فعال‌سازی دوباره برای همه: const showMmdpClinicSupport = shouldShowMmdpClinicSupport(slug, center?.id);
-  const showMmdpClinicSupport = !!localSpecialistsConfig?.inlineOnBookingError && shouldShowMmdpClinicSupport(slug, center?.id);
-  const mmdpClinicSupportLink = showMmdpClinicSupport ? (
-    <a
-      href={MMDP24_BALE_URL}
-      target="_blank"
-      rel="noopener noreferrer"
-      dir="rtl"
-      className="block w-full py-1 text-center text-xs leading-relaxed no-underline text-slate-500"
-    >
-      پشتیبانی نوبت دهی در بله و تلگرام:{' '}
-      <span dir="ltr" className="inline-block font-semibold text-sky-600" style={{ direction: 'ltr', unicodeBidi: 'bidi-override' }}>
-        @MMDP24
-      </span>
-    </a>
-  ) : null;
   const { handleBook, isLoading: bookLoading } = useBooking();
   const visitFeeV2Busy = useRef(false);
   // «آزادسازی حق ویزیت» برای همهٔ بیماران، هر مطب با کلیدِ rolloutِ لوتولی (realPrice.ts: visitFeeV2Decision):
@@ -1132,7 +1113,6 @@ const BookingSteps = (props: BookingStepsProps) => {
           message={inlineFreeTurnError.message}
           status={inlineFreeTurnError.status}
           centerId={center?.id}
-          support={mmdpClinicSupportLink}
         />
       )}
       {step === 'SELECT_TIME' && !queueMode && openingFlow.notice && (
@@ -1572,7 +1552,7 @@ const BookingSteps = (props: BookingStepsProps) => {
               نوبت پزشک پر شده است.
             </Text>
             <DemandLine text={getDemandLine(slug)} />
-            {mmdpClinicSupportLink}
+            
             <LocalPrivateSpecialistsRecommend config={localSpecialistsConfig} ownSlug={slug} />
           </div>
         ) : (
@@ -1583,7 +1563,7 @@ const BookingSteps = (props: BookingStepsProps) => {
                   {firstFreeTimeErrorText}
                 </Text>
                 <DemandLine text={getDemandLine(slug)} />
-                {mmdpClinicSupportLink}
+                
               </>
             )}
             {universityCtx ? (
@@ -1604,7 +1584,7 @@ const BookingSteps = (props: BookingStepsProps) => {
                           <Text className="text-sm font-medium"> {firstFreeTimeErrorText}</Text>
                         </Alert>
                         <DemandLine text={getDemandLine(slug)} />
-                        {mmdpClinicSupportLink}
+                        
                         <Alert severity="success" className="p-3 text-sm font-medium text-green-700">
                           {isPsychologistProfile(profile?.expertises)
                             ? 'بدون خروج از منزل، جلسه آنلاین داشته باشید.'
