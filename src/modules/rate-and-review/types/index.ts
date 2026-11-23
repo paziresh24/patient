@@ -24,6 +24,7 @@ export interface RaviFeedbackReply {
   id: string;
   description: string;
   userId?: string;
+  createdAt?: string;
 }
 
 export interface RaviReviewQuery {

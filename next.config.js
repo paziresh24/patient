@@ -262,6 +262,7 @@ const nextConfig = {
     // «دستیار» in the doctor's bottom bar: extra user ids (comma separated) besides the list in
     // src/modules/doctorAssistant/audience.ts. Read at process start ⇒ a restart, not a rebuild.
     DOCTOR_ASSISTANT_USER_IDS: process.env.DOCTOR_ASSISTANT_USER_IDS,
+    NATIVE_REVIEWS_USER_IDS: process.env.NATIVE_REVIEWS_USER_IDS,
     // DR-56 v0: share (0..100) of web visitors with a terminal_id who see the new city landing.
     // Unset or invalid ⇒ 0 (off). Read at process start ⇒ change it in platform-gitops and restart.
     SEARCH_LANDING_V0_PERCENT: process.env.SEARCH_LANDING_V0_PERCENT,

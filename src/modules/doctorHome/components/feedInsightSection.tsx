@@ -1,3 +1,4 @@
+import { DoctorReviewsPage, isNativeReviewsUser } from '@/modules/doctorReviews';
 import { convertLongToCompactNumber } from '@/common/utils/convertLongToCompactNumber';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -52,6 +53,7 @@ export const FeedInsightSection = ({
   const { stats, isDoctor, slug } = useDoctorHomeStats(user);
   const { percent: reviewWeekDelta } = useReviewWeekDelta(slug, isDoctor);
   const userId = user?.id;
+  const nativeReviews = isNativeReviewsUser(userId);
   const selectedCenterId = useSelectedCenterStore(s => s.selectedCenterId);
   const { data: walletBalance, isLoading: isWalletQueryLoading } = useDoctorWalletBalance(
     user,
@@ -164,14 +166,21 @@ export const FeedInsightSection = ({
         title="نظرات بیماران"
         description="راوی"
         fullHeight
+        surface={nativeReviews ? 'grey' : 'white'}
         className="!p-0"
       >
         {reviewsSheet.open && (
-          <iframe
-            src={RAVI_DOCSIDE_URL}
-            title="راوی؛ نظرات بیماران"
-            className={classNames('min-h-0 w-full flex-1 border-0', ds.motion.contentFade)}
-          />
+          nativeReviews ? (
+            <div className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
+              <DoctorReviewsPage mode="sheet" />
+            </div>
+          ) : (
+            <iframe
+              src={RAVI_DOCSIDE_URL}
+              title="راوی؛ نظرات بیماران"
+              className={classNames('min-h-0 w-full flex-1 border-0', ds.motion.contentFade)}
+            />
+          )
         )}
       </DsDrawer>
 

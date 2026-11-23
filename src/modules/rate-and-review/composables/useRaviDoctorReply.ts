@@ -19,9 +19,11 @@ interface UseRaviDoctorReplyParams {
   feedbackId: string;
   doctorSlug?: string;
   doctorUserId?: string;
+  /** Only count replies by doctorUserId as the doctor's reply (doctor dashboard). */
+  ownedByDoctorOnly?: boolean;
 }
 
-export const useRaviDoctorReply = ({ feedbackId, doctorSlug, doctorUserId }: UseRaviDoctorReplyParams) => {
+export const useRaviDoctorReply = ({ feedbackId, doctorSlug, doctorUserId, ownedByDoctorOnly = false }: UseRaviDoctorReplyParams) => {
   const queryClient = useQueryClient();
   const currentUserId = useUserInfoStore(state => state.info?.id);
   const isDoctor =
@@ -29,7 +31,7 @@ export const useRaviDoctorReply = ({ feedbackId, doctorSlug, doctorUserId }: Use
     currentUserId != null &&
     String(currentUserId) === String(doctorUserId);
 
-  const { data: reply, isLoading } = useFeedbackReply(doctorSlug, feedbackId);
+  const { data: reply, isLoading } = useFeedbackReply(doctorSlug, feedbackId, ownedByDoctorOnly ? doctorUserId : undefined);
   const [draft, setDraft] = useState('');
   const [showForm, setShowForm] = useState(false);
 

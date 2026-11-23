@@ -1,3 +1,4 @@
+import { DoctorReviewsPage, isNativeReviewsUser } from '@/modules/doctorReviews';
 import { useRouter } from 'next/router';
 import { OfflineState } from '@/modules/offline/OfflineState';
 import { useAppOffline } from '@/modules/offline/useAppOffline';
@@ -302,6 +303,7 @@ export const ReviewsFeedItem = ({
   const selectedDate = useSelectedDateStore(state => state.selectedDate);
   const selectedDateLabel = formatSelectedDateLabel(selectedDate);
 
+  const nativeReviews = isNativeReviewsUser(userId);
   const allSheet = useSheetRoute('reviews-all');
   const reviewsDrawerProps = useSheetDrawerProps(allSheet);
 
@@ -324,14 +326,17 @@ export const ReviewsFeedItem = ({
         title="بازخورد بیماران"
         description="نظرات بیماران"
         fullHeight
+        surface={nativeReviews ? 'grey' : 'white'}
         className="!p-0"
       >
         {allSheet.open && (
-          <iframe
-            src={RAVI_DOCSIDE_URL}
-            title="راوی؛ نظرات بیماران"
-            className="min-h-0 w-full flex-1 border-0"
-          />
+          nativeReviews ? (
+            <div className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
+              <DoctorReviewsPage mode="sheet" />
+            </div>
+          ) : (
+            <iframe src={RAVI_DOCSIDE_URL} title="راوی؛ نظرات بیماران" className="min-h-0 w-full flex-1 border-0" />
+          )
         )}
       </DsDrawer>
 
