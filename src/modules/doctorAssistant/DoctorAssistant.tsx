@@ -464,7 +464,6 @@ const Conversation = () => {
   const working = useDoctorAssistant(state => state.requests[0]?.status === 'working');
   const scrollRef = useRef<HTMLDivElement>(null);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [moreAbove, setMoreAbove] = useState(false);
   const all = thread ? [...thread.earlier, ...thread.messages] : [];
   const initialCount = useRef(all.length);
   const answers = all.filter(m => !m.mine).length;
@@ -497,16 +496,9 @@ const Conversation = () => {
       <div
         ref={scrollRef}
         aria-live="polite"
-        onScroll={e => setMoreAbove(e.currentTarget.scrollTop > 4)}
-        className="-mx-1 mb-2 max-h-[46vh] min-h-0 overflow-y-auto overscroll-contain px-1 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={
-          moreAbove
-            ? {
-                WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 56px)',
-                maskImage: 'linear-gradient(to bottom, transparent 0, #000 56px)',
-              }
-            : undefined
-        }
+        // the conversation takes the whole height above the field, with no fade at its top: the messages simply scroll
+        // off the screen like the chats page (owner: «اون فید شدنشون بین پنل و گفتگوها خوب نیست، چت‌ها رو بیشتر نشون بده»)
+        className="-mx-1 mb-2 min-h-0 overflow-y-auto overscroll-contain px-1 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         <div className="flex flex-col">
           {all.map((m, i) => {
@@ -641,10 +633,24 @@ export const DoctorAssistantLayer = () => {
               leaving ? 'animate-[assistant-fade-out_220ms_ease-in_both]' : 'animate-[assistant-fade_300ms_ease-out_both]',
             )}
           />
+          {chatting && (
+            // in a conversation the glass covers the whole screen evenly: no band where the panel fades into the chat
+            <span
+              aria-hidden
+              className={classNames(
+                'pointer-events-none absolute inset-0 backdrop-blur-[16px] motion-reduce:animate-none',
+                leaving ? 'animate-[assistant-fade-out_220ms_ease-in_both]' : 'animate-[assistant-fade_320ms_ease-out_120ms_both]',
+              )}
+              style={{ background: 'rgb(244 246 250 / 0.94)' }}
+            />
+          )}
           {/* the glow rising from the bottom of the screen: the voice while recording, a sweep while the assistant works */}
           <AssistantScreenGlow analyser={mic.recording ? mic.analyser : null} working={working} bottom={keyboard} />
           <div
-            className="pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-end px-[clamp(12px,calc(20vw_-_52px),24px)] pt-[calc(env(safe-area-inset-top)_+_24vh)] [&>*]:pointer-events-auto"
+            className={classNames(
+              'pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-end px-[clamp(12px,calc(20vw_-_52px),24px)] [&>*]:pointer-events-auto',
+              chatting ? 'pt-[calc(env(safe-area-inset-top)_+_12px)]' : 'pt-[calc(env(safe-area-inset-top)_+_24vh)]',
+            )}
             style={
               keyboard
                 ? { bottom: keyboard, paddingBottom: 8 + KEYBOARD_TOOLBAR }
@@ -654,20 +660,22 @@ export const DoctorAssistantLayer = () => {
             <div className="relative isolate flex min-h-0 flex-col">
               {/* the frosted glass sits right behind the conversation and the field — nearly opaque there, so the panel never
               reads through a message (owner: «خیلی تفکیک سخته») — and fades out only in a short band above the first one */}
-              <span
-                aria-hidden
-                className={classNames(
-                  'pointer-events-none absolute -bottom-[200px] -top-[88px] left-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] right-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] -z-10 backdrop-blur-[16px] motion-reduce:animate-none',
-                  leaving
-                    ? 'animate-[assistant-glass-out_220ms_cubic-bezier(0.4,0,1,1)_both]'
-                    : 'animate-[assistant-glass_420ms_cubic-bezier(0.2,0,0,1)_220ms_both]',
-                )}
-                style={{
-                  background: 'rgb(244 246 250 / 0.94)',
-                  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
-                  maskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
-                }}
-              />
+              {!chatting && (
+                <span
+                  aria-hidden
+                  className={classNames(
+                    'pointer-events-none absolute -bottom-[200px] -top-[88px] left-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] right-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] -z-10 backdrop-blur-[16px] motion-reduce:animate-none',
+                    leaving
+                      ? 'animate-[assistant-glass-out_220ms_cubic-bezier(0.4,0,1,1)_both]'
+                      : 'animate-[assistant-glass_420ms_cubic-bezier(0.2,0,0,1)_220ms_both]',
+                  )}
+                  style={{
+                    background: 'rgb(244 246 250 / 0.94)',
+                    WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
+                    maskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
+                  }}
+                />
+              )}
               {chatting ? (
                 <Conversation />
               ) : draft.trim() ? null : (
