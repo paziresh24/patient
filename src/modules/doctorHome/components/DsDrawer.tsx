@@ -237,7 +237,7 @@ const MobileDrawerPanel = ({
           dir="rtl"
         >
           <div className="flex shrink-0 cursor-grab justify-center pt-3.5 pb-2 active:cursor-grabbing">
-            <Drawer.Handle disabled={!dismissible} className={classNames('!h-1 !w-10 !rounded-full transition-transform duration-200 active:scale-95', surface === 'grey' ? '!bg-slate-300' : '!bg-slate-200')} />
+            <Drawer.Handle disabled={!dismissible} className={classNames('!h-1 !w-10 !rounded-full transition-transform duration-200 active:scale-95', surface === 'grey' ? '!bg-slate-400' : '!bg-slate-200')} />
           </div>
           <div
             className={classNames(
