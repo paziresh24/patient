@@ -21,6 +21,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { compactTopTitle } from '../topTitle';
+import { openProfileOnPlainClick } from '../profileClickThrough';
 import type { DoctorCardV2Variant } from './config';
 import { ensureDesktopGrid } from './desktopGrid';
 import { fetchPhoneCall, knownPhoneCall } from './onlineChannels';
@@ -473,6 +474,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // iOS Safari sends no document «click» for a tap on a plain element, so a press anywhere outside a tooltip or its
   // trigger closes it too (the trigger toggles it itself).
   const ownRoot = useRef<HTMLDivElement | null>(null);
+  // a tap on the card's plain parts opens the profile through the name link (profileClickThrough)
+  const nameLink = useRef<HTMLAnchorElement | null>(null);
+  // a tap that only closes an open badge tooltip does not also open the profile
+  const tipOpenAtPress = useRef(false);
   // «تلفنی» only from the doctor's own channels (onlineChannels.ts): read once the card with an online box is on screen
   const hasOnlineVisit = kind === 'both' || kind === 'expert_both' || kind === 'online_only';
   // keyed by the doctor: a card reused for another doctor (the promoted top card on a new search) never keeps the old answer
@@ -1428,7 +1433,21 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     ) : null;
   const profile = (
-    <div className="min-w-0">
+    // Mohammad 2026-11-23: a tap on the rating, tags, specialty, address … opens the profile, like the name
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+    <div
+      className="min-w-0"
+      onPointerDownCapture={() => {
+        tipOpenAtPress.current = openTip !== null;
+      }}
+      onClick={event => {
+        if (tipOpenAtPress.current) {
+          tipOpenAtPress.current = false;
+          return;
+        }
+        openProfileOnPlainClick(event, nameLink.current);
+      }}
+    >
       {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
       <div className="relative">
         <div className="flex items-start gap-3 min-w-0">
@@ -1501,6 +1520,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
               // `bottom`: نام و امتیاز در یک ردیف (طرحِ ۲ِ جمنای)؛ فضای آیکون‌های ذخیره/اشتراک همان pl-14
               <div className="flex items-center gap-3 min-w-0 pl-14 mt-1">
                 <Link
+                  ref={nameLink}
                   href={profileHref}
                   title={props.url?.title}
                   target={props.url?.openInNewTab}
@@ -1513,6 +1533,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
               </div>
             ) : (
             <Link
+                ref={nameLink}
                 href={profileHref}
                 title={props.url?.title}
                 target={props.url?.openInNewTab}

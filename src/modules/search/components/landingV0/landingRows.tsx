@@ -79,6 +79,7 @@ import { BookmarkIcon } from '@/common/components/icons/bookmark';
 import { blendCards, randomRowTitle, ROW_SORTS, RowSort, sortCards, todayRow, todayRowTitle } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
+import { isForwardedProfileClick } from '@/modules/search/components/productCard/profileClickThrough';
 import { LANDING_REF, landingUrl } from './landingVariant';
 import { useLandingOwnArm, useLandingOwnDesign } from './landingDesign';
 import { AREA_PILL } from './landingTiles';
@@ -128,6 +129,8 @@ const clicker =
 const cardClick =
   (onClick: Clicked, block: string, card: LandingCard, position: number, extra?: Record<string, unknown>) =>
   (event: { target: unknown }) => {
+    // a tap on the card's plain part was counted already; the name-link click it forwards is not a second tap
+    if (isForwardedProfileClick()) return;
     const own = String(card.url ?? '');
     const anchor = (event.target as Element | null)?.closest?.('a');
     const href = anchor?.getAttribute('href') ?? own;
