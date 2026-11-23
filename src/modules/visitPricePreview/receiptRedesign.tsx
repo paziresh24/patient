@@ -584,7 +584,18 @@ function DoctorAvatarImg({ src }: { src?: string }) {
       </span>
     );
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={src} alt="" className="object-cover w-full h-full" onError={() => setFailed(true)} />;
+  return (
+    <img
+      src={src}
+      alt=""
+      className="object-cover w-full h-full"
+      // a download swaps the photo for a moment (receiptShare.ts sameOriginLivePhotos): its failure is not the photo's
+      onError={e => {
+        if ((e.currentTarget as HTMLImageElement).dataset.exportSwap === 'true') return;
+        setFailed(true);
+      }}
+    />
+  );
 }
 
 const IC = { 'size': 16, 'strokeWidth': 1.75, 'aria-hidden': true } as const;
