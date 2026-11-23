@@ -22,7 +22,7 @@ import SearchCard from '../card/card';
 import doctorGroupImage from './doctor-group.webp';
 import ConsultBannerV2 from './consultBannerV2';
 import { useRouter } from 'next/compat/router';
-import { useFeatureValue } from '@growthbook/growthbook-react';
+import { useFeatureValue, useGrowthBook } from '@growthbook/growthbook-react';
 
 /**
  * GrowthBook A/B of the new banner (consultBannerV2), a string feature: `'v2'` = new banner, `'control'` = today's banner
@@ -162,6 +162,9 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const flagValue = useFeatureValue<string>(CONSULT_BANNER_V2_FLAG, 'off');
   const arm = flagValue === 'v2' || flagValue === 'control' ? flagValue : null;
   const { on: preview, ready: previewReady } = usePreview(router?.query);
+  // the arm is known only once GrowthBook has its features (loaded in the browser): the impression waits for it
+  const growthbook = useGrowthBook();
+  const armReady = !growthbook || growthbook.ready !== false;
   const oldDesign = !(preview || arm === 'v2');
 
   const categorySlug = selectedSubCategory?.value ?? selectedCategory?.value;
@@ -175,7 +178,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   // (not held under the skeleton, not on desktop where it is md:hidden).
   useEffect(() => {
     // wait for the preview check (after mount) so the impression names the banner really shown
-    if (hold || !visible || !previewReady || lastView.current === viewKey) return;
+    if (hold || !visible || !previewReady || !armReady || lastView.current === viewKey) return;
     const box = barRef.current;
     if (!box || !box.getClientRects().length) return;
     lastView.current = viewKey;
