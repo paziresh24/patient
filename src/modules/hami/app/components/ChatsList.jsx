@@ -1656,8 +1656,8 @@ function ChatsListContent({
                         </div>
                       )}
                       {isPinned && !hideNames && (
-                        <span className={cn(STATUS_ICONS, "text-slate-400 [&_svg]:size-[18px] [&_svg]:rotate-45")} title="سنجاق شده" aria-label="سنجاق شده">
-                          <IconPin />
+                        <span className={cn(STATUS_ICONS, "text-primary [&_svg]:size-[18px] [&_svg]:rotate-45")} title="سنجاق شده" aria-label="سنجاق شده">
+                          <IconPin filled />
                         </span>
                       )}
                       {isMarkedUnread && (
