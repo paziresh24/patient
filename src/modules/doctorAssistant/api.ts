@@ -4,12 +4,17 @@ import { SUPPORT_API_BASE } from '@/modules/hami/app/support/mode';
 /**
  * The assistant is a support ticket underneath (department 4, the doctors' one): the first message files it,
  * the agent that answers support tickets by default answers it, follow-ups are replies on the same ticket.
- * Same calls the native doctor request form makes (hami/app/support/DoctorNewRequest.jsx).
+ * Filed the new way support files requests (hami/app/support/SupportNewRequest.jsx): the doctor never picks a subject,
+ * support's own triage reads the text and picks the doctors' category, so the request lands where that topic is
+ * answered instead of «سایر» (owner, 2026-11-23: «از شیوه جدید ثبت درخواست support استفاده کنی … تا ai بتواند
+ * دسته‌بندی رو تشخیص بده»).
  */
 const DEPARTMENT = 4;
 const SERVICE = 1;
-/** «سایر» of the doctors' department: the agent reads the text, the doctor never picks a subject. */
-const CATEGORY = 21;
+/** «سایر» of the doctors' department: what support's triage itself falls back to, and ours when it cannot be reached. */
+const FALLBACK_CATEGORY = 21;
+/** Triage never holds a request up for long: past this, it is filed under the fallback. */
+const TRIAGE_TIMEOUT_MS = 8000;
 
 const base = () => SUPPORT_API_BASE.replace(/\/$/, '');
 
@@ -53,16 +58,39 @@ const errorOf = async (res: Response, fallback: string) => {
   return new Error((json as any)?.message || fallback);
 };
 
+/** Support's triage for the doctors' department (POST /tickets/triage, department «doctor»): the category for this text. */
+export async function categoryOf(text: string): Promise<number> {
+  if (!text || text === VOICE_ONLY_BODY) return FALLBACK_CATEGORY;
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), TRIAGE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${base()}/tickets/triage`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, department: 'doctor' }),
+      signal: abort.signal,
+    });
+    if (!res.ok) return FALLBACK_CATEGORY;
+    const json: any = await res.json().catch(() => ({}));
+    return Number(json?.data?.category_id) || FALLBACK_CATEGORY;
+  } catch {
+    return FALLBACK_CATEGORY;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function createAssistantTicket(text: string, pageLabel?: string, voice?: Blob | null): Promise<string> {
-  const profile: any = await getDoctorProfile().catch(() => ({}));
-  const form = new FormData();
   const body = text.trim() || VOICE_ONLY_BODY;
+  const [profile, category]: [any, number] = await Promise.all([getDoctorProfile().catch(() => ({})), categoryOf(body)]);
+  const form = new FormData();
   const firstLine = body.split('\n')[0];
   form.append('title', firstLine.length > 60 ? `${firstLine.slice(0, 57)}…` : firstLine);
   form.append('content', pageLabel ? `${body}\n\n(از صفحهٔ «${pageLabel}» در پنل)` : body);
   if (voice) form.append('attachments[]', voice, voiceFileName(voice));
   form.append('to_department', String(DEPARTMENT));
-  form.append('ticket_category_id', String(CATEGORY));
+  form.append('ticket_category_id', String(category));
   form.append('service_id', String(SERVICE));
   form.append('importance', '2');
   // the agent does the work inside the doctor's own panel: it needs the same «ورود به حساب» a support agent gets

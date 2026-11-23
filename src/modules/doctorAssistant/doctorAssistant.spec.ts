@@ -2,7 +2,7 @@ jest.mock('next/config', () => () => ({ publicRuntimeConfig: { DOCTOR_ASSISTANT_
 jest.mock('@/modules/doctorPanel/apis/myPatients', () => ({ getDoctorProfile: jest.fn(async () => ({ name: 'علی', family: 'احمدی' })) }));
 jest.mock('@/modules/hami/app/support/mode', () => ({ SUPPORT_API_BASE: 'https://support.example/api/external' }));
 
-import { answersAfterLastQuestion, fetchAssistantThread, plainText } from './api';
+import { answersAfterLastQuestion, createAssistantTicket, fetchAssistantThread, plainText } from './api';
 import { isDoctorAssistantUser } from './audience';
 import { hintReason } from './DoctorAssistant';
 
@@ -261,5 +261,34 @@ describe('doctorAssistant badge', () => {
     useDoctorAssistant.getState().openBar();
     expect(badgeOf(useDoctorAssistant.getState().requests)).toBeNull();
     expect(JSON.parse(localStorage.getItem('doctor-assistant:requests:404') || '[]')[0].seen).toBe(1);
+  });
+});
+
+describe('doctorAssistant filing', () => {
+  const run = async (triage: (url: string, init: any) => any, text = 'هزینهٔ ویزیت آنلاین را ۲۵۰ هزار تومان کن') => {
+    const calls: { url: string; init: any }[] = [];
+    global.fetch = jest.fn(async (url: string, init: any) => {
+      calls.push({ url, init });
+      if (url.endsWith('/tickets/triage')) return triage(url, init);
+      return { ok: true, json: async () => ({ data: { id: 77 } }) };
+    }) as unknown as typeof fetch;
+    await expect(createAssistantTicket(text)).resolves.toBe('77');
+    const ticket = calls.find(c => c.url.endsWith('/tickets'));
+    return { calls, category: (ticket?.init.body as FormData).get('ticket_category_id') };
+  };
+
+  it("files under the category support's triage picks for the doctors' department", async () => {
+    const { calls, category } = await run(async () => ({ ok: true, json: async () => ({ status: 'OK', data: { category_id: 37, answer: null } }) }));
+    const asked = calls.find(c => c.url.endsWith('/tickets/triage'));
+    expect(JSON.parse(asked?.init.body)).toEqual({ text: 'هزینهٔ ویزیت آنلاین را ۲۵۰ هزار تومان کن', department: 'doctor' });
+    expect(category).toBe('37');
+  });
+
+  it('falls back to «سایر» when triage fails, and never asks it for a voice note alone', async () => {
+    expect((await run(async () => ({ ok: false, json: async () => ({}) }))).category).toBe('21');
+    expect((await run(async () => Promise.reject(new Error('down')))).category).toBe('21');
+    const voice = await run(async () => ({ ok: true, json: async () => ({ data: { category_id: 37 } }) }), '');
+    expect(voice.calls.some(c => c.url.endsWith('/tickets/triage'))).toBe(false);
+    expect(voice.category).toBe('21');
   });
 });
