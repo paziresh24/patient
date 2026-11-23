@@ -66,3 +66,17 @@ export const parseSummaryOutput = (output: string): ParsedSummary => {
     negative: extractItems(lines.slice(splitIndex).join('\n')),
   };
 };
+
+/** One AI bullet as a short chip: its first clause («برخورد خوب، محترمانه و …» → «برخورد خوب»). */
+export const shortPoint = (point: string): string => {
+  const first = point.split(/[،,؛;]/)[0].trim();
+  const head = first.split(/\s+و\s+/)[0].trim();
+  // keep «و» when cutting there would leave a single word («صبوری و حوصله در …» → «صبوری و حوصله»)
+  const words = head.split(/\s+/).length;
+  if (words > 1 || head === first) return head;
+  return first.split(/\s+/).slice(0, 3).join(' ');
+};
+
+/** Up to `limit` short, distinct chips from AI bullets. */
+export const shortPoints = (points: string[], limit = 4): string[] =>
+  Array.from(new Set(points.map(shortPoint).filter(Boolean))).slice(0, limit);

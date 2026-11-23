@@ -3,7 +3,7 @@ import Loading from '@/common/components/atom/loading';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/router';
+import Router from 'next/router';
 import { useState } from 'react';
 import { AnswerQualityError, fetchAnswerQuality, sendAnswerQualityFeedback } from './api';
 import {
@@ -80,15 +80,18 @@ const Card = ({ children, className }: { children: React.ReactNode; className?: 
   <section className={classNames('rounded-2xl border border-slate-200/80 bg-white p-5', className)}>{children}</section>
 );
 
-/** «گزارش کیفیت پاسخگویی به بیمار» — ravi-front's /ravi/v2/doctor/answer-quality, native in the doctor panel. */
-export const AnswerQualityPage = () => {
-  const router = useRouter();
+/**
+ * «گزارش کیفیت پاسخگویی به بیمار» — ravi-front's /ravi/v2/doctor/answer-quality, native in the doctor panel.
+ * `embedded`: the same report inside a sheet (the reviews page) — no page header, the sheet frames it.
+ */
+export const AnswerQualityPage = ({ embedded = false }: { embedded?: boolean }) => {
   const me = useUserInfoStore(state => state.info);
   const query = useQuery(['doctorReviews', 'answerQuality'], fetchAnswerQuality, { retry: 0, refetchOnWindowFocus: false });
 
   const close = () => {
-    if (typeof window !== 'undefined' && window.history.length > 1) router.back();
-    else void router.push(REVIEWS_PATH);
+    // the singleton, not useRouter: the embedded report also renders where no router is mounted (tests)
+    if (typeof window !== 'undefined' && window.history.length > 1) Router.back();
+    else void Router.push(REVIEWS_PATH);
   };
 
   const header = (
@@ -100,12 +103,17 @@ export const AnswerQualityPage = () => {
     </header>
   );
 
-  const shell = (body: React.ReactNode) => (
-    <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-10 pt-4 md:pt-6" dir="rtl">
-      {header}
-      {body}
-    </div>
-  );
+  const shell = (body: React.ReactNode) =>
+    embedded ? (
+      <div className="w-full space-y-4 px-4 pb-6 pt-1" dir="rtl">
+        {body}
+      </div>
+    ) : (
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-4 pb-10 pt-4 md:pt-6" dir="rtl">
+        {header}
+        {body}
+      </div>
+    );
 
   if (query.isLoading) return shell(<div className="flex justify-center py-16" role="status"><Loading /></div>);
 

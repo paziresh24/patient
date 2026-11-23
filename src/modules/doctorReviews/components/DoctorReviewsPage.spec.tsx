@@ -91,7 +91,7 @@ beforeEach(() => {
 });
 
 describe('DoctorReviewsPage', () => {
-  it('shows stats, the legacy summary and every review (private ones flagged)', async () => {
+  it('shows stats, what patients said (AI summary) and every review (private ones flagged)', async () => {
     renderPage();
     expect(await screen.findByText('عالی بود')).toBeInTheDocument();
     expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
@@ -101,51 +101,7 @@ describe('DoctorReviewsPage', () => {
     expect(screen.getAllByText('فقط شما می‌بینید')).toHaveLength(1);
     expect(await screen.findByText('مودب')).toBeInTheDocument();
     expect(screen.getByText('شلوغ')).toBeInTheDocument();
-  });
-
-  it('negative filter keeps only low-rated reviews', async () => {
-    renderPage();
-    await screen.findByText('عالی بود');
-    fireEvent.click(screen.getByRole('button', { name: 'امتیاز پایین' }));
-    expect(screen.queryByText('عالی بود')).not.toBeInTheDocument();
-    expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
-  });
-
-  it('«بی‌پاسخ» hides reviews the doctor already answered, but not ones only a patient replied to', async () => {
-    replyHook.mockImplementation((params: any) =>
-      replyState(params.feedbackId === '1' ? { reply: { id: '50', description: 'ممنون', userId: '7' } } : {}),
-    );
-    renderPage();
-    await screen.findByText('عالی بود');
-    fireEvent.click(screen.getByRole('button', { name: 'بی‌پاسخ' }));
-    expect(screen.queryByText('عالی بود')).not.toBeInTheDocument();
-    expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
-  });
-
-  it('«بی‌پاسخ» follows the card itself after a reply is deleted (list still has the old reply)', async () => {
-    replyHook.mockImplementation(() => replyState());
-    renderPage();
-    await screen.findByText('عالی بود');
-    fireEvent.click(screen.getByRole('button', { name: 'بی‌پاسخ' }));
-    expect(await screen.findByText('عالی بود')).toBeInTheDocument();
-  });
-
-  it('keeps paging when a full page of rows includes replies', async () => {
-    const page1 = Array.from({ length: 8 }, (_, i) => review(i + 1, 5, `نظر ${i + 1}`)).concat([
-      { Id: 90, reply_to_feedback_id: 1, user_id: 7, description: 'ممنون' } as any,
-      { Id: 91, reply_to_feedback_id: 2, user_id: 7, description: 'ممنون' } as any,
-    ]);
-    const base = get.getMockImplementation()!;
-    get.mockImplementation(async (url: string, config?: any) => {
-      if (url !== '/ravi/v1/reviews') return base(url, config);
-      return config.params.offset === 0
-        ? { data: { list: page1 } }
-        : { data: { list: [review(9, 4, 'نظر قدیمی صفحه دوم')], pageInfo: { isLastPage: true } } };
-    });
-    renderPage();
-    await screen.findByText('نظر 1');
-    fireEvent.click(screen.getByRole('button', { name: 'امتیاز پایین' }));
-    await waitFor(() => expect(get).toHaveBeenCalledWith('/ravi/v1/reviews', { params: { limit: 10, offset: 10 } }));
+    expect(screen.getByText('بیماران گفته‌اند')).toBeInTheDocument();
   });
 
   it('asks the reply hook for the doctor-owned reply only', async () => {
@@ -177,23 +133,38 @@ describe('DoctorReviewsPage', () => {
     expect(state.openForm).toHaveBeenCalled();
   });
 
-  it('answer-quality box: hidden unless ravi says available, «گزارش جدید» until opened this month', async () => {
+  it('answer-quality box: tells how many questions went unanswered, quotes one, and opens the whole report in a sheet', async () => {
     const base = get.getMockImplementation()!;
-    get.mockImplementation(async (url: string, config?: any) =>
-      url === '/ravi/v1/doctors/me/answer-quality/available' ? { data: true } : base(url, config),
-    );
+    get.mockImplementation(async (url: string, config?: any) => {
+      if (url === '/ravi/v1/doctors/me/answer-quality/available') return { data: true };
+      if (url === '/ravi/v1/doctors/me/answer-quality')
+        return {
+          data: {
+            data: {
+              doctor_slug: 'dr-test',
+              history: [],
+              current_month: { month: '2026-11-01', n_books: 31, n_books_with_unanswered: 2, n_unanswered: 5, total_queries: 87, answered_queries: 82, answered_rate: 93.5 },
+              insight: { id: 80, patient_message: 'عمل درمان قطعی دارد؟', doctor_response: null, category: null, missed_topic: 'نتیجه عمل', at: '2026-11-16T19:50:17Z', visit: { visit_at: '2026-11-16T19:30:00Z', patient: 'ع. خانی' } },
+            },
+          },
+        };
+      return base(url, config);
+    });
     renderPage();
-    const link = await screen.findByRole('link', { name: /کیفیت پاسخ در ویزیت آنلاین/ });
-    expect(link).toHaveAttribute('href', '/dashboard/reviews/answer-quality');
-    expect(screen.getByText('گزارش تازه آماده است')).toBeInTheDocument();
-    fireEvent.click(link);
+    expect(await screen.findByText('۵ سؤال بیمار بی‌جواب ماند')).toBeInTheDocument();
+    expect(screen.getByText('عمل درمان قطعی دارد؟')).toBeInTheDocument();
+    // «شلوغ» is the summary's complaint here, not about answering: no reason line
+    expect(screen.queryByText(/در نظرها هم از/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /ببینید کجای گفتگو جا ماند/ }));
     expect(localStorage.getItem('ravi_aq_seen_month')).toBe(`${new Date().getFullYear()}-${new Date().getMonth() + 1}`);
+    // the whole report opens in a sheet on the page
+    expect(await screen.findByText(/نتیجه عمل/)).toBeInTheDocument();
   });
 
   it('answer-quality box stays hidden when ravi says false', async () => {
     renderPage();
     await screen.findByText('عالی بود');
-    expect(screen.queryByText('کیفیت پاسخ در ویزیت آنلاین')).not.toBeInTheDocument();
+    expect(screen.queryByText('پاسخ به سؤال‌های بیماران')).not.toBeInTheDocument();
   });
 
   it('report flow: AI answer, then escalate to support', async () => {
@@ -245,10 +216,10 @@ describe('DoctorReviewsPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'جزئیات امتیاز' })).not.toBeInTheDocument());
   });
 
-  it('star distribution counts the loaded reviews and says how many', async () => {
+  it('star distribution counts every review (read at once) and says how many', async () => {
     renderPage();
     await screen.findByText('عالی بود');
-    expect(screen.getByLabelText(/توزیع امتیاز ۲ نظر اخیر/)).toBeInTheDocument();
+    expect(await screen.findByLabelText('توزیع امتیاز ۲ نظر')).toBeInTheDocument();
   });
 
   it('marks reviews newer than the previous visit and draws the line after the last new one', async () => {

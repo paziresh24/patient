@@ -1,36 +1,21 @@
 import Skeleton from '@/common/components/atom/skeleton';
 import classNames from '@/common/utils/classNames';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useAvgWaiting, useCenterName, useDoctorRate, useDoctorReviewsList, useInsights, useMyDoctor, useSummary } from '../hooks';
+import { useAllRatings, useAvgWaiting, useCenterName, useDoctorRate, useDoctorReviewsList, useInsights, useMyDoctor, useSummary } from '../hooks';
 import { toFaDigits } from '../utils/format';
-import { isLowRating } from '../utils/rating';
 import { AnswerQualityBox } from './AnswerQualityBox';
 import { InsightsCards } from './InsightsCards';
+import { parseSummaryOutput, shortPoints } from '../utils/summary';
 import { OverviewCard } from './OverviewCard';
 import { ReviewCard } from './ReviewCard';
-import { SummaryCards } from './SummaryCards';
 import { Icon, Panel } from './ui';
 import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
-import { Check, ListFilter } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { RatingDistribution } from './OverviewCard';
 import { computeCardRate } from '../utils/rating';
 
-type Filter = 'all' | 'unanswered' | 'negative';
-
-const FILTERS: Array<{ key: Filter; label: string }> = [
-  { key: 'all', label: 'همه' },
-  { key: 'unanswered', label: 'بی‌پاسخ' },
-  { key: 'negative', label: 'امتیاز پایین' },
-];
-
-const EMPTY_TEXT: Record<Filter, string> = {
-  all: 'هنوز نظری ثبت نشده است',
-  unanswered: 'همه‌ی نظرها پاسخ گرفته‌اند',
-  negative: 'نظری با امتیاز پایین ندارید',
-};
 
 /** How many of the newest loaded reviews feed the star distribution. */
-const DISTRIBUTION_SAMPLE = 50;
 const LAST_SEEN_KEY = 'ravi_reviews_last_seen';
 
 /** When the doctor last opened this page on this device (per doctor); read once, then moved to now. */
@@ -82,14 +67,8 @@ interface DoctorReviewsPageProps {
 export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => {
   const { slug, doctorUserId, isLoading: meLoading } = useMyDoctor();
   const previousVisit = usePreviousVisit(slug);
-  const [filter, setFilter] = useState<Filter>('all');
   const [centerId, setCenterId] = useState('');
   const [centersOpen, setCentersOpen] = useState(false);
-  // What each rendered card's own reply query says — wins over the list, so replying or deleting updates «بی‌پاسخ» at once.
-  const [replyOverrides, setReplyOverrides] = useState<Record<string, boolean>>({});
-  const reportReply = useCallback((id: string, hasReply: boolean) => {
-    setReplyOverrides(prev => (prev[id] === hasReply ? prev : { ...prev, [id]: hasReply }));
-  }, []);
 
   const list = useDoctorReviewsList(Boolean(slug));
   const rate = useDoctorRate(slug);
@@ -99,34 +78,35 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
   // The legacy summary is only asked for once we know the doctor is outside the insights pilot.
   const summary = useSummary(slug, insights.isFetched && !insightsReport);
 
-  const { reviews, answered } = useMemo(() => {
+  const reviews = useMemo(() => {
     const seen = new Set<string>();
-    const answeredIds = new Set<string>();
-    const pages = list.data?.pages ?? [];
-    pages.forEach(page =>
-      page.replies.forEach(reply => {
-        if (!doctorUserId || reply.userId === doctorUserId) answeredIds.add(reply.feedbackId);
-      }),
-    );
-    const all = pages
+    return (list.data?.pages ?? [])
       .flatMap(page => page.items)
       .filter(item => (seen.has(item.id) ? false : (seen.add(item.id), true)))
       .sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
-    return { reviews: all, answered: answeredIds };
-  }, [list.data, doctorUserId]);
+  }, [list.data]);
 
+  const said = useMemo(() => {
+    if (insightsReport) return { positive: (insightsReport.strengths ?? []).filter(Boolean), negative: [] };
+    const parsed = summary.data ? parseSummaryOutput(summary.data) : null;
+    return { positive: shortPoints(parsed?.positive ?? []), negative: shortPoints(parsed?.negative ?? [], 3) };
+  }, [insightsReport, summary.data]);
+
+  // the bars are drawn from every rating at once (not from the pages loaded so far), so they never grow while scrolling
+  const ratings = useAllRatings(Boolean(slug));
   const distribution = useMemo<RatingDistribution | null>(() => {
+    if (!ratings.data) return null;
     const counts: RatingDistribution['counts'] = [0, 0, 0, 0, 0];
     let sample = 0;
-    for (const review of reviews.slice(0, DISTRIBUTION_SAMPLE)) {
+    for (const review of ratings.data.reviews) {
       const rate = computeCardRate(review as unknown as Record<string, unknown>);
       if (rate == null) continue;
       const stars = Math.min(5, Math.max(1, Math.round(rate)));
       counts[5 - stars] += 1;
       sample += 1;
     }
-    return sample ? { counts, sample } : null;
-  }, [reviews]);
+    return sample ? { counts, sample, complete: ratings.data.complete } : null;
+  }, [ratings.data]);
 
   const isNew = useCallback(
     (createdAt?: string) => previousVisit != null && Boolean(createdAt) && new Date(createdAt!).getTime() > previousVisit,
@@ -144,18 +124,16 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
     () =>
       reviews.filter(review => {
         if (centerId && review.centerId !== centerId) return false;
-        if (filter === 'negative') return isLowRating(review as unknown as Record<string, unknown>);
-        if (filter === 'unanswered') return !(replyOverrides[review.id] ?? answered.has(review.id));
         return true;
       }),
-    [reviews, filter, centerId, answered, replyOverrides],
+    [reviews, centerId],
   );
 
   const { isFetchingNextPage, fetchNextPage } = list;
   // After a failed page stop auto-paging (the effects below would retry forever); the retry button takes over.
   const pagingFailed = list.isError && (list.data?.pages.length ?? 0) > 0;
   const hasNextPage = Boolean(list.hasNextPage) && !pagingFailed;
-  const narrow = filter !== 'all' || Boolean(centerId);
+  const narrow = Boolean(centerId);
 
   // A narrow filter may match nothing on the first pages; keep paging until a few cards show up.
   useEffect(() => {
@@ -194,16 +172,13 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
 
   const listError = list.isError && reviews.length === 0;
   const showEmpty = !list.isLoading && !listError && !pagingFailed && !hasNextPage && visible.length === 0;
-  const emptyText = centerId && filter === 'all' ? 'نظری برای این مرکز نیست' : EMPTY_TEXT[filter];
+  const emptyText = centerId ? 'نظری برای این مرکز نیست' : 'هنوز نظری ثبت نشده است';
 
   const newCount = visible.filter(review => isNew(review.createdAt)).length;
   // The «new since your last visit» line sits right after the last new review; the raavi card follows it.
   const dividerAfter = newCount > 0 && newCount < visible.length ? newCount - 1 : -1;
-  const insightsNode = insightsReport ? (
-    <InsightsCards report={insightsReport} />
-  ) : insights.isFetched ? (
-    <SummaryCards output={summary.data} />
-  ) : null;
+  // ravi's monthly report (pilot) keeps its own card; everyone else gets the AI summary as «بیماران گفته‌اند»
+  const insightsNode = insightsReport ? <InsightsCards report={insightsReport} /> : null;
   const insightsAt = dividerAfter >= 0 ? dividerAfter : Math.min(1, visible.length - 1);
 
   return (
@@ -239,48 +214,28 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
             isLoading={rate.isLoading}
             waiting={waiting.data}
             distribution={distribution}
-            strengths={(insightsReport?.strengths ?? []).filter(Boolean)}
-            footer={<AnswerQualityBox />}
+            distributionLoading={ratings.isLoading}
+            said={said}
+            footer={<AnswerQualityBox inSheet={mode === 'sheet'} complaint={said.negative.find(item => /پاسخ/.test(item))} />}
             inSheet={mode === 'sheet'}
           />
         </aside>
 
         <section className="col-span-12 flex min-w-0 max-w-2xl flex-col gap-3 md:col-span-7">
-          <p className="px-1 text-[15px] font-bold text-slate-900">نظرها</p>
-          <div
-            className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-slate-100/90 px-4 py-2 backdrop-blur md:mx-0 md:bg-transparent md:px-0"
-            role="toolbar"
-            aria-label="فیلتر نظرات"
-          >
-            <div className="flex flex-1 rounded-full border border-slate-200/80 bg-slate-100/80 p-0.5">
-              {FILTERS.map(item => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={filter === item.key}
-                  onClick={() => setFilter(item.key)}
-                  className={classNames(
-                    'h-9 flex-1 rounded-full text-[13px] transition-colors',
-                    filter === item.key
-                      ? 'bg-white font-semibold text-slate-800 shadow-[0_1px_2px_rgba(23,23,23,0.06)]'
-                      : 'font-medium text-slate-500',
-                  )}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+          <div className="flex min-h-10 items-center justify-between gap-3 px-1">
+            <p className="text-[15px] font-bold text-slate-900">نظرها</p>
             {centers.length > 1 && (
               <button
                 type="button"
                 aria-label="انتخاب مرکز"
                 onClick={() => setCentersOpen(true)}
                 className={classNames(
-                  'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-white',
+                  'inline-flex h-9 min-w-0 max-w-[60%] items-center gap-1.5 rounded-full border bg-white px-3 text-[13px] font-medium',
                   centerId ? 'border-primary text-primary' : 'border-slate-200/80 text-slate-600',
                 )}
               >
-                <ListFilter size={18} aria-hidden />
+                <span className="truncate">{centerId ? <CenterName id={centerId} /> : 'همه مراکز'}</span>
+                <ChevronDown size={16} className="shrink-0" aria-hidden />
               </button>
             )}
           </div>
@@ -316,7 +271,6 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
                 doctorUserId={doctorUserId}
                 isNew={isNew(review.createdAt)}
                 inSheet={mode === 'sheet'}
-                onReplyState={reportReply}
               />
               {index === dividerAfter && (
                 <div className="flex items-center gap-3 py-1" role="separator">
