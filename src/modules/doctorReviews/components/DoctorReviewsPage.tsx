@@ -222,7 +222,7 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
         </aside>
 
         <section className="col-span-12 flex min-w-0 max-w-2xl flex-col gap-3 md:col-span-7">
-          <div className="flex min-h-10 items-center justify-between gap-3 px-1">
+          <div className="flex min-h-10 items-center justify-between gap-3 px-4">
             <p className="text-[15px] font-bold text-slate-900">نظرها</p>
             {centers.length > 1 && (
               <button
