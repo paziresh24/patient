@@ -14,8 +14,9 @@ const SLUG = 'dr-nemoone';
 const USER_ID = 777001;
 var mockValidate = jest.fn();
 var mockRows: any[] = [];
+var mockCenterId = 'center-1';
 
-jest.mock('next/router', () => ({ useRouter: () => ({ query: { centerId: 'center-1', bookId: 'book-1' } }) }));
+jest.mock('next/router', () => ({ useRouter: () => ({ query: { centerId: mockCenterId, bookId: 'book-1' } }) }));
 jest.mock('@/common/apis/services/booking/getBookDetails', () => ({
   getBooksTelemetry: {},
   // نوبتِ نگه‌داشته: سرویسِ جزئیاتِ نوبت هیچ ردیفی ندارد
@@ -56,6 +57,7 @@ const mount = () =>
 beforeEach(() => {
   localStorage.clear();
   mockRows = [];
+  mockCenterId = 'center-1';
   mockValidate.mockReset();
   mockValidate.mockResolvedValue({ owner_id: 'o', slug: SLUG, user_id: USER_ID });
 });
@@ -128,10 +130,32 @@ describe('مقاومت و اولویت', () => {
     expect(screen.queryByText('زمان نوبت')).toBeNull();
   });
 
-  it('ویزیتِ آنلاین ⇒ همان کارتِ قدیم', async () => {
+  // live 2026-11-23: getBooks ردیفِ نوبتِ حضوری را تخت می‌دهد (center_type / center_address، بی شیءِ center) و برای
+  // کاربری که پیام‌رسان انتخاب کرده online_channel هم دارد — این نوبت حضوری است و کارتِ تازه می‌گیرد
+  it('نوبتِ حضوریِ کاربرِ دارای پیام‌رسان (ردیفِ تخت) ⇒ کارتِ تازه با «مطب در …»', async () => {
+    mockRows = [
+      {
+        doctor_name: 'ایوب',
+        doctor_family: 'صالحی',
+        center_name: 'مطب دکتر ایوب صالحی',
+        center_type: '1',
+        center_address: 'تهران، بلوار مرزداران',
+        book_time_string: '1405/09/02 13:00',
+        book_params: { online_channel: 'eitaa' },
+        expertises: [{ alias_title: 'متخصص قلب' }],
+      },
+    ];
+    mount();
+    await screen.findByText('مطب در تهران، بلوار مرزداران');
+    expect(screen.getByTestId('factor-top-card')).toBeTruthy();
+    expect(screen.queryByText('ویزیت آنلاین')).toBeNull();
+  });
+
+  it('ویزیتِ آنلاین (مرکزِ ویزیتِ آنلاین) ⇒ همان کارتِ قدیم', async () => {
+    mockCenterId = '5532';
     mockRows = [{ doctor_name: 'الف', doctor_family: 'ب', center_name: 'مرکز آنلاین', book_time_string: '1405/08/30 08:00', book_params: { online_channel: 'eitaa' }, expertises: [] }];
     mount();
-    await screen.findByText('مرکز آنلاین');
+    await screen.findByText('ویزیت آنلاین');
     expect(screen.queryByTestId('factor-top-card')).toBeNull();
   });
 });

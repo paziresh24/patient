@@ -196,7 +196,7 @@ const Factor = () => {
             }
           />
         </div>
-        {centerId !== CENTERS.CONSULT && !isOnlineVisitTurn ? (
+        {centerId !== CENTERS.CONSULT ? (
           <div className="w-full mb-2 md:mb-0 md:basis-2/6">
             <FactorTopCard
               isLoading={!bookDetailsData && !visitFeeV2}
@@ -219,9 +219,15 @@ const Factor = () => {
               date={friendlyDay(factorTime, moment().utcOffset(210).locale('fa'))}
               time={factorTime?.format('HH:mm')}
               centerName={bookDetailsData ? bookDetailsData.center_name : visitFeeV2 ? visitFeeV2CenterName(visitFeeV2) : undefined}
-              isOffice={bookDetailsData ? Number(bookDetailsData?.center?.type_id) === 1 : Number(visitFeeV2?.center?.type) === 1}
+              isOffice={
+                bookDetailsData
+                  ? Number(bookDetailsData?.center?.type_id ?? bookDetailsData?.center_type) === 1
+                  : Number(visitFeeV2?.center?.type) === 1
+              }
               address={
-                ((bookDetailsData ? bookDetailsData?.center?.address : visitFeeV2?.center?.address) ?? '').toString().trim() || undefined
+                ((bookDetailsData ? bookDetailsData?.center?.address ?? bookDetailsData?.center_address : visitFeeV2?.center?.address) ?? '')
+                  .toString()
+                  .trim() || undefined
               }
             />
           </div>
