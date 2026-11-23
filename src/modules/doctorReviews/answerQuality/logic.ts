@@ -10,6 +10,28 @@ export const SEEN_KEY = 'ravi_aq_seen_month';
 
 export const currentMonthKey = (date = new Date()) => `${date.getFullYear()}-${date.getMonth() + 1}`;
 
+/** The doctor answered «کاربردی بود؟» for this report: the reviews page then shows it quietly. */
+const REVIEWED_KEY = 'ravi_aq_reviewed';
+export const REVIEWED_EVENT = 'ravi-aq-reviewed';
+export const reviewedKey = (insightId: number | null) => `${REVIEWED_KEY}:${insightId ?? `month-${currentMonthKey()}`}`;
+
+export const isReviewed = (insightId: number | null): boolean => {
+  try {
+    return localStorage.getItem(reviewedKey(insightId)) != null;
+  } catch {
+    return false;
+  }
+};
+
+export const markReviewed = (insightId: number | null, agreed: boolean) => {
+  try {
+    localStorage.setItem(reviewedKey(insightId), agreed ? 'agreed' : 'disagreed');
+    window.dispatchEvent(new Event(REVIEWED_EVENT));
+  } catch {
+    // only changes how loudly the page shows the report
+  }
+};
+
 export function statusLabel(rate: number): string {
   if (rate >= 95) return 'پوشش کامل سوالات';
   if (rate >= 85) return 'خوب، با کمی جای بهبود';

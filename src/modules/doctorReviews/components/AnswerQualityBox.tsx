@@ -1,10 +1,10 @@
 import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2 } from 'lucide-react';
-import { useState } from 'react';
+import { CheckCircle2, ChevronLeft } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { AnswerQualityPage } from '../answerQuality/AnswerQualityPage';
 import { fetchAnswerQuality, fetchAnswerQualityAvailable } from '../answerQuality/api';
-import { FILE_ONLY_CONCERN, SEEN_KEY, currentMonthKey, faDayTime, summarize } from '../answerQuality/logic';
+import { FILE_ONLY_CONCERN, REVIEWED_EVENT, SEEN_KEY, currentMonthKey, faDayTime, isReviewed, summarize } from '../answerQuality/logic';
 import { toFaDigits } from '../utils/format';
 
 export const ANSWER_QUALITY_PATH = '/dashboard/reviews/answer-quality';
@@ -42,6 +42,16 @@ export const AnswerQualityBox = ({ inSheet, complaint }: AnswerQualityBoxProps) 
     refetchOnWindowFocus: false,
   });
 
+  // after the doctor answered «کاربردی بود؟» for this report, it stays on the page as a quiet row
+  const insightId = data?.insight?.id ?? null;
+  const [reviewed, setReviewed] = useState(false);
+  useEffect(() => {
+    const sync = () => setReviewed(isReviewed(insightId));
+    sync();
+    window.addEventListener(REVIEWED_EVENT, sync);
+    return () => window.removeEventListener(REVIEWED_EVENT, sync);
+  }, [insightId]);
+
   if (available !== true || !data) return null;
   const { month, perfect } = summarize(data);
   if (!month || month.n_books < 1) return null;
@@ -53,16 +63,47 @@ export const AnswerQualityBox = ({ inSheet, complaint }: AnswerQualityBoxProps) 
   const when = faDayTime(insight?.visit?.visit_at ?? insight?.at);
   const conversations = `${toFaDigits(month.n_books)} گفتگوی آنلاین این ماه`;
 
+  const openReport = () => {
+    markSeen();
+    setOpen(true);
+  };
+
+  const sheet = (
+    <DsDrawer
+      open={open}
+      onOpenChange={setOpen}
+      title="پاسخ به سؤال‌های بیماران"
+      fullHeight
+      nested={inSheet}
+      level={inSheet ? 1 : 0}
+      className="!p-0"
+    >
+      <p className="px-5 pb-2 text-[17px] font-bold text-slate-900">پاسخ به سؤال‌های بیماران</p>
+      <div className="min-h-0 flex-1 overflow-y-auto">{open && <AnswerQualityPage embedded />}</div>
+    </DsDrawer>
+  );
+
+  if (reviewed) {
+    return (
+      <>
+        <button type="button" onClick={openReport} className="flex w-full items-center gap-3 px-5 py-4 text-right">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-bold text-slate-700">پاسخ به سؤال‌های بیماران</span>
+            <span className="mt-0.5 flex items-center gap-1.5 text-[13px] leading-6 text-slate-500">
+              <CheckCircle2 size={14} className="shrink-0 text-emerald-600" aria-hidden />
+              {allAnswered ? 'همهٔ سؤال‌ها جواب گرفت' : `${toFaDigits(unanswered)} سؤال بی‌جواب`} · گزارش این ماه را دیده‌اید
+            </span>
+          </span>
+          <ChevronLeft size={18} className="shrink-0 text-slate-300" aria-hidden />
+        </button>
+        {sheet}
+      </>
+    );
+  }
+
   return (
     <>
-      <button
-        type="button"
-        onClick={() => {
-          markSeen();
-          setOpen(true);
-        }}
-        className="block w-full px-5 py-4 text-right"
-      >
+      <button type="button" onClick={openReport} className="block w-full px-5 py-4 text-right">
         <span className="block text-[13px] font-bold text-slate-700">پاسخ به سؤال‌های بیماران</span>
         {allAnswered ? (
           <>
@@ -94,18 +135,7 @@ export const AnswerQualityBox = ({ inSheet, complaint }: AnswerQualityBoxProps) 
         </span>
       </button>
 
-      <DsDrawer
-        open={open}
-        onOpenChange={setOpen}
-        title="پاسخ به سؤال‌های بیماران"
-        fullHeight
-        nested={inSheet}
-        level={inSheet ? 1 : 0}
-        className="!p-0"
-      >
-        <p className="px-5 pb-2 text-[17px] font-bold text-slate-900">پاسخ به سؤال‌های بیماران</p>
-        <div className="min-h-0 flex-1 overflow-y-auto">{open && <AnswerQualityPage embedded />}</div>
-      </DsDrawer>
+      {sheet}
     </>
   );
 };

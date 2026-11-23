@@ -13,6 +13,7 @@ import {
   faDayTime,
   filesLabel,
   groupFileMessages,
+  markReviewed,
   statusLabel,
   summarize,
 } from './logic';
@@ -55,6 +56,7 @@ const Feedback = ({ insightId, question, yes, no }: { insightId: number | null; 
     setSending(true);
     // The answer is only a signal for ravi; a failed send still thanks the doctor, as ravi-front did.
     await sendAnswerQualityFeedback(insightId, agreed).catch(() => undefined);
+    markReviewed(insightId, agreed);
     setDone(true);
     setSending(false);
   };
