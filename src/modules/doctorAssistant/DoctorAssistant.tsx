@@ -6,7 +6,15 @@ import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AssistantAttachment, AssistantMessage, VOICE_ONLY_BODY } from './api';
-import { AssistantBot, AssistantCloseWave, AssistantOpenWave, AssistantScreenGlow, canCloseWithWave, preloadAssistantFx } from './effects';
+import {
+  AssistantBot,
+  AssistantCloseWave,
+  AssistantOpenWave,
+  AssistantScreenGlow,
+  canCloseWithWave,
+  preloadAssistantFx,
+  warmPanelPicture,
+} from './effects';
 import { badgeOf, useDoctorAssistant } from './store';
 
 /**
@@ -24,6 +32,8 @@ const KEYBOARD_TOOLBAR = 16;
 const BUBBLE_SHADOW = 'shadow-[0_1px_3px_rgb(15_23_42_/_0.10)]';
 /** How long closing plays before the layer leaves (backdrop fades, the surface sinks back into the bar). */
 const EXIT_MS = 280;
+/** The panel is pictured for the opening wave at most this often. */
+const WARM_EVERY_MS = 10_000;
 
 /** What the agent is told about where the doctor asked from. */
 const pageLabelOf = (pathname: string) => {
@@ -650,27 +660,36 @@ export const DoctorAssistantLayer = () => {
         <>
           {/* the panel stays; a tap on it closes the assistant */}
           <button type="button" aria-label="بستن دستیار" className="absolute inset-0 h-full w-full cursor-default" onClick={closeBar} />
-          {/* the panel behind softens a little, so the conversation reads as the layer on top (owner: «پنل پشت هم کمی تار شه») */}
-          <span
-            aria-hidden
-            className={classNames(
-              'pointer-events-none absolute inset-0 bg-slate-900/[0.04] backdrop-blur-[4px] motion-reduce:animate-none',
-              leaving ? 'animate-[assistant-fade-out_220ms_ease-in_both]' : 'animate-[assistant-fade_300ms_ease-out_both]',
-            )}
-          />
+          {/* the panel behind softens a little, so the conversation reads as the layer on top (owner: «پنل پشت هم کمی تار شه»).
+          One blurred layer at a time, a blur is costly on a phone: this one without a conversation, the glass below with one */}
+          {!chatting && (
+            <span
+              aria-hidden
+              className={classNames(
+                'pointer-events-none absolute inset-0 bg-slate-900/[0.04] backdrop-blur-[4px] motion-reduce:animate-none',
+                leaving ? 'animate-[assistant-fade-out_220ms_ease-in_both]' : 'animate-[assistant-fade_300ms_ease-out_both]',
+              )}
+            />
+          )}
           {chatting && (
             // in a conversation the glass covers the whole screen evenly: no band where the panel fades into the chat
             <span
               aria-hidden
               className={classNames(
-                'pointer-events-none absolute inset-0 backdrop-blur-[16px] motion-reduce:animate-none',
+                'pointer-events-none absolute inset-0 backdrop-blur-[10px] motion-reduce:animate-none',
                 leaving ? 'animate-[assistant-fade-out_220ms_ease-in_both]' : 'animate-[assistant-fade_260ms_ease-out_40ms_both]',
               )}
               style={{ background: 'rgb(244 246 250 / 0.94)' }}
             />
           )}
           {/* the glow rising from the bottom of the screen: the voice while recording, a sweep while the assistant works */}
-          <AssistantScreenGlow analyser={mic.recording ? mic.analyser : null} working={working} bottom={keyboard} />
+          {/* only while there is something to show: the voice, or the work — at rest it drew every frame for nothing */}
+          <AssistantScreenGlow
+            active={mic.recording || working}
+            analyser={mic.recording ? mic.analyser : null}
+            working={working}
+            bottom={keyboard}
+          />
           <div
             className={classNames(
               'pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-end px-[clamp(12px,calc(20vw_-_52px),24px)] [&>*]:pointer-events-auto',
@@ -689,7 +708,7 @@ export const DoctorAssistantLayer = () => {
                 <span
                   aria-hidden
                   className={classNames(
-                    'pointer-events-none absolute -bottom-[200px] -top-[88px] left-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] right-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] -z-10 backdrop-blur-[16px] motion-reduce:animate-none',
+                    'pointer-events-none absolute -bottom-[200px] -top-[88px] left-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] right-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] -z-10 motion-reduce:animate-none',
                     leaving
                       ? 'animate-[assistant-glass-out_220ms_cubic-bezier(0.4,0,1,1)_both]'
                       : 'animate-[assistant-glass_380ms_cubic-bezier(0.2,0,0,1)_80ms_both]',
@@ -865,10 +884,39 @@ const persianDigits = (n: number) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵
 export const DoctorAssistantFab = ({ className }: { className?: string }) => {
   const { open, openBar } = useDoctorAssistant();
   useEffect(() => {
-    // the assistant's effects load once the panel has settled, so the first open already has them
-    const t = window.setTimeout(() => preloadAssistantFx(), 2500);
-    return () => window.clearTimeout(t);
+    // the assistant's effects load once the panel has settled, so the first open already has them; then the panel is
+    // pictured whenever the doctor rests on it (after a scroll, a new page), at most every 10 s, so a tap starts the wave
+    let timer = 0;
+    let last = 0;
+    const rest = (delay: number) => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const wait = WARM_EVERY_MS - (Date.now() - last);
+        if (wait > 0) return rest(wait);
+        const run = () => {
+          if (useDoctorAssistant.getState().open) return;
+          last = Date.now();
+          warmPanelPicture();
+        };
+        if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 2000 });
+        else run();
+      }, delay);
+    };
+    const first = window.setTimeout(() => preloadAssistantFx().then(() => rest(0)), 2500);
+    const onScroll = () => rest(1200);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.clearTimeout(first);
+      window.clearTimeout(timer);
+      window.removeEventListener('scroll', onScroll);
+    };
   }, []);
+  const { asPath } = useRouter();
+  useEffect(() => {
+    // a new page under the circle: picture it once it has drawn
+    const t = window.setTimeout(() => preloadAssistantFx().then(() => warmPanelPicture()), 2000);
+    return () => window.clearTimeout(t);
+  }, [asPath]);
   // the circle stays away until the assistant has fully gone, then the character pops back into it
   const [away, setAway] = useState(false);
   const [back, setBack] = useState(0);
@@ -907,6 +955,10 @@ export const DoctorAssistantFab = ({ className }: { className?: string }) => {
         type="button"
         aria-label="دستیار"
         data-assistant-anchor=""
+        // the finger is down: whatever is not ready yet starts now, a tenth of a second before the tap lands
+        onPointerDown={() => {
+          preloadAssistantFx().then(() => warmPanelPicture());
+        }}
         onClick={() => {
           haptic('impact');
           openBar();
@@ -922,7 +974,7 @@ export const DoctorAssistantFab = ({ className }: { className?: string }) => {
             back > 0 && 'animate-[assistant-pop_340ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none',
           )}
         >
-          <AssistantBot mode={mode} size={32} />
+          <AssistantBot mode={mode} size={32} paused={open || away} />
         </span>
         {/* the state, for screen readers (the character shows it) */}
         <span role="status" className="sr-only">
