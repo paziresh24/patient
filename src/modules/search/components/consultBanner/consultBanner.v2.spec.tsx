@@ -60,6 +60,8 @@ beforeEach(() => {
   mockArm = 'v2';
   mockQuery = {};
   localStorage.clear();
+  // an earlier page of this browser already got the arm from GrowthBook (see decideConsultDesign)
+  localStorage.setItem('p24_consult_banner_arm', 'v2');
   Element.prototype.getClientRects = () => [{}] as any;
 });
 
@@ -123,8 +125,18 @@ test('arm v2: bar-view carries arm and preview false', () => {
   expect(sent('bar-view')[0].event).toMatchObject({ design: 'v2', arm: 'v2', preview: false });
 });
 
+test('first page of a browser in arm v2: today’s banner (no switch on screen), outside the A/B, the arm kept for the next page', () => {
+  localStorage.removeItem('p24_consult_banner_arm');
+  mockLive = live(eye);
+  render(<ConsultBanner />);
+  expect(screen.getByTestId('consult-banner').dataset.design).toBeUndefined();
+  expect(sent('bar-view')[0].event).toMatchObject({ design: 'v1', arm: null });
+  expect(localStorage.getItem('p24_consult_banner_arm')).toBe('v2');
+});
+
 test('arm control ⇒ today’s banner, bar-view arm control', () => {
   mockArm = 'control';
+  localStorage.setItem('p24_consult_banner_arm', 'control');
   mockLive = live(eye);
   render(<ConsultBanner />);
   expect(screen.getByTestId('consult-banner').dataset.design).toBeUndefined();
@@ -133,23 +145,28 @@ test('arm control ⇒ today’s banner, bar-view arm control', () => {
 
 test('owner preview: ?consult_banner_navid=1 shows v2 outside the experiment and is remembered; =0 forgets', () => {
   mockArm = 'off';
+  localStorage.removeItem('p24_consult_banner_arm');
   mockQuery = { consult_banner_navid: '1' };
+  window.history.replaceState(null, '', '/s/tehran/ophthalmology/?consult_banner_navid=1');
   mockLive = live(eye);
   const first = render(<ConsultBanner />);
   expect(screen.getByTestId('consult-banner').dataset.design).toBe('v2');
   expect(sent('bar-view').pop().event).toMatchObject({ design: 'v2', arm: null, preview: true });
   first.unmount();
   mockQuery = {};
+  window.history.replaceState(null, '', '/s/tehran/dermatology/');
   const second = render(<ConsultBanner />);
   expect(screen.getByTestId('consult-banner').dataset.design).toBe('v2');
   second.unmount();
   mockQuery = { consult_banner_navid: '0' };
+  window.history.replaceState(null, '', '/s/tehran/ophthalmology/?consult_banner_navid=0');
   render(<ConsultBanner />);
   expect(screen.getByTestId('consult-banner').dataset.design).toBeUndefined();
 });
 
-test('flag off ⇒ today’s banner', () => {
+test('flag off ⇒ today’s banner, and a kept arm is dropped for the next page', () => {
   mockArm = 'off';
+  localStorage.removeItem('p24_consult_banner_arm');
   mockLive = live(eye);
   render(<ConsultBanner />);
   expect(screen.getByTestId('consult-banner').dataset.design).toBeUndefined();

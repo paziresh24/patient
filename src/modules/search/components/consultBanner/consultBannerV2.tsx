@@ -101,8 +101,11 @@ export const ConsultBannerV2 = ({
   result,
   onBox,
   onButton,
+  testId = 'consult-banner',
 }: {
-  barRef: React.RefObject<HTMLDivElement>;
+  barRef?: React.RefObject<HTMLDivElement>;
+  /** the server HTML carries both banners; only the one React keeps is the `consult-banner` the e2e guard counts */
+  testId?: string;
   category?: string;
   result: unknown;
   onBox: () => void;
@@ -131,10 +134,10 @@ export const ConsultBannerV2 = ({
   return (
     <div
       ref={barRef}
-      data-testid="consult-banner"
+      data-testid={testId}
       data-design="v2"
       onClick={onBox}
-      className="relative mb-3 cursor-pointer rounded-2xl border border-indigo-100 bg-gradient-to-b from-[#f5f8ff] to-white to-70% px-4 py-3.5 md:hidden"
+      className="relative mb-3 cursor-pointer rounded-2xl border border-indigo-100 bg-gradient-to-b from-[#f5f8ff] to-white to-70% px-4 py-5 md:hidden"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[15px] font-extrabold leading-6 text-slate-900">{title}</span>
@@ -188,13 +191,12 @@ export const ConsultBannerV2 = ({
         <button
           type="button"
           onClick={onButton}
-          className="consult-cta relative inline-flex h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg bg-primary pe-3.5 ps-[18px] text-sm font-bold text-white shadow-[0_6px_16px_-4px_rgba(56,97,251,0.55)] transition active:scale-[0.97]"
+          className="consult-cta inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-primary pe-3.5 ps-[18px] text-sm font-bold text-white shadow-[0_6px_16px_-4px_rgba(56,97,251,0.55)] transition active:scale-[0.97]"
         >
           شروع گفت‌وگو
           <Chevron />
         </button>
       </div>
-      <style>{`.consult-cta:after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.35),transparent);transform:translateX(120%) skewX(-20deg);animation:consult-shine 3.5s ease-in-out infinite}@keyframes consult-shine{0%,70%{transform:translateX(120%) skewX(-20deg)}100%{transform:translateX(-260%) skewX(-20deg)}}@media (prefers-reduced-motion:reduce){.consult-cta:after{animation:none}}`}</style>
     </div>
   );
 };

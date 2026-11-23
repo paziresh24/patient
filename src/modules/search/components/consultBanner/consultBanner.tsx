@@ -38,23 +38,34 @@ export const CONSULT_BANNER_V2_FLAG = 'search:consult-banner-v2';
  */
 export const CONSULT_PREVIEW_PARAM = 'consult_banner_navid';
 const PREVIEW_KEY = 'p24_consult_banner_navid';
+/** the A/B arm GrowthBook gave this browser, kept for the next page (see below) */
+const ARM_KEY = 'p24_consult_banner_arm';
+const HTML_ATTR = 'data-consult-banner';
 
-const usePreview = (query: Record<string, unknown> | undefined): { on: boolean; ready: boolean } => {
-  const [on, setOn] = useState(false);
-  const [ready, setReady] = useState(false);
-  const param = query?.[CONSULT_PREVIEW_PARAM];
-  useEffect(() => {
-    try {
-      if (param === '1') localStorage.setItem(PREVIEW_KEY, '1');
-      if (param === '0') localStorage.removeItem(PREVIEW_KEY);
-      setOn(localStorage.getItem(PREVIEW_KEY) === '1');
-    } catch {
-      setOn(param === '1');
-    }
-    setReady(true);
-  }, [param]);
-  return { on, ready };
+/**
+ * No flash, no shift (owner 2026-11-23: «اول بنر قبلی میاد و بعد جدید … نباید شیفت بخوره»). The server cannot know which banner a
+ * visitor gets (the preview lives in this browser, the arm is GrowthBook's in the browser, and the CDN keeps one copy of the page
+ * for everyone), so it draws BOTH and an inline script — run while the HTML is parsed, before the first paint — marks <html>
+ * with the one to show; CSS hides the other. After hydration React keeps only that one: nothing on screen changes.
+ * The arm used is the one GrowthBook gave this browser on an earlier page (kept in localStorage): a visitor's very first page shows
+ * today's banner and is outside the A/B (`arm: null`); from the next page on, the arm decides from the first paint.
+ */
+export const decideConsultDesign = (): { v2: boolean; preview: boolean; arm: 'v2' | 'control' | null } => {
+  try {
+    const q = new URLSearchParams(window.location.search).get(CONSULT_PREVIEW_PARAM);
+    if (q === '1') localStorage.setItem(PREVIEW_KEY, '1');
+    if (q === '0') localStorage.removeItem(PREVIEW_KEY);
+    const preview = localStorage.getItem(PREVIEW_KEY) === '1';
+    const stored = localStorage.getItem(ARM_KEY);
+    const arm = stored === 'v2' || stored === 'control' ? stored : null;
+    return { v2: preview || arm === 'v2', preview, arm };
+  } catch {
+    return { v2: false, preview: false, arm: null };
+  }
 };
+// the same decision as decideConsultDesign, as a string for the inline script (no imports there)
+const PAINT_SCRIPT = `(function(){try{var q=new URLSearchParams(location.search).get('${CONSULT_PREVIEW_PARAM}');if(q==='1')localStorage.setItem('${PREVIEW_KEY}','1');if(q==='0')localStorage.removeItem('${PREVIEW_KEY}');var v=localStorage.getItem('${PREVIEW_KEY}')==='1'||localStorage.getItem('${ARM_KEY}')==='v2';document.documentElement.setAttribute('${HTML_ATTR}',v?'v2':'v1')}catch(e){}})()`;
+const PAINT_CSS = `.consult-v2-slot{display:none}html[${HTML_ATTR}="v2"] .consult-v2-slot{display:block}html[${HTML_ATTR}="v2"] .consult-v1-slot{display:none}`;
 
 const ONLINE_VISIT_ACTION = 'ویزیت آنلاین';
 const BAR_PHOTOS = 4;
@@ -161,11 +172,29 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const router = useRouter();
   const flagValue = useFeatureValue<string>(CONSULT_BANNER_V2_FLAG, 'off');
   const arm = flagValue === 'v2' || flagValue === 'control' ? flagValue : null;
-  const { on: preview, ready: previewReady } = usePreview(router?.query);
-  // the arm is known only once GrowthBook has its features (loaded in the browser): the impression waits for it
+  // null until mounted: the server HTML and the first browser render carry both banners (see decideConsultDesign)
+  const [paint, setPaint] = useState<ReturnType<typeof decideConsultDesign> | null>(null);
+  const paramValue = router?.query?.[CONSULT_PREVIEW_PARAM];
+  useEffect(() => {
+    const d = decideConsultDesign();
+    document.documentElement.setAttribute(HTML_ATTR, d.v2 ? 'v2' : 'v1');
+    setPaint(d);
+  }, [paramValue]);
+  // GrowthBook's arm is kept for the next page; it never changes the banner already on screen
   const growthbook = useGrowthBook();
-  const armReady = !growthbook || growthbook.ready !== false;
-  const oldDesign = !(preview || arm === 'v2');
+  const gbReady = !growthbook || growthbook.ready !== false;
+  useEffect(() => {
+    if (!gbReady) return;
+    try {
+      if (arm) localStorage.setItem(ARM_KEY, arm);
+      else localStorage.removeItem(ARM_KEY);
+    } catch {
+      /* storage blocked: today's banner */
+    }
+  }, [gbReady, arm]);
+  const preview = !!paint?.preview;
+  const paintedArm = paint && !paint.preview ? paint.arm : null;
+  const oldDesign = !paint?.v2;
 
   const categorySlug = selectedSubCategory?.value ?? selectedCategory?.value;
   const visible = !(isConsult || isInPersonView || !shown.current);
@@ -178,7 +207,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   // (not held under the skeleton, not on desktop where it is md:hidden).
   useEffect(() => {
     // wait for the preview check (after mount) so the impression names the banner really shown
-    if (hold || !visible || !previewReady || !armReady || lastView.current === viewKey) return;
+    if (hold || !visible || !paint || lastView.current === viewKey) return;
     const box = barRef.current;
     if (!box || !box.getClientRects().length) return;
     lastView.current = viewKey;
@@ -191,7 +220,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         city: searchCity?.en_slug ?? null,
         query_id: shown.current?.search?.query_id ?? null,
         design: oldDesign ? 'v1' : 'v2',
-        arm: preview ? null : arm,
+        arm: paintedArm,
         preview,
       },
     });
@@ -339,12 +368,13 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
 
   if (!visible) return null;
 
-  if (!oldDesign) {
+  const v2Banner = () => {
     const result = shown.current?.result ?? shown.current?.search?.result;
     return (
       <>
         <ConsultBannerV2
-          barRef={barRef}
+          barRef={paint ? barRef : undefined}
+          testId={paint ? 'consult-banner' : 'consult-banner-v2'}
           category={hasCategory ? selectedCategory?.title : undefined}
           result={result}
           onBox={hasCategory ? handleClickBarToList : handleClickBar}
@@ -352,95 +382,118 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         />
       </>
     );
-  }
+  };
 
-  if (!hasCategory) {
-    // the accumulated list (not `search.result`, which is only the last page): «load more» keeps the same photos
-    const photos = onlineDoctorPhotos(shown.current?.result ?? shown.current?.search?.result);
-    const cdn = getConfig()?.publicRuntimeConfig?.CDN_BASE_URL;
+  const v1Banner = () => {
+    if (!hasCategory) {
+      // the accumulated list (not `search.result`, which is only the last page): «load more» keeps the same photos
+      const photos = onlineDoctorPhotos(shown.current?.result ?? shown.current?.search?.result);
+      const cdn = getConfig()?.publicRuntimeConfig?.CDN_BASE_URL;
+      return (
+        // the specialty bar's box, copy size and button; the picture is real online-visit doctors
+        <div
+          ref={paint ? barRef : undefined}
+          data-testid="consult-banner"
+          onClick={handleClickBar}
+          className="relative flex flex-col items-center p-4 space-y-4 mb-3 overflow-hidden text-teal-700 bg-white rounded-lg md:hidden"
+        >
+          <div className="flex items-center space-s-2 px-3">
+            <PhoneIcon />
+            <Text fontWeight="medium" fontSize="base" className="text-balance">
+              همین الان با پزشک متخصص گفت‌وگو کنید
+            </Text>
+          </div>
+          <div className={`flex items-end w-full ${photos.length ? 'justify-between' : 'justify-end'}`}>
+            {photos.length > 0 && (
+              // decorative: a tap goes to the online-visit list, not to these doctors
+              <div className="flex items-center" aria-hidden="true">
+                {photos.map((photo, i) => (
+                  <img
+                    key={photo.id}
+                    src={getImageUrl(photo.src, cdn)}
+                    alt=""
+                    width={44}
+                    height={44}
+                    decoding="async"
+                    // md:hidden on desktop: the photos are not downloaded there
+                    loading="lazy"
+                    className={`w-11 h-11 shrink-0 rounded-full object-cover border-2 border-white bg-slate-100${i ? ' -ms-3' : ''}`}
+                  />
+                ))}
+              </div>
+            )}
+            <Button size="sm" className="w-32 justify-between items-center" onClick={handleClickButton}>
+              <Text>گفت‌وگو با پزشک</Text>
+              <ChevronIcon dir="left" />
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
     return (
-      // the specialty bar's box, copy size and button; the picture is real online-visit doctors
-      <div
-        ref={barRef}
-        data-testid="consult-banner"
-        onClick={handleClickBar}
-        className="relative flex flex-col items-center p-4 space-y-4 mb-3 overflow-hidden text-teal-700 bg-white rounded-lg md:hidden"
-      >
-        <div className="flex items-center space-s-2 px-3">
-          <PhoneIcon />
-          <Text fontWeight="medium" fontSize="base" className="text-balance">
-            همین الان با پزشک متخصص گفت‌وگو کنید
-          </Text>
+      <>
+        <div
+          ref={paint ? barRef : undefined}
+          data-testid="consult-banner"
+          onClick={handleOpenSubstituteDoctorModal}
+          className="relative flex flex-col items-center p-4 space-y-4 mb-3 overflow-hidden text-teal-700 bg-white rounded-lg md:hidden"
+        >
+          <div className="flex items-center space-s-2 px-3">
+            <PhoneIcon />
+            <Text fontWeight="medium" fontSize="base" className="text-balance">
+              همین الان با پزشک متخصص {selectedCategory?.title} گفت‌وگو کنید
+            </Text>
+          </div>
+          <div className="flex items-end justify-between w-full">
+            {/*
+            DR-08 §۱۹: this used to point at /cp/img/doctor-group.svg — a **1.6MB** SVG (1197KB over
+            the wire) whose entire payload is four base64-embedded full-resolution photographs, drawn
+            into a 144×44 box. Measured on production it started downloading at ~600ms, i.e. it sat in
+            the critical path competing with the render-blocking CSS and the webfont; on a 1.6Mbps
+            connection 1.2MB alone is several seconds of the user's bandwidth.
+            Replaced by a 3x raster of the exact same artwork (432×132 WebP, 21KB — 98% smaller).
+            ⚠️ NOT in public/: requests to /images/* on www never reach this Next app (an Arvan/legacy
+            static origin answers them with a 404), so the file is bundled via static import and served
+            from /_next/static/media/… which provably routes to the app and is edge-cached.
+            `decoding="async"` keeps the decode off the main thread, which already has ~9s of work.
+          */}
+            {/* owner 2026-11-14, filter rollout run 3: on phones this picture was painted ~2.7 s after the banner's text (median, 17
+            visitors), which made it the page's LCP and the page ~0.7 s «slower». The file is 21KB and loads in ~0.3 s: the delay was
+            the async decode waiting for a busy main thread. Decode it with the text, in the same frame, and fetch it early. */}
+            <img
+              src={doctorGroupImage.src}
+              alt="ویزیت آنلاین"
+              height={44}
+              width={144}
+              decoding="sync"
+              loading="eager"
+              fetchPriority="high"
+            />
+            <Button size="sm" className="w-32 justify-between items-center">
+              <Text>گفت‌وگو با پزشک</Text>
+              <ChevronIcon dir="left" />
+            </Button>
+          </div>
         </div>
-        <div className={`flex items-end w-full ${photos.length ? 'justify-between' : 'justify-end'}`}>
-          {photos.length > 0 && (
-            // decorative: a tap goes to the online-visit list, not to these doctors
-            <div className="flex items-center" aria-hidden="true">
-              {photos.map((photo, i) => (
-                <img
-                  key={photo.id}
-                  src={getImageUrl(photo.src, cdn)}
-                  alt=""
-                  width={44}
-                  height={44}
-                  decoding="async"
-                  // md:hidden on desktop: the photos are not downloaded there
-                  loading="lazy"
-                  className={`w-11 h-11 shrink-0 rounded-full object-cover border-2 border-white bg-slate-100${i ? ' -ms-3' : ''}`}
-                />
-              ))}
-            </div>
-          )}
-          <Button size="sm" className="w-32 justify-between items-center" onClick={handleClickButton}>
-            <Text>گفت‌وگو با پزشک</Text>
-            <ChevronIcon dir="left" />
-          </Button>
-        </div>
-      </div>
+
+        {modal}
+      </>
+    );
+  };
+
+  if (!paint) {
+    // server HTML and the first browser render: both banners; the inline script picked one before the first paint
+    return (
+      <>
+        <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: PAINT_SCRIPT }} />
+        <style suppressHydrationWarning dangerouslySetInnerHTML={{ __html: PAINT_CSS }} />
+        <div className="consult-v1-slot">{v1Banner()}</div>
+        <div className="consult-v2-slot">{v2Banner()}</div>
+      </>
     );
   }
-
-  return (
-    <>
-      <div
-        ref={barRef}
-        data-testid="consult-banner"
-        onClick={handleOpenSubstituteDoctorModal}
-        className="relative flex flex-col items-center p-4 space-y-4 mb-3 overflow-hidden text-teal-700 bg-white rounded-lg md:hidden"
-      >
-        <div className="flex items-center space-s-2 px-3">
-          <PhoneIcon />
-          <Text fontWeight="medium" fontSize="base" className="text-balance">
-            همین الان با پزشک متخصص {selectedCategory?.title} گفت‌وگو کنید
-          </Text>
-        </div>
-        <div className="flex items-end justify-between w-full">
-          {/*
-          DR-08 §۱۹: this used to point at /cp/img/doctor-group.svg — a **1.6MB** SVG (1197KB over
-          the wire) whose entire payload is four base64-embedded full-resolution photographs, drawn
-          into a 144×44 box. Measured on production it started downloading at ~600ms, i.e. it sat in
-          the critical path competing with the render-blocking CSS and the webfont; on a 1.6Mbps
-          connection 1.2MB alone is several seconds of the user's bandwidth.
-          Replaced by a 3x raster of the exact same artwork (432×132 WebP, 21KB — 98% smaller).
-          ⚠️ NOT in public/: requests to /images/* on www never reach this Next app (an Arvan/legacy
-          static origin answers them with a 404), so the file is bundled via static import and served
-          from /_next/static/media/… which provably routes to the app and is edge-cached.
-          `decoding="async"` keeps the decode off the main thread, which already has ~9s of work.
-        */}
-          {/* owner 2026-11-14, filter rollout run 3: on phones this picture was painted ~2.7 s after the banner's text (median, 17
-          visitors), which made it the page's LCP and the page ~0.7 s «slower». The file is 21KB and loads in ~0.3 s: the delay was
-          the async decode waiting for a busy main thread. Decode it with the text, in the same frame, and fetch it early. */}
-          <img src={doctorGroupImage.src} alt="ویزیت آنلاین" height={44} width={144} decoding="sync" loading="eager" fetchPriority="high" />
-          <Button size="sm" className="w-32 justify-between items-center">
-            <Text>گفت‌وگو با پزشک</Text>
-            <ChevronIcon dir="left" />
-          </Button>
-        </div>
-      </div>
-
-      {modal}
-    </>
-  );
+  return paint.v2 ? v2Banner() : v1Banner();
 };
 
 export default ConsultBanner;
