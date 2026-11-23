@@ -1,3 +1,4 @@
+import { NATIVE_SUPPORT_PATH } from '@/modules/hami/supportLink';
 export type FaqItem = {
   question: string;
   answer: string;
@@ -9,7 +10,7 @@ export type FaqCategory = {
   items: FaqItem[];
 };
 
-export const FAQ_SUPPORT_URL = 'https://support.paziresh24.com/';
+export const FAQ_SUPPORT_URL = NATIVE_SUPPORT_PATH;
 
 export const faqIntro =
   'از زمان آغاز بکار پذیرش۲۴ تا امروز، سوالات متعددی از خدمات این واسط هوشمند بین پزشک و بیمار، برای کاربران پیش آمده و برآمدیم تا با جمع‌آوری سوالات پرتکرار، علاوه بر صرفه‌جویی در زمان کاربران، مراجعان به سهولت پاسخ سوالات خود را دریافت کنند.';

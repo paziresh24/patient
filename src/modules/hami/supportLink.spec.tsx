@@ -1,32 +1,20 @@
 import { renderHook } from '@testing-library/react';
-import { NATIVE_SUPPORT_PATH, SUPPORT_SITE_URL, useSupportLink } from './supportLink';
+import { NATIVE_SUPPORT_PATH, supportChatPath, supportNewRequestPath, useSupportLink } from './supportLink';
 
-let mockUserId: number | string | undefined;
-let mockAllowed: unknown;
-jest.mock('@growthbook/growthbook-react', () => ({ useFeatureValue: () => mockAllowed }));
-jest.mock('@/modules/login/store/userInfo', () => ({
-  useUserInfoStore: (select: (s: unknown) => unknown) => select({ info: { id: mockUserId } }),
-}));
-
-describe('useSupportLink', () => {
-  it('sends the listed users to the native support, whatever the id is written as', () => {
-    mockAllowed = [111, '222'];
-    mockUserId = '111';
+describe('support links', () => {
+  it('send everyone to the native support', () => {
     expect(renderHook(() => useSupportLink()).result.current).toBe(NATIVE_SUPPORT_PATH);
-    mockUserId = 222;
-    expect(renderHook(() => useSupportLink()).result.current).toBe(NATIVE_SUPPORT_PATH);
+    expect(NATIVE_SUPPORT_PATH).toBe('/_/support/chats/');
   });
 
-  it('keeps the support site for everyone else, signed out, or when the flag is missing or malformed', () => {
-    mockAllowed = [111];
-    mockUserId = 999;
-    expect(renderHook(() => useSupportLink()).result.current).toBe(SUPPORT_SITE_URL);
-    mockUserId = undefined;
-    expect(renderHook(() => useSupportLink()).result.current).toBe(SUPPORT_SITE_URL);
-    mockAllowed = undefined;
-    mockUserId = 111;
-    expect(renderHook(() => useSupportLink()).result.current).toBe(SUPPORT_SITE_URL);
-    mockAllowed = 'all';
-    expect(renderHook(() => useSupportLink()).result.current).toBe(SUPPORT_SITE_URL);
+  it('build the new-request form with the support site query (role, fixed category, pre-filled text)', () => {
+    expect(supportNewRequestPath()).toBe('/_/support/chats/new/');
+    expect(supportNewRequestPath({ department: 3 })).toBe('/_/support/chats/new/?department=3');
+    const q = new URLSearchParams(supportNewRequestPath({ department: 5, category: 25, message: 'لطفا تماس بگیرید' }).split('?')[1]);
+    expect([q.get('department'), q.get('category'), q.get('message')]).toEqual(['5', '25', 'لطفا تماس بگیرید']);
+  });
+
+  it('opens one request by id', () => {
+    expect(supportChatPath(4711)).toBe('/_/support/chats/4711/');
   });
 });

@@ -127,7 +127,7 @@ export const TariffsPage = () => {
               icon={Info}
               text="شما از اعضای سرویس ویزیت آنلاین قدیمی پذیرش۲۴ هستید. برای ویرایش با پشتیبانی ارتباط بگیرید."
               action="تماس با پشتیبانی"
-              onAction={() => window.open(SUPPORT_URL, '_blank', 'noopener,noreferrer')}
+              onAction={() => window.location.assign(SUPPORT_URL)}
             />
           ) : !services || (inPerson && paymentQuery.isLoading) ? (
             servicesQuery.isError ? (

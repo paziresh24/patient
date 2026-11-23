@@ -1,4 +1,5 @@
 import { useGetReceiptDetails } from '@/common/apis/services/booking/getReceiptDetails';
+import { supportNewRequestPath } from '@/modules/hami/supportLink';
 import Alert from '@/common/components/atom/alert';
 import Button from '@/common/components/atom/button';
 import Chips from '@/common/components/atom/chips';
@@ -1110,7 +1111,7 @@ const Receipt = () => {
         book_date: bookDetailsData.book_time_strings,
       },
     });
-    window.open('https://support.paziresh24.com/chats/new?department=3', '_blank', 'noopener,noreferrer');
+    window.location.assign(supportNewRequestPath({ department: 3 }));
   };
 
   const handleSafeCallAction = () => {

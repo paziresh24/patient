@@ -328,8 +328,6 @@ export const DabbehCheckoutView = () => {
         ))}
         <a
           href={DABBEH_SUPPORT_URL}
-          target="_blank"
-          rel="noreferrer"
           data-testid="dabbeh-checkout-support"
           className="flex items-center justify-between min-h-[48px] text-[13px] text-slate-600"
         >

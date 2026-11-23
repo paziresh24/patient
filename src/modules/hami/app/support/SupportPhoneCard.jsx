@@ -2,17 +2,17 @@
  * «پشتیبانی تلفنی» of the support site (TicketList → SupportButtons), in the messenger's own look:
  * only doctors (4) and centers (5); whether someone answers now comes from Hami's `issomebodyon`. Centers also
  * get «پشتیبانی تلگرام» (`istgon`). Doctors are called back through the support call webhook; centers file a
- * call-me request on the support site, as there.
+ * call-me request (the native new-request form, category 25), as there.
  */
 import { useEffect, useState } from "react";
 import { Phone, Send } from "lucide-react";
 import classNames from "@/common/utils/classNames";
 import { getSupportDepartment } from "./supportDepartment";
+import { useNavigate } from "../router";
 
 const HAMI_GW = "https://apigw.paziresh24.com/v1/hami";
 const DOCTOR_CALL_URL = "https://support-n8n.paziresh24.com/webhook/supportcall-v2?department=4";
-const CENTER_CALL_URL =
-  "https://support.paziresh24.com/chats/new?department=5&category=25&message=" + encodeURIComponent("لطفا با من تماس پیگیری گیرید.");
+const CENTER_CALL_PATH = "/chats/new?department=5&category=25&message=" + encodeURIComponent("لطفا با من تماس بگیرید.");
 const TELEGRAM_URL = "https://t.me/paziresh24_support";
 
 async function isOn(url) {
@@ -50,6 +50,7 @@ function Row({ icon, title, on, onClick }) {
 }
 
 export default function SupportPhoneCard() {
+  const navigate = useNavigate();
   const [state, setState] = useState(null); // { dept, phone, telegram }
 
   useEffect(() => {
@@ -71,7 +72,7 @@ export default function SupportPhoneCard() {
   if (!state) return null;
   const call = () => {
     if (state.dept === 4) window.open(DOCTOR_CALL_URL, "_blank", "noopener");
-    else window.location.assign(CENTER_CALL_URL);
+    else navigate(CENTER_CALL_PATH);
   };
 
   return (

@@ -1,30 +1,15 @@
 /**
- * «درخواست جدید» for doctors (department 4), native. The support site's doctor form asks only for a category and
- * a text; here the doctor can also point at the appointment or patient the request is about, picked from their own
- * bookings (the «مراجعین من» data: centers → allbooks per day), so support does not have to ask "which patient?".
- *
- * One page, three steps that read top to bottom:
- *   1. which patient (upcoming appointments / recent patients, searchable, or «مربوط به مراجع خاصی نیست»);
- *      once picked it folds into one summary row with «تغییر», so the list does not stay in the way;
- *   2. the subject (the department's categories, as on the support site);
- *   3. the text.
- * Filing is the support site's multipart POST /tickets; the doctor's name and medical code go in custom fields
- * 13 / 14 as there, and the chosen patient is written at the end of the text (support has no field for it).
+ * The doctor's (and secretary's) patient picker of the native «درخواست جدید»: the appointment or patient the request is
+ * about, picked from the account's own bookings (the «مراجعین من» data: centers → allbooks per day). A secretary acting
+ * for a doctor gets that doctor's patients: the panel's gateway client is routed through the secretary gateway.
+ * Upcoming appointments / recent patients, searchable; once picked it folds into one summary row with «تغییر».
  */
-import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarClock, Check, CheckCircle2, Search, UserRound, Users, Video } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { CalendarClock, Check, Search, UserRound, Users, Video } from "lucide-react";
 import classNames from "@/common/utils/classNames";
 import { useUserInfoStore } from "@/modules/login/store/userInfo";
-import { fetchAppointmentsForDay, getBookListCenters, getDoctorProfile } from "@/modules/doctorPanel/apis/myPatients";
-import { apiFetch, getApiUrl } from "../api/client";
-import { useNavigate } from "../router";
-import { showErrorToast } from "../utils/notifications";
+import { fetchAppointmentsForDay, getBookListCenters } from "@/modules/doctorPanel/apis/myPatients";
 
-const DEPARTMENT = 4;
-const SERVICE = 1;
-const HIDDEN_CATEGORIES = [13, 22, 30];
-const LAST_CATEGORIES = [21, 31];
-const MIN_LENGTH = 5;
 const DAY = 24 * 60 * 60 * 1000;
 const UPCOMING_DAYS = 3; // today and the next two days
 const RECENT_DAYS = 7; // today and the six days before
@@ -50,12 +35,12 @@ const nameOf = (b) => String(b?.display_name || `${b?.name || ""} ${b?.family ||
 const isOnline = (b) => b?.type === "online" || String(b?.center_id) === "5532";
 
 /** Bookings of the given days (all centers), newest day first within the window's order. */
-function useDoctorBookings(days) {
+function useDoctorBookings(days, ready) {
   const userId = useUserInfoStore((s) => s.info?.id);
   const [state, setState] = useState({ loading: true, error: false, groups: [] });
   const key = days.join(",");
   useEffect(() => {
-    if (!userId) return undefined;
+    if (!userId || !ready) return undefined;
     let alive = true;
     setState((s) => ({ ...s, loading: true, error: false }));
     (async () => {
@@ -78,7 +63,7 @@ function useDoctorBookings(days) {
     return () => {
       alive = false;
     };
-  }, [userId, key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [userId, key, ready]); // eslint-disable-line react-hooks/exhaustive-deps
   return state;
 }
 
@@ -119,24 +104,7 @@ function PatientRow({ booking, selected, onSelect }) {
   );
 }
 
-function StepTitle({ n, children, done }) {
-  return (
-    <h2 className="m-0 mb-2 flex items-center gap-2 px-1 text-[15px] font-semibold text-slate-900">
-      <span
-        className={classNames(
-          "flex size-6 items-center justify-center rounded-full text-[12.5px] font-bold",
-          done ? "bg-emerald-500 text-white" : "bg-primary/10 text-primary"
-        )}
-        aria-hidden
-      >
-        {done ? <Check size={14} strokeWidth={3} /> : n.toLocaleString("fa-IR")}
-      </span>
-      {children}
-    </h2>
-  );
-}
-
-function PatientPicker({ value, onChange }) {
+export function PatientPicker({ value, onChange, ready = true }) {
   const today = startOfDay(Date.now());
   const [tab, setTab] = useState("upcoming");
   const [query, setQuery] = useState("");
@@ -147,7 +115,7 @@ function PatientPicker({ value, onChange }) {
         : Array.from({ length: RECENT_DAYS }, (_, i) => today - i * DAY),
     [tab, today]
   );
-  const { loading, error, groups } = useDoctorBookings(days);
+  const { loading, error, groups } = useDoctorBookings(days, ready);
   const q = query.trim();
   const shown = useMemo(
     () =>
@@ -238,7 +206,7 @@ function PatientPicker({ value, onChange }) {
   );
 }
 
-function ChosenPatient({ value, onChange }) {
+export function ChosenPatient({ value, onChange }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-[15px] font-semibold text-primary" aria-hidden>
@@ -260,177 +228,3 @@ function ChosenPatient({ value, onChange }) {
   );
 }
 
-/** What support reads about the chosen patient, appended to the text. */
-export function describePatient(b) {
-  if (!b) return "";
-  const parts = [`بیمار: ${nameOf(b)}`];
-  if (b.from) parts.push(`نوبت: ${weekday.format(new Date(b.from * 1000))} ساعت ${clock.format(new Date(b.from * 1000))}`);
-  if (b._center) parts.push(`مرکز: ${b._center}`);
-  if (isOnline(b)) parts.push("ویزیت آنلاین");
-  if (refOf(b)) parts.push(`کد پیگیری: ${refOf(b)}`);
-  return parts.join(" · ");
-}
-
-export function sortDoctorCategories(categories) {
-  return (categories || [])
-    .filter((c) => Number(c.department_id) === DEPARTMENT && c.status && !HIDDEN_CATEGORIES.includes(c.id))
-    .sort((a, b) => (LAST_CATEGORIES.includes(a.id) ? 1 : 0) - (LAST_CATEGORIES.includes(b.id) ? 1 : 0));
-}
-
-export default function DoctorNewRequest({ shell, PrimaryButton }) {
-  const navigate = useNavigate();
-  const [patient, setPatient] = useState(undefined); // undefined = not chosen yet, null = no patient
-  const [picking, setPicking] = useState(true);
-  const [categories, setCategories] = useState(null);
-  const [category, setCategory] = useState(null);
-  const [text, setText] = useState("");
-  const [allowLogin, setAllowLogin] = useState(true);
-  const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
-  const [done, setDone] = useState(null);
-  const profileRef = useRef(null);
-  const sentRef = useRef(false);
-
-  useEffect(() => {
-    let alive = true;
-    apiFetch("/systemDefaults?ticket_categories=1&departments=1&custom_fields=1&service_ids=1")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => alive && setCategories(sortDoctorCategories(d?.data?.ticket_categories)))
-      .catch(() => alive && setCategories([]));
-    getDoctorProfile()
-      .then((p) => {
-        profileRef.current = p;
-      })
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  const choosePatient = (b) => {
-    setPatient(b);
-    setPicking(false);
-  };
-
-  const submit = async () => {
-    if (!category) return setError("موضوع درخواست را انتخاب کنید.");
-    if (text.trim().length < MIN_LENGTH) return setError("لطفاً مشکل یا درخواست خود را کمی کامل‌تر بنویسید.");
-    if (sentRef.current) return undefined;
-    sentRef.current = true;
-    setError("");
-    setSending(true);
-    const p = profileRef.current || {};
-    const fd = new FormData();
-    fd.append("title", patient ? `درخواست درباره بیمار ${nameOf(patient)}` : category.name);
-    fd.append("content", patient ? `${text.trim()}\n\n${describePatient(patient)}` : text.trim());
-    fd.append("to_department", String(DEPARTMENT));
-    fd.append("ticket_category_id", String(category.id));
-    fd.append("service_id", String(SERVICE));
-    fd.append("importance", "2");
-    fd.append("support_login_access", allowLogin ? "yes" : "no");
-    const fullName = `${p.name || ""} ${p.family || ""}`.trim();
-    const fields = [];
-    if (fullName) fields.push({ id: 13, value: fullName });
-    if (p.medical_code) fields.push({ id: 14, value: String(p.medical_code) });
-    if (fields.length) fd.append("custom_fields", JSON.stringify(fields));
-    try {
-      const res = await fetch(getApiUrl("/tickets"), { method: "POST", credentials: "include", body: fd });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.data?.id) throw new Error(json?.message || "ثبت درخواست انجام نشد. دوباره تلاش کنید.");
-      setDone({
-        id: json.data.id,
-        message: json.message || "درخواست شما ثبت شد.",
-        notice: json.after_hours_notice ? String(json.after_hours_notice).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "",
-      });
-    } catch (err) {
-      sentRef.current = false;
-      setError(err?.message || "ثبت درخواست انجام نشد. دوباره تلاش کنید.");
-      showErrorToast("ثبت درخواست انجام نشد.");
-    } finally {
-      setSending(false);
-    }
-    return undefined;
-  };
-
-  if (done) {
-    return shell(
-      "درخواست جدید",
-      <div className="mt-10 flex flex-col items-center gap-3 rounded-2xl bg-white px-5 py-8 text-center">
-        <CheckCircle2 size={56} strokeWidth={1.5} className="text-emerald-500" aria-hidden />
-        <h2 className="m-0 text-[17px] font-semibold text-slate-900">درخواست شما ثبت شد</h2>
-        <p className="m-0 text-[14px] leading-7 text-slate-600">{done.message}</p>
-        {done.notice && <p className="m-0 rounded-xl bg-amber-50 px-3 py-2 text-[13px] leading-6 text-amber-800">{done.notice}</p>}
-      </div>,
-      <PrimaryButton onClick={() => navigate(`/chats/${done.id}`, { replace: true })}>مشاهدهٔ درخواست</PrimaryButton>
-    );
-  }
-
-  const patientDone = patient !== undefined && !picking;
-  return shell(
-    "درخواست جدید",
-    <div className="flex flex-col gap-5">
-      <section>
-        <StepTitle n={1} done={patientDone}>
-          درخواست درباره کدام بیمار است؟
-        </StepTitle>
-        {patientDone ? <ChosenPatient value={patient} onChange={() => setPicking(true)} /> : <PatientPicker value={patient} onChange={choosePatient} />}
-      </section>
-
-      <section>
-        <StepTitle n={2} done={!!category}>
-          موضوع درخواست
-        </StepTitle>
-        {categories === null ? (
-          <div className="flex flex-wrap gap-2" aria-busy="true">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-9 w-28 animate-pulse rounded-full bg-white" />
-            ))}
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="موضوع درخواست">
-            {categories.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                role="radio"
-                aria-checked={category?.id === c.id}
-                onClick={() => setCategory(c)}
-                className={classNames(
-                  "cursor-pointer rounded-full border px-3.5 py-2 text-[13.5px] transition active:scale-[0.97]",
-                  category?.id === c.id ? "border-primary bg-primary/10 font-medium text-primary" : "border-slate-200 bg-white text-slate-700"
-                )}
-              >
-                {c.name}
-              </button>
-            ))}
-            {categories.length === 0 && <p className="m-0 px-1 text-[13px] text-slate-500">موضوع‌ها دریافت نشد؛ صفحه را دوباره باز کنید.</p>}
-          </div>
-        )}
-        {category?.description && <p className="m-0 mt-2 rounded-xl bg-white px-3 py-2 text-[13px] leading-6 text-slate-600">{category.description}</p>}
-      </section>
-
-      <section>
-        <StepTitle n={3} done={text.trim().length >= MIN_LENGTH}>
-          توضیح درخواست
-        </StepTitle>
-        <textarea
-          rows={5}
-          value={text}
-          disabled={sending}
-          onChange={(e) => setText(e.target.value)}
-          aria-label="توضیح درخواست"
-          placeholder="هر چه بیشتر توضیح بدهید، زودتر به نتیجه می‌رسیم."
-          className="w-full resize-none rounded-2xl border border-slate-200 bg-white p-3.5 text-[15px] leading-7 text-slate-900 outline-none placeholder:text-slate-400 focus:border-primary"
-        />
-        <label className="mt-2 flex cursor-pointer items-start gap-2 px-1 text-[13px] leading-6 text-slate-600">
-          <input type="checkbox" checked={allowLogin} onChange={(e) => setAllowLogin(e.target.checked)} className="mt-1 size-4 accent-[var(--color-primary,#3861fb)]" />
-          به پشتیبانی اجازه می‌دهم در صورت نیاز وارد حساب کاربری من شود
-        </label>
-      </section>
-      {error && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</div>}
-    </div>,
-    <PrimaryButton onClick={submit} loading={sending}>
-      ثبت درخواست
-    </PrimaryButton>
-  );
-}

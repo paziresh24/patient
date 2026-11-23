@@ -1,3 +1,4 @@
+import { NATIVE_SUPPORT_PATH } from '@/modules/hami/supportLink';
 import { nativePanelHref } from '../../../constants';
 import fa from '../messages.fa.json';
 import { t } from '../messages';
@@ -7,7 +8,7 @@ import { resolveCenterKey } from './deepLink';
 
 /** Port of nelson's features/doctor-centers-booking-status (config + utils + dropdown items). */
 
-export const SUPPORT_URL = 'https://support.paziresh24.com/chats';
+export const SUPPORT_URL = NATIVE_SUPPORT_PATH;
 export const DOCTOR_REGISTER_URL = 'https://dr-register.paziresh24.com/';
 export const ONLINE_VISIT_ACTIVATION_REDIRECT_URL = 'https://providers.paziresh24.com/app/activation-page/consult/cost';
 

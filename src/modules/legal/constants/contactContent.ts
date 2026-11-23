@@ -1,4 +1,5 @@
-export const CONTACT_SUPPORT_URL = 'https://support.paziresh24.com/';
+import { NATIVE_SUPPORT_PATH } from '@/modules/hami/supportLink';
+export const CONTACT_SUPPORT_URL = NATIVE_SUPPORT_PATH;
 export const CONTACT_FAQ_URL = '/faq/';
 
 export const contactPageTitle = 'تماس با ما';

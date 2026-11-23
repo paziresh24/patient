@@ -21,8 +21,8 @@ import { ChatAssistantPanel } from '@/modules/hami/components/chatAssistantPanel
 import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
 import { ChatsSkeleton } from '@/modules/hami/components/chatsSkeleton';
 import { SAFE_AREA_INSETS_MESSAGE, SAFE_AREA_INSETS_SUPPORTED_MESSAGE } from '@/modules/hami/safeAreaInsets';
-import { getFloatingNavInset } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
-import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
+import useResponsive from '@/common/hooks/useResponsive';
+import { getFloatingNavInset, useUsesFloatingNav } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -39,7 +39,9 @@ export const LegacyIframeChatsPage = (props: any) => {
   const [recoveryMaskOn, setRecoveryMaskOn] = useState(false);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   // New app: tell Hami how much the floating nav covers; go full height once Hami handles it.
-  const isFloatingNav = useIsNewAppShell();
+  // the new app, and doctors on the mobile site: the pill floats over the page (the site's desktop has no bottom nav)
+  const { isDesktop } = useResponsive();
+  const isFloatingNav = useUsesFloatingNav() && !isDesktop;
   const [hamiHandlesInsets, setHamiHandlesInsets] = useState(false);
   const bottomInset = isFloatingNav && showBottomNavigation ? getFloatingNavInset() : 0;
   const bottomInsetRef = useRef(bottomInset);
