@@ -1004,6 +1004,10 @@ html[data-floating-bottom-nav]:has([data-hide-bottom-nav]) .follow-bottom-nav {
 @keyframes assistant-fade-out {
   to { opacity: 0; }
 }
+@keyframes assistant-list-out {
+  /* closing: the conversation sinks toward the field */
+  to { opacity: 0; transform: translateY(28px) scale(0.98); }
+}
 @keyframes assistant-glass {
   /* the frosted glass sweeps up from the bottom edge */
   from { opacity: 0; transform: translateY(35%); }

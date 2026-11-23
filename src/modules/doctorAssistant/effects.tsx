@@ -110,7 +110,7 @@ export const AssistantScreenGlow = ({
 /** The wave pictures the panel only when the doctor is near the top of it: a long page would be a large picture. */
 const MAX_SCROLL = 1600;
 /** If the picture is not ready by then, the assistant opens without the wave rather than keep the doctor waiting. */
-const PICTURE_TIMEOUT_MS = 900;
+const PICTURE_TIMEOUT_MS = 300;
 
 /**
  * The library draws the page through an SVG: borders the panel sets to zero still come out as hairlines and the digit
@@ -129,8 +129,18 @@ const faithful = (el: Element) => {
   return out;
 };
 
-/** What the doctor sees of the panel right now, as a picture the wave can bend. */
-const pictureOfPanel = async ({ width, height, scale }: CaptureRequest): Promise<HTMLCanvasElement> => {
+/** The picture the opening took: the panel does not change under the assistant, so the closing wave reuses it. */
+let lastPanel: { canvas: HTMLCanvasElement; key: string } | null = null;
+const keyOf = ({ width, height, scale }: CaptureRequest) => `${width}x${height}@${scale}`;
+
+/** What the doctor sees of the panel right now, as a picture the wave can bend (kept for the closing wave). */
+const pictureOfPanel = async (request: CaptureRequest): Promise<HTMLCanvasElement> => {
+  const canvas = await drawPanel(request);
+  lastPanel = { canvas, key: keyOf(request) };
+  return canvas;
+};
+
+const drawPanel = async ({ width, height, scale }: CaptureRequest): Promise<HTMLCanvasElement> => {
   const root = document.getElementById('__next');
   const shot = fx.snapshot;
   if (!root || !shot) throw new Error('no panel to picture');
@@ -232,6 +242,94 @@ export const AssistantOpenWave = ({ onReady }: { onReady: () => void }) => {
       live={false}
       prewarm={false}
       onFinish={() => setGone(true)}
+      className="pointer-events-none !fixed inset-0 z-10"
+    >
+      <div className="h-[100dvh] w-screen" />
+    </DistortionWave>
+  );
+};
+
+/** The closing wave can run: the same conditions as the opening, and the opening's picture of the panel to return to. */
+export const canCloseWithWave = () => {
+  if (!fx?.DistortionWave || !lastPanel || typeof window === 'undefined') return false;
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || window.scrollY > MAX_SCROLL) return false;
+  return !!document.createElement('canvas').getContext('webgl2');
+};
+
+/** How long the closing waits for the wave to be ready, then for it to end, before it lets go anyway. */
+const CLOSE_READY_MS = 350;
+const CLOSE_MAX_MS = 1800;
+
+/**
+ * Back or a tap on the panel (owner, 2026-11-23: «موقع بک یا بستن دستیار باید همراه با انیمیشن باشه»): the opening run
+ * backwards — the wave rises over the assistant, puts the panel back (the picture the opening took) and folds into the
+ * character's circle. `onDone` lets the layer go when it ends, or straight away if it cannot run.
+ */
+export const AssistantCloseWave = ({ onDone }: { onDone: () => void }) => {
+  const { DistortionWave } = useFx();
+  const wave = useRef<DistortionWaveHandle>(null);
+  const [revealed, setRevealed] = useState(true);
+  const [gone, setGone] = useState(false);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  const finishRef = useRef<() => void>(() => undefined);
+  const source = useMemo(() => {
+    if (typeof document === 'undefined') return undefined;
+    const r = document.querySelector('[data-assistant-anchor]')?.getBoundingClientRect();
+    return r && r.width ? { x: r.left, y: r.top, w: r.width, h: r.height } : undefined;
+  }, []);
+  const capture = useMemo(
+    () => (request: CaptureRequest) =>
+      request.slot === 'revealed' ? clear(request) : lastPanel?.key === keyOf(request) ? lastPanel.canvas : pictureOfPanel(request),
+    [],
+  );
+
+  useEffect(() => {
+    let done = false;
+    let started = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setGone(true);
+      doneRef.current();
+    };
+    finishRef.current = finish;
+    if (!DistortionWave) {
+      finish();
+      return undefined;
+    }
+    const notReady = window.setTimeout(() => !started && finish(), CLOSE_READY_MS);
+    const cap = window.setTimeout(finish, CLOSE_MAX_MS);
+    const raf = window.requestAnimationFrame(() => {
+      Promise.resolve(wave.current?.prepare())
+        .then(() => {
+          if (done) return;
+          started = true;
+          setRevealed(false);
+        })
+        .catch(finish);
+    });
+    return () => {
+      window.clearTimeout(notReady);
+      window.clearTimeout(cap);
+      window.cancelAnimationFrame(raf);
+    };
+  }, [DistortionWave]);
+
+  if (!DistortionWave || gone) return null;
+  return (
+    <DistortionWave
+      ref={wave}
+      aria-hidden
+      revealed={revealed}
+      source={source}
+      type="vertical"
+      capture={capture}
+      live={false}
+      prewarm={false}
+      onFinish={shown => {
+        if (!shown) finishRef.current();
+      }}
       className="pointer-events-none !fixed inset-0 z-10"
     >
       <div className="h-[100dvh] w-screen" />
