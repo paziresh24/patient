@@ -131,7 +131,7 @@ describe('DR-56 — Mohammad\'s design as its own arm (owner 2026-11-16)', () =>
 
   it('counts a browser with our preview link in no arm, whatever it drew', async () => {
     window.localStorage.clear();
-    window.localStorage.setItem('doctor_card_live', 'stack');
+    window.history.replaceState({}, '', window.location.pathname + '?doctor_card_live=2'); // the link counts only while in the URL (2026-11-23)
     live().__resetDoctorCardLiveFlag();
     ownShare = '0';
     const { LandingV0Top } = load();
@@ -191,7 +191,7 @@ describe('DR-56 landing v0 on the page', () => {
       ).toBeTruthy();
       off.unmount();
 
-      window.localStorage.setItem('doctor_card_live', 'stack');
+      window.history.replaceState({}, '', window.location.pathname + '?doctor_card_live=2'); // the link counts only while in the URL (2026-11-23)
       __resetDoctorCardLiveFlag();
       const on = render(<LandingV0Top />);
       const recent = await screen.findByTestId('landing-recent');
@@ -734,3 +734,6 @@ describe('DR-56 landing v0 on the page', () => {
     delete (window as any).matchMedia;
   });
 });
+
+// the preview link lives only in the URL: never leak it into the next test
+afterEach(() => window.history.replaceState({}, '', window.location.pathname));

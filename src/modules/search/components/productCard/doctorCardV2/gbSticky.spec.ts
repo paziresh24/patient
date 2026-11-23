@@ -201,7 +201,7 @@ describe('pre-paint: a page the server drew in a GrowthBook arm keeps the arm fo
     const doc = runScript({ cookie: `${CARD_GB_COOKIE}=${gbValue('design2')}`, ssr: gbPage(), storage: { 'doctor-home-device': '1' } });
     expect(doc.arm).toBe('design2');
     expect(doc.gbCookie).toBeNull();
-    expect(runScript({ ssr: gbPage({ arm: 'design1' }), storage: { doctor_card_live: '2' } }).gbCookie).toBeNull();
+    expect(runScript({ ssr: gbPage({ arm: 'design1' }), storage: { visit_price_preview: 'on' } }).gbCookie).toBeNull();
   });
 
   it('a search page the server did not draw: nothing switches; nothing written but the removal of dcard_gb', () => {

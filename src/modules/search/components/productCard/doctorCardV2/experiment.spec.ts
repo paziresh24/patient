@@ -221,9 +221,10 @@ describe('pre-paint script', () => {
     expect(runScript({}).arm).toBeNull();
     expect(runScript({ terminalId: t, host: 'localhost' }).arm).toBeNull();
     expect(runScript({ terminalId: t, storage: { 'doctor-home-device': '1' } }).arm).toBeNull();
-    expect(runScript({ terminalId: t, storage: { doctor_card_live: 'icon' } }).arm).toBeNull();
-    expect(runScript({ terminalId: t, storage: { doctor_card_v2: 'stack' } }).arm).toBeNull();
     expect(runScript({ terminalId: t, storage: { visit_price_preview: 'on' } }).arm).toBeNull();
+    // a value left by the old «stays on» link no longer takes the browser out of the arms (Mohammad 2026-11-23)
+    expect(runScript({ terminalId: t, storage: { doctor_card_live: 'stack' } }).arm).toBe(runScript({ terminalId: t }).arm);
+    expect(runScript({ terminalId: t, storage: { doctor_card_v2: 'stack' } }).arm).toBeNull();
     expect(runScript({ terminalId: t, cookie: 'visit_price_preview=on' }).arm).toBeNull();
     expect(runScript({ terminalId: t, standalone: true }).arm).toBeNull();
     expect(runScript({ terminalId: t, referrer: 'android-app://com.paziresh24' }).arm).toBeNull();
@@ -302,7 +303,7 @@ describe('pre-paint script: the arm cookie (what the server reads)', () => {
     const t = inArm('design1');
     const gone = (o: Parameters<typeof runScript>[0]) => runScript({ terminalId: t, cookie: 'dcard_arm=design1', ...o }).armCookie;
     expect(gone({ storage: { 'doctor-home-device': '1' } })).toBeNull();
-    expect(gone({ storage: { doctor_card_live: 'icon' } })).toBeNull();
+    expect(gone({ storage: { visit_price_preview: 'on' } })).toBeNull();
     expect(gone({ standalone: true })).toBeNull();
     expect(gone({ mobile: false })).toBeNull();
     expect(gone({ now: CARD_EXP_END + 1 })).toBeNull();
@@ -325,7 +326,7 @@ describe('pre-paint script: the arm cookie (what the server reads)', () => {
     const r = runScript({ terminalId: t, cookie: 'dcard_arm=design1', ssr: { arm: 'design1' }, storage: { 'doctor-home-device': '1' } });
     expect(r.arm).toBe('design1');
     expect(r.armCookie).toBeNull();
-    expect(runScript({ terminalId: t, cookie: 'dcard_arm=design1', ssr: { arm: 'design1' }, storage: { doctor_card_live: 'icon' } }).armCookie).toBeNull();
+    expect(runScript({ terminalId: t, cookie: 'dcard_arm=design1', ssr: { arm: 'design1' }, storage: { visit_price_preview: 'on' } }).armCookie).toBeNull();
     expect(runScript({ terminalId: t, cookie: 'dcard_arm=qa_design1', ssr: { arm: 'design1', qa: true }, storage: { 'doctor-home-device': '1' } }).armCookie).toBe('qa_design1');
   });
 
