@@ -1,7 +1,7 @@
 export const RATE_SUBMETRICS = [
   { key: 'quality_of_treatment', label: 'رسیدگی پزشک و مشخص بودن مسیر درمان' },
   { key: 'doctor_encounter', label: 'برخورد پزشک' },
-  { key: 'explanation_of_issue', label: 'توضیح پزشک درخصوص درمان و بیماری' },
+  { key: 'explanation_of_issue', label: 'توضیح پزشک درباره‌ی درمان و بیماری' },
 ] as const;
 
 export const METRIC_ORDER = ['quality_of_treatment', 'doctor_encounter', 'explanation_of_issue', 'waiting_time'] as const;

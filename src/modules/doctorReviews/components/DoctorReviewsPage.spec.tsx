@@ -96,9 +96,9 @@ describe('DoctorReviewsPage', () => {
     expect(await screen.findByText('عالی بود')).toBeInTheDocument();
     expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
     expect(screen.getByText('۱۲ نظر')).toBeInTheDocument();
-    expect(screen.getAllByText('۴٫۰')).toHaveLength(4);
+    expect(screen.getAllByText('۴٫۰')).toHaveLength(1);
     expect(screen.queryByText('ممنون')).not.toBeInTheDocument();
-    expect(screen.getAllByText('قابل نمایش فقط به درمانگر')).toHaveLength(1);
+    expect(screen.getAllByText('فقط شما می‌بینید')).toHaveLength(1);
     expect(await screen.findByText('مودب')).toBeInTheDocument();
     expect(screen.getByText('شلوغ')).toBeInTheDocument();
   });
@@ -106,7 +106,7 @@ describe('DoctorReviewsPage', () => {
   it('negative filter keeps only low-rated reviews', async () => {
     renderPage();
     await screen.findByText('عالی بود');
-    fireEvent.click(screen.getByRole('button', { name: 'نظرات منفی' }));
+    fireEvent.click(screen.getByRole('button', { name: 'امتیاز پایین' }));
     expect(screen.queryByText('عالی بود')).not.toBeInTheDocument();
     expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
   });
@@ -144,7 +144,7 @@ describe('DoctorReviewsPage', () => {
     });
     renderPage();
     await screen.findByText('نظر 1');
-    fireEvent.click(screen.getByRole('button', { name: 'نظرات منفی' }));
+    fireEvent.click(screen.getByRole('button', { name: 'امتیاز پایین' }));
     await waitFor(() => expect(get).toHaveBeenCalledWith('/ravi/v1/reviews', { params: { limit: 10, offset: 10 } }));
   });
 
@@ -160,10 +160,11 @@ describe('DoctorReviewsPage', () => {
     renderPage();
     expect((await screen.findAllByText('پاسخ من به بیمار')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('پاسخ پزشک').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getAllByRole('button', { name: 'حذف' })[0]);
+    fireEvent.click(screen.getAllByLabelText('ویرایش یا حذف پاسخ')[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'حذف پاسخ' }));
     expect(state.handleDelete).not.toHaveBeenCalled();
-    expect(screen.getByText('این پاسخ از نمایش عمومی برداشته شود؟')).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole('button', { name: 'حذف' })[0]);
+    expect(screen.getByText('این پاسخ حذف شود؟')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'حذف پاسخ' }));
     await waitFor(() => expect(state.handleDelete).toHaveBeenCalledTimes(1));
   });
 
@@ -182,9 +183,9 @@ describe('DoctorReviewsPage', () => {
       url === '/ravi/v1/doctors/me/answer-quality/available' ? { data: true } : base(url, config),
     );
     renderPage();
-    const link = await screen.findByRole('link', { name: /کیفیت پاسخگویی در ویزیت آنلاین/ });
+    const link = await screen.findByRole('link', { name: /کیفیت پاسخ در ویزیت آنلاین/ });
     expect(link).toHaveAttribute('href', '/dashboard/reviews/answer-quality');
-    expect(screen.getByText('گزارش جدید')).toBeInTheDocument();
+    expect(screen.getByText('گزارش تازه آماده است')).toBeInTheDocument();
     fireEvent.click(link);
     expect(localStorage.getItem('ravi_aq_seen_month')).toBe(`${new Date().getFullYear()}-${new Date().getMonth() + 1}`);
   });
@@ -192,7 +193,7 @@ describe('DoctorReviewsPage', () => {
   it('answer-quality box stays hidden when ravi says false', async () => {
     renderPage();
     await screen.findByText('عالی بود');
-    expect(screen.queryByText('کیفیت پاسخگویی در ویزیت آنلاین')).not.toBeInTheDocument();
+    expect(screen.queryByText('کیفیت پاسخ در ویزیت آنلاین')).not.toBeInTheDocument();
   });
 
   it('report flow: AI answer, then escalate to support', async () => {
@@ -203,8 +204,7 @@ describe('DoctorReviewsPage', () => {
     });
     renderPage();
     await screen.findByText('انتظار زیاد');
-    fireEvent.click(screen.getAllByLabelText('گزینه‌های بیشتر')[0]);
-    fireEvent.click(screen.getByText('گزارش تخلف یا خطا'));
+    fireEvent.click(screen.getByRole('button', { name: 'گزارش نظر' }));
     fireEvent.change(screen.getByPlaceholderText('علت گزارش را بنویسید...'), { target: { value: 'بیمار نیامده بود' } });
     fireEvent.click(screen.getByText('بررسی درخواست'));
     expect(await screen.findByText('نظر طبق قوانین است')).toBeInTheDocument();
@@ -225,10 +225,44 @@ describe('DoctorReviewsPage', () => {
     });
     renderPage();
     await screen.findByText('انتظار زیاد');
-    fireEvent.click(screen.getAllByLabelText('گزینه‌های بیشتر')[0]);
-    fireEvent.click(screen.getByText('گزارش تخلف یا خطا'));
+    fireEvent.click(screen.getByRole('button', { name: 'گزارش نظر' }));
     fireEvent.change(screen.getByPlaceholderText('علت گزارش را بنویسید...'), { target: { value: 'اشتباه است' } });
     fireEvent.click(screen.getByText('بررسی درخواست'));
     expect(await screen.findByText(/شماره تیکت ۹۹/)).toBeInTheDocument();
+  });
+
+  it('sub-scores are not on the page; tapping the score opens «جزئیات امتیاز»', async () => {
+    renderPage();
+    await screen.findByText('عالی بود');
+    expect(screen.queryByText('برخورد پزشک')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'جزئیات امتیاز' }));
+    const sheet = screen.getByRole('dialog', { name: 'جزئیات امتیاز' });
+    expect(sheet).toHaveTextContent('برخورد پزشک');
+    expect(sheet).toHaveTextContent('رسیدگی پزشک و مشخص بودن مسیر درمان');
+    fireEvent.click(screen.getByRole('button', { name: 'بستن' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('star distribution counts the loaded reviews and says how many', async () => {
+    renderPage();
+    await screen.findByText('عالی بود');
+    expect(screen.getByLabelText(/توزیع امتیاز ۲ نظر اخیر/)).toBeInTheDocument();
+  });
+
+  it('marks reviews newer than the previous visit and draws the line after the last new one', async () => {
+    localStorage.setItem('ravi_reviews_last_seen:dr-test', String(new Date('2026-11-11T12:00:00Z').getTime()));
+    renderPage();
+    await screen.findByText('عالی بود');
+    const line = await screen.findByRole('separator');
+    expect(line).toHaveTextContent('۱ نظر تازه از آخرین بازدید شما');
+    expect(screen.getAllByLabelText('تازه')).toHaveLength(1);
+    // the visit is moved to now for next time
+    expect(Number(localStorage.getItem('ravi_reviews_last_seen:dr-test'))).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('first visit on this device: no «new» line', async () => {
+    renderPage();
+    await screen.findByText('عالی بود');
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
   });
 });

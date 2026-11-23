@@ -10,7 +10,7 @@ import { ReactElement } from 'react';
 export const BazaarPage = () => (
   <>
     <Seo title="نظرات پروفایل من" noIndex />
-    <div className="flex md:h-[calc(100vh-80px)] flex-grow w-full overflow-y-auto bg-slate-50">
+    <div className="flex md:h-[calc(100vh-80px)] flex-grow w-full overflow-y-auto bg-slate-100">
       <DoctorReviewsPage />
     </div>
   </>

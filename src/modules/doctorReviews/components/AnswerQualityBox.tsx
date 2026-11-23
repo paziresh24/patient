@@ -36,23 +36,15 @@ export const AnswerQualityBox = () => {
           // the badge is only a hint
         }
       }}
-      className="block overflow-hidden rounded-2xl border border-emerald-200 bg-gradient-to-bl from-emerald-50 to-white transition-colors hover:border-emerald-300"
+      className="flex items-center gap-3 px-5 py-4"
     >
-      <div className="flex items-center gap-3 px-4 pt-4">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">{Icon.chat}</span>
-        <h2 className="flex-1 text-sm font-bold text-slate-900">کیفیت پاسخگویی در ویزیت آنلاین</h2>
-        {isNew && (
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-100/70 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            گزارش جدید
-          </span>
-        )}
-      </div>
-      <p className="px-4 pb-3 pt-2 text-xs leading-6 text-slate-600">نکته‌ای از مکالمات اخیر برای افزایش حس شنیده شدن بیماران</p>
-      <div className="flex items-center justify-between border-t border-emerald-100 px-4 py-3 text-xs font-bold text-emerald-700">
-        <span>مشاهده مصداق و تحلیل</span>
-        {Icon.chevronLeft}
-      </div>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/5 text-primary">{Icon.chat}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-bold text-slate-800">کیفیت پاسخ در ویزیت آنلاین</span>
+        {isNew && <span className="block text-[13px] text-slate-500">گزارش تازه آماده است</span>}
+      </span>
+      {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="گزارش جدید" />}
+      <span className="shrink-0 text-slate-300">{Icon.chevronLeft}</span>
     </Link>
   );
 };

@@ -1,7 +1,6 @@
 import Skeleton from '@/common/components/atom/skeleton';
-import Button from '@/common/components/atom/button/button';
 import classNames from '@/common/utils/classNames';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAvgWaiting, useCenterName, useDoctorRate, useDoctorReviewsList, useInsights, useMyDoctor, useSummary } from '../hooks';
 import { toFaDigits } from '../utils/format';
 import { isLowRating } from '../utils/rating';
@@ -10,20 +9,43 @@ import { InsightsCards } from './InsightsCards';
 import { OverviewCard } from './OverviewCard';
 import { ReviewCard } from './ReviewCard';
 import { SummaryCards } from './SummaryCards';
-import { Panel } from './ui';
+import { Icon, Panel } from './ui';
+import { RatingDistribution } from './OverviewCard';
+import { computeCardRate } from '../utils/rating';
 
 type Filter = 'all' | 'unanswered' | 'negative';
 
 const FILTERS: Array<{ key: Filter; label: string }> = [
-  { key: 'all', label: 'همه نظرات' },
+  { key: 'all', label: 'همه' },
   { key: 'unanswered', label: 'بی‌پاسخ' },
-  { key: 'negative', label: 'نظرات منفی' },
+  { key: 'negative', label: 'امتیاز پایین' },
 ];
 
 const EMPTY_TEXT: Record<Filter, string> = {
-  all: 'هنوز نظری ثبت نشده است.',
-  unanswered: 'به همهٔ نظرها پاسخ داده‌اید.',
-  negative: 'نظر منفی یافت نشد.',
+  all: 'هنوز نظری ثبت نشده است',
+  unanswered: 'همه‌ی نظرها پاسخ گرفته‌اند',
+  negative: 'نظری با امتیاز پایین ندارید',
+};
+
+/** How many of the newest loaded reviews feed the star distribution. */
+const DISTRIBUTION_SAMPLE = 50;
+const LAST_SEEN_KEY = 'ravi_reviews_last_seen';
+
+/** When the doctor last opened this page on this device (per doctor); read once, then moved to now. */
+const usePreviousVisit = (slug?: string) => {
+  const [previous, setPrevious] = useState<number | null>(null);
+  useEffect(() => {
+    if (!slug) return;
+    const key = `${LAST_SEEN_KEY}:${slug}`;
+    try {
+      const stored = Number(localStorage.getItem(key));
+      setPrevious(Number.isFinite(stored) && stored > 0 ? stored : null);
+      localStorage.setItem(key, String(Date.now()));
+    } catch {
+      // the «new» marker is only a hint
+    }
+  }, [slug]);
+  return previous;
 };
 
 const CenterOption = ({ id }: { id: string }) => {
@@ -32,7 +54,7 @@ const CenterOption = ({ id }: { id: string }) => {
 };
 
 const ReviewSkeleton = () => (
-  <Panel className="space-y-3 p-4 sm:p-5">
+  <Panel className="space-y-3 rounded-2xl border-slate-100 p-4 shadow-sm">
     <div className="flex items-center gap-3">
       <Skeleton w="2.5rem" h="2.5rem" rounded="full" />
       <div className="flex-1 space-y-2">
@@ -49,6 +71,7 @@ const ReviewSkeleton = () => (
 /** Doctor-side reviews dashboard: score overview, AI insight/summary, answer-quality, filters and the review list. */
 export const DoctorReviewsPage = () => {
   const { slug, doctorUserId, isLoading: meLoading } = useMyDoctor();
+  const previousVisit = usePreviousVisit(slug);
   const [filter, setFilter] = useState<Filter>('all');
   const [centerId, setCenterId] = useState('');
   // What each rendered card's own reply query says — wins over the list, so replying or deleting updates «بی‌پاسخ» at once.
@@ -80,6 +103,24 @@ export const DoctorReviewsPage = () => {
       .sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime());
     return { reviews: all, answered: answeredIds };
   }, [list.data, doctorUserId]);
+
+  const distribution = useMemo<RatingDistribution | null>(() => {
+    const counts: RatingDistribution['counts'] = [0, 0, 0, 0, 0];
+    let sample = 0;
+    for (const review of reviews.slice(0, DISTRIBUTION_SAMPLE)) {
+      const rate = computeCardRate(review as unknown as Record<string, unknown>);
+      if (rate == null) continue;
+      const stars = Math.min(5, Math.max(1, Math.round(rate)));
+      counts[5 - stars] += 1;
+      sample += 1;
+    }
+    return sample ? { counts, sample } : null;
+  }, [reviews]);
+
+  const isNew = useCallback(
+    (createdAt?: string) => previousVisit != null && Boolean(createdAt) && new Date(createdAt!).getTime() > previousVisit,
+    [previousVisit],
+  );
 
   const centers = useMemo(() => {
     const ids = new Set<string>();
@@ -140,99 +181,133 @@ export const DoctorReviewsPage = () => {
 
   const listError = list.isError && reviews.length === 0;
   const showEmpty = !list.isLoading && !listError && !pagingFailed && !hasNextPage && visible.length === 0;
-  const emptyText = centerId && filter === 'all' ? 'نظری برای این مرکز یافت نشد.' : EMPTY_TEXT[filter];
+  const emptyText = centerId && filter === 'all' ? 'نظری برای این مرکز نیست' : EMPTY_TEXT[filter];
+
+  const newCount = visible.filter(review => isNew(review.createdAt)).length;
+  // The «new since your last visit» line sits right after the last new review; the raavi card follows it.
+  const dividerAfter = newCount > 0 && newCount < visible.length ? newCount - 1 : -1;
+  const insightsNode = insightsReport ? (
+    <InsightsCards report={insightsReport} />
+  ) : insights.isFetched ? (
+    <SummaryCards output={summary.data} isLoading={summary.isLoading} isError={summary.isError} onRetry={() => summary.refetch()} />
+  ) : null;
+  const insightsAt = dividerAfter >= 0 ? dividerAfter : Math.min(1, visible.length - 1);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-10 pt-4 md:pt-6" dir="rtl">
-      <h1 className="text-lg font-bold text-slate-900">راوی؛ نظرات بیماران</h1>
-
-      <OverviewCard rate={rate.data?.rate} total={rate.data?.total} isLoading={rate.isLoading} waiting={waiting.data} />
-
-      <AnswerQualityBox />
-
-      {insightsReport ? (
-        <InsightsCards report={insightsReport} />
-      ) : (
-        insights.isFetched && (
-          <SummaryCards output={summary.data} isLoading={summary.isLoading} isError={summary.isError} onRetry={() => summary.refetch()} />
-        )
-      )}
-
-      <div className="sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 bg-slate-50/95 px-4 py-2 backdrop-blur" role="toolbar" aria-label="فیلتر نظرات">
-        <div className="flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-          {FILTERS.map(item => (
-            <button
-              key={item.key}
-              type="button"
-              aria-pressed={filter === item.key}
-              onClick={() => setFilter(item.key)}
-              className={classNames(
-                'h-9 shrink-0 rounded-full px-3.5 text-sm font-medium transition-colors',
-                filter === item.key ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:border-slate-300',
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-        {centers.length > 1 && (
-          <div className="relative w-full sm:mr-auto sm:w-52">
-            <select
-              className="h-9 w-full appearance-none rounded-full border border-slate-200 bg-white py-0 pl-8 pr-3.5 text-sm leading-9 text-slate-700 outline-primary"
-              aria-label="انتخاب مرکز"
-              value={centerId}
-              onChange={event => setCenterId(event.target.value)}
-            >
-              <option value="">همه مراکز</option>
-              {centers.map(id => (
-                <CenterOption key={id} id={id} />
-              ))}
-            </select>
-            <svg className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
-              <path d="M6 9l6 6 6-6" />
-            </svg>
-          </div>
-        )}
+    <div className="w-full bg-slate-100 md:bg-transparent" dir="rtl">
+      <div className="mx-auto grid w-full max-w-lg grid-cols-[2rem_1fr_2rem] items-center px-4 pt-3 md:max-w-5xl md:px-6">
+        <button type="button" onClick={() => window.history.back()} className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-900 shadow-sm" aria-label="بازگشت">
+          <span className="rotate-180">{Icon.chevronLeft}</span>
+        </button>
+        <h1 className="text-center text-[17px] font-bold text-slate-900">نظرات بیماران</h1>
       </div>
 
-      <main className="space-y-3">
-        {list.isLoading && (
-          <>
-            <ReviewSkeleton />
-            <ReviewSkeleton />
-            <ReviewSkeleton />
-          </>
-        )}
+      <div className="mx-auto grid w-full max-w-lg grid-cols-12 items-start gap-x-6 gap-y-4 px-4 pb-24 pt-3 md:max-w-5xl md:px-6">
+        <aside className="col-span-12 flex min-w-0 flex-col md:sticky md:top-3 md:col-span-5">
+          <OverviewCard
+            rate={rate.data?.rate}
+            total={rate.data?.total}
+            isLoading={rate.isLoading}
+            waiting={waiting.data}
+            distribution={distribution}
+            strengths={(insightsReport?.strengths ?? []).filter(Boolean)}
+            footer={<AnswerQualityBox />}
+          />
+        </aside>
 
-        {listError && (
-          <Panel className="space-y-3 p-8 text-center">
-            <p className="text-sm text-rose-600">دریافت نظرات با خطا مواجه شد.</p>
-            <Button variant="secondary" size="sm" onClick={() => list.refetch()}>
-              تلاش مجدد
-            </Button>
-          </Panel>
-        )}
-
-        {visible.map(review => (
-          <ReviewCard key={review.id} review={review} doctorSlug={slug} doctorUserId={doctorUserId} onReplyState={reportReply} />
-        ))}
-
-        {showEmpty && <Panel className="p-8 text-center text-sm text-slate-500">{emptyText}</Panel>}
-
-        {pagingFailed && (
-          <div className="flex justify-center py-2">
-            <Button variant="secondary" size="sm" onClick={() => fetchNextPage()}>
-              تلاش مجدد
-            </Button>
+        <section className="col-span-12 flex min-w-0 max-w-2xl flex-col gap-3 md:col-span-7">
+          <p className="px-1 text-[15px] font-bold text-slate-900">نظرها</p>
+          <div className="sticky top-0 z-10 -mx-4 flex items-center gap-2 bg-slate-100/90 px-4 py-2 backdrop-blur md:mx-0 md:bg-transparent md:px-0" role="toolbar" aria-label="فیلتر نظرات">
+            <div className="flex flex-1 rounded-full border border-slate-200/80 bg-slate-100/80 p-0.5">
+              {FILTERS.map(item => (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={filter === item.key}
+                  onClick={() => setFilter(item.key)}
+                  className={classNames(
+                    'h-9 flex-1 rounded-full text-[13px] transition-colors',
+                    filter === item.key ? 'bg-white font-semibold text-slate-800 shadow-[0_1px_2px_rgba(23,23,23,0.06)]' : 'font-medium text-slate-500',
+                  )}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {centers.length > 1 && (
+              <label
+                className={classNames(
+                  'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-white',
+                  centerId ? 'border-primary text-primary' : 'border-slate-200/80 text-slate-600',
+                )}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+                  <path d="M4 6h16M7 12h10M10 18h4" />
+                </svg>
+                <select className="absolute inset-0 cursor-pointer opacity-0" aria-label="انتخاب مرکز" value={centerId} onChange={event => setCenterId(event.target.value)}>
+                  <option value="">همه مراکز</option>
+                  {centers.map(id => (
+                    <CenterOption key={id} id={id} />
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
-        )}
 
-        {hasNextPage && (
-          <div ref={sentinel} className="space-y-3">
-            {isFetchingNextPage && <ReviewSkeleton />}
-          </div>
-        )}
-      </main>
+          {list.isLoading && (
+            <>
+              <ReviewSkeleton />
+              <ReviewSkeleton />
+              <ReviewSkeleton />
+            </>
+          )}
+
+          {listError && (
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-100 bg-white p-5 text-center shadow-sm">
+              <p className="text-[15px] font-bold text-slate-800">نظرها بارگیری نشد</p>
+              <button type="button" onClick={() => list.refetch()} className="mt-3 inline-flex h-9 items-center rounded-lg border border-primary/40 px-3 text-[13px] font-bold text-primary">
+                تلاش دوباره
+              </button>
+            </div>
+          )}
+
+          {visible.length === 0 && !list.isLoading && insightsNode}
+
+          {visible.map((review, index) => (
+            <Fragment key={review.id}>
+              <ReviewCard review={review} doctorSlug={slug} doctorUserId={doctorUserId} isNew={isNew(review.createdAt)} onReplyState={reportReply} />
+              {index === dividerAfter && (
+                <div className="flex items-center gap-3 py-1" role="separator">
+                  <span className="h-px flex-1 bg-primary/30" />
+                  <span className="text-[13px] font-bold text-primary">{toFaDigits(newCount)} نظر تازه از آخرین بازدید شما</span>
+                  <span className="h-px flex-1 bg-primary/30" />
+                </div>
+              )}
+              {index === insightsAt && insightsNode}
+            </Fragment>
+          ))}
+
+          {showEmpty && (
+            <div className="flex items-center justify-center rounded-2xl border border-slate-100 bg-white p-5 text-center shadow-sm">
+              <p className="text-[15px] font-bold text-slate-800">{emptyText}</p>
+            </div>
+          )}
+
+          {pagingFailed && (
+            <div className="flex justify-center py-2">
+              <button type="button" onClick={() => fetchNextPage()} className="inline-flex h-9 items-center rounded-lg border border-primary/40 px-3 text-[13px] font-bold text-primary">
+                تلاش دوباره
+              </button>
+            </div>
+          )}
+
+          {hasNextPage && (
+            <div ref={sentinel} className="space-y-3">
+              {isFetchingNextPage && <ReviewSkeleton />}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 };
