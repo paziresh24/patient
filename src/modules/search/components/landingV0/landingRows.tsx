@@ -13,6 +13,7 @@ import { getBookmarksList } from '@/common/apis/services/bookmarks/getBookmarksL
 import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { corporateCardPrice } from '@/modules/corporate/livePrices';
 import { useCorporateMember } from '@/modules/corporate/rollout';
+import { useHydrated } from '@/common/hooks/useHydrated';
 import { BookmarkDoctorInfo } from '@/modules/patient/views/bookmarksList';
 import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
 import { useQueries, useQuery } from '@tanstack/react-query';
@@ -304,9 +305,11 @@ const DoctorCards = ({
   const v2On = (card: LandingCard) => !!(liveLink ?? v2Link ?? (ownCard || null)) && hasV2Data(card);
   const withVat = useOnlineVisitPriceWithVat('search');
   const corporateMember = useCorporateMember();
+  // the price fallback after mount only, as on the server (onlineVisitPrice.tsx `clientReady`)
+  const priceClientReady = useHydrated();
   const priceOf = (card: LandingCard) => {
     try {
-      return corporateCardPrice(onlineVisitPriceLabel(card as never, withVat), card as never, withVat, corporateMember);
+      return corporateCardPrice(onlineVisitPriceLabel(card as never, withVat, priceClientReady), card as never, withVat, corporateMember);
     } catch {
       return undefined;
     }
