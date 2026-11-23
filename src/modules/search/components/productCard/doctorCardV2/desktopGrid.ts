@@ -26,11 +26,11 @@ export const DESKTOP_LIST_MAX = 820;
 
 /**
  * Design «و» (stack on desktop, owner 2026-11-22): no max width, so the cards' edges line up with the logo and the login button.
- * Only a list whose card really drew the «buttons» layout (`data-doctor-card-v2-desk`, set after matchMedia in a layout effect):
+ * Only a list whose card really drew the desktop «columns» layout (`data-doctor-card-v2-desk`, set after matchMedia in a layout effect):
  * the icon design keeps its 820px list, and a tablet without a mouse keeps the phone card at 820px as before.
  */
 export const DESKTOP_LIST_MAX_BUTTONS: number | null = null;
-const BUTTONS = '[data-doctor-card-v2-desk="buttons"]';
+const BUTTONS = '[data-doctor-card-v2-desk="columns"]';
 
 /**
  * The results column (the page's `flex flex-col w-full`, a flex item of the row beside the filters) shrinks to its share:
