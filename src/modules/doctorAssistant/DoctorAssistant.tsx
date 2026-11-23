@@ -782,22 +782,6 @@ export const DoctorAssistantLayer = () => {
     <div className={classNames('fixed inset-0 z-[60] md:hidden', leaving && 'pointer-events-none')} dir="rtl">
       {/* the panel stays; a tap on it closes the assistant */}
       <button type="button" aria-label="بستن دستیار" className="absolute inset-0 h-full w-full cursor-default" onClick={closeBar} />
-      {/* light frosted glass rising from the bottom, clear at the top: the panel is still the page */}
-      <span
-        aria-hidden
-        className={classNames(
-          'pointer-events-none absolute inset-x-0 bottom-0 h-[78vh] backdrop-blur-[14px] motion-reduce:animate-none',
-          leaving
-            ? 'animate-[assistant-glass-out_220ms_cubic-bezier(0.4,0,1,1)_both]'
-            : 'animate-[assistant-glass_420ms_cubic-bezier(0.2,0,0,1)_both]',
-        )}
-        style={{
-          background:
-            'linear-gradient(to top, rgb(244 246 250 / 0.97) 0%, rgb(244 246 250 / 0.92) 38%, rgb(244 246 250 / 0.55) 62%, rgb(244 246 250 / 0) 100%)',
-          WebkitMaskImage: 'linear-gradient(to top, #000 0, #000 55%, transparent 100%)',
-          maskImage: 'linear-gradient(to top, #000 0, #000 55%, transparent 100%)',
-        }}
-      />
       <div
         className="pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-end px-[clamp(12px,calc(20vw_-_52px),24px)] pt-[calc(env(safe-area-inset-top)_+_24vh)] [&>*]:pointer-events-auto"
         style={
@@ -806,127 +790,145 @@ export const DoctorAssistantLayer = () => {
             : { bottom: 0, paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }
         }
       >
-        {chatting ? (
-          <Conversation />
-        ) : draft.trim() ? null : (
-          <div className={classNames('mb-2.5 flex flex-wrap gap-1.5', leaving && 'animate-[assistant-fade-out_200ms_ease-in_both]')}>
-            {SUGGESTIONS.map((s, i) => (
-              <button
-                key={s}
-                type="button"
-                className="press shrink-0 rounded-full bg-white px-3 py-[7px] text-[12.5px] text-slate-700 shadow-[0_1px_3px_rgb(15_23_42_/_0.08),0_4px_12px_rgb(15_23_42_/_0.05)] animate-[assistant-in_240ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none"
-                style={{ animationDelay: `${CONTENT_MS + i * STEP_MS}ms` }}
-                onClick={() => {
-                  haptic('selection');
-                  setDraft(draft.trim() ? `${draft.trim()} ${s} ` : `${s} `);
-                  inputRef.current?.focus({ preventScroll: true });
-                }}
-              >
-                {s}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {error && (
-          <p
-            key={error}
-            className="m-0 mb-1.5 px-2 text-xs text-red-600 animate-[assistant-shake_320ms_ease-in-out] motion-reduce:animate-none"
-          >
-            {error}
-          </p>
-        )}
-        <div className="flex shrink-0 items-end gap-2">
-          <div
+        <div className="relative isolate flex min-h-0 flex-col">
+          {/* the frosted glass sits right behind the conversation and the field — nearly opaque there, so the panel never
+              reads through a message (owner: «خیلی تفکیک سخته») — and fades out only in a short band above the first one */}
+          <span
+            aria-hidden
             className={classNames(
-              'min-w-0 flex-1 origin-bottom-left rounded-[24px] bg-white px-4 motion-reduce:animate-none',
-              PILL_SHADOW,
-              leaving ? exit : enter,
+              'pointer-events-none absolute -bottom-[200px] -top-[88px] left-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] right-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] -z-10 backdrop-blur-[16px] motion-reduce:animate-none',
+              leaving
+                ? 'animate-[assistant-glass-out_220ms_cubic-bezier(0.4,0,1,1)_both]'
+                : 'animate-[assistant-glass_420ms_cubic-bezier(0.2,0,0,1)_both]',
             )}
-          >
-            {mic.recording ? (
-              <div
-                className="flex h-12 items-center gap-2.5 animate-[assistant-in_180ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
-                aria-live="polite"
-              >
-                <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold tabular-nums text-red-500">
-                  <i aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
-                  {clock(mic.seconds)}
-                </span>
-                <VoiceMeter analyser={mic.analyser} />
-              </div>
-            ) : voice ? (
-              // recorded, not sent yet: listen first, or throw it away
-              <div className="flex h-12 items-center gap-1 animate-[assistant-pop_220ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none">
-                <VoiceDraft blob={voice.blob} />
+            style={{
+              background: 'rgb(244 246 250 / 0.94)',
+              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
+              maskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
+            }}
+          />
+          {chatting ? (
+            <Conversation />
+          ) : draft.trim() ? null : (
+            <div className={classNames('mb-2.5 flex flex-wrap gap-1.5', leaving && 'animate-[assistant-fade-out_200ms_ease-in_both]')}>
+              {SUGGESTIONS.map((s, i) => (
                 <button
+                  key={s}
                   type="button"
-                  aria-label="حذف پیام صوتی"
-                  className="press -me-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400"
-                  onClick={() => setVoice(null)}
+                  className="press shrink-0 rounded-full bg-white px-3 py-[7px] text-[12.5px] text-slate-700 shadow-[0_1px_3px_rgb(15_23_42_/_0.08),0_4px_12px_rgb(15_23_42_/_0.05)] animate-[assistant-in_240ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none"
+                  style={{ animationDelay: `${CONTENT_MS + i * STEP_MS}ms` }}
+                  onClick={() => {
+                    haptic('selection');
+                    setDraft(draft.trim() ? `${draft.trim()} ${s} ` : `${s} `);
+                    inputRef.current?.focus({ preventScroll: true });
+                  }}
                 >
-                  ✕
+                  {s}
                 </button>
-              </div>
-            ) : (
-              <textarea
-                ref={inputRef}
-                rows={1}
-                value={draft}
-                aria-label={chatting ? 'پیام شما' : 'درخواست شما'}
-                placeholder={chatting ? 'پیام به دستیار…' : 'چه کاری برایتان انجام بدهم؟'}
-                className="block w-full resize-none bg-transparent py-[11px] text-[15px] leading-[26px] text-slate-900 outline-none placeholder:text-slate-400"
-                // no focus ring: the pill is the field (Chrome draws its own ring otherwise)
-                style={{ minHeight: 48, maxHeight: 140, outline: 'none', boxShadow: 'none' }}
-                onChange={e => {
-                  setDraft(e.target.value);
-                  e.target.style.height = 'auto';
-                  e.target.style.height = `${Math.max(48, e.target.scrollHeight)}px`;
-                }}
-              />
+              ))}
+            </div>
+          )}
+
+          {error && (
+            <p
+              key={error}
+              className="m-0 mb-1.5 px-2 text-xs text-red-600 animate-[assistant-shake_320ms_ease-in-out] motion-reduce:animate-none"
+            >
+              {error}
+            </p>
+          )}
+          <div className="flex shrink-0 items-end gap-2">
+            <div
+              className={classNames(
+                'min-w-0 flex-1 origin-bottom-left rounded-[24px] bg-white px-4 motion-reduce:animate-none',
+                PILL_SHADOW,
+                leaving ? exit : enter,
+              )}
+            >
+              {mic.recording ? (
+                <div
+                  className="flex h-12 items-center gap-2.5 animate-[assistant-in_180ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
+                  aria-live="polite"
+                >
+                  <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold tabular-nums text-red-500">
+                    <i aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
+                    {clock(mic.seconds)}
+                  </span>
+                  <VoiceMeter analyser={mic.analyser} />
+                </div>
+              ) : voice ? (
+                // recorded, not sent yet: listen first, or throw it away
+                <div className="flex h-12 items-center gap-1 animate-[assistant-pop_220ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none">
+                  <VoiceDraft blob={voice.blob} />
+                  <button
+                    type="button"
+                    aria-label="حذف پیام صوتی"
+                    className="press -me-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400"
+                    onClick={() => setVoice(null)}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : (
+                <textarea
+                  ref={inputRef}
+                  rows={1}
+                  value={draft}
+                  aria-label={chatting ? 'پیام شما' : 'درخواست شما'}
+                  placeholder={chatting ? 'پیام به دستیار…' : 'چه کاری برایتان انجام بدهم؟'}
+                  className="block w-full resize-none bg-transparent py-[11px] text-[15px] leading-[26px] text-slate-900 outline-none placeholder:text-slate-400"
+                  // no focus ring: the pill is the field (Chrome draws its own ring otherwise)
+                  style={{ minHeight: 48, maxHeight: 140, outline: 'none', boxShadow: 'none' }}
+                  onChange={e => {
+                    setDraft(e.target.value);
+                    e.target.style.height = 'auto';
+                    e.target.style.height = `${Math.max(48, e.target.scrollHeight)}px`;
+                  }}
+                />
+              )}
+            </div>
+            {action === 'stop' && (
+              <button
+                type="button"
+                aria-label="پایان ضبط"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-500 text-white animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1),assistant-ring_1.4s_ease-out_200ms_infinite] motion-reduce:animate-none"
+                onClick={mic.toggle}
+              >
+                <StopIcon />
+              </button>
+            )}
+            {action === 'mic' && (
+              <button
+                type="button"
+                aria-label="گفتن با صدا"
+                className={classNames(
+                  'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 motion-reduce:animate-none',
+                  PILL_SHADOW,
+                  leaving ? exit : 'animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)_230ms_both]',
+                )}
+                onClick={mic.toggle}
+              >
+                <MicIcon />
+              </button>
+            )}
+            {action === 'send' && (
+              <button
+                type="button"
+                aria-label={chatting ? 'فرستادن پیام' : 'فرستادن درخواست'}
+                disabled={!hasContent || sending}
+                className={classNames(
+                  'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow,transform] duration-200 active:scale-90',
+                  'animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none',
+                  hasContent ? 'bg-primary text-white shadow-[0_4px_14px_rgb(56_97_251_/_0.35)]' : 'bg-slate-200 text-slate-400',
+                )}
+                onClick={send}
+              >
+                <span key={sending ? 'sending' : 'idle'} className="animate-[assistant-pop_160ms_ease-out] motion-reduce:animate-none">
+                  {sending ? <Spinner className="border-white/40 border-t-white" /> : <SendIcon />}
+                </span>
+              </button>
             )}
           </div>
-          {action === 'stop' && (
-            <button
-              type="button"
-              aria-label="پایان ضبط"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-500 text-white animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1),assistant-ring_1.4s_ease-out_200ms_infinite] motion-reduce:animate-none"
-              onClick={mic.toggle}
-            >
-              <StopIcon />
-            </button>
-          )}
-          {action === 'mic' && (
-            <button
-              type="button"
-              aria-label="گفتن با صدا"
-              className={classNames(
-                'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 motion-reduce:animate-none',
-                PILL_SHADOW,
-                leaving ? exit : 'animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)_230ms_both]',
-              )}
-              onClick={mic.toggle}
-            >
-              <MicIcon />
-            </button>
-          )}
-          {action === 'send' && (
-            <button
-              type="button"
-              aria-label={chatting ? 'فرستادن پیام' : 'فرستادن درخواست'}
-              disabled={!hasContent || sending}
-              className={classNames(
-                'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow,transform] duration-200 active:scale-90',
-                'animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none',
-                hasContent ? 'bg-primary text-white shadow-[0_4px_14px_rgb(56_97_251_/_0.35)]' : 'bg-slate-200 text-slate-400',
-              )}
-              onClick={send}
-            >
-              <span key={sending ? 'sending' : 'idle'} className="animate-[assistant-pop_160ms_ease-out] motion-reduce:animate-none">
-                {sending ? <Spinner className="border-white/40 border-t-white" /> : <SendIcon />}
-              </span>
-            </button>
-          )}
         </div>
       </div>
     </div>,
