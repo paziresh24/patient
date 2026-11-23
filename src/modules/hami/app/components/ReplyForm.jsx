@@ -2911,7 +2911,7 @@ export default function ReplyForm({
         </div>
       </div>
       <div
-        className="relative order-3 flex shrink-0 items-end self-end"
+        className="relative order-first flex shrink-0 items-end self-end"
       >
         {betaHolding && !betaLocked && holdModeRef.current === "voice" && (
           <span className="pointer-events-none absolute inset-x-0 bottom-[calc(100%+10px)] z-[10060] mx-auto flex w-fit animate-bounce-slow flex-col items-center gap-1 rounded-full border border-slate-200 bg-white px-1.5 py-2 text-primary shadow-card" aria-hidden>
