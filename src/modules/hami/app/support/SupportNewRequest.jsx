@@ -12,7 +12,9 @@
  * (newRequestContext.js), the message stays the user's own text. After filing the request itself opens.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarDays, ChevronDown, Lightbulb, Paperclip, SendHorizontal, Video, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronDown, Lightbulb, Paperclip, SendHorizontal, Video, X } from "lucide-react";
+import Modal from "@/common/components/atom/modal";
+import Switch from "@/common/components/atom/switch";
 import classNames from "@/common/utils/classNames";
 import { useDoctorDeviceCached } from "@/common/hooks/useDoctorDeviceCached";
 import { hasDoctorIdentity } from "@/common/utils/doctorIdentity";
@@ -135,7 +137,14 @@ function AppBar({ title, onBack }) {
   );
 }
 
-/** The role, small: one muted line; tapping it shows the other roles inline. */
+const ROLE_HINTS = {
+  patient: "درباره نوبت یا ویزیت خودم",
+  doctor: "درباره مطب، نوبت‌دهی یا ویزیت آنلاینم",
+  secretary: "برای پزشکی که منشی‌اش هستم",
+  center: "از طرف درمانگاه یا مرکز درمانی",
+};
+
+/** The role, small: one muted line; tapping it opens a sheet with the four roles (the app's own bottom sheet). */
 function RoleLine({ role, onChange, disabled }) {
   const [open, setOpen] = useState(false);
   return (
@@ -143,15 +152,15 @@ function RoleLine({ role, onChange, disabled }) {
       <button
         type="button"
         disabled={disabled}
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="dialog"
+        onClick={() => setOpen(true)}
         className="flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-[12px] text-slate-500"
       >
         درخواست به‌عنوان <span className="font-medium text-slate-700">{ROLES[role].label}</span>
-        <ChevronDown size={14} className={classNames("transition", open && "rotate-180")} aria-hidden />
+        <ChevronDown size={14} aria-hidden />
       </button>
-      {open && (
-        <div className="mt-2 flex flex-wrap gap-1.5" role="radiogroup" aria-label="نقش">
+      <Modal isOpen={open} onClose={() => setOpen(false)} name="support-role" title="درخواست به‌عنوان">
+        <div className="-mx-1 flex flex-col" role="radiogroup" aria-label="نقش">
           {ROLE_ORDER.map((id) => (
             <button
               key={id}
@@ -162,16 +171,17 @@ function RoleLine({ role, onChange, disabled }) {
                 setOpen(false);
                 if (id !== role) onChange(id);
               }}
-              className={classNames(
-                "cursor-pointer rounded-full border px-3 py-1 text-[12px] transition",
-                role === id ? "border-primary bg-primary/10 font-medium text-primary" : "border-slate-200 bg-white text-slate-600"
-              )}
+              className="flex w-full cursor-pointer items-center gap-3 rounded-xl border-0 bg-transparent px-2 py-3 text-start active:bg-slate-100"
             >
-              {ROLES[id].label}
+              <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <span className={classNames("text-[15px] text-slate-900", role === id && "font-semibold")}>{ROLES[id].label}</span>
+                <span className="text-[12.5px] text-slate-500">{ROLE_HINTS[id]}</span>
+              </span>
+              {role === id && <Check size={20} strokeWidth={2.4} className="shrink-0 text-primary" aria-hidden />}
             </button>
           ))}
         </div>
-      )}
+      </Modal>
     </div>
   );
 }
@@ -714,17 +724,24 @@ export default function SupportNewRequest() {
               }}
             />
           )}
-          <label className="mt-3 flex cursor-pointer items-start gap-2 px-1 text-[12.5px] leading-6 text-slate-600">
-            <input
-              type="checkbox"
-              checked={share}
-              disabled={sending}
-              onChange={(e) => setShare(e.target.checked)}
-              data-testid="request-share"
-              className="mt-1 size-4 shrink-0 accent-[var(--color-primary,#3861fb)]"
-            />
-            اطلاعات حساب و دستگاه همراه درخواست ارسال شود و همکاران پشتیبانی بتوانند برای بررسی وارد حساب من شوند.
-          </label>
+          {/* the consent as a settings row: the whole row toggles, the switch is the app's own */}
+          <div
+            role="button"
+            tabIndex={0}
+            aria-pressed={share}
+            data-testid="request-share"
+            onClick={() => !sending && setShare((v) => !v)}
+            onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && !sending && setShare((v) => !v)}
+            className="mt-3 flex cursor-pointer items-center gap-3 rounded-2xl bg-white px-4 py-3"
+          >
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span className="text-[14px] font-medium text-slate-900">اجازهٔ بررسی حساب</span>
+              <span className="text-[12px] leading-5 text-slate-500">اطلاعات حساب و دستگاه همراه درخواست می‌رود و پشتیبانی می‌تواند برای بررسی وارد حساب شما شود.</span>
+            </span>
+            <span onClick={(e) => e.stopPropagation()}>
+              <Switch checked={share} disabled={sending} aria-label="اجازهٔ بررسی حساب" onChange={(e) => setShare(e.target.checked)} />
+            </span>
+          </div>
         </section>
       )}
       {role === "center" && (

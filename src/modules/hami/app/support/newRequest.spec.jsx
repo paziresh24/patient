@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import SupportNewRequest from "./SupportNewRequest";
 
 const mockApiFetch = jest.fn();
@@ -35,6 +35,7 @@ jest.mock("./DoctorNewRequest", () => ({
 jest.mock("@/modules/login/store/userInfo", () => ({
   useUserInfoStore: (select) => select({ info: mockUser, isLogin: true }),
 }));
+jest.mock("@/common/components/atom/modal", () => ({ __esModule: true, default: ({ isOpen, title, children }) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null) }));
 jest.mock("@/common/hooks/useDoctorDeviceCached", () => ({ useDoctorDeviceCached: () => false }));
 jest.mock("@/modules/doctorPanel/apis/myPatients", () => ({ getDoctorProfile: async () => ({ name: "سینا", family: "محسنی", medical_code: 77 }) }));
 jest.mock("@/modules/doctorPanel/secretary/useSecretarySession", () => ({ useSecretarySession: () => mockSecretary }));
@@ -187,7 +188,8 @@ describe("doctor and secretary", () => {
     render(<SupportNewRequest />);
     await screen.findByText("انتخاب علی");
     fireEvent.click(screen.getByRole("button", { name: /درخواست به‌عنوان/ }));
-    fireEvent.click(screen.getByRole("radio", { name: "بیمار" }));
+    const sheet = screen.getByRole("dialog", { name: "درخواست به‌عنوان" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: /^بیمار/ }));
     expect(await screen.findByText("نوبت 0", { exact: false })).toBeTruthy();
   });
 });
