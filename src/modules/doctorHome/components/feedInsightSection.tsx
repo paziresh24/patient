@@ -172,7 +172,7 @@ export const FeedInsightSection = ({
       >
         {reviewsSheet.open && (
           nativeReviews ? (
-            <div className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
+            <div data-sheet-scroll className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
               <DoctorReviewsPage mode="sheet" />
             </div>
           ) : (

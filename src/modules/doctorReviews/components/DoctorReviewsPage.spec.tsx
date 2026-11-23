@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { raviApisClient } from '@/common/apis/client';
 import { DoctorReviewsPage } from './DoctorReviewsPage';
@@ -161,10 +161,10 @@ describe('DoctorReviewsPage', () => {
     expect((await screen.findAllByText('پاسخ من به بیمار')).length).toBeGreaterThan(0);
     expect(screen.getAllByText('پاسخ شما').length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByLabelText('ویرایش یا حذف پاسخ')[0]);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'حذف پاسخ' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'حذف پاسخ' }));
     expect(state.handleDelete).not.toHaveBeenCalled();
-    expect(screen.getByText('این پاسخ حذف شود؟')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'حذف پاسخ' }));
+    const confirm = await screen.findByRole('dialog', { name: 'این پاسخ حذف شود؟' });
+    fireEvent.click(within(confirm).getByRole('button', { name: 'حذف پاسخ' }));
     await waitFor(() => expect(state.handleDelete).toHaveBeenCalledTimes(1));
   });
 
@@ -205,7 +205,7 @@ describe('DoctorReviewsPage', () => {
     renderPage();
     await screen.findByText('انتظار زیاد');
     fireEvent.click(screen.getAllByLabelText('بیشتر')[0]);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'گزارش نظر' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'گزارش نظر' }));
     fireEvent.change(screen.getByPlaceholderText('علت گزارش را بنویسید...'), { target: { value: 'بیمار نیامده بود' } });
     fireEvent.click(screen.getByText('بررسی درخواست'));
     expect(await screen.findByText('نظر طبق قوانین است')).toBeInTheDocument();
@@ -227,7 +227,7 @@ describe('DoctorReviewsPage', () => {
     renderPage();
     await screen.findByText('انتظار زیاد');
     fireEvent.click(screen.getAllByLabelText('بیشتر')[0]);
-    fireEvent.click(screen.getByRole('menuitem', { name: 'گزارش نظر' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'گزارش نظر' }));
     fireEvent.change(screen.getByPlaceholderText('علت گزارش را بنویسید...'), { target: { value: 'اشتباه است' } });
     fireEvent.click(screen.getByText('بررسی درخواست'));
     expect(await screen.findByText(/شماره تیکت ۹۹/)).toBeInTheDocument();
