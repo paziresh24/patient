@@ -101,8 +101,11 @@ export const ConsultBannerV2 = ({
   result,
   onBox,
   onButton,
+  testId = 'consult-banner',
 }: {
-  barRef: React.RefObject<HTMLDivElement>;
+  barRef?: React.RefObject<HTMLDivElement>;
+  /** the server HTML carries both banners; only the one React keeps is the `consult-banner` the e2e guard counts */
+  testId?: string;
   category?: string;
   result: unknown;
   onBox: () => void;
@@ -131,10 +134,10 @@ export const ConsultBannerV2 = ({
   return (
     <div
       ref={barRef}
-      data-testid="consult-banner"
+      data-testid={testId}
       data-design="v2"
       onClick={onBox}
-      className="relative mb-3 cursor-pointer rounded-2xl border border-indigo-100 bg-gradient-to-b from-[#f5f8ff] to-white to-70% px-4 py-3.5 md:hidden"
+      className="relative mb-3 cursor-pointer rounded-2xl border border-indigo-100 bg-gradient-to-b from-[#f5f8ff] to-white to-70% px-4 py-5 md:hidden"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[15px] font-extrabold leading-6 text-slate-900">{title}</span>

@@ -41,12 +41,17 @@ describe('ConsultBanner on the server (DR-08 §۱۸ — it is an LCP candidate)'
     expect(html).not.toContain('aria-label="بستن"');
   });
 
-  it('carries no A/B machinery: no pre-paint script, no CSS switch, no arm attributes', () => {
+  it('no leftovers of the finished A/Bs (!647/!803)', () => {
     const html = renderToString(<ConsultBanner />);
-    expect(html).not.toContain('<script');
-    expect(html).not.toContain('<style');
     expect(html).not.toContain('data-consult-bar');
     expect(html).not.toContain('consult-banner-full');
+  });
+  it('the v2 A/B (owner 2026-11-23, «نباید شیفت بخوره»): today’s bar is the visible default, the new one is in the HTML hidden, and an inline script picks before the first paint', () => {
+    const html = renderToString(<ConsultBanner />);
+    expect(html.indexOf('class="consult-v1-slot"')).toBeLessThan(html.indexOf('class="consult-v2-slot"'));
+    expect(html).toContain('.consult-v2-slot{display:none}');
+    expect(html).toContain('data-testid="consult-banner-v2"');
+    expect(html).toMatch(/<script>\(function\(\)\{try\{var q=new URLSearchParams/);
   });
 
   it('ignores the A/B env vars while they are still set in gitops: the same HTML as without them', () => {
@@ -69,7 +74,15 @@ describe('no-category bar on the server: the photos + button bar for everyone (o
     isInPersonView: false,
     search: {
       query_id: 'q1',
-      result: [{ _id: 'a', type: 'doctor', title: 'دکتر الف', image: 'https://pic.paziresh24.com/api/image/1', actions: [{ title: 'ویزیت آنلاین' }] }],
+      result: [
+        {
+          _id: 'a',
+          type: 'doctor',
+          title: 'دکتر الف',
+          image: 'https://pic.paziresh24.com/api/image/1',
+          actions: [{ title: 'ویزیت آنلاین' }],
+        },
+      ],
     },
   };
   afterEach(() => {
@@ -85,8 +98,6 @@ describe('no-category bar on the server: the photos + button bar for everyone (o
     expect(html).toContain('گفت‌وگو با پزشک');
     expect(html).toContain('src="https://pic.paziresh24.com/api/image/1"');
     expect(html).not.toContain('consult-banner-rich');
-    expect(html).not.toContain('<script');
-    expect(html).not.toContain('<style');
     expect(html).not.toContain('data-consult-bar-nocat');
   });
 
