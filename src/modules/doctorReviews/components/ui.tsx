@@ -35,15 +35,24 @@ export const scoreTone = (value: number) =>
 
 export const formatScore = (value: number) => toFaDigits(value.toFixed(1)).replace('.', '٫');
 
-/** Solid score on a review card: red below the private threshold, primary otherwise — the boldest thing on the card. */
-export const ScorePill = ({ value }: { value: number }) => (
-  <span
-    className={classNames('inline-flex h-8 min-w-[2.75rem] shrink-0 items-center justify-center rounded-lg px-2 text-sm font-bold text-white', value < 3.5 ? 'bg-red-500' : 'bg-primary')}
-    aria-label={`امتیاز ${toFaDigits(value.toFixed(1))} از ۵`}
-  >
-    {formatScore(value)}
-  </span>
-);
+/**
+ * Score on a review card: a bold number with one star, no box (owner 2026-11-23: the solid pill «خیلی تو چشمه»;
+ * before that the tinted pill was too faint). Red only below the private threshold.
+ */
+export const ScorePill = ({ value }: { value: number }) => {
+  const low = value < 3.5;
+  return (
+    <span
+      className={classNames('inline-flex shrink-0 items-center gap-1 text-[15px] font-bold', low ? 'text-red-600' : 'text-slate-900')}
+      aria-label={`امتیاز ${toFaDigits(value.toFixed(1))} از ۵`}
+    >
+      <svg viewBox="0 0 24 24" width={14} height={14} fill="currentColor" className={low ? 'text-red-500' : 'text-amber-500'} aria-hidden>
+        <path d={STAR_PATH} />
+      </svg>
+      {formatScore(value)}
+    </span>
+  );
+};
 
 export const Icon = {
   clock: (
