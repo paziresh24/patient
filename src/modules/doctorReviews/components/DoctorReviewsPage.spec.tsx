@@ -159,7 +159,7 @@ describe('DoctorReviewsPage', () => {
     replyHook.mockImplementation(() => state);
     renderPage();
     expect((await screen.findAllByText('پاسخ من به بیمار')).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('پاسخ پزشک').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('پاسخ شما').length).toBeGreaterThan(0);
     fireEvent.click(screen.getAllByLabelText('ویرایش یا حذف پاسخ')[0]);
     fireEvent.click(screen.getByRole('menuitem', { name: 'حذف پاسخ' }));
     expect(state.handleDelete).not.toHaveBeenCalled();
@@ -168,12 +168,12 @@ describe('DoctorReviewsPage', () => {
     await waitFor(() => expect(state.handleDelete).toHaveBeenCalledTimes(1));
   });
 
-  it('offers «پاسخ به نظر» on an unanswered review', async () => {
+  it('offers «پاسخ» on an unanswered review', async () => {
     const state = replyState();
     replyHook.mockImplementation(() => state);
     renderPage();
     await screen.findByText('عالی بود');
-    fireEvent.click(screen.getAllByRole('button', { name: 'پاسخ به نظر' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'پاسخ' })[0]);
     expect(state.openForm).toHaveBeenCalled();
   });
 
@@ -204,7 +204,8 @@ describe('DoctorReviewsPage', () => {
     });
     renderPage();
     await screen.findByText('انتظار زیاد');
-    fireEvent.click(screen.getByRole('button', { name: 'گزارش نظر' }));
+    fireEvent.click(screen.getAllByLabelText('بیشتر')[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'گزارش نظر' }));
     fireEvent.change(screen.getByPlaceholderText('علت گزارش را بنویسید...'), { target: { value: 'بیمار نیامده بود' } });
     fireEvent.click(screen.getByText('بررسی درخواست'));
     expect(await screen.findByText('نظر طبق قوانین است')).toBeInTheDocument();
@@ -225,7 +226,8 @@ describe('DoctorReviewsPage', () => {
     });
     renderPage();
     await screen.findByText('انتظار زیاد');
-    fireEvent.click(screen.getByRole('button', { name: 'گزارش نظر' }));
+    fireEvent.click(screen.getAllByLabelText('بیشتر')[0]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'گزارش نظر' }));
     fireEvent.change(screen.getByPlaceholderText('علت گزارش را بنویسید...'), { target: { value: 'اشتباه است' } });
     fireEvent.click(screen.getByText('بررسی درخواست'));
     expect(await screen.findByText(/شماره تیکت ۹۹/)).toBeInTheDocument();
@@ -239,8 +241,8 @@ describe('DoctorReviewsPage', () => {
     const sheet = screen.getByRole('dialog', { name: 'جزئیات امتیاز' });
     expect(sheet).toHaveTextContent('برخورد پزشک');
     expect(sheet).toHaveTextContent('رسیدگی پزشک و مشخص بودن مسیر درمان');
-    fireEvent.click(screen.getByRole('button', { name: 'بستن' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.keyDown(sheet, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'جزئیات امتیاز' })).not.toBeInTheDocument());
   });
 
   it('star distribution counts the loaded reviews and says how many', async () => {

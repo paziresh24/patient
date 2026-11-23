@@ -8,6 +8,7 @@ import getConfig from 'next/config';
  */
 export const NATIVE_REVIEWS_USER_IDS: ReadonlyArray<string> = [
   '3313319', // Amirhossein Beigi
+  '3476008', // the doctor account Amirhossein tests with (2026-11-23)
 ];
 
 const fromEnv = (): string[] =>

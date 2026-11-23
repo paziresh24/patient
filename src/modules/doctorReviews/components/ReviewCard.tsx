@@ -1,12 +1,13 @@
 import Button from '@/common/components/atom/button/button';
 import { useRaviDoctorReply } from '@/modules/rate-and-review/components/RaviDoctorReplyForm';
+import { formatRelativeFeedbackTime } from '@/common/utils/formatRelativeFeedbackTime';
+import { Lock, MoreHorizontal, Reply, Star } from 'lucide-react';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { DoctorReview } from '../api';
-import { useAppointmentDate, usePatientFullName } from '../hooks';
-import { toFaDigits } from '../utils/format';
+import { usePatientFullName } from '../hooks';
 import { computeCardRate, isLowRating } from '../utils/rating';
 import { ReportReviewForm } from './ReportReviewForm';
-import { Icon, ScorePill } from './ui';
+import { formatScore } from './ui';
 import { useOutsideClick } from './useOutsideClick';
 
 /** Waiting answer worth flagging on a low review (only «بیشتر از ۲ ساعت» and «یک تا ۲ ساعت»). */
@@ -15,22 +16,6 @@ const waitingFlag = (value: unknown) => {
   if (score === 3) return 'انتظار بیش از ۲ ساعت';
   if (score === 2) return 'انتظار ۱ تا ۲ ساعت';
   return null;
-};
-
-const Avatar = ({ name }: { name?: string | null }) => {
-  const initial = name?.trim()?.[0];
-  return (
-    <span
-      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[15px] font-bold ${initial ? 'bg-primary/5 text-primary' : 'bg-slate-100 text-slate-400'}`}
-      aria-hidden
-    >
-      {initial ?? (
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z" />
-        </svg>
-      )}
-    </span>
-  );
 };
 
 const MoreButton = ({ label, children }: { label: string; children: (close: () => void) => ReactNode }) => {
@@ -45,9 +30,9 @@ const MoreButton = ({ label, children }: { label: string; children: (close: () =
         aria-haspopup="true"
         aria-expanded={open}
         onClick={() => setOpen(value => !value)}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+        className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"
       >
-        {Icon.moreHorizontal}
+        <MoreHorizontal size={18} aria-hidden />
       </button>
       {open && (
         <div role="menu" className="absolute left-0 z-20 mt-1 w-40 overflow-hidden rounded-xl border border-slate-100 bg-white py-1 shadow-lg">
@@ -67,8 +52,9 @@ const MenuItem = ({ onClick, danger, children }: { onClick: () => void; danger?:
 type ReplyState = ReturnType<typeof useRaviDoctorReply>;
 
 /** The doctor's own public answer under the review: write, edit, or take it down (with a confirm). */
-const ReplySection = ({ state, actions }: { state: ReplyState; actions: ReactNode }) => {
+const ReplySection = ({ state }: { state: ReplyState }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const replyTime = formatRelativeFeedbackTime(state.reply?.createdAt);
   const { isDoctor, isLoading, reply, showForm, draft, setDraft, openForm, closeForm, handleSubmit, handleDelete, busy, isEditing } = state;
 
   if (isLoading) return <div className="mt-3 h-9 w-32 animate-pulse rounded-lg bg-slate-100" />;
@@ -99,9 +85,12 @@ const ReplySection = ({ state, actions }: { state: ReplyState; actions: ReactNod
 
   if (reply) {
     return (
-      <div className="mt-3 rounded-xl bg-slate-50 p-3">
+      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
         <div className="flex items-center justify-between">
-          <p className="text-[13px] font-bold text-slate-800">پاسخ پزشک</p>
+          <p className="text-[13px] font-bold text-slate-800">
+            پاسخ شما
+            {replyTime && <span className="font-normal text-slate-400"> · {replyTime}</span>}
+          </p>
           {isDoctor && !confirmDelete && (
             <div className="-m-1">
               <MoreButton label="ویرایش یا حذف پاسخ">
@@ -115,7 +104,7 @@ const ReplySection = ({ state, actions }: { state: ReplyState; actions: ReactNod
             </div>
           )}
         </div>
-        <p className="whitespace-pre-line text-[15px] leading-7 text-slate-700">{reply.description}</p>
+        <p className="mt-0.5 whitespace-pre-line text-[14px] leading-7 text-slate-600">{reply.description}</p>
         {confirmDelete && (
           <div className="mt-2 flex items-center gap-2">
             <p className="flex-1 text-[15px] text-slate-700">این پاسخ حذف شود؟</p>
@@ -141,13 +130,15 @@ const ReplySection = ({ state, actions }: { state: ReplyState; actions: ReactNod
 
   if (!isDoctor) return null;
   return (
-    <div className="mt-3 flex items-center gap-2 border-t border-slate-100 pt-3">
-      <button type="button" onClick={openForm} className="inline-flex h-9 items-center rounded-lg border border-primary/40 px-3 text-[13px] font-bold text-primary">
-        پاسخ به نظر
-      </button>
-      <span className="flex-1" />
-      {actions}
-    </div>
+    <button
+      type="button"
+      onClick={openForm}
+      className="mt-2 inline-flex h-9 items-center gap-1.5 rounded-full bg-primary/5 px-3.5 text-[13px] font-bold text-primary"
+    >
+      {/* lucide's Reply points left (LTR); mirrored for RTL */}
+      <Reply size={15} strokeWidth={2.2} className="-scale-x-100" aria-hidden />
+      پاسخ
+    </button>
   );
 };
 
@@ -163,7 +154,6 @@ interface ReviewCardProps {
 export const ReviewCard = ({ review, doctorSlug, doctorUserId, isNew, onReplyState }: ReviewCardProps) => {
   const [reporting, setReporting] = useState(false);
   const { data: patient, isLoading: patientLoading } = usePatientFullName(review.userId);
-  const { data: appointment, isLoading: appointmentLoading } = useAppointmentDate(review.bookId);
   const reply = useRaviDoctorReply({ feedbackId: review.id, doctorSlug, doctorUserId, ownedByDoctorOnly: true });
   useEffect(() => {
     if (!reply.isLoading) onReplyState?.(review.id, Boolean(reply.reply));
@@ -172,47 +162,62 @@ export const ReviewCard = ({ review, doctorSlug, doctorUserId, isNew, onReplySta
   const lowRating = isLowRating(review as unknown as Record<string, unknown>);
   const waiting = lowRating ? waitingFlag(review.waiting_time) : null;
   const name = patient ?? (review.userId && patientLoading ? '...' : 'بیمار');
-  const meta = [
-    review.bookId && appointmentLoading ? 'نوبت ...' : appointment ? `نوبت ${toFaDigits(appointment)}` : null,
-    review.centerName,
-  ].filter(Boolean);
-
-  // Low reviews show «گزارش نظر» outright; elsewhere it sits behind «…».
-  const reportAction = lowRating ? (
-    <button type="button" className="h-9 px-2 text-[13px] font-medium text-slate-500" onClick={() => setReporting(true)}>
-      گزارش نظر
-    </button>
-  ) : (
-    <MoreButton label="بیشتر">{close => <MenuItem onClick={() => { close(); setReporting(true); }}>گزارش نظر</MenuItem>}</MoreButton>
-  );
+  const meta = [formatRelativeFeedbackTime(review.createdAt), review.centerName].filter(Boolean) as string[];
 
   return (
-    <article data-review-id={review.id} className="rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
-      <div className="flex items-center gap-3">
-        <Avatar name={patient} />
+    <article data-review-id={review.id} className="rounded-2xl bg-white p-4 shadow-sm">
+      <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-1.5 text-[15px] font-bold text-slate-900">
             <span className="truncate">{name}</span>
             {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="تازه" />}
           </p>
-          {meta.length > 0 && <p className="truncate text-[13px] text-slate-500">{meta.join(' · ')}</p>}
+          {/* each part isolated so the score and «۲ روز پیش» never swap places in RTL */}
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] text-slate-500">
+            {rate != null && (
+              <span className="inline-flex items-center gap-1" aria-label={`امتیاز ${formatScore(rate)} از ۵`}>
+                <Star size={13} className={lowRating ? 'fill-red-500 text-red-500' : 'fill-amber-500 text-amber-500'} aria-hidden />
+                <b className={lowRating ? 'font-bold text-red-600' : 'font-bold text-slate-800'}>{formatScore(rate)}</b>
+              </span>
+            )}
+            {meta.map((part, index) => (
+              <span key={index} className="inline-flex items-center gap-1.5">
+                {(index > 0 || rate != null) && <span className="text-slate-300">·</span>}
+                <span>{part}</span>
+              </span>
+            ))}
+          </p>
         </div>
-        {rate != null && <ScorePill value={rate} />}
+        <div className="-m-1.5">
+          <MoreButton label="بیشتر">
+            {close => (
+              <MenuItem
+                onClick={() => {
+                  close();
+                  setReporting(true);
+                }}
+              >
+                گزارش نظر
+              </MenuItem>
+            )}
+          </MoreButton>
+        </div>
       </div>
 
-      <p className="mt-3 whitespace-pre-line text-[15px] leading-7 text-slate-800">{review.description || <span className="text-slate-400">بدون متن</span>}</p>
+      <p className="mt-2.5 whitespace-pre-line text-[15px] leading-7 text-slate-800">{review.description || <span className="text-slate-400">بدون متن</span>}</p>
 
       {lowRating && (
-        <div className="mt-2 flex items-center gap-3 text-[13px]">
-          {waiting && <span className="font-medium text-red-600">{waiting}</span>}
-          <span className="inline-flex items-center gap-1 text-slate-500">
-            {Icon.lock}
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+          {/* a badge of its own so the doctor sees at a glance this review is hidden from the public */}
+          <span className="inline-flex h-7 items-center gap-1 rounded-full bg-slate-800 px-2.5 text-[12px] font-medium text-white">
+            <Lock size={12} strokeWidth={2.4} aria-hidden />
             فقط شما می‌بینید
           </span>
+          {waiting && <span className="inline-flex h-7 items-center rounded-full bg-red-50 px-2.5 text-[12px] font-medium text-red-600">{waiting}</span>}
         </div>
       )}
 
-      <ReplySection state={reply} actions={reportAction} />
+      <ReplySection state={reply} />
 
       {reporting && <ReportReviewForm feedbackId={review.id} onClose={() => setReporting(false)} />}
     </article>
