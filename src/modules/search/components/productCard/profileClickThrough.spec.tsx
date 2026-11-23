@@ -138,14 +138,15 @@ describe.each(['stack', 'text'] as const)('the new card (%s): plain parts open t
 
   it('the empty space of the profile part too', () => {
     const { container, nameHref } = draw();
-    const area = container.querySelector('h3')!.closest('.min-w-0.md\\:cursor-pointer') as HTMLElement;
+    // the column of name, specialty and rating: a plain part of the profile area
+    const area = container.querySelector('h3')!.closest('.min-w-0') as HTMLElement;
     fireEvent.click(area);
     expect(followed).toEqual([nameHref]);
   });
 
   it('the visit buttons do only what they did: their own address, never the profile', () => {
     const { container } = draw();
-    const links = Array.from(container.querySelectorAll('a[href]')).filter(a => !a.closest('.min-w-0.md\\:cursor-pointer'));
+    const links = Array.from(container.querySelectorAll('a[href*="factor"], a[href*="booking"]'));
     expect(links.length).toBeGreaterThan(0);
     for (const a of links) fireEvent.click(a);
     expect(followed).toEqual([]);

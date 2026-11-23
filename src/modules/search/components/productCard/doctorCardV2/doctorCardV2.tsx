@@ -1436,7 +1436,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     // Mohammad 2026-11-23: a tap on the rating, tags, specialty, address … opens the profile, like the name
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div
-      className="min-w-0 md:cursor-pointer"
+      className="min-w-0"
       onPointerDownCapture={() => {
         tipOpenAtPress.current = openTip !== null;
       }}
