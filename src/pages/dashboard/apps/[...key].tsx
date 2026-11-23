@@ -14,7 +14,8 @@ import { App, SideBar } from '@/modules/dashboard/layouts/sidebar';
 import { Report } from '@/modules/hamdast/components/report';
 import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { DoctorReviewsPage } from '@/modules/doctorReviews';
+import { DoctorReviewsPage, isNativeReviewsUser } from '@/modules/doctorReviews';
+import { buildRaviDocsideHandoffSrc } from '@/modules/patient/utils/buildRaviDocsideHandoff';
 import { buildRaviMyReviewsHandoffSrc } from '@/modules/patient/utils/buildRaviMyReviewsHandoff';
 import { useDoctorAppGuard } from '@/modules/dashboard/hooks/useDoctorAppGuard';
 import { useRouter } from 'next/router';
@@ -40,15 +41,20 @@ export const Dashboard = (props: any) => {
   const doctorAppAccess = useDoctorAppGuard('/dashboard/profile', appKey === 'drapp');
   const menuKey = (keys as string[])[1];
   const isPatientMyReviews = isRaviPatientMyReviewsMenu(appKey, menuKey);
-  const isDoctorProfileReviews = isRaviDoctorProfileReviewsMenu(appKey, menuKey);
-  const isRaviSessionHandoff = isPatientMyReviews;
+  const isDoctorProfileReviewsMenu = isRaviDoctorProfileReviewsMenu(appKey, menuKey);
+  // Native page only for the listed users; everyone else keeps ravi docside in the iframe.
+  const isDoctorProfileReviews = isDoctorProfileReviewsMenu && isNativeReviewsUser(user?.id);
+  const isRaviSessionHandoff = isPatientMyReviews || (isDoctorProfileReviewsMenu && !isDoctorProfileReviews);
 
   const knownEmbedSrc = useMemo(() => {
     if (isPatientMyReviews) {
       return buildRaviMyReviewsHandoffSrc();
     }
+    if (isDoctorProfileReviewsMenu && !isDoctorProfileReviews) {
+      return buildRaviDocsideHandoffSrc();
+    }
     return getKnownDrappEmbedSrc(appKey, menuKey);
-  }, [appKey, menuKey, isPatientMyReviews]);
+  }, [appKey, menuKey, isPatientMyReviews, isDoctorProfileReviewsMenu, isDoctorProfileReviews]);
 
   const app = useMemo(() => appsData.data?.data?.find((app: App) => app.key === `${appKey}`), [isReady, appKey, appsData]);
 
@@ -58,7 +64,7 @@ export const Dashboard = (props: any) => {
   );
   const appName = isPatientMyReviews
     ? 'نظرات من'
-    : isDoctorProfileReviews
+    : isDoctorProfileReviewsMenu
       ? 'نظرات پروفایل من'
       : selctedMenu?.name?.fa ?? app?.display_name?.fa ?? 'داشبورد';
   const embedSrc = knownEmbedSrc ?? selctedMenu?.embed_src;

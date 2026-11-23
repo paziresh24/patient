@@ -1,4 +1,4 @@
-import { DoctorReviewsPage } from '@/modules/doctorReviews';
+import { DoctorReviewsPage, isNativeReviewsUser } from '@/modules/doctorReviews';
 import { convertLongToCompactNumber } from '@/common/utils/convertLongToCompactNumber';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -9,7 +9,7 @@ import { useDoctorHomeStats } from '../hooks/useDoctorHomeStats';
 import { useReviewWeekDelta } from '../hooks/useReviewWeekDelta';
 import { sendDoctorHomeEvent } from '../utils/analytics';
 import { buildDoctorPanelUrl } from '../utils/iframeUrl';
-import { DOCTOR_PANEL_URLS } from '../utils/doctorPanelUrls';
+import { DOCTOR_PANEL_URLS, RAVI_DOCSIDE_URL } from '../utils/doctorPanelUrls';
 import { useWalletBalanceVisibilityStore } from '../store/walletBalanceVisibility';
 import { useSelectedCenterStore } from '../store/selectedCenter';
 import { DsDrawer } from './DsDrawer';
@@ -53,6 +53,7 @@ export const FeedInsightSection = ({
   const { stats, isDoctor, slug } = useDoctorHomeStats(user);
   const { percent: reviewWeekDelta } = useReviewWeekDelta(slug, isDoctor);
   const userId = user?.id;
+  const nativeReviews = isNativeReviewsUser(userId);
   const selectedCenterId = useSelectedCenterStore(s => s.selectedCenterId);
   const { data: walletBalance, isLoading: isWalletQueryLoading } = useDoctorWalletBalance(
     user,
@@ -165,13 +166,21 @@ export const FeedInsightSection = ({
         title="نظرات بیماران"
         description="راوی"
         fullHeight
-        surface="grey"
+        surface={nativeReviews ? 'grey' : 'white'}
         className="!p-0"
       >
         {reviewsSheet.open && (
-          <div className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
-            <DoctorReviewsPage mode="sheet" />
-          </div>
+          nativeReviews ? (
+            <div className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
+              <DoctorReviewsPage mode="sheet" />
+            </div>
+          ) : (
+            <iframe
+              src={RAVI_DOCSIDE_URL}
+              title="راوی؛ نظرات بیماران"
+              className={classNames('min-h-0 w-full flex-1 border-0', ds.motion.contentFade)}
+            />
+          )
         )}
       </DsDrawer>
 
