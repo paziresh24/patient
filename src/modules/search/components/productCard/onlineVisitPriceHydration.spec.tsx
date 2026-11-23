@@ -5,12 +5,12 @@
 /**
  * The «ویزیت آنلاین: …» price line built from `consult_services` (no explicit `price`): the server cannot draw it (no
  * `window`), so the first browser render must not draw it either — otherwise React reports #418/#423 and re-renders the
- * whole /s/* page on the client (live 2026-11-23, every page with such a card). It appears right after mount.
+ * whole /s/* page on the client (live 2026-11-23, every page with such a card). It appears right after hydration, and a card mounted later has it on its first render.
  */
 import { act } from '@testing-library/react';
 import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
-import { useClientMounted } from '@/common/hooks/useClientMounted';
+import { useHydrated } from '@/common/hooks/useHydrated';
 import { onlineVisitPriceLabel } from './onlineVisitPrice';
 
 Object.assign(global, { TextEncoder: require('util').TextEncoder, TextDecoder: require('util').TextDecoder });
@@ -27,7 +27,7 @@ const priceOf = (ready: boolean) => {
   }
 };
 const Card = ({ gate }: { gate: boolean }) => {
-  const mounted = useClientMounted();
+  const mounted = useHydrated();
   const price = priceOf(gate ? mounted : true);
   return <div>{price ? <span data-price>{price}</span> : null}</div>;
 };
@@ -66,6 +66,20 @@ describe('online-visit price line and hydration', () => {
   });
   it('without the gate (as before): the browser\'s first render differs from the server', async () => {
     expect((await hydrate(false)).mismatch).toBeGreaterThan(0);
+  });
+  it('a card mounted after the page hydrated (client navigation, rows fetched later) has the price on its first render', () => {
+    const firstRenders: (string | undefined)[] = [];
+    const Late = () => {
+      const price = priceOf(useHydrated());
+      if (firstRenders.length === 0) firstRenders.push(price);
+      return <span>{price}</span>;
+    };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    act(() => {
+      require('react-dom/client').createRoot(host).render(<Late />);
+    });
+    expect(firstRenders[0]).toBeTruthy();
   });
   it('an explicit price is drawn by the server and the browser alike (not gated)', () => {
     expect(String(onlineVisitPriceLabel({ price: '۴۹۰٬۰۰۰ تومان' }, false, false))).toContain('۴۹۰٬۰۰۰');

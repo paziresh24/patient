@@ -4,7 +4,7 @@ import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithV
 import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
 import { corporateCardPrice } from '@/modules/corporate/livePrices';
 import { useCorporateMember } from '@/modules/corporate/rollout';
-import { useClientMounted } from '@/common/hooks/useClientMounted';
+import { useHydrated } from '@/common/hooks/useHydrated';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -197,7 +197,7 @@ function PlasmicSearchResults__RenderFunc(props: {
   // «ویزیت آنلاین سازمانی»: null for everyone but the one rolled-out account (corporate/rollout.ts)
   const corporateMember = useCorporateMember();
   // the price line's fallback (`consult_services`) is drawn after mount, as the server cannot draw it (onlineVisitPrice.tsx)
-  const priceClientReady = useClientMounted();
+  const priceClientReady = useHydrated();
   const { variants, overrides, forNode } = props;
 
   const args = React.useMemo(
