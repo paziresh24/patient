@@ -115,7 +115,13 @@ export function unmarginIcon(svg: SVGSVGElement) {
   const m = [cs.marginTop, cs.marginRight, cs.marginBottom, cs.marginLeft].map(v => v || '0px');
   if (m.every(v => parseFloat(v) === 0)) return;
   const wrap = svg.ownerDocument.createElement('span');
-  wrap.style.cssText = `display:block;flex-shrink:0;line-height:0;margin:${m.join(' ')}`;
+  // the wrapper takes the icon's place in its row: same display, alignment and flex settings
+  const display = cs.display === 'inline' || cs.display === 'inline-block' ? 'inline-block' : 'block';
+  wrap.style.cssText = `display:${display};line-height:0;margin:${m.join(' ')}`;
+  (['vertical-align', 'align-self', 'order', 'flex-grow', 'flex-shrink', 'flex-basis'] as const).forEach(p => {
+    const v = cs.getPropertyValue(p);
+    if (v) wrap.style.setProperty(p, v);
+  });
   MARGINS.forEach(p => svg.style.setProperty(p, '0px'));
   svg.replaceWith(wrap);
   wrap.appendChild(svg);

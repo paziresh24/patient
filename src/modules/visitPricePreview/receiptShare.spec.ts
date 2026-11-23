@@ -41,7 +41,7 @@ test('an icon keeps no margin of its own in the drawn copy (inside its SVG file 
   const doc = document.implementation.createHTMLDocument('x');
   // html2canvas's copy carries every computed style inline, the logical margin too
   doc.body.innerHTML =
-    '<div style="display:flex"><svg id="pin" style="margin: 4px 0px 0px; margin-block: 4px 0px; flex: 0 0 auto" width="16" height="16"><circle r="3"/></svg><span>آدرس</span></div>' +
+    '<div style="display:flex"><svg id="pin" style="margin: 4px 0px 0px; margin-block: 4px 0px; flex-shrink: 0; align-self: center" width="16" height="16"><circle r="3"/></svg><span>آدرس</span></div>' +
     '<svg id="flat" width="16" height="16"></svg>';
   prepareForImage(doc);
   const pin = doc.getElementById('pin') as unknown as SVGSVGElement;
@@ -52,6 +52,7 @@ test('an icon keeps no margin of its own in the drawn copy (inside its SVG file 
   expect(wrap.tagName).toBe('SPAN');
   expect(wrap.style.marginTop).toBe('4px');
   expect(wrap.style.flexShrink).toBe('0');
+  expect(wrap.style.alignSelf).toBe('center');
   // an icon without a margin is left where it is
   expect(doc.getElementById('flat')!.parentElement).toBe(doc.body);
 });
