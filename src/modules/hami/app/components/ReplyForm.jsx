@@ -456,6 +456,9 @@ export default function ReplyForm({
   copilotConversationKey = null,
   lastPeerText = "",
   recentFiles = [],
+  // A composer with no conversation yet (support's «درخواست جدید»): the same bar, but a send hands
+  // { content, files, blob } to the caller, which files the request; it resolves true when it went out.
+  onCompose = null,
 }) {
   const [text, setText] = useState("");
   const [copilotDraft, setCopilotDraft] = useState("");
@@ -1722,13 +1725,15 @@ export default function ReplyForm({
 
   const handleSend = async (e, overrideText) => {
     if (e) e.preventDefault();
-    if (!ticketId) return;
+    if (!ticketId && !onCompose) return;
     // کیبورد فقط وقتی دوباره باز شود که پیش از ارسال باز بوده؛ بعد از ویس یا فایل، بی‌دلیل بالا نیاید
     const hadInputFocus = typeof document !== "undefined" && document.activeElement === inputRef.current;
     // فقط از double-tap هنگام آماده‌سازی همان ارسال جلوگیری کن؛ آپلود قبلی فرم را قفل نکند
     if (composePrepareRef.current) return;
-    sendTyping(ticketId, false);
-    sendRecording(ticketId, false);
+    if (ticketId != null) {
+      sendTyping(ticketId, false);
+      sendRecording(ticketId, false);
+    }
 
     const content = (typeof overrideText === "string" ? overrideText : text).trim();
     if (betaQuickReplyEnabled && aiInsertedRef.current && content) {
@@ -1756,6 +1761,44 @@ export default function ReplyForm({
     if (!hasVoice && !content && !hasAttachments && !hasQuote) return;
 
     composePrepareRef.current = true;
+
+    if (onCompose) {
+      // new conversation: nothing is sent from here, the caller files it (and validates it)
+      setSending(true);
+      try {
+        if (isRecording) {
+          skipNextSetAudioBlobRef.current = true;
+          if (recordingTimerRef.current) {
+            clearInterval(recordingTimerRef.current);
+            recordingTimerRef.current = null;
+          }
+          setIsRecording(false);
+          await stopRecorderAndWait(mediaRecorderRef.current);
+          if (audioStreamRef.current) {
+            audioStreamRef.current.getTracks().forEach((track) => track.stop());
+            audioStreamRef.current = null;
+          }
+          skipNextSetAudioBlobRef.current = false;
+        }
+        const recorded = recordingChunksRef.current.length
+          ? new Blob(recordingChunksRef.current, { type: mediaRecorderRef.current?.mimeType || "audio/webm" })
+          : null;
+        const blob = audioBlob || recorded;
+        let files = hasVoice ? [] : [...uploadedFiles];
+        if (files.length > 0 && imageCompressionEnabled) files = await compressImages(files, imageCompressionEnabled);
+        const ok = await onCompose({ content, files, blob });
+        if (ok) {
+          setText("");
+          setUploadedFiles([]);
+          setAudioBlob(null);
+          setRecordingTime(0);
+        }
+      } finally {
+        setSending(false);
+        composePrepareRef.current = false;
+      }
+      return;
+    }
 
     let blobToSend = null;
     let mimeType = "audio/webm";

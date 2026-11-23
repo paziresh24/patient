@@ -24,6 +24,7 @@
  * - «what the visit includes» is a later step, not shown here.
  */
 import Button from '@/common/components/atom/button/button';
+import { supportChatPath } from '@/modules/hami/supportLink';
 import Modal from '@/common/components/atom/modal/modal';
 import { TomanPrice } from '@/common/components/atom/toman/toman';
 import { compactTopTitle } from '@/modules/search/components/productCard/topTitle';
@@ -1290,7 +1291,7 @@ export function useSecondPaymentReport(d: { paid: number; bookId?: unknown; refC
       <span className="text-xs font-medium text-green-700" data-testid="visit-paid-reported">
         به پشتیبانی فرستاده شد؛ جواب را پیامک می‌کنند.{' '}
         {ticket.id != null && (
-          <a className="underline" href={`https://support.paziresh24.com/chats/${ticket.id}`}>
+          <a className="underline" href={supportChatPath(ticket.id)}>
             دیدن گفتگو
           </a>
         )}

@@ -1,7 +1,7 @@
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
-import { getFloatingNavInset } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
-import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
+import useResponsive from '@/common/hooks/useResponsive';
+import { getFloatingNavInset, useUsesFloatingNav } from '@/common/components/layouts/bottomNavigation/floatingBottomNavigation';
 import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
 import { isNewAppShell } from '@/common/utils/newAppShell';
 import { ChatRecoveryDock } from '@/modules/hami/chatRecovery/RecoveryDock';
@@ -52,7 +52,9 @@ const SUPPORT_SITE_URL = 'https://support.paziresh24.com/chats';
 export function HamiLayout({ config, children }: { config?: Record<string, unknown>; children: ReactNode }) {
   const router = useRouter();
   const messengerAsPath = useMessengerAsPath();
-  const isFloatingNav = useIsNewAppShell();
+  // the new app, and doctors on the mobile site: the pill floats over the page (the site's desktop has no bottom nav)
+  const { isDesktop } = useResponsive();
+  const isFloatingNav = useUsesFloatingNav() && !isDesktop;
 
   // Hami and support are two backends behind one set of screens. The shell and its caches belong to the
   // mode the page was opened in, so moving from one to the other is a full page load, never a client-side hop.

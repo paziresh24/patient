@@ -1,7 +1,8 @@
+import { NATIVE_SUPPORT_PATH } from '@/modules/hami/supportLink';
 import type { DrService, PaymentSettings } from '../../apis/tariffs';
 
 export const ONLINE_VISIT_CENTER_ID = '5532';
-export const SUPPORT_URL = 'https://support.paziresh24.com/';
+export const SUPPORT_URL = NATIVE_SUPPORT_PATH;
 export const MAX_SERVICE_NAME_LENGTH = 120;
 
 const VISIT_PRICE_RIAL = [3_577_000, 4_987_000, 5_952_000, 6_813_000, 2_924_000, 2_315_000, 7_645_000, 9_500_000, 8_951_000, 10_806_000];

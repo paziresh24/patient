@@ -14,14 +14,16 @@ const CHAT_PAGE_LIST_CLASS = cn(
 );
 
 // صفحه تمام‌صفحه‌ی لیست گفت‌وگوها برای مسیرهای / و /chats
-/** support: the way to a new request, always in reach: a labelled floating button, above the bottom bar */
+/** support: the way to a new request, always in reach: a labelled floating button, above the bottom bar.
+ * No press effect of its own: Hami's button press (.hami-root button:active, scale) is the only one, a second
+ * one on top of it made the button jump when tapped. */
 function NewRequestButton() {
   const navigate = useNavigate();
   return (
     <button
       type="button"
       onClick={() => navigate("/chats/new")}
-      className="absolute left-1/2 z-20 flex h-14 -translate-x-1/2 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border-0 bg-primary ps-5 pe-6 text-[15px] font-medium text-white shadow-[0_6px_20px_rgba(56,97,251,0.38)] transition active:scale-[0.97] active:opacity-90"
+      className="absolute left-1/2 z-20 flex h-14 -translate-x-1/2 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border-0 bg-primary ps-5 pe-6 text-[15px] font-medium text-white shadow-[0_6px_20px_rgba(56,97,251,0.38)]"
       style={{ bottom: "calc(var(--hami-bottom-inset, 0px) + 20px)" }}
     >
       <Plus size={22} strokeWidth={2.2} aria-hidden />

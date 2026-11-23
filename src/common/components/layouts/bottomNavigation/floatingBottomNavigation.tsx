@@ -42,7 +42,7 @@ export const BottomNavigationSuppressor = () => {
 };
 
 /** The floating nav is one persistent instance: in the new app, and for doctors on the mobile site. */
-const useUsesFloatingNav = () => {
+export const useUsesFloatingNav = () => {
   const isAppShell = useIsNewAppShell();
   const isDoctorShell = useIsDoctorShell();
   return isAppShell || isDoctorShell;

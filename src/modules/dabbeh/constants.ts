@@ -1,3 +1,4 @@
+import { supportNewRequestPath } from '@/modules/hami/supportLink';
 import { numberToWords } from '@persian-tools/persian-tools';
 
 /**
@@ -44,7 +45,7 @@ export const DABBEH_SMS_LIVE = false;
 export const DABBEH_QUEUE_AHEAD = 12;
 
 /** Same support channel the booking receipt opens. */
-export const DABBEH_SUPPORT_URL = 'https://support.paziresh24.com/chats/new?department=3';
+export const DABBEH_SUPPORT_URL = supportNewRequestPath({ department: 3 });
 
 export const DABBEH_ROUTES = {
   checkout: '/booking-queue/checkout/',

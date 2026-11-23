@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import Accordion from '@/common/components/atom/accordion';
+import { NATIVE_SUPPORT_PATH } from '@/modules/hami/supportLink';
 import Logo from '@/components/atom/logo';
 import Text from '@/components/atom/text';
 import useTranslation from 'next-translate/useTranslation';
@@ -88,7 +89,7 @@ const Footer = () => {
                   </Accordion>
                 </div>
                 <div className="md:basis-[49%]">
-                  <a href={`https://support.paziresh24.com`} className="block p-4 text-[0.9rem] font-bold	 rounded-lg bg-slate-100">
+                  <a href={NATIVE_SUPPORT_PATH} className="block p-4 text-[0.9rem] font-bold	 rounded-lg bg-slate-100">
                     {t('footer.menu.support')}
                   </a>
                 </div>

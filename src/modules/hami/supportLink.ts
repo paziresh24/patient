@@ -1,21 +1,32 @@
-import { useFeatureValue } from '@growthbook/growthbook-react';
-import { useUserInfoStore } from '@/modules/login/store/userInfo';
+/**
+ * Where «پشتیبانی» goes: the native support inside the messenger (modules/hami/app/support) for everyone — the app, the
+ * website and older app builds alike (HamiLayout always opens the support pages native). Every support link of the site
+ * is built here, so none of them sends anyone to support.paziresh24.com any more.
+ */
 
-/** The support site: where the support link goes for everyone the native support is not open to. */
+/** The support site: only for what the native support does not do (the n8n «ticket by turn» link, the store policy text). */
 export const SUPPORT_SITE_URL = 'https://support.paziresh24.com/';
 
-/** Support inside the native messenger (see modules/hami/app/support). */
+/** Support inside the native messenger: the list of the user's requests. */
 export const NATIVE_SUPPORT_PATH = '/_/support/chats/';
 
 /**
- * Where «ارتباط با پشتیبانی» goes. The native support is open to the people listed in the GrowthBook feature
- * `support-native-users` (a list of user ids, e.g. [123, 456]); everyone else keeps the support site. On the
- * website and in older app builds the native page itself sends the visitor on to the support site, so the
- * list can be switched on without checking the build first.
+ * «درخواست جدید». `department` picks the role the form opens with (3 patient, 4 doctor / secretary, 5 centre), `category`
+ * files a fixed kind of request, `message` pre-fills the text — the same query the support site's /chats/new takes.
  */
+export function supportNewRequestPath(query: { department?: 3 | 4 | 5; category?: number; message?: string } = {}) {
+  const q = new URLSearchParams();
+  if (query.department) q.set('department', String(query.department));
+  if (query.category) q.set('category', String(query.category));
+  if (query.message) q.set('message', query.message);
+  const s = q.toString();
+  return `${NATIVE_SUPPORT_PATH}new/${s ? `?${s}` : ''}`;
+}
+
+/** One support request (a ticket id of the support backend). */
+export const supportChatPath = (id: string | number) => `${NATIVE_SUPPORT_PATH}${encodeURIComponent(String(id))}/`;
+
+/** The support link of the menus; a hook so the menus need not change if it ever depends on the user again. */
 export function useSupportLink() {
-  const userId = useUserInfoStore(state => state.info?.id);
-  const allowed = useFeatureValue<Array<string | number>>('support-native-users', []);
-  const isAllowed = userId != null && Array.isArray(allowed) && allowed.some(id => String(id) === String(userId));
-  return isAllowed ? NATIVE_SUPPORT_PATH : SUPPORT_SITE_URL;
+  return NATIVE_SUPPORT_PATH;
 }

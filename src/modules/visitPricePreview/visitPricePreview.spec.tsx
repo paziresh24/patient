@@ -641,7 +641,7 @@ describe('booking steps (preview on)', () => {
     expect(fd.get('to_department')).toBe('3');
     expect(fd.get('custom_fields')).toBe(JSON.stringify([{ id: 12, value: '1406131116' }]));
     const done = within(r.container).getByTestId('visit-paid-reported');
-    expect(done.querySelector('a')!.getAttribute('href')).toBe('https://support.paziresh24.com/chats/4711');
+    expect(done.querySelector('a')!.getAttribute('href')).toBe('/_/support/chats/4711/');
   });
 
   it('receipt: a failed support call keeps the sheet open with the reason', async () => {
