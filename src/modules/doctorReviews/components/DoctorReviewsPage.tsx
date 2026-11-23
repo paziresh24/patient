@@ -202,7 +202,7 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
   const insightsNode = insightsReport ? (
     <InsightsCards report={insightsReport} />
   ) : insights.isFetched ? (
-    <SummaryCards output={summary.data} isLoading={summary.isLoading} isError={summary.isError} onRetry={() => summary.refetch()} />
+    <SummaryCards output={summary.data} />
   ) : null;
   const insightsAt = dividerAfter >= 0 ? dividerAfter : Math.min(1, visible.length - 1);
 
@@ -315,6 +315,7 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
                 doctorSlug={slug}
                 doctorUserId={doctorUserId}
                 isNew={isNew(review.createdAt)}
+                inSheet={mode === 'sheet'}
                 onReplyState={reportReply}
               />
               {index === dividerAfter && (
