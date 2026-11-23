@@ -1,5 +1,7 @@
 import Skeleton from '@/common/components/atom/skeleton';
 import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
+import classNames from '@/common/utils/classNames';
+import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { ReactNode, useState } from 'react';
 import { AvgWaitingItem } from '../api';
 import { useCenterName } from '../hooks';
@@ -77,7 +79,8 @@ interface OverviewCardProps {
   isLoading: boolean;
   waiting?: AvgWaitingItem[];
   distribution?: RatingDistribution | null;
-  strengths?: string[];
+  /** What patients said, short: praise and complaints (ravi's strengths or the AI summary). */
+  said?: { positive: string[]; negative: string[] };
   /** The answer-quality row; rendered as the sheet's last section when present. */
   footer?: ReactNode;
   /** The page itself is inside a doctor-home sheet: child sheets open nested. */
@@ -85,7 +88,7 @@ interface OverviewCardProps {
 }
 
 /** One white sheet: score + recent distribution, what patients praise, waiting time, then the answer-quality row. */
-export const OverviewCard = ({ rate, total, isLoading, waiting = [], distribution, strengths = [], footer, inSheet }: OverviewCardProps) => {
+export const OverviewCard = ({ rate, total, isLoading, waiting = [], distribution, said = { positive: [], negative: [] }, footer, inSheet }: OverviewCardProps) => {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const avg = computeOverallRate(rate);
 
@@ -110,17 +113,27 @@ export const OverviewCard = ({ rate, total, isLoading, waiting = [], distributio
           {distribution && distribution.sample > 0 && <DistributionBars distribution={distribution} />}
         </div>
 
-        {strengths.length > 0 && (
-          <>
-            <p className="mt-4 text-[13px] font-bold text-slate-700">بیماران بیشتر گفته‌اند</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {strengths.map((item, index) => (
-                <span key={index} className="inline-flex min-h-[1.75rem] items-center rounded-2xl border border-secondary/50 px-2.5 py-0.5 text-xs font-medium leading-5 text-secondary">
-                  {item}
-                </span>
+        {(said.positive.length > 0 || said.negative.length > 0) && (
+          <div className="mt-5">
+            <p className="text-[13px] font-bold text-slate-700">بیماران گفته‌اند</p>
+            {[
+              { items: said.positive, icon: <ThumbsUp size={14} aria-label="خوب" />, tone: 'text-emerald-600', chip: 'bg-emerald-50 text-emerald-800' },
+              { items: said.negative, icon: <ThumbsDown size={14} aria-label="گلایه" />, tone: 'text-red-500', chip: 'bg-red-50 text-red-800' },
+            ]
+              .filter(row => row.items.length > 0)
+              .map((row, rowIndex) => (
+                <div key={rowIndex} className="mt-2 flex items-start gap-2">
+                  <span className={classNames('mt-1.5 shrink-0', row.tone)}>{row.icon}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {row.items.map((item, index) => (
+                      <span key={index} className={classNames('inline-flex min-h-[1.75rem] items-center rounded-2xl px-2.5 py-0.5 text-[13px] leading-5', row.chip)}>
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               ))}
-            </div>
-          </>
+          </div>
         )}
       </div>
 

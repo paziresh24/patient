@@ -91,7 +91,7 @@ beforeEach(() => {
 });
 
 describe('DoctorReviewsPage', () => {
-  it('shows stats, the legacy summary and every review (private ones flagged)', async () => {
+  it('shows stats, what patients said (AI summary) and every review (private ones flagged)', async () => {
     renderPage();
     expect(await screen.findByText('عالی بود')).toBeInTheDocument();
     expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
@@ -101,6 +101,7 @@ describe('DoctorReviewsPage', () => {
     expect(screen.getAllByText('فقط شما می‌بینید')).toHaveLength(1);
     expect(await screen.findByText('مودب')).toBeInTheDocument();
     expect(screen.getByText('شلوغ')).toBeInTheDocument();
+    expect(screen.getByText('بیماران گفته‌اند')).toBeInTheDocument();
   });
 
   it('negative filter keeps only low-rated reviews', async () => {
@@ -177,15 +178,29 @@ describe('DoctorReviewsPage', () => {
     expect(state.openForm).toHaveBeenCalled();
   });
 
-  it('answer-quality box: hidden unless ravi says available, «گزارش جدید» until opened this month', async () => {
+  it('answer-quality box: tells how many questions went unanswered and quotes one, then opens the report', async () => {
     const base = get.getMockImplementation()!;
-    get.mockImplementation(async (url: string, config?: any) =>
-      url === '/ravi/v1/doctors/me/answer-quality/available' ? { data: true } : base(url, config),
-    );
+    get.mockImplementation(async (url: string, config?: any) => {
+      if (url === '/ravi/v1/doctors/me/answer-quality/available') return { data: true };
+      if (url === '/ravi/v1/doctors/me/answer-quality')
+        return {
+          data: {
+            data: {
+              doctor_slug: 'dr-test',
+              history: [],
+              current_month: { month: '2026-11-01', n_books: 31, n_books_with_unanswered: 2, n_unanswered: 5, total_queries: 87, answered_queries: 82, answered_rate: 93.5 },
+              insight: { id: 80, patient_message: 'عمل درمان قطعی دارد؟', doctor_response: null, category: null, missed_topic: 'نتیجه عمل', at: '2026-11-16T19:50:17Z', visit: { visit_at: '2026-11-16T19:30:00Z', patient: 'ع. خانی' } },
+            },
+          },
+        };
+      return base(url, config);
+    });
     renderPage();
-    const link = await screen.findByRole('link', { name: /کیفیت پاسخ در ویزیت آنلاین/ });
+    const link = await screen.findByRole('link', { name: 'گزارش پاسخ به سؤال‌های بیماران' });
     expect(link).toHaveAttribute('href', '/dashboard/reviews/answer-quality');
-    expect(screen.getByText('گزارش تازه آماده است')).toBeInTheDocument();
+    expect(await screen.findByText('۵ سؤال بیمار بی‌جواب ماند')).toBeInTheDocument();
+    expect(screen.getByText('عمل درمان قطعی دارد؟')).toBeInTheDocument();
+    expect(screen.getByText('دیدن گفتگو')).toBeInTheDocument();
     fireEvent.click(link);
     expect(localStorage.getItem('ravi_aq_seen_month')).toBe(`${new Date().getFullYear()}-${new Date().getMonth() + 1}`);
   });
@@ -193,7 +208,7 @@ describe('DoctorReviewsPage', () => {
   it('answer-quality box stays hidden when ravi says false', async () => {
     renderPage();
     await screen.findByText('عالی بود');
-    expect(screen.queryByText('کیفیت پاسخ در ویزیت آنلاین')).not.toBeInTheDocument();
+    expect(screen.queryByText('پاسخ به سؤال‌های بیماران')).not.toBeInTheDocument();
   });
 
   it('report flow: AI answer, then escalate to support', async () => {

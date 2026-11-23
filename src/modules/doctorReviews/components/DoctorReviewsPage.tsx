@@ -6,9 +6,9 @@ import { toFaDigits } from '../utils/format';
 import { isLowRating } from '../utils/rating';
 import { AnswerQualityBox } from './AnswerQualityBox';
 import { InsightsCards } from './InsightsCards';
+import { parseSummaryOutput, shortPoints } from '../utils/summary';
 import { OverviewCard } from './OverviewCard';
 import { ReviewCard } from './ReviewCard';
-import { SummaryCards } from './SummaryCards';
 import { Icon, Panel } from './ui';
 import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
 import { Check, ListFilter } from 'lucide-react';
@@ -115,6 +115,12 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
     return { reviews: all, answered: answeredIds };
   }, [list.data, doctorUserId]);
 
+  const said = useMemo(() => {
+    if (insightsReport) return { positive: (insightsReport.strengths ?? []).filter(Boolean), negative: [] };
+    const parsed = summary.data ? parseSummaryOutput(summary.data) : null;
+    return { positive: shortPoints(parsed?.positive ?? []), negative: shortPoints(parsed?.negative ?? [], 3) };
+  }, [insightsReport, summary.data]);
+
   const distribution = useMemo<RatingDistribution | null>(() => {
     const counts: RatingDistribution['counts'] = [0, 0, 0, 0, 0];
     let sample = 0;
@@ -199,11 +205,8 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
   const newCount = visible.filter(review => isNew(review.createdAt)).length;
   // The «new since your last visit» line sits right after the last new review; the raavi card follows it.
   const dividerAfter = newCount > 0 && newCount < visible.length ? newCount - 1 : -1;
-  const insightsNode = insightsReport ? (
-    <InsightsCards report={insightsReport} />
-  ) : insights.isFetched ? (
-    <SummaryCards output={summary.data} />
-  ) : null;
+  // ravi's monthly report (pilot) keeps its own card; everyone else gets the AI summary as «بیماران گفته‌اند»
+  const insightsNode = insightsReport ? <InsightsCards report={insightsReport} /> : null;
   const insightsAt = dividerAfter >= 0 ? dividerAfter : Math.min(1, visible.length - 1);
 
   return (
@@ -239,7 +242,7 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
             isLoading={rate.isLoading}
             waiting={waiting.data}
             distribution={distribution}
-            strengths={(insightsReport?.strengths ?? []).filter(Boolean)}
+            said={said}
             footer={<AnswerQualityBox />}
             inSheet={mode === 'sheet'}
           />
