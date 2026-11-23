@@ -13,13 +13,48 @@ import random from 'lodash/random';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { isDefaultDoctorProfileImage } from '@/modules/profile/utils/doctorProfileImageUrl';
 import getConfig from 'next/config';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearch as useSearchUtils } from '../../hooks/useSearch';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
 import SearchCard from '../card/card';
 // import استاتیک (مثل marker.png در atom/map) تا زیر /_next/static/media سرو شود؛
 // مسیر /images/* روی www به اپ Next نمی‌رسد (به یک origin قدیمی می‌رود و 404 می‌دهد) — DR-08.
 import doctorGroupImage from './doctor-group.webp';
+import ConsultBannerV2 from './consultBannerV2';
+import { useRouter } from 'next/compat/router';
+import { useFeatureValue, useGrowthBook } from '@growthbook/growthbook-react';
+
+/**
+ * GrowthBook A/B of the new banner (consultBannerV2), a string feature: `'v2'` = new banner, `'control'` = today's banner
+ * inside the experiment, anything else (default `'off'`) = today's banner, outside the experiment. Every banner event's
+ * `arm` says which, so the two arms are compared on the same footing (Splunk queries: consult-banner-ab-queries.md).
+ */
+export const CONSULT_BANNER_V2_FLAG = 'search:consult-banner-v2';
+
+/**
+ * The owner's personal preview on production (2026-11-23): `?consult_banner_navid=1` shows the new banner and is
+ * remembered in this browser (navigation inside the site drops the query); `?consult_banner_navid=0` forgets it.
+ * Preview events carry `preview: true` and are left out of the A/B.
+ */
+export const CONSULT_PREVIEW_PARAM = 'consult_banner_navid';
+const PREVIEW_KEY = 'p24_consult_banner_navid';
+
+const usePreview = (query: Record<string, unknown> | undefined): { on: boolean; ready: boolean } => {
+  const [on, setOn] = useState(false);
+  const [ready, setReady] = useState(false);
+  const param = query?.[CONSULT_PREVIEW_PARAM];
+  useEffect(() => {
+    try {
+      if (param === '1') localStorage.setItem(PREVIEW_KEY, '1');
+      if (param === '0') localStorage.removeItem(PREVIEW_KEY);
+      setOn(localStorage.getItem(PREVIEW_KEY) === '1');
+    } catch {
+      setOn(param === '1');
+    }
+    setReady(true);
+  }, [param]);
+  return { on, ready };
+};
 
 const ONLINE_VISIT_ACTION = 'ویزیت آنلاین';
 const BAR_PHOTOS = 4;
@@ -123,6 +158,14 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   const { isConsult, isInPersonView } = live;
   const { changeRoute } = useSearchRouting();
   const { handleOpen, handleClose, modalProps } = useModal();
+  const router = useRouter();
+  const flagValue = useFeatureValue<string>(CONSULT_BANNER_V2_FLAG, 'off');
+  const arm = flagValue === 'v2' || flagValue === 'control' ? flagValue : null;
+  const { on: preview, ready: previewReady } = usePreview(router?.query);
+  // the arm is known only once GrowthBook has its features (loaded in the browser): the impression waits for it
+  const growthbook = useGrowthBook();
+  const armReady = !growthbook || growthbook.ready !== false;
+  const oldDesign = !(preview || arm === 'v2');
 
   const categorySlug = selectedSubCategory?.value ?? selectedCategory?.value;
   const visible = !(isConsult || isInPersonView || !shown.current);
@@ -134,7 +177,8 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
   // The bar's impression (the denominator of its taps): once per search shown, only when it is really on screen
   // (not held under the skeleton, not on desktop where it is md:hidden).
   useEffect(() => {
-    if (hold || !visible || lastView.current === viewKey) return;
+    // wait for the preview check (after mount) so the impression names the banner really shown
+    if (hold || !visible || !previewReady || !armReady || lastView.current === viewKey) return;
     const box = barRef.current;
     if (!box || !box.getClientRects().length) return;
     lastView.current = viewKey;
@@ -146,6 +190,9 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         category: categorySlug ?? null,
         city: searchCity?.en_slug ?? null,
         query_id: shown.current?.search?.query_id ?? null,
+        design: oldDesign ? 'v1' : 'v2',
+        arm: preview ? null : arm,
+        preview,
       },
     });
   });
@@ -161,7 +208,15 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
       enabled: modalProps.isOpen,
     },
   );
-  const substituteDoctor = useMemo(() => searchData.data?.search?.result?.[random(0, 2)] ?? {}, [searchData.data]);
+  const substituteDoctor = useMemo(() => {
+    const list: any[] = searchData.data?.search?.result ?? [];
+    // «متخصص …» in the title is a promise: residents («دانشجوی تخصص») and «کارشناس …» are listed under the same category
+    const specialists = list
+      .slice(0, 10)
+      .filter(d => /متخصص/.test(String(d?.display_expertise ?? '')) && !/دانشجو/.test(String(d?.display_expertise ?? '')));
+    const pool = specialists.length ? specialists.slice(0, 3) : list.slice(0, 3);
+    return pool[random(0, pool.length - 1)] ?? {};
+  }, [searchData.data]);
   const raviRate = useRaviCardRate(doctorSlugFromSearchHit(substituteDoctor));
 
   const handleClick = () => {
@@ -221,7 +276,83 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     handleClick();
   };
 
+  const modal = (
+    <Modal name="consult-banner" bodyClassName="p-3" title="" {...modalProps}>
+      {(searchData.isLoading || !substituteDoctor?.url) && (
+        <div className="flex justify-center w-full">
+          <Loading className="w-8 h-8 my-8 " />
+        </div>
+      )}
+      {searchData.isSuccess && substituteDoctor?.url && (
+        <div className="flex flex-col space-y-2 mb-2">
+          <Alert severity="success" className="p-3 text-green-700 text-sm font-medium">
+            بدون خروج از منزل، آنلاین ویزیت شوید.
+          </Alert>
+          <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url, doctor: substituteDoctor })}>
+            <SearchCard
+              avatarSize="lg"
+              baseInfo={{
+                displayName: substituteDoctor.title,
+                expertise: substituteDoctor.display_expertise,
+                experience: substituteDoctor.experience,
+                isVerify: true,
+                avatar: substituteDoctor.image,
+                rate: raviRate,
+                isOnline: true,
+              }}
+              type="doctor"
+              className="shadow-none !py-0 lg:!py-0 cursor-pointer"
+              actions={[
+                {
+                  text: `گفت‌وگو با ${substituteDoctor.title}`,
+                  outline: false,
+                  description: '',
+                },
+              ]}
+            />
+          </div>
+        </div>
+      )}
+      <Button block size="sm" className="text-xs opacity-70" variant="text" onClick={handleClickMoreDoctors}>
+        مشاهده سایر سرویس دهندگان آنلاین {selectedCategory?.title}
+      </Button>
+    </Modal>
+  );
+  // new design: with a category too, straight to that category's online-visit list (has_category: true)
+  const handleClickBarToList = () => {
+    splunkInstance('search').sendEvent({
+      group: 'search_visit_online_doctor_recommendation',
+      type: 'search_visit_online_doctor_recommendation-click-bar',
+      event: { has_category: true, design: 'v2' },
+    });
+    handleClick();
+  };
+  const handleClickButtonToList = (e: { stopPropagation: () => void }) => {
+    e.stopPropagation();
+    splunkInstance('search').sendEvent({
+      group: 'search_visit_online_doctor_recommendation',
+      type: 'search_visit_online_doctor_recommendation-click-button',
+      event: { has_category: true, design: 'v2' },
+    });
+    handleClick();
+  };
+
   if (!visible) return null;
+
+  if (!oldDesign) {
+    const result = shown.current?.result ?? shown.current?.search?.result;
+    return (
+      <>
+        <ConsultBannerV2
+          barRef={barRef}
+          category={hasCategory ? selectedCategory?.title : undefined}
+          result={result}
+          onBox={hasCategory ? handleClickBarToList : handleClickBar}
+          onButton={hasCategory ? handleClickButtonToList : handleClickButton}
+        />
+      </>
+    );
+  }
 
   if (!hasCategory) {
     // the accumulated list (not `search.result`, which is only the last page): «load more» keeps the same photos
@@ -307,46 +438,7 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
         </div>
       </div>
 
-      <Modal name="consult-banner" bodyClassName="p-3" title="" {...modalProps}>
-        {(searchData.isLoading || !substituteDoctor?.url) && (
-          <div className="flex justify-center w-full">
-            <Loading className="w-8 h-8 my-8 " />
-          </div>
-        )}
-        {searchData.isSuccess && substituteDoctor?.url && (
-          <div className="flex flex-col space-y-2 mb-2">
-            <Alert severity="success" className="p-3 text-green-700 text-sm font-medium">
-              بدون خروج از منزل، آنلاین ویزیت شوید.
-            </Alert>
-            <div onClick={() => handleClickDcotorCardDoctor({ url: substituteDoctor.url, doctor: substituteDoctor })}>
-              <SearchCard
-                avatarSize="lg"
-                baseInfo={{
-                  displayName: substituteDoctor.title,
-                  expertise: substituteDoctor.display_expertise,
-                  experience: substituteDoctor.experience,
-                  isVerify: true,
-                  avatar: substituteDoctor.image,
-                  rate: raviRate,
-                  isOnline: true,
-                }}
-                type="doctor"
-                className="shadow-none !py-0 lg:!py-0 cursor-pointer"
-                actions={[
-                  {
-                    text: `گفت‌وگو با ${substituteDoctor.title}`,
-                    outline: false,
-                    description: '',
-                  },
-                ]}
-              />
-            </div>
-          </div>
-        )}
-        <Button block size="sm" className="text-xs opacity-70" variant="text" onClick={handleClickMoreDoctors}>
-          مشاهده سایر سرویس دهندگان آنلاین {selectedCategory?.title}
-        </Button>
-      </Modal>
+      {modal}
     </>
   );
 };

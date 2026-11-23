@@ -111,7 +111,7 @@ describe('no-category bar: the photos + button bar for everyone', () => {
     mockLive = noCategory();
     render(<ConsultBanner />);
     expect(sent(VIEW)).toHaveLength(1);
-    expect(sent(VIEW)[0].event).toEqual({ has_category: false, category: null, city: 'ir', query_id: 'q1' });
+    expect(sent(VIEW)[0].event).toEqual({ has_category: false, category: null, city: 'ir', query_id: 'q1', design: 'v1', arm: null, preview: false });
     fireEvent.click(screen.getByText('گفت‌وگو با پزشک'));
     expect(sent(CLICK_BUTTON)).toHaveLength(1);
     expect(sent(CLICK_BUTTON)[0]).toEqual({
