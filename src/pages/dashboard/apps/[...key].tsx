@@ -14,7 +14,7 @@ import { App, SideBar } from '@/modules/dashboard/layouts/sidebar';
 import { Report } from '@/modules/hamdast/components/report';
 import { doctorJobTitleAttr } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { DoctorReviewsPage, isNativeReviewsUser } from '@/modules/doctorReviews';
+import { DoctorReviewsPage, useNativeReviews } from '@/modules/doctorReviews';
 import { buildRaviDocsideHandoffSrc } from '@/modules/patient/utils/buildRaviDocsideHandoff';
 import { buildRaviMyReviewsHandoffSrc } from '@/modules/patient/utils/buildRaviMyReviewsHandoff';
 import { useDoctorAppGuard } from '@/modules/dashboard/hooks/useDoctorAppGuard';
@@ -42,8 +42,9 @@ export const Dashboard = (props: any) => {
   const menuKey = (keys as string[])[1];
   const isPatientMyReviews = isRaviPatientMyReviewsMenu(appKey, menuKey);
   const isDoctorProfileReviewsMenu = isRaviDoctorProfileReviewsMenu(appKey, menuKey);
-  // Native page only for the listed users; everyone else keeps ravi docside in the iframe.
-  const isDoctorProfileReviews = isDoctorProfileReviewsMenu && isNativeReviewsUser(user?.id);
+  // Native page only where the GrowthBook feature is on; everyone else keeps ravi docside in the iframe.
+  const { native: nativeReviews } = useNativeReviews();
+  const isDoctorProfileReviews = isDoctorProfileReviewsMenu && nativeReviews;
   const isRaviSessionHandoff = isPatientMyReviews || (isDoctorProfileReviewsMenu && !isDoctorProfileReviews);
 
   const knownEmbedSrc = useMemo(() => {

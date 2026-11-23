@@ -1,2 +1,2 @@
 export { DoctorReviewsPage } from './components/DoctorReviewsPage';
-export { isNativeReviewsUser, useNativeReviews } from './audience';
+export { NATIVE_REVIEWS_FEATURE, useNativeReviews } from './audience';

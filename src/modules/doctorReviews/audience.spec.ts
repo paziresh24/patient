@@ -1,15 +1,28 @@
-import { isNativeReviewsUser } from './audience';
+import { renderHook } from '@testing-library/react';
+import { useFeatureIsOn, useGrowthBook } from '@growthbook/growthbook-react';
+import { NATIVE_REVIEWS_FEATURE, useNativeReviews } from './audience';
 
-jest.mock('next/config', () => () => ({ serverRuntimeConfig: {}, publicRuntimeConfig: { NATIVE_REVIEWS_USER_IDS: ' 42 ,77' } }));
+jest.mock('@growthbook/growthbook-react', () => ({ useFeatureIsOn: jest.fn(), useGrowthBook: jest.fn() }));
+jest.mock('@/modules/login/store/userInfo', () => ({
+  useUserInfoStore: (pick: (s: unknown) => unknown) => pick({ info: { id: '3313319' }, pending: false }),
+}));
 
-describe('isNativeReviewsUser', () => {
-  it('only the listed users (code list or env) get the native page', () => {
-    expect(isNativeReviewsUser('3313319')).toBe(true);
-    expect(isNativeReviewsUser(3313319)).toBe(true);
-    expect(isNativeReviewsUser('42')).toBe(true);
-    expect(isNativeReviewsUser('77')).toBe(true);
-    expect(isNativeReviewsUser('1234')).toBe(false);
-    expect(isNativeReviewsUser(undefined)).toBe(false);
-    expect(isNativeReviewsUser('')).toBe(false);
+const featureOn = useFeatureIsOn as jest.Mock;
+const growthbook = useGrowthBook as jest.Mock;
+
+describe('useNativeReviews', () => {
+  it('follows the GrowthBook feature', () => {
+    growthbook.mockReturnValue({ ready: true });
+    featureOn.mockReturnValue(true);
+    expect(renderHook(() => useNativeReviews()).result.current).toEqual({ native: true, pending: false });
+    expect(featureOn).toHaveBeenCalledWith(NATIVE_REVIEWS_FEATURE);
+    featureOn.mockReturnValue(false);
+    expect(renderHook(() => useNativeReviews()).result.current).toEqual({ native: false, pending: false });
+  });
+
+  it('waits for the flags before falling back to the iframe', () => {
+    growthbook.mockReturnValue({ ready: false });
+    featureOn.mockReturnValue(false);
+    expect(renderHook(() => useNativeReviews()).result.current.pending).toBe(true);
   });
 });
