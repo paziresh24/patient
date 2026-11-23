@@ -261,6 +261,9 @@ const MobileDrawerPanel = ({
             className={classNames(
               'no-scroll flex min-h-0 flex-col overscroll-contain',
               fullHeight ? 'flex-1 overflow-hidden' : 'overflow-y-auto',
+              // growOnScroll: until the sheet is at full height the inner list must not scroll, so a swipe up
+              // moves the sheet (vaul) instead of the list; at full height the list scrolls as usual.
+              growOnScroll && snap !== GROW_SNAP_POINTS[GROW_SNAP_POINTS.length - 1] && '[&_[data-sheet-scroll]]:!overflow-hidden [&_[data-sheet-scroll]]:touch-none',
               '[&_*]:[-ms-overflow-style:none] [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden',
               !isFlush && 'pb-[max(1rem,env(safe-area-inset-bottom))]',
               className,

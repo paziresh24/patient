@@ -39,10 +39,12 @@ type Phase =
 interface ReportReviewFormProps {
   feedbackId: string;
   onClose: () => void;
+  /** Inside a sheet that already has the title: no box of its own. */
+  bare?: boolean;
 }
 
 /** Doctor objects to a review: AI first-pass answer → accept it, or hand it to human support. */
-export const ReportReviewForm = ({ feedbackId, onClose }: ReportReviewFormProps) => {
+export const ReportReviewForm = ({ feedbackId, onClose, bare }: ReportReviewFormProps) => {
   const [reason, setReason] = useState('');
   const [phase, setPhase] = useState<Phase>({ name: 'form' });
   const [error, setError] = useState('');
@@ -95,8 +97,8 @@ export const ReportReviewForm = ({ feedbackId, onClose }: ReportReviewFormProps)
   };
 
   return (
-    <div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3" dir="rtl">
-      <div className="text-sm font-bold text-slate-800">گزارش تخلف یا خطا</div>
+    <div className={bare ? 'space-y-3' : 'mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3'} dir="rtl">
+      {!bare && <div className="text-sm font-bold text-slate-800">گزارش تخلف یا خطا</div>}
 
       {phase.name === 'form' && (
         <>

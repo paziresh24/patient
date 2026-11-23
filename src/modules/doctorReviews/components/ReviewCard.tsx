@@ -1,14 +1,14 @@
 import Button from '@/common/components/atom/button/button';
 import { useRaviDoctorReply } from '@/modules/rate-and-review/components/RaviDoctorReplyForm';
 import { formatRelativeFeedbackTime } from '@/common/utils/formatRelativeFeedbackTime';
-import { Lock, MoreHorizontal, Reply, Star } from 'lucide-react';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Flag, Lock, MoreHorizontal, Pencil, Reply, Star, Trash2 } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { DoctorReview } from '../api';
 import { usePatientFullName } from '../hooks';
 import { computeCardRate, isLowRating } from '../utils/rating';
 import { ReportReviewForm } from './ReportReviewForm';
 import { formatScore } from './ui';
-import { useOutsideClick } from './useOutsideClick';
+import { ActionSheet } from './ActionSheet';
 
 /** Waiting answer worth flagging on a low review (only «بیشتر از ۲ ساعت» and «یک تا ۲ ساعت»). */
 const waitingFlag = (value: unknown) => {
@@ -18,42 +18,25 @@ const waitingFlag = (value: unknown) => {
   return null;
 };
 
-const MoreButton = ({ label, children }: { label: string; children: (close: () => void) => ReactNode }) => {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useOutsideClick(ref, open, () => setOpen(false));
-  return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        aria-label={label}
-        aria-haspopup="true"
-        aria-expanded={open}
-        onClick={() => setOpen(value => !value)}
-        className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"
-      >
-        <MoreHorizontal size={18} aria-hidden />
-      </button>
-      {open && (
-        <div role="menu" className="absolute left-0 z-20 mt-1 w-40 overflow-hidden rounded-xl border border-slate-100 bg-white py-1 shadow-lg">
-          {children(() => setOpen(false))}
-        </div>
-      )}
-    </div>
-  );
-};
-
-const MenuItem = ({ onClick, danger, children }: { onClick: () => void; danger?: boolean; children: ReactNode }) => (
-  <button type="button" role="menuitem" onClick={onClick} className={`w-full px-3 py-2.5 text-right text-sm hover:bg-slate-50 ${danger ? 'text-red-600' : 'text-slate-700'}`}>
-    {children}
+/** The «…» on a card or a reply: opens an action sheet. */
+const MoreButton = ({ label, onPress }: { label: string; onPress: () => void }) => (
+  <button
+    type="button"
+    aria-label={label}
+    aria-haspopup="dialog"
+    onClick={onPress}
+    className="flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100"
+  >
+    <MoreHorizontal size={18} aria-hidden />
   </button>
 );
 
 type ReplyState = ReturnType<typeof useRaviDoctorReply>;
 
 /** The doctor's own public answer under the review: write, edit, or take it down (with a confirm). */
-const ReplySection = ({ state }: { state: ReplyState }) => {
+const ReplySection = ({ state, inSheet }: { state: ReplyState; inSheet?: boolean }) => {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const replyTime = formatRelativeFeedbackTime(state.reply?.createdAt);
   const { isDoctor, isLoading, reply, showForm, draft, setDraft, openForm, closeForm, handleSubmit, handleDelete, busy, isEditing } = state;
 
@@ -91,26 +74,29 @@ const ReplySection = ({ state }: { state: ReplyState }) => {
             پاسخ شما
             {replyTime && <span className="font-normal text-slate-400"> · {replyTime}</span>}
           </p>
-          {isDoctor && !confirmDelete && (
+          {isDoctor && (
             <div className="-m-1">
-              <MoreButton label="ویرایش یا حذف پاسخ">
-                {close => (
-                  <>
-                    <MenuItem onClick={() => { close(); openForm(); }}>ویرایش پاسخ</MenuItem>
-                    <MenuItem danger onClick={() => { close(); setConfirmDelete(true); }}>حذف پاسخ</MenuItem>
-                  </>
-                )}
-              </MoreButton>
+              <MoreButton label="ویرایش یا حذف پاسخ" onPress={() => setMenuOpen(true)} />
             </div>
           )}
         </div>
         <p className="mt-0.5 whitespace-pre-line text-[14px] leading-7 text-slate-600">{reply.description}</p>
-        {confirmDelete && (
-          <div className="mt-2 flex items-center gap-2">
-            <p className="flex-1 text-[15px] text-slate-700">این پاسخ حذف شود؟</p>
+        <ActionSheet
+          open={menuOpen}
+          onOpenChange={setMenuOpen}
+          title="پاسخ شما"
+          nested={inSheet}
+          actions={[
+            { label: 'ویرایش پاسخ', icon: Pencil, onSelect: () => { setMenuOpen(false); openForm(); } },
+            { label: 'حذف پاسخ', icon: Trash2, danger: true, onSelect: () => { setMenuOpen(false); setConfirmDelete(true); } },
+          ]}
+        />
+        <ActionSheet open={confirmDelete} onOpenChange={setConfirmDelete} title="این پاسخ حذف شود؟" nested={inSheet}>
+          <p className="text-[15px] leading-7 text-slate-600">پاسخ شما از صفحهٔ عمومی برداشته می‌شود.</p>
+          <div className="mt-4 flex gap-2 pb-2">
             <button
               type="button"
-              className="h-9 rounded-lg bg-red-500 px-3 text-[13px] font-bold text-white disabled:opacity-50"
+              className="h-11 flex-1 rounded-xl bg-red-500 text-[14px] font-bold text-white disabled:opacity-50"
               disabled={busy}
               onClick={async () => {
                 await handleDelete();
@@ -119,11 +105,11 @@ const ReplySection = ({ state }: { state: ReplyState }) => {
             >
               {busy ? 'در حال حذف…' : 'حذف پاسخ'}
             </button>
-            <button type="button" className="h-9 rounded-lg px-3 text-[13px] font-medium text-slate-600" onClick={() => setConfirmDelete(false)}>
+            <button type="button" className="h-11 flex-1 rounded-xl bg-slate-100 text-[14px] font-medium text-slate-700" onClick={() => setConfirmDelete(false)}>
               انصراف
             </button>
           </div>
-        )}
+        </ActionSheet>
       </div>
     );
   }
@@ -148,11 +134,14 @@ interface ReviewCardProps {
   doctorUserId?: string;
   /** Arrived after the doctor's previous visit to this page. */
   isNew?: boolean;
+  /** The page sits in a doctor-home sheet: child sheets open nested. */
+  inSheet?: boolean;
   onReplyState?: (feedbackId: string, hasReply: boolean) => void;
 }
 
-export const ReviewCard = ({ review, doctorSlug, doctorUserId, isNew, onReplyState }: ReviewCardProps) => {
+export const ReviewCard = ({ review, doctorSlug, doctorUserId, isNew, inSheet, onReplyState }: ReviewCardProps) => {
   const [reporting, setReporting] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const { data: patient, isLoading: patientLoading } = usePatientFullName(review.userId);
   const reply = useRaviDoctorReply({ feedbackId: review.id, doctorSlug, doctorUserId, ownedByDoctorOnly: true });
   useEffect(() => {
@@ -189,18 +178,7 @@ export const ReviewCard = ({ review, doctorSlug, doctorUserId, isNew, onReplySta
           </p>
         </div>
         <div className="-m-1.5">
-          <MoreButton label="بیشتر">
-            {close => (
-              <MenuItem
-                onClick={() => {
-                  close();
-                  setReporting(true);
-                }}
-              >
-                گزارش نظر
-              </MenuItem>
-            )}
-          </MoreButton>
+          <MoreButton label="بیشتر" onPress={() => setMenuOpen(true)} />
         </div>
       </div>
 
@@ -217,9 +195,21 @@ export const ReviewCard = ({ review, doctorSlug, doctorUserId, isNew, onReplySta
         </div>
       )}
 
-      <ReplySection state={reply} />
+      <ReplySection state={reply} inSheet={inSheet} />
 
-      {reporting && <ReportReviewForm feedbackId={review.id} onClose={() => setReporting(false)} />}
+      <ActionSheet
+        open={menuOpen}
+        onOpenChange={setMenuOpen}
+        title={`نظر ${name}`}
+        nested={inSheet}
+        actions={[
+          ...(reply.isDoctor && !reply.reply ? [{ label: 'پاسخ به نظر', icon: Reply, onSelect: () => { setMenuOpen(false); reply.openForm(); } }] : []),
+          { label: 'گزارش نظر', icon: Flag, onSelect: () => { setMenuOpen(false); setReporting(true); } },
+        ]}
+      />
+      <ActionSheet open={reporting} onOpenChange={setReporting} title="گزارش نظر" nested={inSheet}>
+        {reporting && <ReportReviewForm feedbackId={review.id} onClose={() => setReporting(false)} bare />}
+      </ActionSheet>
     </article>
   );
 };
