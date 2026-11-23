@@ -165,6 +165,7 @@ export const FeedInsightSection = ({
         title="نظرات بیماران"
         description="راوی"
         fullHeight
+        surface="grey"
         className="!p-0"
       >
         {reviewsSheet.open && (

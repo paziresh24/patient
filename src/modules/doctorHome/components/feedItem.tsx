@@ -325,6 +325,7 @@ export const ReviewsFeedItem = ({
         title="بازخورد بیماران"
         description="نظرات بیماران"
         fullHeight
+        surface="grey"
         className="!p-0"
       >
         {allSheet.open && (

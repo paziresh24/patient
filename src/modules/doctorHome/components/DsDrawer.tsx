@@ -43,6 +43,8 @@ interface DsDrawerProps {
   originRect?: OriginRect | null;
   /** محتوا خودش `Drawer.Title` قابل‌دیدن دارد (مثل هدر Modal) — عنوان sr-only تکراری ساخته نشود */
   hasVisibleTitle?: boolean;
+  /** Panel colour; `grey` for content laid out on the panel's #F2F2F2 page colour (e.g. the reviews page). */
+  surface?: 'white' | 'grey';
 }
 
 const DesktopDrawerPanel = ({
@@ -56,6 +58,7 @@ const DesktopDrawerPanel = ({
   closing,
   onClose,
   originRect,
+  surface,
 }: {
   title?: string;
   description?: string;
@@ -67,6 +70,7 @@ const DesktopDrawerPanel = ({
   closing: boolean;
   onClose: () => void;
   originRect?: OriginRect | null;
+  surface?: 'white' | 'grey';
 }) => {
   const isFlush = className?.includes('!p-0');
   const accessibleLabel = title ?? description ?? 'پنجره';
@@ -144,7 +148,8 @@ const DesktopDrawerPanel = ({
             aria-modal="true"
             aria-label={accessibleLabel}
             className={classNames(
-              'flex min-w-0 flex-1 flex-col overflow-hidden bg-white outline-none',
+              'flex min-w-0 flex-1 flex-col overflow-hidden outline-none',
+              surface === 'grey' ? 'bg-slate-100' : 'bg-white',
               'rounded-2xl ring-1 ring-slate-200/80 shadow-[0_24px_64px_rgba(23,23,23,0.14)]',
               'transition-[height] duration-300',
               expanded ? 'h-[calc(100dvh_-_2.5rem)]'
@@ -184,9 +189,11 @@ const MobileDrawerPanel = ({
   onMobileOpenChange,
   onAnimationEnd,
   hasVisibleTitle,
+  surface,
 }: {
   dismissible?: boolean;
   hasVisibleTitle?: boolean;
+  surface?: 'white' | 'grey';
   title?: string;
   description?: string;
   children: ReactNode;
@@ -222,14 +229,15 @@ const MobileDrawerPanel = ({
         />
         <Drawer.Content
           className={classNames(
-            'fixed inset-x-0 bottom-0 flex flex-col rounded-t-[24px] bg-white outline-none',
+            'fixed inset-x-0 bottom-0 flex flex-col rounded-t-[24px] outline-none',
+            surface === 'grey' ? 'bg-slate-100' : 'bg-white',
             fullHeight ? 'h-[90dvh] max-h-[90dvh]' : 'max-h-[90dvh]',
           )}
           style={{ zIndex: DRAWER_BASE_Z + 1 + level * 10 }}
           dir="rtl"
         >
           <div className="flex shrink-0 cursor-grab justify-center pt-3.5 pb-2 active:cursor-grabbing">
-            <Drawer.Handle disabled={!dismissible} className="!h-1 !w-10 !rounded-full !bg-slate-200 transition-transform duration-200 active:scale-95" />
+            <Drawer.Handle disabled={!dismissible} className={classNames('!h-1 !w-10 !rounded-full transition-transform duration-200 active:scale-95', surface === 'grey' ? '!bg-slate-300' : '!bg-slate-200')} />
           </div>
           <div
             className={classNames(
@@ -265,6 +273,7 @@ export const DsDrawer = ({
   expanded = false,
   originRect = null,
   hasVisibleTitle = false,
+  surface = 'white',
 }: DsDrawerProps) => {
   const { isDesktop } = useResponsive();
   const [desktopVisible, setDesktopVisible] = useState(false);
@@ -444,6 +453,7 @@ export const DsDrawer = ({
               closing={desktopClosing}
               originRect={originRef.current}
               onClose={requestClose}
+              surface={surface}
             >
               {children}
             </DesktopDrawerPanel>
@@ -491,6 +501,7 @@ export const DsDrawer = ({
           onMobileOpenChange={handleMobileOpenChange}
           onAnimationEnd={handleMobileAnimationEnd}
           hasVisibleTitle={hasVisibleTitle}
+          surface={surface}
         >
           {children}
         </MobileDrawerPanel>

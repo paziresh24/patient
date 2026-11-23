@@ -71,7 +71,7 @@ const ReviewSkeleton = () => (
 /** Doctor-side reviews dashboard: score overview, AI insight/summary, answer-quality, filters and the review list. */
 interface DoctorReviewsPageProps {
   /**
-   * `sheet`: inside a doctor-home sheet (its title is screen-reader only) — title shown, no back button.
+   * `sheet`: inside a doctor-home sheet — no title on mobile (owner 2026-11-23); on desktop a title without a back button.
    * `panel`: inside the panel's app route — its mobile app bar has title + back, so the header shows on desktop only.
    */
   mode?: 'page' | 'sheet' | 'panel';
@@ -208,7 +208,8 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
       <div
         className={classNames(
           'mx-auto grid w-full max-w-lg grid-cols-[2rem_1fr_2rem] items-center px-4 pt-3 md:max-w-5xl md:px-6',
-          mode === 'panel' && 'hidden md:grid',
+          // on mobile the sheet's drag handle and the panel's app bar already frame the page
+          (mode === 'panel' || mode === 'sheet') && 'hidden md:grid',
         )}
       >
         {/* in a sheet the drag handle closes it; keep the grid cell so the title stays centred */}
