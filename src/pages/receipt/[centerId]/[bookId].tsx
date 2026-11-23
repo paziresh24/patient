@@ -53,7 +53,7 @@ import {
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
 import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
-import { bookCommerceV2, isBookingOwner, isNewPaymentBooking, isReceiptPreviewOn, officeVisitBook, RECEIPT_REDESIGN_ALL_FLAG } from '@/modules/visitPricePreview/receiptLuthuliRollout';
+import { bookCommerceV2, isBookingOwner, isNewPaymentBooking, isReceiptPreviewOn, isReceiptRolloutCenter, officeVisitBook, RECEIPT_REDESIGN_ALL_FLAG } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import { fetchQuotePayableToman } from '@/modules/visitFeeV2/visitFeeV2';
 import ReceiptError from '@/modules/receipt/components/ReceiptError';
 import { OnlineVisitStatusTimeline } from '@/modules/receipt/components/onlineVisitStatusTimeline';
@@ -1162,7 +1162,7 @@ const Receipt = () => {
       !bookDetailsData?.is_book_request &&
       bookDetailsData?.book_status !== 'requested' &&
       bookDetailsData?.services?.[0]?.service_type_id != 9 &&
-      (isNewPaymentBooking(bookDetailsData, bookId) || receiptRedesignAll || receiptPreview),
+      (isNewPaymentBooking(bookDetailsData, bookId) || isReceiptRolloutCenter(centerId) || receiptRedesignAll || receiptPreview),
     [bookDetailsData, centerId, bookId, receiptRedesignAll, receiptPreview],
   );
   // the redesign's doctor photo, the same in the ticket and in its cancel sheet (receiptDoctorAvatar is empty when

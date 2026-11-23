@@ -107,5 +107,15 @@ export const isBookingOwner = (turnData: any, userId?: unknown): boolean => {
   return owner != null && userId != null && String(owner) !== '' && String(owner) === String(userId);
 };
 
+/**
+ * Offices whose every in-person booking shows the new receipt, whatever path the booking took (owner 2026-11-22:
+ * «قبض باید بهرام تو رول اوت ما باشه حتما»): Bahram Ardani's office, where an online-paid booking reached the
+ * receipt without the core's commerce_v2 mark and fell back to today's receipt.
+ */
+export const RECEIPT_ROLLOUT_CENTER_IDS = ['ab1c52ce-3812-43d0-b261-96ef05a50ba5'];
+
+export const isReceiptRolloutCenter = (centerId?: unknown): boolean =>
+  centerId != null && RECEIPT_ROLLOUT_CENTER_IDS.includes(String(centerId).trim().toLowerCase());
+
 /** GrowthBook flag that widens the new receipt to every in-person booking (off by default). */
 export const RECEIPT_REDESIGN_ALL_FLAG = 'receipt-redesign-all';
