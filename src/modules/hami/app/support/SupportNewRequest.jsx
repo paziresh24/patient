@@ -12,7 +12,7 @@
  * (newRequestContext.js), the message stays the user's own text. After filing the request itself opens.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronDown, Lightbulb, Video } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, Lightbulb } from "lucide-react";
 import Modal from "@/common/components/atom/modal";
 import Switch from "@/common/components/atom/switch";
 import classNames from "@/common/utils/classNames";
@@ -48,6 +48,9 @@ const MIN_LENGTH = 5;
 const VISIBLE_VISITS = 3;
 const TRIAGE_TIMEOUT_MS = 4000;
 const VISITS_CACHE_MS = 5 * 60 * 1000;
+
+/** Online visit: the online-visit centre, read the way the appointments page reads it (`center.id`), the flat field as fallback. */
+const isOnlineVisit = (v) => String(v?.center?.id ?? v?.center_id ?? "") === ONLINE_CENTER;
 
 const doctorName = (v) => `${v.doctor_info?.name || ""} ${v.doctor_info?.family || ""}`.trim() || "پزشک";
 
@@ -221,7 +224,7 @@ function OptionCard({ selected, disabled, onSelect, children, testId }) {
 }
 
 function VisitCard({ visit, selected, disabled, onSelect }) {
-  const online = visit.center_id === ONLINE_CENTER;
+  const online = isOnlineVisit(visit);
   return (
     <OptionCard selected={selected} disabled={disabled} onSelect={onSelect}>
       <img
@@ -234,12 +237,9 @@ function VisitCard({ visit, selected, disabled, onSelect }) {
       />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-[15px] font-medium text-slate-900">{doctorName(visit)}</span>
-        <span className="flex items-center gap-1.5 text-[12.5px] text-slate-500">
-          {online ? <Video size={14} aria-hidden /> : <CalendarDays size={14} aria-hidden />}
-          <span className="truncate">
-            {visit.book_time_string || "زمان نامشخص"}
-            {online ? " · ویزیت آنلاین" : ""}
-          </span>
+        <span className="truncate text-[12.5px] text-slate-500">
+          {visit.book_time_string || "زمان نامشخص"}
+          {online ? " · ویزیت آنلاین" : ""}
         </span>
       </span>
     </OptionCard>
@@ -533,7 +533,7 @@ export default function SupportNewRequest() {
               ? {
                   doctor: doctorName(chosenVisit),
                   time: chosenVisit.book_time_string || "",
-                  online: chosenVisit.center_id === ONLINE_CENTER,
+                  online: isOnlineVisit(chosenVisit),
                   ref_id: String(chosenVisit.ref_id || ""),
                 }
               : null,
