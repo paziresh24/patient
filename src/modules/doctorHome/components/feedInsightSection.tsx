@@ -1,4 +1,4 @@
-import { DoctorReviewsPage, isNativeReviewsUser } from '@/modules/doctorReviews';
+import { DoctorReviewsPage, useNativeReviews } from '@/modules/doctorReviews';
 import { convertLongToCompactNumber } from '@/common/utils/convertLongToCompactNumber';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
@@ -52,7 +52,7 @@ export const FeedInsightSection = ({
   const { stats, isDoctor, slug } = useDoctorHomeStats(user);
   const { percent: reviewWeekDelta } = useReviewWeekDelta(slug, isDoctor);
   const userId = user?.id;
-  const nativeReviews = isNativeReviewsUser(userId);
+  const { native: nativeReviews } = useNativeReviews();
   const selectedCenterId = useSelectedCenterStore(s => s.selectedCenterId);
   const { data: walletBalance, isLoading: isWalletQueryLoading } = useDoctorWalletBalance(
     user,

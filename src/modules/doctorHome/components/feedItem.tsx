@@ -1,4 +1,4 @@
-import { DoctorReviewsPage, isNativeReviewsUser } from '@/modules/doctorReviews';
+import { DoctorReviewsPage, useNativeReviews } from '@/modules/doctorReviews';
 import { useRouter } from 'next/router';
 import { OfflineState } from '@/modules/offline/OfflineState';
 import { useAppOffline } from '@/modules/offline/useAppOffline';
@@ -303,7 +303,7 @@ export const ReviewsFeedItem = ({
   const selectedDate = useSelectedDateStore(state => state.selectedDate);
   const selectedDateLabel = formatSelectedDateLabel(selectedDate);
 
-  const nativeReviews = isNativeReviewsUser(userId);
+  const { native: nativeReviews } = useNativeReviews();
   const allSheet = useSheetRoute('reviews-all');
   const reviewsDrawerProps = useSheetDrawerProps(allSheet);
 
