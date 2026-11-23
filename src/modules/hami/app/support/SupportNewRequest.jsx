@@ -12,7 +12,8 @@
  * (newRequestContext.js), the message stays the user's own text. After filing the request itself opens.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronDown, Lightbulb, Paperclip, SendHorizontal, Video, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronDown, Lightbulb, Video, X } from "lucide-react";
+import PaperclipIcon from "../icons/PaperclipIcon";
 import Modal from "@/common/components/atom/modal";
 import Switch from "@/common/components/atom/switch";
 import classNames from "@/common/utils/classNames";
@@ -403,54 +404,72 @@ function Composer({ text, setText, files, setFiles, onPick, onSend, sending, fil
           ))}
         </div>
       )}
-      <div className="flex items-end gap-1.5">
-        <button
-          type="button"
-          aria-label="افزودن عکس یا فایل"
-          disabled={sending}
-          onClick={() => fileRef.current?.click()}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-500 active:bg-slate-100 disabled:opacity-50"
-        >
-          <Paperclip size={21} aria-hidden />
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          multiple
-          hidden
-          data-testid="request-file-input"
-          onChange={(e) => {
-            onPick(e.target.files);
-            e.target.value = "";
-          }}
-        />
-        <textarea
-          rows={1}
-          value={text}
-          disabled={sending}
-          onPaste={onPaste}
-          onChange={(e) => {
-            setText(e.target.value);
-            e.target.style.height = "auto";
-            e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`;
-          }}
-          aria-label="مشکل یا درخواستتان را بنویسید"
-          placeholder="مشکل یا درخواستتان را بنویسید…"
-          className="max-h-40 min-h-11 min-w-0 flex-1 resize-none rounded-[22px] border border-slate-200 bg-slate-50 px-4 py-2.5 text-[15px] leading-6 text-slate-900 outline-none placeholder:text-slate-400 focus:border-primary"
-        />
-        <button
-          type="button"
-          aria-label="ثبت درخواست"
-          disabled={sending}
-          onClick={onSend}
-          className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-primary text-white transition active:scale-95 disabled:opacity-60"
-        >
-          {sending ? (
-            <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />
-          ) : (
-            <SendHorizontal size={20} className="-scale-x-100" aria-hidden />
-          )}
-        </button>
+      {/* the chat's own composer (ReplyForm): a white pill, the send button inside it, the chat's paperclip */}
+      <div className="relative flex w-full min-w-0 items-end gap-0 rounded-[25px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" data-testid="request-composer">
+        <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[25px]">
+          <div className="flex min-h-[50px] min-w-0 flex-auto flex-row items-center gap-0.5 py-0.5 pe-0.5 ps-4">
+            <div className="relative order-2 flex min-w-0 flex-auto items-center self-center">
+              <textarea
+                rows={1}
+                value={text}
+                disabled={sending}
+                onPaste={onPaste}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  e.target.style.height = "auto";
+                  e.target.style.height = `${Math.min(e.target.scrollHeight, 192)}px`;
+                }}
+                aria-label="مشکل یا درخواستتان را بنویسید"
+                placeholder="مشکل یا درخواستتان را بنویسید…"
+                className="w-full min-h-[44px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-[11px] pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-[#9ba1a8] focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5"
+              />
+            </div>
+            <div className="order-3 flex max-w-12 shrink-0 items-center self-center">
+              <button
+                type="button"
+                aria-label="افزودن عکس یا فایل"
+                disabled={sending}
+                onClick={() => fileRef.current?.click()}
+                className={classNames(
+                  "flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 transition-colors enabled:active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-50",
+                  files.length > 0 && "bg-primary/10 text-primary"
+                )}
+              >
+                <PaperclipIcon className="h-6 w-6" aria-hidden />
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                hidden
+                data-testid="request-file-input"
+                onChange={(e) => {
+                  onPick(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+            </div>
+          </div>
+        </div>
+        <div className="relative order-first flex shrink-0 items-end self-end">
+          <button
+            type="button"
+            aria-label="ثبت درخواست"
+            disabled={sending}
+            onClick={onSend}
+            className="relative m-[3px] flex size-11 shrink-0 select-none items-center justify-center rounded-full border-0 bg-primary text-white transition duration-200 enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {sending ? (
+              <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />
+            ) : (
+              /* the chat's send arrow (ReplyForm) */
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M12 19V5" />
+                <path d="M5 12l7-7 7 7" />
+              </svg>
+            )}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -649,12 +668,22 @@ export default function SupportNewRequest() {
     setPicking(true);
   };
 
-  const shell = (title, body, footer) => (
+  // composer: the bar floats on the page like the chat's (no white strip, no border)
+  const shell = (title, body, footer, composer = false) => (
     <div className="flex h-full w-full flex-col bg-slate-100" dir="rtl">
       <AppBar title={title} onBack={back} />
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 pt-3">{body}</div>
       {footer && (
-        <div className="shrink-0 border-t border-slate-200 bg-white px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5">{footer}</div>
+        <div
+          className={classNames(
+            "shrink-0",
+            composer
+              ? "bg-transparent px-2 pt-1 pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.375rem))]"
+              : "border-t border-slate-200 bg-white px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5"
+          )}
+        >
+          {footer}
+        </div>
       )}
     </div>
   );
@@ -768,6 +797,7 @@ export default function SupportNewRequest() {
       sending={sending}
       fileNote={fileNote}
       setFileNote={setFileNote}
-    />
+    />,
+    true
   );
 }
