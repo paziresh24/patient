@@ -16,6 +16,7 @@ import { buildLocalSpecialistsEvent } from '@/modules/samanBooking/localPrivateS
 import { splunkInstance } from '@/common/services/splunk';
 import Link from 'next/link';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
+import FactorTopCard, { friendlyDay } from '@/modules/visitFeeV2/factorTopCard';
 import { RoleAvatarFrame } from '@/modules/profile/components/roleAvatarFrame';
 import { isClaimedByCenters } from '@/modules/profile/utils/providerRolePreview';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
@@ -149,6 +150,27 @@ const Booking = () => {
     return center?.center_type === 1 ? `مطب ${doctorName}` : center?.name;
   }, [router.query.centerId, profileData]);
 
+  // In-person booking (office or hospital): the same top card as the invoice, so the steps and the invoice match.
+  // Online visit, a nurse's ring and the Taheri profile link keep the old box.
+  const selectedCenter = useMemo(
+    () => profileData?.centers?.find((center: any) => center.id === router.query.centerId),
+    [router.query.centerId, profileData],
+  );
+  const showNewTopCard =
+    !!router.query.centerId &&
+    router.query.centerId !== CENTERS.CONSULT &&
+    !wrapAvatar &&
+    !(slug && getLocalPrivateSpecialistsConfig(slug)?.inlineOnBookingError);
+  const selectedServiceTitle = useMemo(() => {
+    const service = (selectedCenter as any)?.services?.find((item: any) => item.id === router.query.serviceId);
+    return typeof service?.alias_title === 'string' ? service.alias_title.trim() || undefined : undefined;
+  }, [selectedCenter, router.query.serviceId]);
+  const bookingTime = useMemo(() => {
+    if (!router.query?.time) return null;
+    const m = moment(router.query.time as string);
+    return m.isValid() ? m.utcOffset(210).locale('fa') : null;
+  }, [router.query?.time]);
+
   const penaltyScoreItem = absentScoreData?.list?.find(item => item.penalty_score != null && item.penalty_score !== undefined);
   const penaltyScore = penaltyScoreItem?.penalty_score;
   
@@ -212,6 +234,23 @@ const Booking = () => {
             {<BookingSteps defaultStep={queryHandler(router.query) as any} slug={router.query?.slug?.toString() ?? '/'} />}
           </Transition>
         </div>
+        {showNewTopCard ? (
+          <div className="w-full mb-2 md:mb-0 md:basis-2/6">
+            <FactorTopCard
+              isLoading={isLoading}
+              avatar={doctorAvatarFromPic}
+              fullName={doctorName}
+              slug={slug}
+              serviceTitle={selectedServiceTitle}
+              date={friendlyDay(bookingTime, moment().utcOffset(210).locale('fa'))}
+              time={bookingTime?.format('HH:mm')}
+              centerName={centerName}
+              isOffice={Number((selectedCenter as any)?.center_type) === 1}
+              address={typeof (selectedCenter as any)?.address === 'string' ? (selectedCenter as any).address.trim() || undefined : undefined}
+              hideTimeUntilKnown
+            />
+          </div>
+        ) : (
         <div className="w-full p-3 mb-2 space-y-3 bg-white md:rounded-lg shadow-card md:mb-0 md:basis-2/6 ">
           {/* config.inlineOnBookingError (Dr. Taheri): the doctor box opens the profile; looks exactly the same. */}
           {slug && getLocalPrivateSpecialistsConfig(slug)?.inlineOnBookingError ? (
@@ -277,6 +316,7 @@ const Booking = () => {
             </div>
           )}
         </div>
+        )}
       </div>
       {/* Empty for everyone; BookingPageFooter portals the clinic support line here, under the booking card. */}
       <div id={BOOKING_PAGE_FOOTER_ID} className="w-full max-w-screen-lg mx-auto" />

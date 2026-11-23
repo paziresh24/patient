@@ -27,6 +27,8 @@ type Props = {
   /** Personal office (center type 1): the doctor's name is already above, so the row reads «مطب · address». */
   isOffice?: boolean;
   address?: string;
+  /** Booking steps before a time is picked: no time row at all (instead of a skeleton that never fills). */
+  hideTimeUntilKnown?: boolean;
 };
 
 /** Same as the search card's displayAddress/shortAddress (doctorCardV2.tsx), copied so the invoice does not load the search card bundle. */
@@ -106,7 +108,20 @@ export const friendlyDay = (m: { format: (f: string) => string; clone: () => any
 };
 
 /** Top card of the invoice for a held (visit-fee v2) booking: doctor, then service, time and center. UI only. */
-export const FactorTopCard = ({ avatar, fullName, slug, expertise: givenExpertise, isLoading, serviceTitle, date, time, centerName, isOffice, address }: Props) => {
+export const FactorTopCard = ({
+  avatar,
+  fullName,
+  slug,
+  expertise: givenExpertise,
+  isLoading,
+  serviceTitle,
+  date,
+  time,
+  centerName,
+  isOffice,
+  address,
+  hideTimeUntilKnown,
+}: Props) => {
   const { data: expertises } = useDoctorExpertise(slug, !givenExpertise && !isLoading);
   const first = expertises?.[0];
   const expertise = givenExpertise ?? (first
@@ -148,18 +163,20 @@ export const FactorTopCard = ({ avatar, fullName, slug, expertise: givenExpertis
             {serviceTitle || DEFAULT_SERVICE_TITLE}
           </Text>
         </div>
-        <div className="flex items-center space-s-2" data-testid="factor-top-card__time">
-          <CalenderIcon className="w-5 h-5 text-slate-500 shrink-0" />
-          {date && time ? (
-            <Text fontSize="sm" fontWeight="semiBold">
-              {date}
-              <span className="mx-1.5 text-slate-400">•</span>
-              ساعت {time}
-            </Text>
-          ) : (
-            <Skeleton w="9rem" h="0.8rem" rounded="full" />
-          )}
-        </div>
+        {!(hideTimeUntilKnown && !(date && time)) && (
+          <div className="flex items-center space-s-2" data-testid="factor-top-card__time">
+            <CalenderIcon className="w-5 h-5 text-slate-500 shrink-0" />
+            {date && time ? (
+              <Text fontSize="sm" fontWeight="semiBold">
+                {date}
+                <span className="mx-1.5 text-slate-400">•</span>
+                ساعت {time}
+              </Text>
+            ) : (
+              <Skeleton w="9rem" h="0.8rem" rounded="full" />
+            )}
+          </div>
+        )}
         <div className="flex items-center space-s-2" data-testid="factor-top-card__center">
           <LocationIcon className="w-5 h-5 text-slate-500 shrink-0" />
           {isOffice || centerName ? (
