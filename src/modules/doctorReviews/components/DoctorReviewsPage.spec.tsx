@@ -161,6 +161,32 @@ describe('DoctorReviewsPage', () => {
     expect(await screen.findByText(/نتیجه عمل/)).toBeInTheDocument();
   });
 
+  it('answer-quality box: once the doctor answered «کاربردی بود؟», it is a quiet row that still opens the report', async () => {
+    const base = get.getMockImplementation()!;
+    get.mockImplementation(async (url: string, config?: any) => {
+      if (url === '/ravi/v1/doctors/me/answer-quality/available') return { data: true };
+      if (url === '/ravi/v1/doctors/me/answer-quality')
+        return {
+          data: {
+            data: {
+              doctor_slug: 'dr-test',
+              history: [],
+              current_month: { month: '2026-11-01', n_books: 31, n_books_with_unanswered: 2, n_unanswered: 5, total_queries: 87, answered_queries: 82, answered_rate: 93.5 },
+              insight: { id: 80, patient_message: 'عمل درمان قطعی دارد؟', doctor_response: null, category: null, missed_topic: 'نتیجه عمل', at: '2026-11-16T19:50:17Z', visit: { visit_at: '2026-11-16T19:30:00Z', patient: 'ع. خانی' } },
+            },
+          },
+        };
+      return base(url, config);
+    });
+    localStorage.setItem('ravi_aq_reviewed:80', 'agreed');
+    renderPage();
+    expect(await screen.findByText(/گزارش این ماه را دیده‌اید/)).toBeInTheDocument();
+    expect(screen.queryByText('۵ سؤال بیمار بی‌جواب ماند')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /ببینید کجای گفتگو جا ماند/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /گزارش این ماه را دیده‌اید/ }));
+    expect(await screen.findByText(/نتیجه عمل/)).toBeInTheDocument();
+  });
+
   it('answer-quality box stays hidden when ravi says false', async () => {
     renderPage();
     await screen.findByText('عالی بود');
