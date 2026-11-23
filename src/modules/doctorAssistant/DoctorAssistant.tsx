@@ -6,6 +6,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AssistantAttachment, AssistantMessage, VOICE_ONLY_BODY } from './api';
+import { AssistantBot, AssistantOpenWave, AssistantScreenGlow, preloadAssistantFx } from './effects';
 import { badgeOf, useDoctorAssistant } from './store';
 
 /**
@@ -20,8 +21,9 @@ import { badgeOf, useDoctorAssistant } from './store';
 const SUGGESTIONS = ['مرخصی می‌خواهم', 'ساعت کاری را عوض کن', 'نوبت‌دهی را موقت ببند'];
 /** Samsung's keyboard toolbar sits ~15px over what visualViewport reports (measured on an S24 FE): the surface pads past it. */
 const KEYBOARD_TOOLBAR = 16;
+const BUBBLE_SHADOW = 'shadow-[0_1px_3px_rgb(15_23_42_/_0.10)]';
 /** How long closing plays before the layer leaves (backdrop fades, the surface sinks back into the bar). */
-const EXIT_MS = 220;
+const EXIT_MS = 280;
 
 /** What the agent is told about where the doctor asked from. */
 const pageLabelOf = (pathname: string) => {
@@ -70,134 +72,10 @@ export const NavAssistantIcon = ({ isSolid, size = 24 }: { isSolid?: boolean; si
   </svg>
 );
 
-const SPHERE_DOTS = 46;
-/** Points spread evenly over a sphere (Fibonacci lattice), unit radius. */
-const SPHERE = Array.from({ length: SPHERE_DOTS }, (_, i) => {
-  const y = 1 - (i / (SPHERE_DOTS - 1)) * 2;
-  const r = Math.sqrt(1 - y * y);
-  const t = i * Math.PI * (3 - Math.sqrt(5));
-  return [Math.cos(t) * r, y, Math.sin(t) * r] as const;
-});
-
-/**
- * Where each dot goes when the globe becomes «؟» (in the 24-unit box): most along the hook — an arc, then down to the
- * stem — the last few clustered into the dot below. RTL-neutral: the Persian «؟» is the mirrored hook.
- */
-const QUESTION = (() => {
-  const R = 4.6;
-  const [cx, cy] = [12, 8.6];
-  // Persian «؟» is the mirrored «?»: the arc starts lower right, goes over the top, comes down the left …
-  const arcAt = (a: number): [number, number] => [cx + Math.cos(a) * R, cy - Math.sin(a) * R];
-  const [a0, a1] = [-0.15 * Math.PI, 1.2 * Math.PI];
-  const end = arcAt(a1);
-  const foot: [number, number] = [12, 15.2];
-  const n = SPHERE_DOTS - 7;
-  const hook: [number, number][] = Array.from({ length: n }, (_, i) => {
-    const t = i / (n - 1);
-    if (t < 0.7) return arcAt(a0 + (t / 0.7) * (a1 - a0));
-    // … and back in to the stem's foot
-    const u = (t - 0.7) / 0.3;
-    return [end[0] + (foot[0] - end[0]) * u, end[1] + (foot[1] - end[1]) * u];
-  });
-  const dot: [number, number][] = Array.from({ length: 7 }, (_, i) => {
-    const a = (i / 6) * Math.PI * 2;
-    return i === 0 ? [12, 19.4] : [12 + Math.cos(a) * 1.1, 19.4 + Math.sin(a) * 1.1];
-  });
-  return [...hook, ...dot];
-})();
-
+/** What the assistant is doing, as its character shows it (effects.tsx). */
 export type GlobeMode = 'idle' | 'busy' | 'done' | 'question' | 'offline';
 
-/** Each state: how fast it turns, its colour, and how it breathes (radius swing, per second). */
-const GLOBE_LOOK: Record<GlobeMode, { spin: number; color: string; breathe: number; rate: number; dim: number }> = {
-  idle: { spin: 0.45, color: '#334155', breathe: 0, rate: 0, dim: 1 },
-  busy: { spin: 2.6, color: '#3861fb', breathe: 0.1, rate: 1.4, dim: 1 },
-  done: { spin: 0.35, color: '#16a34a', breathe: 0.07, rate: 0.7, dim: 1 },
-  question: { spin: 0.3, color: '#3861fb', breathe: 0, rate: 0, dim: 1 },
-  offline: { spin: 0, color: '#94a3b8', breathe: 0, rate: 0, dim: 0.55 },
-};
-
-/**
- * The assistant's mark (owner, 2026-11-22, his reference: a white button with a grey dotted globe), and the way it
- * tells its state — the globe itself, no badge (owner: «خود کره نمیشه حالت‌های مختلف داشته باشه؟»):
- * idle: grey, turning slowly · busy: blue, turning fast and breathing (at work) · done: green, a gentle pulse (an
- * answer is waiting) · question: the dots leave the globe and form «؟» (it is waiting for the doctor) · offline: pale
- * and still. Dots nearer the eye are bigger and darker, so it reads as a sphere. Still under prefers-reduced-motion.
- */
-export const AssistantGlobe = ({ size = 30, mode = 'idle' }: { size?: number; mode?: GlobeMode }) => {
-  const dotsRef = useRef<(SVGCircleElement | null)[]>([]);
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-  useEffect(() => {
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    let angle = 0.6;
-    let morph = modeRef.current === 'question' ? 1 : 0;
-    let frame = 0;
-    let last = performance.now();
-    const tilt = 0.42;
-    const draw = (now: number) => {
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-      const look = GLOBE_LOOK[modeRef.current];
-      angle += dt * look.spin;
-      // into «؟» and back over ~0.5s
-      const target = modeRef.current === 'question' ? 1 : 0;
-      morph += Math.sign(target - morph) * Math.min(Math.abs(target - morph), dt * 2.2);
-      const ease = morph * morph * (3 - 2 * morph);
-      const radius = 9.2 * (1 - look.breathe + look.breathe * Math.cos((now / 1000) * Math.PI * 2 * look.rate));
-      const ca = Math.cos(angle);
-      const sa = Math.sin(angle);
-      const ct = Math.cos(tilt);
-      const st = Math.sin(tilt);
-      // a little hop of the «؟», like a knock
-      const hop = ease > 0.99 ? Math.max(0, Math.sin((now / 1000) * Math.PI * 1.4)) ** 6 * -1.2 : 0;
-      SPHERE.forEach(([x, y, z], i) => {
-        const dot = dotsRef.current[i];
-        if (!dot) return;
-        const x1 = x * ca + z * sa;
-        const z1 = -x * sa + z * ca;
-        const y2 = y * ct - z1 * st;
-        const z2 = y * st + z1 * ct;
-        const depth = (z2 + 1) / 2; // 0 far … 1 near
-        const [qx, qy] = QUESTION[i];
-        const cx = 12 + x1 * radius;
-        const cy = 12 + y2 * radius;
-        dot.setAttribute('cx', (cx + (qx - cx) * ease).toFixed(2));
-        dot.setAttribute('cy', (cy + (qy + hop - cy) * ease).toFixed(2));
-        dot.setAttribute('r', ((0.45 + depth * 0.95) * (1 - ease) + 1.05 * ease).toFixed(2));
-        dot.setAttribute('opacity', (((0.18 + depth * 0.82) * (1 - ease) + ease) * look.dim).toFixed(2));
-      });
-      if (!reduce || morph !== target) frame = requestAnimationFrame(draw);
-    };
-    frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
-  }, [mode]);
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      aria-hidden
-      className="transition-colors duration-500"
-      style={{ color: GLOBE_LOOK[mode].color }}
-    >
-      {SPHERE.map((_, i) => (
-        <circle
-          key={i}
-          ref={el => {
-            dotsRef.current[i] = el;
-          }}
-          r="0"
-          cx="12"
-          cy="12"
-          fill="currentColor"
-        />
-      ))}
-    </svg>
-  );
-};
-
-/** Whether the phone is online (the globe goes pale and still without a connection). */
+/** Whether the phone is online (the character dozes off without a connection). */
 const useOnline = () => {
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -387,7 +265,7 @@ const waveOf = (seed: string, n: number) => {
 };
 
 /** A voice note in the conversation: play/pause, the bars fill as it plays, the time counts. */
-const VoicePlayer = ({ url }: { url: string }) => {
+const VoicePlayer = ({ url, mine }: { url: string; mine: boolean }) => {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -414,7 +292,7 @@ const VoicePlayer = ({ url }: { url: string }) => {
         aria-label={playing ? 'توقف پیام صوتی' : 'پخش پیام صوتی'}
         className={classNames(
           'press flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-transform active:scale-90',
-          'bg-primary text-white',
+          mine ? 'bg-white text-primary' : 'bg-primary text-white',
         )}
         onClick={toggle}
       >
@@ -429,13 +307,13 @@ const VoicePlayer = ({ url }: { url: string }) => {
               key={i}
               className={classNames(
                 'block w-[3px] rounded-full transition-colors duration-150',
-                i / wave.length < progress ? 'bg-primary' : 'bg-slate-300',
+                i / wave.length < progress ? (mine ? 'bg-white' : 'bg-primary') : mine ? 'bg-white/40' : 'bg-slate-300',
               )}
               style={{ height: `${Math.round(v * 100)}%` }}
             />
           ))}
         </span>
-        <span className="mt-0.5 block text-[11px] leading-4 text-slate-500">
+        <span className={classNames('mt-0.5 block text-[11px] leading-4', mine ? 'text-white/80' : 'text-slate-500')}>
           {clock(Math.round(playing || current ? current : duration))}
         </span>
       </div>
@@ -473,7 +351,7 @@ const VoiceDraft = ({ blob }: { blob: Blob }) => {
   }, [blob]);
   return url ? (
     <div className="min-w-0 flex-1">
-      <VoicePlayer url={url} />
+      <VoicePlayer url={url} mine={false} />
     </div>
   ) : null;
 };
@@ -509,56 +387,32 @@ const isAudio = (a: AssistantAttachment) => a.mimetype.startsWith('audio/') || /
 const isImage = (a: AssistantAttachment) => a.mimetype.startsWith('image/') || /\.(jpe?g|png|webp|gif|heic)(\?|$)/i.test(a.name);
 
 /** One message: its text, and what came with it — a voice note plays here, a photo opens full screen, a file opens. */
-const timeOf = (iso: string) => {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', hour12: false });
-};
-
-/**
- * One message, drawn like the conversations chat (owner: «عین خود چت در قسمت گفتگوها»): the doctor's in light blue on
- * the right, the assistant's in white on the left, 17px corners, 6px between messages of one run, a tail on the last of
- * a run, and the time small at the end.
- */
-const MessageBubble = ({
-  message,
-  onImage,
-  grouped,
-  last,
-}: {
-  message: AssistantMessage;
-  onImage: (src: string) => void;
-  grouped: boolean;
-  last: boolean;
-}) => {
+const MessageBubble = ({ message, onImage }: { message: AssistantMessage; onImage: (src: string) => void }) => {
   const files = message.attachments ?? [];
   const voices = files.filter(isAudio);
   const images = files.filter(a => !isAudio(a) && isImage(a));
   const others = files.filter(a => !isAudio(a) && !isImage(a));
   const text = voices.length && message.body === VOICE_ONLY_BODY ? '' : message.body;
   const mine = message.mine;
-  const mediaOnly = images.length > 0 && !text && !voices.length;
-  const time = timeOf(message.createdAt);
   return (
     <div
       className={classNames(
-        'relative max-w-[calc(100%_-_36px)] break-words rounded-[17px] text-[14px] leading-[18.75px] text-slate-900 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)]',
-        mine ? 'self-start bg-[#dbeafe]' : 'self-end bg-white',
-        grouped && (mine ? 'rounded-ss-[6px]' : 'rounded-se-[6px]'),
-        last &&
-          !mediaOnly &&
-          (mine ? 'assistant-tail assistant-tail--out rounded-es-none' : 'assistant-tail assistant-tail--in rounded-ee-none'),
-        !last && (mine ? 'rounded-es-[6px]' : 'rounded-ee-[6px]'),
-        mediaOnly ? 'overflow-hidden p-1' : 'px-[10px] py-[7px]',
+        'max-w-[85%] overflow-hidden whitespace-pre-line break-words rounded-[20px] text-[14px] leading-7',
+        BUBBLE_SHADOW,
+        mine
+          ? 'self-start origin-bottom-right rounded-se-md bg-primary text-white'
+          : 'self-end origin-bottom-left rounded-ss-md bg-white text-slate-800',
+        images.length && !text && !voices.length ? 'p-1' : 'px-3.5 py-2',
       )}
     >
       {images.length > 0 && (
-        <div className={classNames('grid gap-1', images.length > 1 && 'grid-cols-2', (text || voices.length) && '-mx-1.5 -mt-0.5 mb-1.5')}>
+        <div className={classNames('grid gap-1', images.length > 1 && 'grid-cols-2', (text || voices.length) && '-mx-2.5 -mt-1 mb-1.5')}>
           {images.map(img => (
             <button
               key={img.url}
               type="button"
               aria-label="دیدن عکس"
-              className="press block overflow-hidden rounded-[14px]"
+              className="press block overflow-hidden rounded-[16px]"
               onClick={() => onImage(img.url)}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -568,46 +422,34 @@ const MessageBubble = ({
         </div>
       )}
       {voices.map(v => (
-        <VoicePlayer key={v.url} url={v.url} />
+        <VoicePlayer key={v.url} url={v.url} mine={mine} />
       ))}
-      {text && (
-        <p className="m-0 whitespace-pre-line">
-          {text}
-          {/* room for the time on the last line, as in the conversations chat */}
-          {time && <span aria-hidden className="inline-block w-[42px]" />}
-        </p>
-      )}
+      {text && <p className="m-0">{text}</p>}
       {others.map(f => (
         <a
           key={f.url}
           href={f.url}
           target="_blank"
           rel="noreferrer"
-          className="mt-1 flex items-center gap-2 rounded-xl bg-black/[0.05] px-2.5 py-1.5 text-xs text-slate-700 no-underline"
+          className={classNames(
+            'mt-1 flex items-center gap-2 rounded-xl px-2.5 py-1.5 text-xs no-underline',
+            mine ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700',
+          )}
         >
           <span aria-hidden>📎</span>
           <span className="truncate">{f.name || 'فایل'}</span>
         </a>
       ))}
-      {time && (
-        <span
-          className={classNames(
-            'pointer-events-none absolute bottom-[5px] end-[9px] text-[11.5px] leading-4',
-            mediaOnly ? 'rounded-full bg-black/50 px-1.5 text-white' : mine ? 'text-primary/70' : 'text-slate-400',
-          )}
-        >
-          {time}
-        </span>
-      )}
     </div>
   );
 };
 
 /**
- * Opening, in order (owner: «اول این محو شدن اتفاق بیفتد با انیمیشن، سپس …»): the frosted glass rises from the bottom,
- * then the field (170ms), then the conversation from the newest message upward — each a beat after the one below it.
+ * Opening, in order (owner: «از محیط قبلی که پنل بود داره وارد یک دنیای دیگه میشه»): a colourful wave leaves the
+ * globe and runs up the screen (effects.tsx), the panel softens, the glass rises, the field follows (320ms), then the
+ * conversation from the newest message upward, each a beat after the one below it.
  */
-const CONTENT_MS = 260;
+const CONTENT_MS = 420;
 const STEP_MS = 55;
 const CASCADE = 6;
 
@@ -677,24 +519,23 @@ const Conversation = () => {
                 key={i}
                 className={classNames(
                   'flex flex-col animate-[assistant-bubble_300ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none',
-                  i === 0 ? '' : all[i - 1].mine === m.mine ? 'mt-1.5' : 'mt-2',
+                  i > 0 && 'mt-1.5',
                 )}
                 style={fromNewest >= 0 ? { animationDelay: `${delay}ms` } : undefined}
               >
-                <MessageBubble
-                  message={m}
-                  onImage={setViewing}
-                  grouped={i > 0 && all[i - 1].mine === m.mine}
-                  last={all[i + 1]?.mine !== m.mine}
-                />
+                <MessageBubble message={m} onImage={setViewing} />
               </div>
             );
           })}
           {working && (
             <span
-              className="mt-2 inline-flex items-center gap-2 self-end rounded-full bg-white px-3 py-1.5 text-[12px] leading-5 text-slate-600 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)] animate-[assistant-bubble_260ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none"
+              className="mt-2 inline-flex items-center gap-2 self-end rounded-full bg-white py-1 pe-3 ps-1.5 text-[12px] leading-5 text-slate-600 shadow-[0_0.5px_1px_rgba(0,0,0,0.24)] animate-[assistant-bubble_260ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none"
               style={{ animationDelay: `${CONTENT_MS}ms` }}
             >
+              {/* the assistant's character, hopping while it works (owner: «این کاراکتر در صفحهٔ چتم باشه، وقتی داره فکر می‌کنه») */}
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center">
+                <AssistantBot mode="busy" size={24} />
+              </span>
               روی درخواستتان کار می‌کنم
               <span aria-hidden className="flex gap-[3px]">
                 {[0, 1, 2].map(d => (
@@ -749,14 +590,20 @@ export const DoctorAssistantLayer = () => {
   const leaving = useLeaving(open);
   const mic = useVoiceRecorder();
   const chatting = Boolean(thread);
+  const working = useDoctorAssistant(state => state.requests[0]?.status === 'working') || sending;
+  // the assistant shows once the opening wave has the panel in hand (effects.tsx), or at once without a wave
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!open) setShown(false);
+  }, [open]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || !shown) return undefined;
     inputRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeBar();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, closeBar]);
+  }, [open, shown, closeBar]);
 
   useEffect(() => {
     // sent: the field shrinks back to one line
@@ -774,163 +621,178 @@ export const DoctorAssistantLayer = () => {
 
   // one button: stop while recording, send once there is something, otherwise the mic
   const action = mic.recording ? 'stop' : hasContent || !mic.supported ? 'send' : 'mic';
-  // delays written out: Tailwind only builds class names it can read whole (170ms = after the glass)
-  const enter = 'animate-[assistant-bar_300ms_cubic-bezier(0.2,0,0,1)_170ms_both]';
+  // delays written out: Tailwind only builds class names it can read whole (320ms = after the wave and the glass)
+  const enter = 'animate-[assistant-bar_300ms_cubic-bezier(0.2,0,0,1)_320ms_both]';
   const exit = 'animate-[assistant-bar-out_180ms_cubic-bezier(0.4,0,1,1)_both]';
 
   return createPortal(
     <div className={classNames('fixed inset-0 z-[60] md:hidden', leaving && 'pointer-events-none')} dir="rtl">
-      {/* the panel stays; a tap on it closes the assistant */}
-      <button type="button" aria-label="بستن دستیار" className="absolute inset-0 h-full w-full cursor-default" onClick={closeBar} />
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-end px-[clamp(12px,calc(20vw_-_52px),24px)] pt-[calc(env(safe-area-inset-top)_+_24vh)] [&>*]:pointer-events-auto"
-        style={
-          keyboard
-            ? { bottom: keyboard, paddingBottom: 8 + KEYBOARD_TOOLBAR }
-            : { bottom: 0, paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }
-        }
-      >
-        <div className="relative isolate flex min-h-0 flex-col">
-          {/* the frosted glass sits right behind the conversation and the field — nearly opaque there, so the panel never
-              reads through a message (owner: «خیلی تفکیک سخته») — and fades out only in a short band above the first one */}
+      {(shown || leaving) && (
+        <>
+          {/* the panel stays; a tap on it closes the assistant */}
+          <button type="button" aria-label="بستن دستیار" className="absolute inset-0 h-full w-full cursor-default" onClick={closeBar} />
+          {/* the panel behind softens a little, so the conversation reads as the layer on top (owner: «پنل پشت هم کمی تار شه») */}
           <span
             aria-hidden
             className={classNames(
-              'pointer-events-none absolute -bottom-[200px] -top-[88px] left-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] right-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] -z-10 backdrop-blur-[16px] motion-reduce:animate-none',
-              leaving
-                ? 'animate-[assistant-glass-out_220ms_cubic-bezier(0.4,0,1,1)_both]'
-                : 'animate-[assistant-glass_420ms_cubic-bezier(0.2,0,0,1)_both]',
+              'pointer-events-none absolute inset-0 bg-slate-900/[0.04] backdrop-blur-[4px] motion-reduce:animate-none',
+              leaving ? 'animate-[assistant-fade-out_220ms_ease-in_both]' : 'animate-[assistant-fade_300ms_ease-out_both]',
             )}
-            style={{
-              background: 'rgb(244 246 250 / 0.94)',
-              WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
-              maskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
-            }}
           />
-          {chatting ? (
-            <Conversation />
-          ) : draft.trim() ? null : (
-            <div className={classNames('mb-2.5 flex flex-wrap gap-1.5', leaving && 'animate-[assistant-fade-out_200ms_ease-in_both]')}>
-              {SUGGESTIONS.map((s, i) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="press shrink-0 rounded-full bg-white px-3 py-[7px] text-[12.5px] text-slate-700 shadow-[0_1px_3px_rgb(15_23_42_/_0.08),0_4px_12px_rgb(15_23_42_/_0.05)] animate-[assistant-in_240ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none"
-                  style={{ animationDelay: `${CONTENT_MS + i * STEP_MS}ms` }}
-                  onClick={() => {
-                    haptic('selection');
-                    setDraft(draft.trim() ? `${draft.trim()} ${s} ` : `${s} `);
-                    inputRef.current?.focus({ preventScroll: true });
-                  }}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {error && (
-            <p
-              key={error}
-              className="m-0 mb-1.5 px-2 text-xs text-red-600 animate-[assistant-shake_320ms_ease-in-out] motion-reduce:animate-none"
-            >
-              {error}
-            </p>
-          )}
-          <div className="flex shrink-0 items-end gap-2">
-            <div
-              className={classNames(
-                'min-w-0 flex-1 origin-bottom-left rounded-[24px] bg-white px-4 motion-reduce:animate-none',
-                PILL_SHADOW,
-                leaving ? exit : enter,
-              )}
-            >
-              {mic.recording ? (
-                <div
-                  className="flex h-12 items-center gap-2.5 animate-[assistant-in_180ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
-                  aria-live="polite"
-                >
-                  <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold tabular-nums text-red-500">
-                    <i aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
-                    {clock(mic.seconds)}
-                  </span>
-                  <VoiceMeter analyser={mic.analyser} />
+          {/* the glow rising from the bottom of the screen: the voice while recording, a sweep while the assistant works */}
+          <AssistantScreenGlow analyser={mic.recording ? mic.analyser : null} working={working} bottom={keyboard} />
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 flex flex-col justify-end px-[clamp(12px,calc(20vw_-_52px),24px)] pt-[calc(env(safe-area-inset-top)_+_24vh)] [&>*]:pointer-events-auto"
+            style={
+              keyboard
+                ? { bottom: keyboard, paddingBottom: 8 + KEYBOARD_TOOLBAR }
+                : { bottom: 0, paddingBottom: 'calc(12px + env(safe-area-inset-bottom))' }
+            }
+          >
+            <div className="relative isolate flex min-h-0 flex-col">
+              {/* the frosted glass sits right behind the conversation and the field — nearly opaque there, so the panel never
+              reads through a message (owner: «خیلی تفکیک سخته») — and fades out only in a short band above the first one */}
+              <span
+                aria-hidden
+                className={classNames(
+                  'pointer-events-none absolute -bottom-[200px] -top-[88px] left-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] right-[calc(-1*clamp(12px,calc(20vw_-_52px),24px))] -z-10 backdrop-blur-[16px] motion-reduce:animate-none',
+                  leaving
+                    ? 'animate-[assistant-glass-out_220ms_cubic-bezier(0.4,0,1,1)_both]'
+                    : 'animate-[assistant-glass_420ms_cubic-bezier(0.2,0,0,1)_220ms_both]',
+                )}
+                style={{
+                  background: 'rgb(244 246 250 / 0.94)',
+                  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
+                  maskImage: 'linear-gradient(to bottom, transparent 0, #000 88px)',
+                }}
+              />
+              {chatting ? (
+                <Conversation />
+              ) : draft.trim() ? null : (
+                <div className={classNames('mb-2.5 flex flex-wrap gap-1.5', leaving && 'animate-[assistant-fade-out_200ms_ease-in_both]')}>
+                  {SUGGESTIONS.map((s, i) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="press shrink-0 rounded-full bg-white px-3 py-[7px] text-[12.5px] text-slate-700 shadow-[0_1px_3px_rgb(15_23_42_/_0.08),0_4px_12px_rgb(15_23_42_/_0.05)] animate-[assistant-in_240ms_cubic-bezier(0.2,0,0,1)_both] motion-reduce:animate-none"
+                      style={{ animationDelay: `${CONTENT_MS + i * STEP_MS}ms` }}
+                      onClick={() => {
+                        haptic('selection');
+                        setDraft(draft.trim() ? `${draft.trim()} ${s} ` : `${s} `);
+                        inputRef.current?.focus({ preventScroll: true });
+                      }}
+                    >
+                      {s}
+                    </button>
+                  ))}
                 </div>
-              ) : voice ? (
-                // recorded, not sent yet: listen first, or throw it away
-                <div className="flex h-12 items-center gap-1 animate-[assistant-pop_220ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none">
-                  <VoiceDraft blob={voice.blob} />
+              )}
+
+              {error && (
+                <p
+                  key={error}
+                  className="m-0 mb-1.5 px-2 text-xs text-red-600 animate-[assistant-shake_320ms_ease-in-out] motion-reduce:animate-none"
+                >
+                  {error}
+                </p>
+              )}
+              <div className="flex shrink-0 items-end gap-2">
+                <div
+                  className={classNames(
+                    'min-w-0 flex-1 origin-bottom-left rounded-[24px] bg-white px-4 motion-reduce:animate-none',
+                    PILL_SHADOW,
+                    leaving ? exit : enter,
+                  )}
+                >
+                  {mic.recording ? (
+                    <div
+                      className="flex h-12 items-center gap-2.5 animate-[assistant-in_180ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none"
+                      aria-live="polite"
+                    >
+                      <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-bold tabular-nums text-red-500">
+                        <i aria-hidden className="h-2 w-2 animate-pulse rounded-full bg-red-500 motion-reduce:animate-none" />
+                        {clock(mic.seconds)}
+                      </span>
+                      <VoiceMeter analyser={mic.analyser} />
+                    </div>
+                  ) : voice ? (
+                    // recorded, not sent yet: listen first, or throw it away
+                    <div className="flex h-12 items-center gap-1 animate-[assistant-pop_220ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none">
+                      <VoiceDraft blob={voice.blob} />
+                      <button
+                        type="button"
+                        aria-label="حذف پیام صوتی"
+                        className="press -me-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400"
+                        onClick={() => setVoice(null)}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  ) : (
+                    <textarea
+                      ref={inputRef}
+                      rows={1}
+                      value={draft}
+                      aria-label={chatting ? 'پیام شما' : 'درخواست شما'}
+                      placeholder={chatting ? 'پیام به دستیار…' : 'چه کاری برایتان انجام بدهم؟'}
+                      className="block w-full resize-none bg-transparent py-[11px] text-[15px] leading-[26px] text-slate-900 outline-none placeholder:text-slate-400"
+                      // no focus ring: the pill is the field (Chrome draws its own ring otherwise)
+                      style={{ minHeight: 48, maxHeight: 140, outline: 'none', boxShadow: 'none' }}
+                      onChange={e => {
+                        setDraft(e.target.value);
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${Math.max(48, e.target.scrollHeight)}px`;
+                      }}
+                    />
+                  )}
+                </div>
+                {action === 'stop' && (
                   <button
                     type="button"
-                    aria-label="حذف پیام صوتی"
-                    className="press -me-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-slate-400"
-                    onClick={() => setVoice(null)}
+                    aria-label="پایان ضبط"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-500 text-white animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1),assistant-ring_1.4s_ease-out_200ms_infinite] motion-reduce:animate-none"
+                    onClick={mic.toggle}
                   >
-                    ✕
+                    <StopIcon />
                   </button>
-                </div>
-              ) : (
-                <textarea
-                  ref={inputRef}
-                  rows={1}
-                  value={draft}
-                  aria-label={chatting ? 'پیام شما' : 'درخواست شما'}
-                  placeholder={chatting ? 'پیام به دستیار…' : 'چه کاری برایتان انجام بدهم؟'}
-                  className="block w-full resize-none bg-transparent py-[11px] text-[15px] leading-[26px] text-slate-900 outline-none placeholder:text-slate-400"
-                  // no focus ring: the pill is the field (Chrome draws its own ring otherwise)
-                  style={{ minHeight: 48, maxHeight: 140, outline: 'none', boxShadow: 'none' }}
-                  onChange={e => {
-                    setDraft(e.target.value);
-                    e.target.style.height = 'auto';
-                    e.target.style.height = `${Math.max(48, e.target.scrollHeight)}px`;
-                  }}
-                />
-              )}
+                )}
+                {action === 'mic' && (
+                  <button
+                    type="button"
+                    aria-label="گفتن با صدا"
+                    className={classNames(
+                      'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 motion-reduce:animate-none',
+                      PILL_SHADOW,
+                      leaving ? exit : 'animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)_380ms_both]',
+                    )}
+                    onClick={mic.toggle}
+                  >
+                    <MicIcon />
+                  </button>
+                )}
+                {action === 'send' && (
+                  <button
+                    type="button"
+                    aria-label={chatting ? 'فرستادن پیام' : 'فرستادن درخواست'}
+                    disabled={!hasContent || sending}
+                    className={classNames(
+                      'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow,transform] duration-200 active:scale-90',
+                      'animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none',
+                      hasContent ? 'bg-primary text-white shadow-[0_4px_14px_rgb(56_97_251_/_0.35)]' : 'bg-slate-200 text-slate-400',
+                    )}
+                    onClick={send}
+                  >
+                    <span key={sending ? 'sending' : 'idle'} className="animate-[assistant-pop_160ms_ease-out] motion-reduce:animate-none">
+                      {sending ? <Spinner className="border-white/40 border-t-white" /> : <SendIcon />}
+                    </span>
+                  </button>
+                )}
+              </div>
             </div>
-            {action === 'stop' && (
-              <button
-                type="button"
-                aria-label="پایان ضبط"
-                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-500 text-white animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1),assistant-ring_1.4s_ease-out_200ms_infinite] motion-reduce:animate-none"
-                onClick={mic.toggle}
-              >
-                <StopIcon />
-              </button>
-            )}
-            {action === 'mic' && (
-              <button
-                type="button"
-                aria-label="گفتن با صدا"
-                className={classNames(
-                  'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-white text-slate-700 motion-reduce:animate-none',
-                  PILL_SHADOW,
-                  leaving ? exit : 'animate-[assistant-pop_260ms_cubic-bezier(0.2,0,0,1)_230ms_both]',
-                )}
-                onClick={mic.toggle}
-              >
-                <MicIcon />
-              </button>
-            )}
-            {action === 'send' && (
-              <button
-                type="button"
-                aria-label={chatting ? 'فرستادن پیام' : 'فرستادن درخواست'}
-                disabled={!hasContent || sending}
-                className={classNames(
-                  'press flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition-[background-color,box-shadow,transform] duration-200 active:scale-90',
-                  'animate-[assistant-pop_200ms_cubic-bezier(0.2,0,0,1)] motion-reduce:animate-none',
-                  hasContent ? 'bg-primary text-white shadow-[0_4px_14px_rgb(56_97_251_/_0.35)]' : 'bg-slate-200 text-slate-400',
-                )}
-                onClick={send}
-              >
-                <span key={sending ? 'sending' : 'idle'} className="animate-[assistant-pop_160ms_ease-out] motion-reduce:animate-none">
-                  {sending ? <Spinner className="border-white/40 border-t-white" /> : <SendIcon />}
-                </span>
-              </button>
-            )}
           </div>
-        </div>
-      </div>
+        </>
+      )}
+      {open && !leaving && <AssistantOpenWave onReady={() => setShown(true)} />}
     </div>,
     document.body,
   );
@@ -966,6 +828,11 @@ const persianDigits = (n: number) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵
  */
 export const DoctorAssistantFab = ({ className }: { className?: string }) => {
   const { open, openBar } = useDoctorAssistant();
+  useEffect(() => {
+    // the assistant's effects load once the panel has settled, so the first open already has them
+    const t = window.setTimeout(() => preloadAssistantFx(), 2500);
+    return () => window.clearTimeout(t);
+  }, []);
   const badge = useDoctorAssistantBadge();
   const online = useOnline();
   const mode: GlobeMode = !online
@@ -989,10 +856,10 @@ export const DoctorAssistantFab = ({ className }: { className?: string }) => {
           haptic('selection');
           openBar();
         }}
-        className="press relative flex h-[58px] w-[58px] items-center justify-center rounded-full border border-slate-100 bg-white text-slate-700 shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)] transition-transform active:scale-90"
+        className="press relative flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full border border-slate-100 bg-white shadow-[0_4px_16px_rgb(0_0_0_/_0.10),0_1px_3px_rgb(0_0_0_/_0.06)] transition-transform active:scale-90"
       >
-        <AssistantGlobe mode={mode} />
-        {/* the state, for screen readers (the globe shows it) */}
+        <AssistantBot mode={mode} size={32} />
+        {/* the state, for screen readers (the character shows it) */}
         <span role="status" className="sr-only">
           {mode === 'busy'
             ? 'درخواست در حال انجام'
