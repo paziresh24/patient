@@ -599,7 +599,9 @@ export const DoctorAssistantLayer = () => {
 
   useEffect(() => {
     if (!open || !shown) return undefined;
-    inputRef.current?.focus({ preventScroll: true });
+    // on a phone the keyboard waits for a tap on the field: popping it at once covered the opening and the doctor
+    // missed what happened (owner: «کیبورد باز میشه اول کار، کاربر انیمیشن‌ها رو نمی‌فهمه»); with a mouse, type at once
+    if (window.matchMedia?.('(pointer: fine)').matches) inputRef.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && closeBar();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
