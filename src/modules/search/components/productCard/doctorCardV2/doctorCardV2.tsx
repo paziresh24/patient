@@ -1591,9 +1591,10 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-card-v2-kind={kind}
       data-doctor-card-v2-desk={cols ? 'columns' : undefined}
       data-doctor-card-v2-promoted={props.topLabel ? '' : undefined}
+      // desktop columns: no transition on the frame, or the 14→16px padding of the layout switch animated after the reveal
       className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg ${cols ? 'p-4' : 'p-3.5'} md:h-full ${SHADOW_SM} border ${
         props.topLabel ? 'border-[#9fdcbc]' : 'border-[#e2e8f0e6]'
-      } relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+      } relative${cols ? '' : ' transition-all'} text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
       {/* محمد 2026-11-09: «دیزاین در دکستاپ داغونه» — کادرها در تمامِ ۸۹۲px کش می‌آمدند و وسطشان خالی بود. در دسکتاپ، در همه‌ی طرح‌ها:

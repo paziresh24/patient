@@ -419,9 +419,20 @@ export const cardArmScript = (): string => {
 const HIDDEN_LISTS = ['PlasmicSearchResults_resultCardsVerticalStack2', 'PlasmicSearchResults_topSuggestedCardVerticalStack'];
 /** A doctor card (or its placeholder) inside a hidden list: without one, nothing was held back and nobody is «held». */
 export const CARD_IN_LIST = HIDDEN_LISTS.map(l => `[class*="${l}"] [data-doctor-slug],[class*="${l}"] [data-card-placeholder]`).join(',');
+/**
+ * Desktop page frame of the new card (owner 2026-11-23: «لبهٔ فهرست با لوگو و ورود | ثبت‌نام یک‌خط»): the page's `.container`
+ * is Tailwind's (no side padding up to 1280px, 1536px wide from 1536px), the header is `max-w-screen-xl` inside 16px padding;
+ * so at 1280px the cards touched the window and at 1920px they stood 128px outside the logo and the login button. On a
+ * real desktop in a design arm the page box takes the header's box. In this server-drawn CSS, keyed on the attribute the
+ * pre-paint script sets, so the frame is right in the first paint (no shift). The phone, today's card (`dual=d`) and
+ * control are untouched; between 1312px and 1535px both boxes are already the same 1280px.
+ */
+export const CARD_DESK_FRAME_CSS = `@media ${DESKTOP_CARD_QUERY}{${['design1', 'design2']
+  .map(arm => `html[${CARD_ARM_ATTR}=${arm}]:not([${CARD_DUAL_ATTR}=d]) .container:has([class*="${HIDDEN_LISTS[0]}"])`)
+  .join(',')}{width:calc(100% - 32px);max-width:1280px}}`;
 export const CARD_ARM_CSS = `${['design1', 'design2']
   .flatMap(arm => HIDDEN_LISTS.map(list => `html[${CARD_ARM_ATTR}=${arm}]:not([${CARD_READY_ATTR}]) [class*="${list}"]`))
-  .join(',')}{visibility:hidden}`;
+  .join(',')}{visibility:hidden}${CARD_DESK_FRAME_CSS}`;
 
 const isArm = (a: unknown): a is CardArm => a === 'control' || a === 'design1' || a === 'design2';
 

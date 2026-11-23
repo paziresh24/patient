@@ -73,6 +73,8 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     expect(root.className).toContain('bg-white');
     expect(root.className).toContain('border-[#e2e8f0e6]');
     expect(root.className).toContain('rounded-lg');
+    // the 14→16px padding of the switch must not animate after the reveal
+    expect(root.className).not.toContain('transition');
     const cols = container.querySelector('[data-card-columns]') as HTMLElement;
     expect(cols.className).toContain('gap-4');
     const [profile, line, right] = Array.from(cols.children) as HTMLElement[];
@@ -93,7 +95,8 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     expect(avatar.className).not.toContain('md:w-[76px]');
     expect(container.querySelector('.gap-\\[14px\\]')).not.toBeNull();
     const h3 = container.querySelector('h3')!;
-    for (const c of ['text-[16px]', 'leading-6', "'wght'_700", 'font-bold', 'text-[#0f172b]', 'truncate', 'pl-14']) expect(h3.className).toContain(c);
+    for (const c of ['text-[16px]', 'leading-6', "'wght'_700", 'font-bold', 'text-[#0f172b]', 'truncate', 'pl-14'])
+      expect(h3.className).toContain(c);
     expect(h3.className).not.toMatch(/text-\[#(2563EB|1D4ED8)\]/i);
     const spec = h3.closest('a')!.nextElementSibling as HTMLElement;
     expect(spec.tagName).toBe('P');
@@ -108,7 +111,9 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     const row = container.querySelector('[data-trait-row]') as HTMLElement;
     expect(row.className).toContain('mt-1');
     expect(row.querySelector('svg.text-\\[\\#EAB308\\]')).not.toBeNull();
-    const num = Array.from(row.querySelectorAll('span')).find(s => s.textContent?.trim() === '۴.۷' || s.textContent?.trim() === '۴٫۷' || /^[۰-۹.]+$/.test(s.textContent?.trim() ?? '')) as HTMLElement;
+    const num = Array.from(row.querySelectorAll('span')).find(
+      s => s.textContent?.trim() === '۴.۷' || s.textContent?.trim() === '۴٫۷' || /^[۰-۹.]+$/.test(s.textContent?.trim() ?? ''),
+    ) as HTMLElement;
     expect(num.className).toContain('text-[#1d293d]');
     expect(num.className).toContain('font-bold');
     expect(num.className).toContain('text-[12px]');
@@ -212,7 +217,12 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     const ext = {
       doctorId: '7',
       fullName: 'ایوب صالحی',
-      destination: { 'url': 'https://doctoreto.com/a', 'platform': 'doctoreto', 'btn-text': 'نوبت‌دهی در دکترتو', 'first-appointment': 'امروز' },
+      destination: {
+        'url': 'https://doctoreto.com/a',
+        'platform': 'doctoreto',
+        'btn-text': 'نوبت‌دهی در دکترتو',
+        'first-appointment': 'امروز',
+      },
     };
     const a = draw({ kind: 'external', actionButtons: [{ title: 'نوبت دهی تلفنی', outline: true, url: '/dr/dr-a/' }], external: ext });
     expect(boxes(a.container)).toHaveLength(2);
@@ -249,14 +259,18 @@ describe('desktop columns layout of «زیرِ هم»', () => {
       { kind: 'clinic', actionButtons: [OFFICE], price: undefined },
     ]) {
       const phone = draw(extra, false);
-      const phoneHrefs = Array.from(phone.container.querySelectorAll('a')).map(a => a.getAttribute('href')).sort();
+      const phoneHrefs = Array.from(phone.container.querySelectorAll('a'))
+        .map(a => a.getAttribute('href'))
+        .sort();
       const phoneH3 = phone.container.querySelector('h3')!;
       const phoneH3Text = phoneH3.textContent;
       const phoneH3Href = phoneH3.closest('a')!.getAttribute('href');
       expect(phone.container.querySelectorAll('h1,h2,h3,h4,h5,h6')).toHaveLength(1);
       phone.unmount();
       const desk = draw(extra, true);
-      const deskHrefs = Array.from(desk.container.querySelectorAll('a')).map(a => a.getAttribute('href')).sort();
+      const deskHrefs = Array.from(desk.container.querySelectorAll('a'))
+        .map(a => a.getAttribute('href'))
+        .sort();
       expect(deskHrefs).toEqual(phoneHrefs);
       expect(desk.container.querySelectorAll('h1,h2,h3,h4,h5,h6')).toHaveLength(1);
       const h3 = desk.container.querySelector('h3')!;
@@ -268,7 +282,11 @@ describe('desktop columns layout of «زیرِ هم»', () => {
 
   it('clicks send the same events as the phone card', () => {
     const events: string[][] = [];
-    const { container } = draw({ kind: 'both', actionButtons: [ONLINE, OFFICE], eventTrigger: (n: string, c: string) => events.push([n, c]) });
+    const { container } = draw({
+      kind: 'both',
+      actionButtons: [ONLINE, OFFICE],
+      eventTrigger: (n: string, c: string) => events.push([n, c]),
+    });
     const [online, inPerson] = boxes(container);
     online.addEventListener('click', e => e.preventDefault());
     inPerson.addEventListener('click', e => e.preventDefault());
@@ -289,6 +307,7 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     expect(container.querySelector('[data-card-address-line]')).toBeNull();
     expect(container.querySelector('h3')!.className).toContain("'wght'_750");
     expect((container.querySelector('[data-doctor-card-v2]') as HTMLElement).className).toContain('p-3.5');
+    expect((container.querySelector('[data-doctor-card-v2]') as HTMLElement).className).toContain('transition-all');
   });
 
   it('the icon design and the DR-56 landing are untouched on desktop', () => {
@@ -297,7 +316,9 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     expect(icon.container.querySelector('[data-doctor-card-v2-desk]')).toBeNull();
     expect(icon.container.querySelector('[data-card-columns]')).toBeNull();
     icon.unmount();
-    const landing = render(<DoctorCardV2 {...(base as any)} variant="stack" cardDesign="stack" kind="both" actionButtons={[ONLINE, OFFICE]} />);
+    const landing = render(
+      <DoctorCardV2 {...(base as any)} variant="stack" cardDesign="stack" kind="both" actionButtons={[ONLINE, OFFICE]} />,
+    );
     expect(landing.container.querySelector('[data-doctor-card-v2-desk]')).toBeNull();
     expect(landing.container.querySelector('[data-card-columns]')).toBeNull();
   });

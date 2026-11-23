@@ -1,6 +1,7 @@
 import {
   CARD_ARM_ATTR,
   CARD_ARM_CSS,
+  CARD_DESK_FRAME_CSS,
   CARD_EXP_PER_MILLE,
   CARD_EXP_START_AT,
   __setCardExpStart,
@@ -272,6 +273,16 @@ describe('pre-paint script', () => {
     expect(CARD_ARM_CSS).toContain('[class*="PlasmicSearchResults_topSuggestedCardVerticalStack"]'); // the promoted card too
     expect(CARD_ARM_CSS).toContain('visibility:hidden');
     expect(CARD_ARM_CSS).not.toMatch(/display\s*:\s*none/);
+  });
+
+  it('desktop page frame: the page box takes the header box, only on a real desktop in a design arm, never on today\'s card', () => {
+    expect(CARD_ARM_CSS).toContain(CARD_DESK_FRAME_CSS);
+    expect(CARD_DESK_FRAME_CSS.startsWith(`@media ${DESKTOP_CARD_QUERY}{`)).toBe(true);
+    expect(CARD_DESK_FRAME_CSS).toContain(`html[${CARD_ARM_ATTR}=design2]:not([data-dcard-dual=d]) .container:has([class*="PlasmicSearchResults_resultCardsVerticalStack2"])`);
+    expect(CARD_DESK_FRAME_CSS).toContain('{width:calc(100% - 32px);max-width:1280px}');
+    expect(CARD_DESK_FRAME_CSS).not.toContain('control');
+    // the hiding rule is unchanged: the frame rule is the only thing after it
+    expect(CARD_ARM_CSS.indexOf('{visibility:hidden}')).toBeLessThan(CARD_ARM_CSS.indexOf('@media'));
   });
 });
 
