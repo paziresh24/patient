@@ -12,8 +12,7 @@
  * (newRequestContext.js), the message stays the user's own text. After filing the request itself opens.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronDown, Lightbulb, Video, X } from "lucide-react";
-import PaperclipIcon from "../icons/PaperclipIcon";
+import { ArrowRight, CalendarDays, Check, ChevronDown, Lightbulb, Video } from "lucide-react";
 import Modal from "@/common/components/atom/modal";
 import Switch from "@/common/components/atom/switch";
 import classNames from "@/common/utils/classNames";
@@ -27,6 +26,7 @@ import { useNavigate, useSearchParams } from "../router";
 import { showErrorToast, showSnackbar, showSuccessToast } from "../utils/notifications";
 import { getSupportDepartment } from "./supportDepartment";
 import { ChosenPatient, PatientPicker } from "./DoctorNewRequest";
+import ReplyForm from "../components/ReplyForm";
 import {
   CENTER_CATEGORY,
   DOCTOR_FALLBACK_CATEGORY,
@@ -38,7 +38,6 @@ import {
   centerFields,
   doctorFields,
   loadCenterChoices,
-  mergeFiles,
   pickDefaultRole,
 } from "./newRequestContext";
 
@@ -370,111 +369,6 @@ function CenterSection({ centers, picked, setPicked, typed, setTyped, other, set
   );
 }
 
-/** The bottom bar: attached files, then [attach] [text] [send] — the support site's chat-like input. */
-function Composer({ text, setText, files, setFiles, onPick, onSend, sending, fileNote, setFileNote }) {
-  const fileRef = useRef(null);
-  const onPaste = (e) => {
-    const imgs = Array.from(e.clipboardData?.files || []).filter((f) => f.type.startsWith("image/"));
-    if (imgs.length) onPick(imgs);
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      {fileNote && (
-        <div role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-[12.5px] leading-6 text-amber-800" data-testid="file-note">
-          {fileNote}
-        </div>
-      )}
-      {files.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {files.map((f, i) => (
-            <span key={`${f.name}${i}`} data-testid="request-file" className="flex max-w-full items-center gap-1 rounded-full bg-slate-100 py-1 pe-1 ps-3 text-[12.5px] text-slate-700">
-              <span className="truncate">{f.name}</span>
-              <button
-                type="button"
-                aria-label="حذف فایل"
-                onClick={() => {
-                  setFileNote("");
-                  setFiles((p) => p.filter((_, j) => j !== i));
-                }}
-                className="flex size-6 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-slate-500"
-              >
-                <X size={14} aria-hidden />
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      {/* the chat's own composer (ReplyForm): a white pill, the send button inside it, the chat's paperclip */}
-      <div className="relative flex w-full min-w-0 items-end gap-0 rounded-[25px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" data-testid="request-composer">
-        <div className="order-1 min-w-0 flex-1 overflow-hidden rounded-[25px]">
-          <div className="flex min-h-[50px] min-w-0 flex-auto flex-row items-center gap-0.5 py-0.5 pe-0.5 ps-4">
-            <div className="relative order-2 flex min-w-0 flex-auto items-center self-center">
-              <textarea
-                rows={1}
-                value={text}
-                disabled={sending}
-                onPaste={onPaste}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  e.target.style.height = "auto";
-                  e.target.style.height = `${Math.min(e.target.scrollHeight, 192)}px`;
-                }}
-                aria-label="مشکل یا درخواستتان را بنویسید"
-                placeholder="مشکل یا درخواستتان را بنویسید…"
-                className="w-full min-h-[44px] min-w-0 max-h-[192px] flex-1 resize-none appearance-none overflow-y-auto rounded-none border-0 bg-transparent py-[11px] pe-1 ps-1 align-middle font-[inherit] text-base leading-[22px] text-slate-900 outline-none focus-visible:outline-none [-webkit-appearance:none] [-webkit-tap-highlight-color:transparent] [touch-action:manipulation] placeholder:text-base placeholder:leading-[22px] placeholder:text-[#9ba1a8] focus:border-transparent focus:shadow-none md:max-h-[236px] md:pe-1.5 md:ps-1.5"
-              />
-            </div>
-            <div className="order-3 flex max-w-12 shrink-0 items-center self-center">
-              <button
-                type="button"
-                aria-label="افزودن عکس یا فایل"
-                disabled={sending}
-                onClick={() => fileRef.current?.click()}
-                className={classNames(
-                  "flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-slate-500 transition-colors enabled:active:bg-black/[0.06] disabled:cursor-not-allowed disabled:opacity-50",
-                  files.length > 0 && "bg-primary/10 text-primary"
-                )}
-              >
-                <PaperclipIcon className="h-6 w-6" aria-hidden />
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                multiple
-                hidden
-                data-testid="request-file-input"
-                onChange={(e) => {
-                  onPick(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-            </div>
-          </div>
-        </div>
-        <div className="relative order-first flex shrink-0 items-end self-end">
-          <button
-            type="button"
-            aria-label="ثبت درخواست"
-            disabled={sending}
-            onClick={onSend}
-            className="relative m-[3px] flex size-11 shrink-0 select-none items-center justify-center rounded-full border-0 bg-primary text-white transition duration-200 enabled:active:scale-95 enabled:active:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {sending ? (
-              <span className="size-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />
-            ) : (
-              /* the chat's send arrow (ReplyForm) */
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M12 19V5" />
-                <path d="M5 12l7-7 7 7" />
-              </svg>
-            )}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export default function SupportNewRequest() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -504,9 +398,11 @@ export default function SupportNewRequest() {
     (decided ? pickDefaultRole({ paramDepartment, isSecretary: !!secretary.acting, isDoctor, siteDepartment }) : null);
   const department = role ? ROLES[role].department : null;
 
-  const [text, setText] = useState(() => params.get("message") || "");
-  const [files, setFiles] = useState([]);
-  const [fileNote, setFileNote] = useState("");
+  // what the chat's composer handed over on send: { content, files, blob }
+  const draftRef = useRef({ content: "", files: [], blob: null });
+  // a link's pre-filled text (?message=) goes into the composer once it is there
+  const insertDraftRef = useRef(null);
+  const prefill = params.get("message") || "";
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [offer, setOffer] = useState(null); // { category, answer }: a patient's ready answer, before filing
@@ -549,15 +445,16 @@ export default function SupportNewRequest() {
   }, [role, centers, user?.id]);
 
   const back = () => navigate("/chats");
-  const addFiles = (list) => {
-    const r = mergeFiles(files, list);
-    setFiles(r.files);
-    setFileNote(r.note);
-  };
+  useEffect(() => {
+    if (!prefill || !role) return undefined;
+    const t = setTimeout(() => insertDraftRef.current?.(prefill), 0);
+    return () => clearTimeout(t);
+  }, [prefill, role]);
   const centerName = !centers?.length || otherCenter ? typedCenter.trim() : pickedCenter?.name || "";
 
   const fileTicket = async (category) => {
-    if (sentRef.current) return; // a double tap files one request
+    let filed = false;
+    if (sentRef.current) return false; // a double tap files one request
     sentRef.current = true;
     const fd = new FormData();
     const search = typeof window !== "undefined" ? window.location.search : "";
@@ -582,17 +479,20 @@ export default function SupportNewRequest() {
         userName: `${user?.name || ""} ${user?.family || ""}`.trim(),
       });
     }
-    fd.append("content", text.trim());
+    const { content, files, blob } = draftRef.current;
+    fd.append("content", content);
     fd.append("to_department", String(department));
     fd.append("ticket_category_id", String(category));
     fd.append("service_id", String(SERVICE));
     fd.append("importance", "2");
     if (fields.length) fd.append("custom_fields", JSON.stringify(fields));
     files.forEach((f) => fd.append("attachments[]", f, f.name));
+    if (blob) fd.append("attachments[]", blob, `voice-${Date.now()}.${/mp4|aac|m4a/.test(blob.type) ? "m4a" : "webm"}`);
     try {
       const res = await fetch(getApiUrl("/tickets"), { method: "POST", credentials: "include", body: fd });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.data?.id) throw new Error(json?.message || "ثبت درخواست انجام نشد. دوباره تلاش کنید.");
+      filed = true;
       // as the support site: the new request opens at once, the «sent» notice shows over it
       navigate(`/chats/${json.data.id}`, { replace: true });
       const notice = json.after_hours_notice ? String(json.after_hours_notice).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim() : "";
@@ -603,26 +503,30 @@ export default function SupportNewRequest() {
       setError(err?.message || "ثبت درخواست انجام نشد. دوباره تلاش کنید.");
       showErrorToast("ثبت درخواست انجام نشد.");
     }
+    return filed;
   };
 
-  const submit = async () => {
-    if (text.trim().length < MIN_LENGTH) {
+  /** The chat's composer hands over what was written; true = it went out (or a ready answer is shown), so the bar clears. */
+  const submit = async ({ content = "", files = [], blob = null }) => {
+    const text = String(content).trim() || (blob ? "پیام صوتی" : files.length ? "پیوست" : "");
+    if (text.length < MIN_LENGTH && !blob && !files.length) {
       setError("لطفاً مشکلتان را بنویسید.");
-      return;
+      return false;
     }
     if (role === "center" && !centerName) {
       setError("نام مرکز درمانی را وارد کنید.");
-      return;
+      return false;
     }
+    draftRef.current = { content: text, files, blob };
     setError("");
     setSending(true);
     try {
       if (paramCategory) {
-        await fileTicket(paramCategory);
+        return await fileTicket(paramCategory);
       } else if (role === "patient") {
         const t = await triage(
           {
-            text: text.trim(),
+            text,
             visit: chosenVisit
               ? {
                   doctor: doctorName(chosenVisit),
@@ -636,14 +540,14 @@ export default function SupportNewRequest() {
         );
         if (t.answer) {
           setOffer(t);
-          return;
+          return true;
         }
-        await fileTicket(t.category);
+        return await fileTicket(t.category);
       } else if (role === "center") {
-        await fileTicket(CENTER_CATEGORY);
+        return await fileTicket(CENTER_CATEGORY);
       } else {
-        const t = await triage({ text: text.trim(), department: "doctor" }, DOCTOR_FALLBACK_CATEGORY);
-        await fileTicket(t.category);
+        const t = await triage({ text, department: "doctor" }, DOCTOR_FALLBACK_CATEGORY);
+        return await fileTicket(t.category);
       }
     } finally {
       setSending(false);
@@ -678,7 +582,7 @@ export default function SupportNewRequest() {
           className={classNames(
             "shrink-0",
             composer
-              ? "bg-transparent px-2 pt-1 pb-[max(0.875rem,calc(env(safe-area-inset-bottom)+0.375rem))]"
+              ? "bg-transparent"
               : "border-t border-slate-200 bg-white px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2.5"
           )}
         >
@@ -787,17 +691,7 @@ export default function SupportNewRequest() {
       )}
       {error && <div role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</div>}
     </div>,
-    <Composer
-      text={text}
-      setText={setText}
-      files={files}
-      setFiles={setFiles}
-      onPick={addFiles}
-      onSend={submit}
-      sending={sending}
-      fileNote={fileNote}
-      setFileNote={setFileNote}
-    />,
+    <ReplyForm ticketId={null} onCompose={submit} insertDraftRef={insertDraftRef} sendOnEnter={false} />,
     true
   );
 }

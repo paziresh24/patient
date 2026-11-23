@@ -35,6 +35,22 @@ jest.mock("./DoctorNewRequest", () => ({
 jest.mock("@/modules/login/store/userInfo", () => ({
   useUserInfoStore: (select) => select({ info: mockUser, isLogin: true }),
 }));
+// the chat's own composer (ReplyForm) is big: a stand-in that hands over what was written, the way it does with onCompose
+jest.mock("../components/ReplyForm", () => {
+  const React = require("react");
+  return function ReplyFormStub({ onCompose, insertDraftRef }) {
+    const [text, setText] = React.useState("");
+    React.useEffect(() => {
+      if (insertDraftRef) insertDraftRef.current = (t) => setText(t);
+    }, [insertDraftRef]);
+    return (
+      <div>
+        <textarea aria-label="مشکل یا درخواستتان را بنویسید" value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="button" aria-label="ثبت درخواست" onClick={async () => { if (await onCompose({ content: text, files: [], blob: null })) setText(""); }} />
+      </div>
+    );
+  };
+});
 jest.mock("@/common/components/atom/modal", () => ({ __esModule: true, default: ({ isOpen, title, children }) => (isOpen ? <div role="dialog" aria-label={title}>{children}</div> : null) }));
 jest.mock("@/common/hooks/useDoctorDeviceCached", () => ({ useDoctorDeviceCached: () => false }));
 jest.mock("@/modules/doctorPanel/apis/myPatients", () => ({ getDoctorProfile: async () => ({ name: "سینا", family: "محسنی", medical_code: 77 }) }));
@@ -211,7 +227,7 @@ describe("medical centre", () => {
     mockQuery = "department=5&category=25&message=" + encodeURIComponent("لطفا با من تماس بگیرید.");
     render(<SupportNewRequest />);
     await screen.findByText("درمانگاه یک");
-    expect(screen.getByLabelText("مشکل یا درخواستتان را بنویسید").value).toBe("لطفا با من تماس بگیرید.");
+    await waitFor(() => expect(screen.getByLabelText("مشکل یا درخواستتان را بنویسید").value).toBe("لطفا با من تماس بگیرید."));
     send();
     await waitFor(() => expect(posted()).toBeTruthy());
     expect(posted().get("ticket_category_id")).toBe("25");
