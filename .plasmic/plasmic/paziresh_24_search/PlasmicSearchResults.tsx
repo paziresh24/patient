@@ -4,6 +4,7 @@ import { useOnlineVisitPriceWithVat } from '@/common/utils/onlineVisitPriceWithV
 import { onlineVisitPriceLabel } from '@/modules/search/components/productCard/onlineVisitPrice';
 import { corporateCardPrice } from '@/modules/corporate/livePrices';
 import { useCorporateMember } from '@/modules/corporate/rollout';
+import { useClientMounted } from '@/common/hooks/useClientMounted';
 /* eslint-disable */
 /* tslint:disable */
 // @ts-nocheck
@@ -195,6 +196,8 @@ function PlasmicSearchResults__RenderFunc(props: {
   const onlinePriceWithVat = useOnlineVisitPriceWithVat('search');
   // «ویزیت آنلاین سازمانی»: null for everyone but the one rolled-out account (corporate/rollout.ts)
   const corporateMember = useCorporateMember();
+  // the price line's fallback (`consult_services`) is drawn after mount, as the server cannot draw it (onlineVisitPrice.tsx)
+  const priceClientReady = useClientMounted();
   const { variants, overrides, forNode } = props;
 
   const args = React.useMemo(
@@ -781,7 +784,7 @@ function PlasmicSearchResults__RenderFunc(props: {
               })()}
               price={(() => {
                 try {
-                  return corporateCardPrice(onlineVisitPriceLabel($props.searchConsultResponse.search.result[0], onlinePriceWithVat), $props.searchConsultResponse.search.result[0], onlinePriceWithVat, corporateMember);
+                  return corporateCardPrice(onlineVisitPriceLabel($props.searchConsultResponse.search.result[0], onlinePriceWithVat, priceClientReady), $props.searchConsultResponse.search.result[0], onlinePriceWithVat, corporateMember);
                 } catch (e) {
                   if (
                     e instanceof TypeError ||
@@ -1690,7 +1693,7 @@ function PlasmicSearchResults__RenderFunc(props: {
                   })()}
                   price={(() => {
                     try {
-                      return corporateCardPrice(onlineVisitPriceLabel(currentItem, onlinePriceWithVat), currentItem, onlinePriceWithVat, corporateMember);
+                      return corporateCardPrice(onlineVisitPriceLabel(currentItem, onlinePriceWithVat, priceClientReady), currentItem, onlinePriceWithVat, corporateMember);
                     } catch (e) {
                       if (
                         e instanceof TypeError ||
