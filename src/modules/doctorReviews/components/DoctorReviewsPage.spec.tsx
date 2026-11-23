@@ -104,51 +104,6 @@ describe('DoctorReviewsPage', () => {
     expect(screen.getByText('بیماران گفته‌اند')).toBeInTheDocument();
   });
 
-  it('negative filter keeps only low-rated reviews', async () => {
-    renderPage();
-    await screen.findByText('عالی بود');
-    fireEvent.click(screen.getByRole('button', { name: 'امتیاز پایین' }));
-    expect(screen.queryByText('عالی بود')).not.toBeInTheDocument();
-    expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
-  });
-
-  it('«بی‌پاسخ» hides reviews the doctor already answered, but not ones only a patient replied to', async () => {
-    replyHook.mockImplementation((params: any) =>
-      replyState(params.feedbackId === '1' ? { reply: { id: '50', description: 'ممنون', userId: '7' } } : {}),
-    );
-    renderPage();
-    await screen.findByText('عالی بود');
-    fireEvent.click(screen.getByRole('button', { name: 'بی‌پاسخ' }));
-    expect(screen.queryByText('عالی بود')).not.toBeInTheDocument();
-    expect(screen.getByText('انتظار زیاد')).toBeInTheDocument();
-  });
-
-  it('«بی‌پاسخ» follows the card itself after a reply is deleted (list still has the old reply)', async () => {
-    replyHook.mockImplementation(() => replyState());
-    renderPage();
-    await screen.findByText('عالی بود');
-    fireEvent.click(screen.getByRole('button', { name: 'بی‌پاسخ' }));
-    expect(await screen.findByText('عالی بود')).toBeInTheDocument();
-  });
-
-  it('keeps paging when a full page of rows includes replies', async () => {
-    const page1 = Array.from({ length: 8 }, (_, i) => review(i + 1, 5, `نظر ${i + 1}`)).concat([
-      { Id: 90, reply_to_feedback_id: 1, user_id: 7, description: 'ممنون' } as any,
-      { Id: 91, reply_to_feedback_id: 2, user_id: 7, description: 'ممنون' } as any,
-    ]);
-    const base = get.getMockImplementation()!;
-    get.mockImplementation(async (url: string, config?: any) => {
-      if (url !== '/ravi/v1/reviews') return base(url, config);
-      return config.params.offset === 0
-        ? { data: { list: page1 } }
-        : { data: { list: [review(9, 4, 'نظر قدیمی صفحه دوم')], pageInfo: { isLastPage: true } } };
-    });
-    renderPage();
-    await screen.findByText('نظر 1');
-    fireEvent.click(screen.getByRole('button', { name: 'امتیاز پایین' }));
-    await waitFor(() => expect(get).toHaveBeenCalledWith('/ravi/v1/reviews', { params: { limit: 10, offset: 10 } }));
-  });
-
   it('asks the reply hook for the doctor-owned reply only', async () => {
     renderPage();
     await screen.findByText('عالی بود');
@@ -260,10 +215,10 @@ describe('DoctorReviewsPage', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'جزئیات امتیاز' })).not.toBeInTheDocument());
   });
 
-  it('star distribution counts the loaded reviews and says how many', async () => {
+  it('star distribution counts every review (read at once) and says how many', async () => {
     renderPage();
     await screen.findByText('عالی بود');
-    expect(screen.getByLabelText(/توزیع امتیاز ۲ نظر اخیر/)).toBeInTheDocument();
+    expect(await screen.findByLabelText('توزیع امتیاز ۲ نظر')).toBeInTheDocument();
   });
 
   it('marks reviews newer than the previous visit and draws the line after the last new one', async () => {

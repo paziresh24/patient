@@ -86,6 +86,34 @@ export const fetchDoctorReviews = async (offset: number): Promise<DoctorReviewsP
   };
 };
 
+/** ravi refuses a bigger page than this. */
+const RATINGS_PAGE = 100;
+/** Above this many reviews the distribution is drawn from the newest ones only (11 requests at most). */
+export const RATINGS_CAP = 1000;
+
+/**
+ * Every review's rating for the star distribution: ravi has no distribution endpoint, so its pages of 100 are read
+ * in parallel (the first one tells the total). `complete` is false when only the newest RATINGS_CAP were read.
+ */
+export const fetchAllRatings = async (): Promise<{ reviews: DoctorReview[]; complete: boolean }> => {
+  const page = async (offset: number) =>
+    (await raviApisClient.get('/ravi/v1/reviews', { params: { limit: RATINGS_PAGE, offset } })).data;
+  const first = await page(0);
+  const total = Number(first?.pageInfo?.totalRows ?? first?.pageInfo?.total ?? 0) || 0;
+  const offsets: number[] = [];
+  for (let offset = RATINGS_PAGE; offset < Math.min(total, RATINGS_CAP); offset += RATINGS_PAGE) offsets.push(offset);
+  const rest = await Promise.all(offsets.map(page));
+  const raw: any[] = [first, ...rest].flatMap(data => data?.list ?? data?.data ?? []);
+  const seen = new Set<string>();
+  const reviews = raw
+    .filter(item => (item?.reply_to_feedback_id ?? item?.replyToFeedbackId ?? item?.parent_id) == null)
+    .map(normalizeReview)
+    .filter(review => (seen.has(review.id) ? false : (seen.add(review.id), true)));
+  const firstFull = (first?.list ?? first?.data ?? []).length >= RATINGS_PAGE;
+  // no total from ravi and a full first page: there may be more than we read
+  return { reviews, complete: total ? total <= RATINGS_CAP : !firstFull };
+};
+
 export const fetchDoctorRate = async (slug: string) => {
   const { data } = await raviApisClient.get(`/ravi/v1/rate/doctor/${encodeURIComponent(slug)}`);
   const rate = normalizeRateResponse(data) as Record<string, number> | null;

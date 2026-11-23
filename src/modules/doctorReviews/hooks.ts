@@ -3,6 +3,7 @@ import { raviApisClient } from '@/common/apis/client';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import {
   REVIEWS_PAGE_SIZE,
+  fetchAllRatings,
   fetchAppointmentDate,
   fetchAvgWaiting,
   fetchCenterName,
@@ -64,6 +65,10 @@ export const usePatientFullName = (userId?: string) =>
   );
 
 /** Resolves to null when the doctor is outside the insights pilot — then the legacy summary shows. */
+/** All the doctor's ratings (newest 1,000 at most), read once for the star distribution. */
+export const useAllRatings = (enabled: boolean) =>
+  useQuery([KEY, 'allRatings'], fetchAllRatings, { enabled, retry: 1, staleTime: 10 * 60 * 1000, refetchOnWindowFocus: false });
+
 export const useInsights = (enabled: boolean) =>
   useQuery([KEY, 'insights'], async () => (await fetchInsights()) ?? false, { enabled, retry: 0, staleTime: 10 * 60 * 1000 });
 
