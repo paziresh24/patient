@@ -14,8 +14,9 @@ const SLUG = 'dr-nemoone';
 const USER_ID = 777001;
 var mockValidate = jest.fn();
 var mockRows: any[] = [];
+var mockCenterId = 'center-1';
 
-jest.mock('next/router', () => ({ useRouter: () => ({ query: { centerId: 'center-1', bookId: 'book-1' } }) }));
+jest.mock('next/router', () => ({ useRouter: () => ({ query: { centerId: mockCenterId, bookId: 'book-1' } }) }));
 jest.mock('@/common/apis/services/booking/getBookDetails', () => ({
   getBooksTelemetry: {},
   // نوبتِ نگه‌داشته: سرویسِ جزئیاتِ نوبت هیچ ردیفی ندارد
@@ -56,6 +57,7 @@ const mount = () =>
 beforeEach(() => {
   localStorage.clear();
   mockRows = [];
+  mockCenterId = 'center-1';
   mockValidate.mockReset();
   mockValidate.mockResolvedValue({ owner_id: 'o', slug: SLUG, user_id: USER_ID });
 });
@@ -68,10 +70,10 @@ describe('سرِ فاکتورِ نوبتِ نگه‌داشتهٔ حق ویزیت
     expect(mockValidate).toHaveBeenCalledWith(SLUG);
   });
 
-  it('مطبِ شخصی ⇒ «مطب دکتر <نام پزشک>» مثلِ فاکتورِ قدیم، نه نامِ خامِ رکوردِ مرکز', async () => {
-    saveVisitFeeV2State(held({ name: 'اتاق دیزاین محصول ۵۴۳-قانع', type: 1 }));
+  it('مطبِ شخصی ⇒ «مطب · آدرس» (نامِ پزشک بالای کارت هست)، نه نامِ خامِ رکوردِ مرکز', async () => {
+    saveVisitFeeV2State(held({ name: 'اتاق دیزاین محصول ۵۴۳-قانع', type: 1, address: 'تهران، شهر زیبای تهران' }));
     mount();
-    await screen.findByText('مطب دکتر محمدابراهیم قانع');
+    await screen.findByText('مطب در تهران، شهر زیبای تهران');
     expect(screen.queryByText('اتاق دیزاین محصول ۵۴۳-قانع')).toBeNull();
   });
 
@@ -119,11 +121,41 @@ describe('مقاومت و اولویت', () => {
     expect(screen.queryByText('زمان نوبت')).toBeNull();
   });
 
-  it('بی نگه‌داشت (نوبتِ عادی، بیرون از rollout) ⇒ همان کارتِ قدیم', async () => {
-    mockRows = [{ doctor_name: 'الف', doctor_family: 'ب', center_name: 'مطب قدیم', book_time_string: '1405/08/30 08:00', expertises: [] }];
+  it('نوبتِ حضوریِ عادی (بی نگه‌داشت) ⇒ کارتِ تازه، با تخصصِ خودِ ردیف', async () => {
+    mockRows = [{ doctor_name: 'الف', doctor_family: 'ب', center_name: 'درمانگاه قدیم', center: { type_id: 2 }, book_time_string: '1405/08/30 08:00', expertises: [{ alias_title: 'متخصص قلب' }] }];
     mount();
-    await screen.findByText('مطب قدیم');
+    await screen.findByText('درمانگاه قدیم');
+    expect(screen.getByTestId('factor-top-card')).toBeTruthy();
+    expect(screen.getByText('متخصص قلب')).toBeTruthy();
+    expect(screen.queryByText('زمان نوبت')).toBeNull();
+  });
+
+  // live 2026-11-23: getBooks ردیفِ نوبتِ حضوری را تخت می‌دهد (center_type / center_address، بی شیءِ center) و برای
+  // کاربری که پیام‌رسان انتخاب کرده online_channel هم دارد — این نوبت حضوری است و کارتِ تازه می‌گیرد
+  it('نوبتِ حضوریِ کاربرِ دارای پیام‌رسان (ردیفِ تخت) ⇒ کارتِ تازه با «مطب در …»', async () => {
+    mockRows = [
+      {
+        doctor_name: 'ایوب',
+        doctor_family: 'صالحی',
+        center_name: 'مطب دکتر ایوب صالحی',
+        center_type: '1',
+        center_address: 'تهران، بلوار مرزداران',
+        book_time_string: '1405/09/02 13:00',
+        book_params: { online_channel: 'eitaa' },
+        expertises: [{ alias_title: 'متخصص قلب' }],
+      },
+    ];
+    mount();
+    await screen.findByText('مطب در تهران، بلوار مرزداران');
+    expect(screen.getByTestId('factor-top-card')).toBeTruthy();
+    expect(screen.queryByText('ویزیت آنلاین')).toBeNull();
+  });
+
+  it('ویزیتِ آنلاین (مرکزِ ویزیتِ آنلاین) ⇒ همان کارتِ قدیم', async () => {
+    mockCenterId = '5532';
+    mockRows = [{ doctor_name: 'الف', doctor_family: 'ب', center_name: 'مرکز آنلاین', book_time_string: '1405/08/30 08:00', book_params: { online_channel: 'eitaa' }, expertises: [] }];
+    mount();
+    await screen.findByText('ویزیت آنلاین');
     expect(screen.queryByTestId('factor-top-card')).toBeNull();
-    expect(screen.getByText('زمان نوبت')).toBeTruthy();
   });
 });

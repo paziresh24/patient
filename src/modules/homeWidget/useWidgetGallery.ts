@@ -2,7 +2,7 @@ import { getWidgetGallery, ServerWidgetItem, WidgetGallerySettings } from '@/com
 import { useQuery } from '@tanstack/react-query';
 import { widgetDeviceToken } from './deviceToken';
 import { sampleKinds } from './sample';
-import { WidgetKindItem, WidgetSetting, WidgetSpec } from './types';
+import { WidgetKindItem, WidgetSetting, WidgetSize, WidgetSpec } from './types';
 
 /** The service's setting → this page's control: the theme is a segment, other selects a dropdown. */
 const toSetting = (s: ServerWidgetItem['settings'][number]): WidgetSetting => {
@@ -25,6 +25,7 @@ export const toKindItem = (w: ServerWidgetItem): WidgetKindItem => ({
   settings: (w.settings ?? []).map(toSetting),
   section: w.section?.id && w.section.title ? w.section : { id: 'general', title: 'همه' },
   order: Number.isFinite(w.order) ? Number(w.order) : 100,
+  sizes: w.sizes?.filter((s): s is WidgetSize => /^(small|medium|large|wide|square)$/.test(s)),
 });
 
 const ROLE_SECTIONS = ['doctor', 'patient'];

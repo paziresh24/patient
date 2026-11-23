@@ -241,6 +241,14 @@ describe('DR-56 landing v0 on the page', () => {
       // the three steps in Mohammad's own words, exactly — open, never folded (final round)
       const how = screen.getByTestId('landing-online-how');
       expect(how.textContent).toContain('ویزیت آنلاین چطور انجام می‌شود؟');
+      // round 18 (owner 2026-11-22, option 1): on a phone a white frame — thin border, radius 16, padding 16;
+      // from md everything is reset to the old open section (no frame, padding 4px 0)
+      const howCls = how.className.split(/\s+/);
+      for (const c of ['bg-white', 'border', 'border-[#E5E7EB]', 'rounded-2xl', 'p-4', 'shadow-[0_1px_2px_rgba(16,24,40,0.04)]'])
+        expect(howCls).toContain(c);
+      for (const c of ['md:bg-transparent', 'md:border-0', 'md:rounded-none', 'md:p-0', 'md:py-1', 'md:shadow-none'])
+        expect(howCls).toContain(c);
+      expect(howCls).not.toContain('px-3');
       // round 15: fewer words, none rewritten — no subtitle, no step texts
       expect(how.textContent).not.toContain('ارتباط مستقیم و بدون معطلی با پزشکان متخصص');
       expect(how.textContent).toContain('ضمانت بازگشت وجه در صورت نارضایتی');

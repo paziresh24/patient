@@ -505,7 +505,8 @@ export const LandingV0Top = () => {
       // Our design (owner 2026-11-17, second round: the tabs and grey cells were «not good at all»; same size): one box, the
       // three groups as three calm rows (three columns on desktop) — a small line icon, the group's name and a line of what
       // is in it — each opening that group's whole list, searched. Nothing hidden behind a tab, no capsules.
-      <div data-testid="landing-services">
+      // round 17 (owner 2026-11-22): side air on a phone like the symptoms card, and taller rows
+      <div data-testid="landing-services" className="px-3 md:px-0">
         <div className="flex flex-col divide-y divide-slate-100 md:flex-row md:divide-y-0 md:divide-x md:divide-x-reverse">
           {serviceGroups.map((group, gi) => {
             const items: BoxItem[] = group.items.map((service, i) => ({
@@ -520,7 +521,7 @@ export const LandingV0Top = () => {
                   <button
                     type="button"
                     aria-haspopup="dialog"
-                    className="flex items-center w-full gap-3 py-3 text-right md:px-4 md:py-4 md:hover:bg-slate-50 md:rounded-xl"
+                    className="flex items-center w-full gap-3 py-4 text-right md:px-4 md:py-4 md:hover:bg-slate-50 md:rounded-xl"
                     onClick={() => {
                       expandOf(`services_${group.id}`)();
                       setServiceAll(n => n.map((v, i) => (i === gi ? v + 1 : v)));
@@ -672,7 +673,10 @@ export const LandingV0Top = () => {
     <Impression ctx={ctx} blockId="online_how" position={pos('services_paraclinic')}>
       <div
         // final round (owner 2026-11-20: open, as he wrote it): on the white canvas a section like the others — no card frame
-        className="md:py-1"
+        // round 17 (owner 2026-11-22: on a phone it touched both edges): the side air of the symptoms card's text
+        // round 18 (owner 2026-11-22, option 1 of two mock-ups): on a phone a white frame — thin grey border, radius 16,
+        // padding 16, a faint shadow; from md every frame property is reset, so the desktop stays the open section
+        className="bg-white border border-[#E5E7EB] rounded-2xl p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:bg-transparent md:border-0 md:rounded-none md:p-0 md:py-1 md:shadow-none"
         data-testid="landing-online-how"
       >
         {/* Mohammad's own words, exactly (2026-11-17). Round 15 (owner 2026-11-21: «less text» — live, a 3s median pause and

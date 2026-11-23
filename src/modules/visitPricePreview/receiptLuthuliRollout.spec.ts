@@ -203,3 +203,17 @@ describe('isBookingOwner', () => {
     expect(isBookingOwner(undefined, '5')).toBe(false);
   });
 });
+
+describe('isReceiptRolloutCenter', () => {
+  const { isReceiptRolloutCenter } = jest.requireActual('./receiptLuthuliRollout');
+  it("Bahram Ardani's office is always in", () => {
+    expect(isReceiptRolloutCenter('ab1c52ce-3812-43d0-b261-96ef05a50ba5')).toBe(true);
+    expect(isReceiptRolloutCenter('AB1C52CE-3812-43D0-B261-96EF05A50BA5')).toBe(true);
+  });
+  it('any other office, or none, is out', () => {
+    expect(isReceiptRolloutCenter('5532')).toBe(false);
+    expect(isReceiptRolloutCenter('5a446c87-0000-0000-0000-000000000000')).toBe(false);
+    expect(isReceiptRolloutCenter(undefined)).toBe(false);
+    expect(isReceiptRolloutCenter(['ab1c52ce-3812-43d0-b261-96ef05a50ba5', 'x'])).toBe(false);
+  });
+});

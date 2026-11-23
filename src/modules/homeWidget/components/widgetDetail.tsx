@@ -12,15 +12,16 @@ import { RowSwitch } from '@/modules/doctorHome/components/profileSettings/chatS
 import { nativeAppCommandUrl } from '@/modules/doctorHome/utils/nativePush';
 import { Building2, UserRound } from 'lucide-react';
 import { useRouter } from 'next/router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import ActionsOrder from './actionsOrder';
 import { useCanPinWidget } from '../useCanPinWidget';
 import { rememberPin } from '../pendingPin';
 import { useWidgetGallery } from '../useWidgetGallery';
 import { WidgetKindItem, WidgetSetting, WidgetSize } from '../types';
-import { WALLPAPER, carry } from './controls';
+import { carry } from './controls';
+import SizeCarousel, { SIZE_ORDER } from './sizeCarousel';
 import CenterSheet from './centerSheet';
-import WidgetPreview, { WIDGET_BOX } from './widgetPreview';
+import WidgetPreview from './widgetPreview';
 
 export type WidgetDetailProps = {
   kind: WidgetKindItem;
@@ -34,10 +35,13 @@ export type WidgetDetailProps = {
   onSave?: (kind: string, settings: Record<string, string | boolean>) => Promise<void>;
 };
 
-/** /_/widgets/<kind>/: a large preview on the wallpaper, redrawn as the settings change; save / add at the bottom. */
+/**
+ * /_/widgets/<kind>/ (the iOS widget gallery's add screen): name and one line, the widget large, its sizes by swiping,
+ * redrawn as the settings change; save / add at the bottom.
+ */
 export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, onSave }: WidgetDetailProps) => {
   const router = useRouter();
-  const [size, setSize] = useState<WidgetSize>(givenSize ?? 'medium');
+  const [size, setSize] = useState<WidgetSize>(givenSize ?? (kind.sizes?.length && !kind.sizes.includes('medium') ? kind.sizes[0] : 'medium'));
   // Saved settings come back in the query (the app adds them when it reopens this widget's page).
   const [values, setValues] = useState<Record<string, string | boolean>>(() =>
     Object.fromEntries(
@@ -57,7 +61,6 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
   const [saving, setSaving] = useState(false);
   // outside the app a p24push link would only open Google Play: there the button sends to the app instead
   const canPin = useCanPinWidget(widgetId);
-  const prefersDark = useMemo(() => typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches, []);
   // Every change asks the service again: the preview is drawn there with these settings (the last one stays meanwhile).
   const live = useWidgetGallery(
     {
@@ -69,10 +72,10 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
     sample,
   );
   const preview = live.data?.find(k => k.id === kind.id)?.preview ?? kind.preview;
-  const theme = values.theme === 'dark' || (values.theme === 'auto' && prefersDark) ? 'dark' : 'light';
-  const box = WIDGET_BOX[size];
-  // Fit a 300dp widget in a 360px screen with room for the wallpaper around it.
-  const scale = Math.min(1, 280 / box.width);
+  // dark only when the user picks it: «auto» shows the light design, like the gallery
+  const theme = values.theme === 'dark' ? 'dark' : 'light';
+  // Opened for a placed widget (or with its size): that size only; inside the app every size this kind is meant for.
+  const pickable: WidgetSize[] = widgetId || givenSize ? [size] : SIZE_ORDER.filter(sz => !kind.sizes?.length || kind.sizes.includes(sz));
 
   const save = async () => {
     setSaving(true);
@@ -103,7 +106,7 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
   return (
     <div dir="rtl" className={classNames('flex min-h-screen flex-col', SETTINGS_PAGE_BG)}>
       <AppBar
-        title={kind.title}
+        title=""
         backButton
         onBackClick={() => (window.history.length > 1 ? router.back() : router.replace(`/_/widgets/${carry(query)}`))}
         notification={false}
@@ -111,15 +114,16 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
         className="shrink-0 !bg-[#F2F2F2] !shadow-none"
       />
       <div className="mx-auto flex w-full max-w-lg flex-1 flex-col gap-4 px-3 pb-2 pt-1">
-        <SettingsSection footer={kind.about}>
-          <div className={`-mb-1 flex items-center justify-center ${WALLPAPER}`} style={{ height: box.height * scale + 64 }}>
-            <div style={{ width: box.width * scale, height: box.height * scale }}>
-              <div className="origin-top-right" style={{ transform: `scale(${scale})` }}>
-                <WidgetPreview spec={preview} size={size} theme={theme} />
-              </div>
-            </div>
-          </div>
-        </SettingsSection>
+        <header className="flex flex-col items-center px-6 text-center">
+          <h1 className="text-[22px] font-bold leading-8 text-[#1c1c1e]">{kind.title}</h1>
+          {(kind.about || kind.description) && (
+            <p className="mt-1 text-[14px] leading-6 text-[#6c6c70]">{kind.about || kind.description}</p>
+          )}
+        </header>
+
+        <SizeCarousel sizes={pickable} size={size} onSize={setSize}>
+          {sz => <WidgetPreview spec={preview} size={sz} theme={theme} />}
+        </SizeCarousel>
 
         {rows.length > 0 && (
           <SettingsSection title="نمایش">
@@ -137,14 +141,6 @@ export const WidgetDetail = ({ kind, widgetId, size: givenSize, query, sample, o
                 <SettingsRow key={st.id} icon={Building2} title={st.title} value={optionTitle(st)} onClick={() => setSheet(st.id)} />
               ),
             )}
-          </SettingsSection>
-        )}
-
-        {!widgetId && !givenSize && (
-          <SettingsSection title="اندازه">
-            {(['small', 'square', 'medium', 'wide', 'large'] as WidgetSize[]).map(sz => (
-              <SettingsRow key={sz} title={WIDGET_BOX[sz].label} onClick={() => setSize(sz)} end={<SettingsRadio checked={size === sz} />} />
-            ))}
           </SettingsSection>
         )}
 

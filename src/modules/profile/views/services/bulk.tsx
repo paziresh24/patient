@@ -10,11 +10,14 @@ import DemandLine from '@/modules/samanBooking/localPrivateSpecialists/DemandLin
 import type { OpeningCountdownLineProps } from '@/modules/booking/components/bookingOpening/openingCountdownLine';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
+import type { WaitDoctor } from '@/modules/doctorWait/pending';
 
 // «دبّه» box: only the rollout user ever gets `dabbeh` (see modules/dabbeh/rollout), so nobody else downloads it.
 const DabbehEntry = dynamic(() => import('@/modules/dabbeh/components/dabbehEntry/dabbehEntry'), { ssr: false });
 // Opening countdown (flag `booking-opening-countdown`): only flagged doctors get `opening`, so nobody else downloads it.
 // Client-only — the /dr HTML is cached at the CDN for hours; the static line stays until the countdown stands in.
+// «وقتی نوبت داد خبرم کنید»: only member doctors without any turn get `waitDoctor`.
+const DoctorWaitButton = dynamic(() => import('@/modules/doctorWait/components/doctorWaitButton'), { ssr: false });
 const OpeningCountdownLine = dynamic<OpeningCountdownLineProps>(
   () => import('@/modules/booking/components/bookingOpening/openingCountdownLine'),
   { ssr: false },
@@ -38,6 +41,8 @@ interface BulkServiceProps {
   closedText?: string;
   /** Opening countdown flag on: the release-time line becomes a live countdown within the hour before it. */
   opening?: Omit<OpeningCountdownLineProps, 'onShownChange'>;
+  /** A Paziresh24 member with no turn and no release time: the patient can ask to hear when booking opens. */
+  waitDoctor?: WaitDoctor;
 }
 
 export const BulkService = ({
@@ -52,6 +57,7 @@ export const BulkService = ({
   closedCenterName,
   closedText,
   opening,
+  waitDoctor,
 }: BulkServiceProps) => {
   const customize = useCustomize(state => state.customize);
   // Modal/button only when doctor has no booking now and no future available_time
@@ -94,6 +100,7 @@ export const BulkService = ({
           buttonText="دریافت نوبت از پزشک جایگزین"
         />
       )}
+      {!availableTime && waitDoctor && !customize.partnerKey && <DoctorWaitButton doctor={waitDoctor} />}
     </Card>
   );
 };

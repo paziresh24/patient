@@ -79,10 +79,10 @@ describe('ProductCard in the measured rollout (the arm the pre-paint script set)
     expect(c.querySelector('[data-doctor-card-v2]')).toBeNull();
   });
 
-  it('design 1: the real-data card, side by side; the list is shown once it is drawn', async () => {
+  it('design 1 («کنار هم» removed 2026-11-22): the real-data card «زیرِ هم»; the list is shown once it is drawn', async () => {
     const c = await cardOf('design1');
     await waitFor(() => expect(c.querySelector('[data-doctor-card-v2]')).not.toBeNull());
-    expect(c.querySelector('[data-doctor-card-v2]')!.getAttribute('data-doctor-card-v2')).toBe('icon');
+    expect(c.querySelector('[data-doctor-card-v2]')!.getAttribute('data-doctor-card-v2')).toBe('stack');
     // real data: no in-person «اولین نوبت: نامشخص», Mr. Ghane's booking tap on the in-person box
     expect(c.textContent).not.toContain('نامشخص');
     expect(c.textContent).toContain('اولین نوبت: فردا');
@@ -101,15 +101,13 @@ describe('ProductCard in the measured rollout (the arm the pre-paint script set)
     expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(true); // today's card drawn ⇒ list shown
   });
 
-  it('GrowthBook not loaded yet: the card waits (list stays hidden), never drawn and then swapped', async () => {
+  it('GrowthBook not loaded yet: the card is drawn at once — the factor-modal list is in the code, nothing waits for GrowthBook', async () => {
     factorSlugs = null;
     gbState = { ready: false, getApiInfo: () => ['https://gb', 'key'] };
     document.documentElement.setAttribute(CARD_ARM_ATTR, 'design1');
     const { container } = render(<ProductCard slug="dr-x" title="دکتر ایکس" actionButtons={BOTH} />);
-    await settle();
-    expect(container.querySelector('[data-doctor-card-v2]')).toBeNull();
-    expect(container.querySelector('[data-dcard-pending]')).not.toBeNull();
-    expect(document.documentElement.hasAttribute(CARD_READY_ATTR)).toBe(false);
+    await waitFor(() => expect(container.querySelector('[data-doctor-card-v2]')).not.toBeNull());
+    expect(container.querySelector('[data-dcard-pending]')).toBeNull();
   });
 
   it('GrowthBook loaded but the flag is missing (null): the card is drawn, nobody waits for good', async () => {

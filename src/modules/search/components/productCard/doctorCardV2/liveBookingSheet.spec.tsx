@@ -20,7 +20,7 @@ jest.mock('next/dynamic', () => ({
 }));
 
 const props = {
-  variant: 'icon' as const,
+  variant: 'text' as const,
   kind: 'clinic' as const,
   slug: 'دکتر-چندمرکزی',
   title: 'آرزو نجاری',

@@ -28,7 +28,7 @@ import { growthbook } from 'src/pages/_app';
 import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import { splunkInstance } from '@/common/services/splunk';
-import FactorTopCard from '@/modules/visitFeeV2/factorTopCard';
+import FactorTopCard, { friendlyDay } from '@/modules/visitFeeV2/factorTopCard';
 
 const Factor = () => {
   const {
@@ -196,19 +196,39 @@ const Factor = () => {
             }
           />
         </div>
-        {visitFeeV2 && centerId !== CENTERS.CONSULT ? (
+        {centerId !== CENTERS.CONSULT ? (
           <div className="w-full mb-2 md:mb-0 md:basis-2/6">
             <FactorTopCard
+              isLoading={!bookDetailsData && !visitFeeV2}
               avatar={factorDoctorAvatar}
               fullName={doctorName}
-              slug={doctorSlugFromBook ?? (typeof visitFeeV2.doctor?.slug === 'string' ? visitFeeV2.doctor.slug : undefined)}
+              expertise={
+                bookDetailsData
+                  ? getDisplayDoctorExpertise({
+                      aliasTitle: bookDetailsData?.expertises?.[0]?.alias_title,
+                      degree: bookDetailsData?.expertises?.[0]?.degree?.name,
+                      expertise: bookDetailsData?.expertises?.[0]?.expertise?.name,
+                    }) || undefined
+                  : undefined
+              }
+              slug={doctorSlugFromBook ?? (typeof visitFeeV2?.doctor?.slug === 'string' ? visitFeeV2.doctor.slug : undefined)}
               serviceTitle={
                 (typeof bookDetailsData?.services?.[0]?.title === 'string' && bookDetailsData.services[0].title.trim()) ||
-                (typeof visitFeeV2.service?.title === 'string' ? visitFeeV2.service.title.trim() : undefined)
+                (typeof visitFeeV2?.service?.title === 'string' ? visitFeeV2.service.title.trim() : undefined)
               }
-              date={factorTime?.format('DD MMMM')}
+              date={friendlyDay(factorTime, moment().utcOffset(210).locale('fa'))}
               time={factorTime?.format('HH:mm')}
-              centerName={bookDetailsData ? bookDetailsData.center_name : visitFeeV2CenterName(visitFeeV2)}
+              centerName={bookDetailsData ? bookDetailsData.center_name : visitFeeV2 ? visitFeeV2CenterName(visitFeeV2) : undefined}
+              isOffice={
+                bookDetailsData
+                  ? Number(bookDetailsData?.center?.type_id ?? bookDetailsData?.center_type) === 1
+                  : Number(visitFeeV2?.center?.type) === 1
+              }
+              address={
+                ((bookDetailsData ? bookDetailsData?.center?.address ?? bookDetailsData?.center_address : visitFeeV2?.center?.address) ?? '')
+                  .toString()
+                  .trim() || undefined
+              }
             />
           </div>
         ) : (

@@ -110,7 +110,7 @@ describe('ProductCard on a clinic page (CenterCardContext)', () => {
     const { container } = render(at({ arm: 'design2', ring: 'blue', qa: false }));
     await waitFor(() => expect(v2(container)).toBe('stack'));
     const { container: c1 } = render(at({ arm: 'design1', ring: 'blue', qa: false }));
-    await waitFor(() => expect(v2(c1)).toBe('icon'));
+    await waitFor(() => expect(v2(c1)).toBe('stack')); // «کنار هم» removed 2026-11-22: design 1 draws «زیرِ هم»
   });
   it('no arm or control ⇒ today\'s card, exactly as before', async () => {
     for (const card of [null, { arm: 'control', ring: null, qa: false } as CenterCard]) {

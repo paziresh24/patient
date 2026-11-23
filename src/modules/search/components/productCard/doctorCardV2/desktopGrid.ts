@@ -32,7 +32,15 @@ export const DESKTOP_LIST_MAX = 820;
 export const DESKTOP_LIST_MAX_BUTTONS: number | null = null;
 const BUTTONS = '[data-doctor-card-v2-desk="buttons"]';
 
+/**
+ * The results column (the page's `flex flex-col w-full`, a flex item of the row beside the filters) shrinks to its share:
+ * without `min-width: 0` a long one-line address (truncated, with a title) made it wider than the page, so a 1366px desktop
+ * scrolled sideways by ~100px and the logo was cut (owner 2026-11-22, the «buttons» list with no max width).
+ */
+const COLUMN = `${NOT_DUAL_D}div:has(> div > [class*="PlasmicSearchResults_resultCardsVerticalStack2"] [data-doctor-card-v2])`;
+
 export const DESKTOP_GRID_CSS = `@media (min-width: 768px) {
+${COLUMN} { min-width: 0; }
 ${LIST}, ${TOP} { width: 100%; max-width: ${DESKTOP_LIST_MAX}px; margin-right: 0 !important; margin-left: auto !important; }
 ${LIST}:has(${BUTTONS}), ${TOP}:has(${BUTTONS}) { max-width: ${DESKTOP_LIST_MAX_BUTTONS == null ? 'none' : `${DESKTOP_LIST_MAX_BUTTONS}px`}; }
 ${LIST} { row-gap: 14px; }

@@ -139,13 +139,15 @@ describe('doctorCardV2 config', () => {
       removeItem: (k: string) => void delete store[k],
     };
     expect(readDoctorCardV2Flag('', storage)).toBeNull();
-    expect(readDoctorCardV2Flag('?doctor_card_v2=icon', storage)).toBe('icon');
-    expect(readDoctorCardV2Flag('?q=1', storage)).toBe('icon');
-    // owner 2026-11-09: icons by default; «2» is the second design (stacked boxes); «text» stays available
-    expect(readDoctorCardV2Flag('?doctor_card_v2=1', storage)).toBe('icon');
+    // «کنار هم» (`icon`, `text`, `=1`) removed 2026-11-22: those show «زیرِ هم»; «3» is still the third design
+    expect(readDoctorCardV2Flag('?doctor_card_v2=icon', storage)).toBe('stack');
+    expect(readDoctorCardV2Flag('?q=1', storage)).toBe('stack');
+    expect(readDoctorCardV2Flag('?doctor_card_v2=1', storage)).toBe('stack');
     expect(readDoctorCardV2Flag('?doctor_card_v2=2', storage)).toBe('stack');
     expect(readDoctorCardV2Flag('?doctor_card_v2=3', storage)).toBe('wide');
-    expect(readDoctorCardV2Flag('?doctor_card_v2=text', storage)).toBe('text');
+    expect(readDoctorCardV2Flag('?doctor_card_v2=text', storage)).toBe('stack');
+    store.doctor_card_v2 = 'icon'; // stored before the removal
+    expect(readDoctorCardV2Flag('', storage)).toBe('stack');
     expect(readDoctorCardV2Flag('?doctor_card_v2=0', storage)).toBeNull();
   });
 });
@@ -185,7 +187,7 @@ describe('doctorCardV2 data helpers', () => {
 
   it('the personal «قبلاً نوبت» badge shows a star and its text; unknown badges show their icon and text', () => {
     const { container } = render(
-      <DoctorCardV2 {...baseProps} variant="icon" badges={[{ title: 'قبلا نوبت گرفته‌اید' }, { title: 'فعال شدن نوبت از فردا', icon: 'forbidden-icon' }]} />,
+      <DoctorCardV2 {...baseProps} variant="text" badges={[{ title: 'قبلا نوبت گرفته‌اید' }, { title: 'فعال شدن نوبت از فردا', icon: 'forbidden-icon' }]} />,
     );
     const row = container.querySelector('[data-trait-row]')!;
     expect(row.textContent).toContain('قبلا نوبت گرفته‌اید');
@@ -245,8 +247,8 @@ describe('DoctorCardV2', () => {
     expect(screen.queryByRole('button', { name: 'خوش‌برخورد' })).toBeNull();
   });
 
-  it('icon variant (1-ب): traits are icons; a tap shows the name', () => {
-    render(<DoctorCardV2 {...baseProps} variant="icon" />);
+  it('traits are icons (every variant but text; «زیرِ هم» here, design 1 removed 2026-11-22); a tap shows the name', () => {
+    render(<DoctorCardV2 {...baseProps} variant="stack" />);
     expect(screen.queryByText('خوش‌برخورد')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'خوش‌برخورد' }));
     expect(screen.getByText('خوش‌برخورد')).toBeInTheDocument();
@@ -410,7 +412,7 @@ describe('DoctorCardV2 states', () => {
   it('every discounted price has the «i», right of the struck price (single box, design 1 and design 2)', () => {
     const cases = [
       <DoctorCardV2 key="c" {...baseProps} kind="clinic" actionButtons={[office]} pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />,
-      <DoctorCardV2 key="i" {...baseProps} variant="icon" pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />,
+      <DoctorCardV2 key="i" {...baseProps} variant="text" pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />,
       <DoctorCardV2 key="s" {...baseProps} variant="stack" pricePreview viewerIns={{ base: 'tamin', supp: 'none' }} />,
     ];
     for (const card of cases) {
@@ -510,7 +512,7 @@ describe('DoctorCardV2 states', () => {
   });
 
   it('design 1 keeps online and in-person side by side on desktop too; no side booking column any more', () => {
-    const { container } = render(<DoctorCardV2 {...baseProps} variant="icon" />);
+    const { container } = render(<DoctorCardV2 {...baseProps} variant="text" />);
     expect(container.querySelector('.grid-cols-2')?.className).not.toContain('md:grid-cols-1');
     expect(container.querySelector('.md\\:w-\\[430px\\], .md\\:w-\\[340px\\]')).toBeNull();
   });
@@ -554,6 +556,12 @@ describe('DoctorCardV2 states', () => {
     );
     expect(container.querySelector('.animate-pulse')).not.toBeNull();
     expect(screen.queryByText('آدرس و اطلاعات بیشتر')).toBeNull();
+  });
+
+  it('DR-56 landing (cardDesign) loads the same full photo URL as every other card (owner 2026-11-22)', () => {
+    const pic = 'https://pic.paziresh24.com/api/image/14268349';
+    const { container } = render(<DoctorCardV2 {...baseProps} variant="stack" cardDesign="stack" avatarSrc={pic} />);
+    expect(container.querySelector('img')?.getAttribute('src')).toBe(pic);
   });
 
   it('a search placeholder photo shows the grey avatar', () => {

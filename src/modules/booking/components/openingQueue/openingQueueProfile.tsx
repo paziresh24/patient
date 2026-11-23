@@ -551,15 +551,26 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
       const nextKnown = Number.isFinite(nextAt) && nextAt > resultAt;
       // Not a dead end and not a bare «full» (owner 2026-11-21): the patient is told why no turn came (more requests
       // than turns, given in the order the requests were registered) and what helps next time, when that is.
+      // the honest reason (owner 2026-11-23: «حق به حق‌دار برسد»): our failure is said to be ours, and only those the
+      // service really moves up next time are promised it
+      const kind = ticket?.reason_kind ?? 'full';
+      const why =
+        kind === 'ours'
+          ? ['به‌دلیل مشکلی از سمت ما، نوبت برای شما ثبت نشد.', 'در نوبت‌دهی بعدی این پزشک، درخواست شما پیش از بقیه بررسی می‌شود.']
+          : kind === 'patient'
+          ? ['سامانهٔ پزشک نوبت را برای این مراجعه‌کننده ثبت نکرد؛ برای نمونه، اگر از قبل نوبت فعالی نزد همین پزشک داشته باشد.']
+          : [
+              'تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود.',
+              // the service moves a patient who got nothing a few seconds up in this doctor's next openings
+              'در نوبت‌دهی بعدی این پزشک، درخواست شما با اولویت بررسی می‌شود.',
+            ];
       return frame({
         top: status('warning', 'این بار موفق به دریافت نوبت نشدید', mine ? undefined : `برای ${ticket.patient.name}`),
         body: {
           description: [
-            'تعداد درخواست‌ها بیشتر از نوبت‌های پزشک بود.',
-            // the service moves a patient who got nothing a few seconds up in this doctor's next openings
-            'در نوبت‌دهی بعدی این پزشک، درخواست شما با اولویت بررسی می‌شود.',
+            ...why,
             nextKnown ? announced(tehranDayAndClock(nextAt)) : undefined,
-            'هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.',
+            kind === 'full' ? 'هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.' : undefined,
           ].filter(Boolean),
         },
         footer: substitute

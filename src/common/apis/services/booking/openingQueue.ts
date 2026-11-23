@@ -55,6 +55,11 @@ export type OpeningQueueTicket = {
   book?: OpeningQueueBook | null;
   /** not_booked: the doctor's next opening (ISO), when known */
   next_opening?: string | null;
+  /**
+   * not_booked: why. full: more requests than turns; ours: the service or the clinic failed, or the turns came late
+   * (first in line next time); patient: the clinic refused this person for their own reason. Older services send none.
+   */
+  reason_kind?: 'full' | 'ours' | 'patient' | null;
 };
 
 export type OpeningQueueParams = {

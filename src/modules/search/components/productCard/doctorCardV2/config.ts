@@ -5,15 +5,17 @@ import { useEffect, useState } from 'react';
  *
  * محمد محمدی 1405-08-17 (2026-11-08): «توی دوتا پروفایل مشخص این دوتا رو پیاده کن تا بعدا راجبش تصمیم بگیرم
  * کدومش مرجع اصلی باشه». هر پزشک یک نسخه می‌گیرد:
- *   text = «حالت ۱ - الف»: برچسب‌های کنارِ امتیاز با متن
- *   icon = «حالت ۱ - ب»: همان برچسب‌ها فقط با آیکون (لمس = نامِ برچسب)
+ *   (طرحِ اول، `text`/`icon`، 2026-11-22 حذف شد — پایین‌تر را ببینید؛ امروز هر ورودی «زیرِ هم» یا `wide` است)
  * هر پزشکی که این‌جا نیست، یا کارتش دو دکمه‌ی «ویزیت آنلاین» + «نوبت‌دهی» ندارد، همان کارتِ قبلی را می‌بیند.
  */
 // 'icon' = طرحِ اول (ویزیت آنلاین و حضوری کنارِ هم)، 'stack' = طرحِ دوم (دو کارتِ افقیِ زیرِ هم)؛ هر دو با برچسبِ آیکونی.
 // 'text' = طرحِ اول با برچسبِ متنی. محمد 2026-11-09: «پیشفرض بج هارو … همون ایکون ها … دوتا طرح … کاملا جدا».
 // 'wide' = طرحِ سوم (محمد 2026-11-09: «یه دیزاین … کاملا متفاوت و زیبا برای دکستاپ»): در دسکتاپ دو ستون — مشخصات در راست،
 // پنلِ نوبت‌گیری با عرضِ ثابت در چپ؛ در موبایل مثلِ طرحِ دوم.
-export type DoctorCardV2Variant = 'text' | 'icon' | 'stack' | 'wide';
+// «کنار هم» (`icon`، و `text` که همان طرح با برچسبِ متنی است) 2026-11-22 حذف شد (محمد: «کنار هم بره»؛ عکس‌هایش پیش از حذف
+// گرفته شد): هیچ راهی دیگر به آن نمی‌رسد؛ پیش‌نمایش‌های طرحِ اول (`=1`، `=text`، مقدارِ ذخیره‌شده‌ی قدیمی) «زیرِ هم» نشان می‌دهند.
+// `text` در نوع می‌ماند چون شاخه‌های مشترکِ کامپوننت (با `wide`) هنوز آن را می‌شناسند؛ هیچ ورودی‌ای آن را برنمی‌گرداند.
+export type DoctorCardV2Variant = 'text' | 'stack' | 'wide';
 
 // محمد 2026-11-09: «هیچکسی این رو نبینه … فقط خودمون و هرکسی که بخواد» — هیچ پزشکی برای همه روشن نیست؛ فقط فلگِ مرورگر.
 // روشن‌کردن برای یک پزشک (همه‌ی بازدیدکننده‌هایش می‌بینند) تصمیمِ جدای محمد است.
@@ -39,8 +41,8 @@ export const doctorCardV2Variant = (slug?: string | null): DoctorCardV2Variant |
 };
 
 /**
- * Trying the new card on every doctor in one's own browser, before any rollout: `?doctor_card_v2=1` (= `icon`, design 1),
- * `=2` (= `stack`, design 2) or `=text` on any page turns it on for this browser (localStorage), `?doctor_card_v2=0` turns it off. Read only
+ * Trying the new card on every doctor in one's own browser, before any rollout: `?doctor_card_v2=1`, `=2` or `=text`
+ * (all `stack`, design 2 — design 1 was removed 2026-11-22) or `=3` (`wide`) on any page turns it on for this browser (localStorage), `?doctor_card_v2=0` turns it off. Read only
  * after mount, so the server render and everyone else's page stay exactly as before.
  */
 const FLAG_KEY = 'doctor_card_v2';
@@ -58,11 +60,12 @@ export const readDoctorCardV2Flag = (
       else
         storage.setItem(
           FLAG_KEY,
-          v === 'text' ? 'text' : v === '2' || v === 'stack' ? 'stack' : v === '3' || v === 'wide' ? 'wide' : 'icon',
+          v === '3' || v === 'wide' ? 'wide' : 'stack',
         );
     }
     const stored = storage?.getItem(FLAG_KEY);
-    return stored === 'icon' || stored === 'text' || stored === 'stack' || stored === 'wide' ? stored : null;
+    // a browser that stored «کنار هم» (`icon`/`text`, before 2026-11-22) gets «زیرِ هم»
+    return stored === 'wide' ? 'wide' : stored === 'stack' || stored === 'icon' || stored === 'text' ? 'stack' : null;
   } catch {
     return null;
   }
@@ -110,10 +113,11 @@ export const readDoctorCardLiveFlag = (
     if (m && storage) {
       const v = decodeURIComponent(m[1]);
       if (v === '0' || v === 'off') storage.removeItem(LIVE_KEY);
-      else storage.setItem(LIVE_KEY, v === '2' || v === 'stack' ? 'stack' : 'icon');
+      else storage.setItem(LIVE_KEY, 'stack');
     }
     const stored = storage?.getItem(LIVE_KEY);
-    return stored === 'icon' || stored === 'stack' ? stored : null;
+    // «کنار هم» (`icon`, `=1`) is gone: a browser that stored it gets «زیرِ هم»
+    return stored === 'icon' || stored === 'stack' ? 'stack' : null;
   } catch {
     return null;
   }

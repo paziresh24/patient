@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { LandingRows, TrustLine } from './landingRows';
+import { Areas, LandingRows, TrustLine } from './landingRows';
 import { blockPosition, landingBlocks, TRUST_ACTIVE } from './landingContent';
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from '@/modules/search/components/productCard/doctorCardV2/config';
 
@@ -591,6 +591,24 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(textOnly.searchParams.get('text')).toBe(presenceSpecialties[presenceSpecialties.length - 1].text);
   });
 
+  it('our neighbourhood line (desktop, owner 2026-11-23): «مشاهده همه» is quiet, and gone on desktop when every neighbourhood is already on the line', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <Areas categories={categories} cityName="تهران" position={1} ctx={ctx} preview />
+      </QueryClientProvider>,
+    );
+    const row = await screen.findByTestId('landing-row-areas');
+    await waitFor(() => expect(within(row).queryByText('تجریش')).not.toBeNull());
+    const seeAll = within(row).getByTestId('landing-areas-see-all');
+    // the phone keeps it exactly as before
+    expect(seeAll.className).toContain('text-sm font-medium');
+    expect(seeAll.className).toContain('text-primary');
+    // desktop: quiet grey, and hidden here (two neighbourhoods, both already on the line)
+    expect(seeAll.className).toContain('md:text-slate-500');
+    expect(seeAll.className).toContain('md:hidden');
+  });
+
   it('opens every neighbourhood under «مشاهده همه», and a tap there opens that neighbourhood', async () => {
     renderRows();
     const row = await screen.findByTestId('landing-row-areas');
@@ -721,7 +739,7 @@ describe('DR-56 rows on the in-person landing', () => {
     }
   });
 
-  it('our design: bookmarks show four; four or five are shown whole, more show four and «مشاهده بقیه» (owner 2026-11-17)', () => {
+  it('our design: bookmarks show four; four or five are shown whole, more show four and «مشاهده همه» (owner 2026-11-17; text 2026-11-22)', () => {
     const { bookmarksShown } = jest.requireActual('./landingRows');
     expect([1, 3, 4, 5].map(n => bookmarksShown(n, false))).toEqual([1, 3, 4, 5]);
     expect(bookmarksShown(6, false)).toBe(4);

@@ -138,14 +138,11 @@ describe('rollout: no card changes design on screen', () => {
 
   // independent review 2026-11-16: the list is now shown once the cards in sight are drawn; a box already mounted and
   // waiting for GrowthBook (below the screen) must decide the moment the list is shown, never stay blank
-  it('a box already waiting for GrowthBook when the list is shown decides at once (never a blank box)', async () => {
+  it('GrowthBook not loaded: a box never waits for it (the factor-modal list is in the code), no blank box', async () => {
     gbLoaded = false;
     document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');
     const online = [{ title: 'ویزیت آنلاین', top_title: 'پاسخ: آنلاین', url: 'https://www.paziresh24.com/factor/v2/o/97a1e2e8-adfa-4f56-9271-4c0c8b481777/' }];
     const { container } = render(<ProductCard slug="dr-below" title="دکتر پایین" actionButtons={online} />);
-    await settle();
-    expect(container.querySelector(`[${CARD_PENDING_ATTR}]`)).not.toBeNull(); // waiting, list hidden
-    await act(async () => document.documentElement.setAttribute(CARD_READY_ATTR, '')); // the cards in sight showed the list
     await settle();
     expect(container.querySelector(`[${CARD_PENDING_ATTR}]`)).toBeNull();
     expect(container.querySelector('[data-doctor-card-v2]')).not.toBeNull();

@@ -75,7 +75,7 @@ import HospitalIcon from '@/common/components/icons/hospital';
 import LocationIcon from '@/common/components/icons/location';
 import ElementIcon from '@/common/components/icons/element';
 import { BookmarkIcon } from '@/common/components/icons/bookmark';
-import { blendCards, ONLINE_NOW_TITLE, onlineNowRow, randomRowTitle, ROW_SORTS, RowSort, sortCards } from './landingMeasures';
+import { blendCards, randomRowTitle, ROW_SORTS, RowSort, sortCards, todayRow, todayRowTitle } from './landingMeasures';
 import { getSpecialtyIcon } from '@/modules/search/functions/specialtyIcon';
 import { Impression, LandingCtx, track } from './landingTrack';
 import { LANDING_REF, landingUrl } from './landingVariant';
@@ -569,7 +569,9 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
   // One request (the city's online list), asked only when the row is about to be seen.
   // the visitor's bookmarks (the box lower on the page asks for them; this only reads that cache)
   const bookmarkList = useQuery([LANDING_QUERY_KEY, 'bookmarks', userId], () => getBookmarksList(), { enabled: false });
-  const onlineNowQuery = useLandingSearch(citySlug, { turn_type: 'consult', limit: String(ONLINE_NOW_POOL) }, preview && pickNear);
+  // Our design (Mohammad 2026-11-22): «نوبت امروز» in place of «درمانگران آنلاین» — the list of the «نوبت امروز» quick action
+  // (earliest free turn), online and in-person alternating (`todayRow`). One request, only when the row is about to be seen.
+  const todayQuery = useLandingSearch(citySlug, { ...TODAY_PARAMS, limit: String(TODAY_POOL) }, preview && pickNear);
   // A specialty drawn once per visit and kept for the tab: Back from one of its doctors finds the same row
   // (the rows remount on the way back). Asked only when the row is about to be seen (it is near the bottom).
   const [randomSpecialty] = useState(() =>
@@ -627,8 +629,8 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       ...random.map(cardKey),
       ...((bookmarkList.data?.data?.result ?? []) as LandingCard[]).map(b => cardKey({ url: (b as { doctor_url?: string }).doctor_url } as LandingCard)),
     ]);
-    const onlineNow = preview ? onlineNowRow(result(onlineNowQuery), elsewhere, SHELF_SIZE) : [];
-    return { your, shelfRows, pick, random, onlineNow };
+    const today = preview ? todayRow(result(todayQuery), elsewhere, SHELF_SIZE, bookableHere) : [];
+    return { your, shelfRows, pick, random, today };
   }, [
     yours.dataUpdatedAt,
     yoursElsewhere.dataUpdatedAt,
@@ -636,7 +638,7 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     rows.map(r => r.dataUpdatedAt).join('|'),
     pickRows.map(r => r.dataUpdatedAt).join('|'),
     randomQuery.dataUpdatedAt,
-    onlineNowQuery.dataUpdatedAt,
+    todayQuery.dataUpdatedAt,
     bookmarkList.dataUpdatedAt,
     shelves,
     cityName,
@@ -734,19 +736,19 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
       {later}
       {/* «منتخب بیماران»: one doctor per most wanted specialty (owner, 2026-11-06); room kept while it loads. */}
       {preview ? (
-        <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.onlineNow.length || !pickNear ? '' : '!mt-0'}>
-          {picked.onlineNow.length > 0 ? (
+        <div ref={pickNearRef} data-testid="landing-pick-slot" className={picked.today.length || !pickNear ? '' : '!mt-0'}>
+          {picked.today.length > 0 ? (
             <DoctorRow
-              id="online_now"
-              title={ONLINE_NOW_TITLE}
-              cards={picked.onlineNow}
-              onlineOnly
-              allHref={landingUrl(base, { turn_type: 'consult', sortBy: 'clinic_first_freeturn' }, 'online_now', 0)}
+              id="today_turns"
+              title={todayRowTitle(picked.today)}
+              cards={picked.today}
+              allHref={landingUrl(base, TODAY_PARAMS, 'today_turns', 0)}
               position={pos('patients_pick')}
+              hereCity={online ? undefined : cityName}
               ctx={ctx}
             />
           ) : (
-            pickNear && onlineNowQuery.isLoading && onlineNowQuery.fetchStatus !== 'idle' && <RowSkeleton />
+            pickNear && todayQuery.isLoading && todayQuery.fetchStatus !== 'idle' && <RowSkeleton />
           )}
         </div>
       ) : (
@@ -852,10 +854,12 @@ const drawSpecialty = <T extends { text: string }>(list: T[], key: string): T | 
   return drawn;
 };
 
-const ONLINE_NOW_POOL = 60;
+/** the «نوبت امروز» quick action's own list (landingContent, presenceQuickActions) */
+const TODAY_PARAMS = { sortBy: 'clinic_first_freeturn' };
+const TODAY_POOL = 40;
 const BOOKMARKS_SHOWN = 6;
 /**
- * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده بقیه»
+ * our design (owner 2026-11-17): four; a list of four or five is shown whole, a longer one shows four and «مشاهده همه» (text: owner 2026-11-22)
  * (so the button never hides a single doctor)
  */
 const BOOKMARKS_PREVIEW = 4;
@@ -945,7 +949,7 @@ const Bookmarks = ({ position, ctx }: { position: number; ctx: LandingCtx }) => 
             }}
             data-testid="landing-bookmarks-more"
           >
-            مشاهده بقیه
+            مشاهده همه
             <ChevronIcon dir="bottom" />
           </button>
         )}
@@ -987,6 +991,8 @@ const Hospitals = ({
         allHref={preview ? undefined : allHref}
         onAll={preview ? undefined : () => onClick('hospitals', 'all', 'all', 0, allHref)}
         testId="landing-row-hospitals"
+        // round 17 (owner 2026-11-22): on a phone the side air of the symptoms card (FLAT takes every padding off)
+        className={preview ? '!px-3 md:!px-0' : ''}
       >
         <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-6">
           {centers.map((center, i) => (
@@ -997,7 +1003,7 @@ const Hospitals = ({
               scroll
               className={`${preview && i >= HOSPITALS_MOBILE && !more ? 'hidden md:flex' : 'flex'} ${
                 preview
-                  ? 'items-center justify-between py-2.5 border-b gap-3 border-slate-200/70'
+                  ? 'items-center justify-between py-3.5 border-b gap-3 border-slate-200/70'
                   : 'items-center justify-between py-2 border-b gap-3 border-slate-100'
               }`}
               onClick={() => onClick('hospitals', 'center', String(center.id ?? ''), i + 1, String(center.url ?? ''))}
@@ -1271,7 +1277,11 @@ export const Areas = ({
                 type="button"
                 aria-haspopup="dialog"
                 onClick={openAll}
-                className="flex items-center h-9 gap-0.5 px-2 text-sm font-medium whitespace-nowrap shrink-0 text-primary"
+                // desktop (owner 2026-11-23: «چرا مشاهده همه جلو چشمه انقد»): quiet grey text, and gone when the line
+                // already holds every neighbourhood; the phone keeps it exactly as it was
+                className={`flex items-center h-9 gap-0.5 px-2 text-sm font-medium whitespace-nowrap shrink-0 text-primary md:text-xs md:font-normal md:text-slate-500 ${
+                  chips.length > strip.length ? '' : 'md:hidden'
+                }`}
                 data-testid="landing-areas-see-all"
               >
                 {SEE_ALL}
