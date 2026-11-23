@@ -1,5 +1,6 @@
 import { getCookie } from 'cookies-next';
 import type { NextWebVitalsMetric } from 'next/app';
+import { largestShift, startShiftTracking, type ShiftSource } from './layoutShiftSource';
 
 /**
  * RUM — ارسالِ Core Web Vitalsِ **مرورگرِ کاربرانِ واقعی** به Splunk.
@@ -77,6 +78,17 @@ export interface WebVitalPayload {
   connection: string | null;
   is_application: boolean;
   attribution: string | null;
+  /**
+   * CLS only — the largest single shift, described while its element was still on the page
+   * (`layoutShiftSource.ts`): stable names only, never text or a URL; the page as its template.
+   */
+  shift_node?: string;
+  shift_before?: string;
+  shift_dy?: number;
+  shift_value?: number;
+  shift_t?: number;
+  shift_page?: string;
+  shift_since_input_ms?: number | null;
 }
 
 /**
@@ -122,9 +134,11 @@ export function buildPayload(
     isMobile: boolean;
     connection?: string | null;
     isApplication: boolean;
+    shift?: ShiftSource | null;
   },
 ): WebVitalPayload {
   const attribution = (metric as unknown as { attribution?: Record<string, unknown> }).attribution;
+  const shift = metric.name === 'CLS' ? ctx.shift : null;
   return {
     event_group: `web_vitals_${ctx.targetName}`,
     event_type: 'web_vital',
@@ -141,6 +155,15 @@ export function buildPayload(
     // مفیدترین بخش برای عیب‌یابی: کدام عنصر مسببِ LCP/CLS بوده — ولی **پاک‌سازی‌شده**
     // (نگاه: sanitizeAttribution؛ خامش آدرسِ کامل با query string داشت).
     attribution: sanitizeAttribution(attribution),
+    ...(shift && {
+      shift_node: shift.node,
+      shift_before: shift.before,
+      shift_dy: shift.dy,
+      shift_value: shift.value,
+      shift_t: shift.t,
+      shift_page: pageTemplate(shift.path, false),
+      shift_since_input_ms: shift.sinceInput,
+    }),
   };
 }
 
@@ -166,6 +189,7 @@ export function sendWebVital(metric: NextWebVitalsMetric): void {
       isMobile: window.matchMedia('(max-width: 768px)').matches,
       connection: (navigator as any)?.connection?.effectiveType ?? null,
       isApplication: window.matchMedia('(display-mode: standalone)').matches,
+      shift: largestShift(),
     });
 
     const url = `${target.baseUrl}/services/collector/event`;
@@ -184,3 +208,7 @@ export function sendWebVital(metric: NextWebVitalsMetric): void {
     // بی‌صدا
   }
 }
+
+// Start at load, before hydration: the element must still be on the page when it is described.
+// (`buffered` also hands over the shifts made before this line ran.)
+if (typeof window !== 'undefined') startShiftTracking();

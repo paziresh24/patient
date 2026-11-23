@@ -702,6 +702,7 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 | 2026-09-30 | کارت نوبت‌دهی واقعی در پیش‌نمایش، و رفع همه‌ی پرش‌های کارت بعد از ورود از سرچ (۳.۱۹) | branch `perf/booking-prefetch-on-dwell` |
 | 2026-09-30 | محو شدن نرم در جابه‌جایی همه‌ی صفحه‌ها در موبایل: پیش‌نمایش سرچ ← پروفایل fade-in، بقیه View Transition از `beforeHistoryChange` (۳.۲۰) | branch `feat/search-profile-fade` |
 | 2026-09-30 | خانه ← سرچ: اولین رندر در جای نهایی، CLS ‏۰.۷۷ ← ۰ (`preloadable`، نگه‌داشتن skeleton تا کد، بنر همراه لیست) (۳.۲۱) | branch `perf/search-first-render-cls` |
+| 2026-11-23 | RUM: رویدادِ `CLS` حالا می‌گوید کدام المان پرید (`shift_node`)، چه چیزی درست بالایش بود که معمولاً علت است (`shift_before`)، چند پیکسل جابه‌جا شد (`shift_dy`) و چقدر بعد از آخرین لمس (`shift_since_input_ms`). این اطلاعات لحظهٔ پرش خوانده می‌شود، نه موقعِ گزارش، و فقط از نام‌های پایدار می‌آید؛ متن، آدرس، query و عدد ندارد. `largestShiftTarget`ِ Next ۸۵٪ موارد فقط ریشهٔ Plasmicِ صفحه یا رشتهٔ خالی بود. | MR !1107، `src/common/services/rum/layoutShiftSource.ts` |
 | قبل‌تر | DR-08: RUM برای Core Web Vitals صفحه‌های سرچ، lazy کردن firebase و GTM | `src/common/services/rum/webVitals.ts`، `_app.tsx` |
 
 
