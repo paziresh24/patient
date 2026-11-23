@@ -36,6 +36,26 @@ test('the copy drawn into the image: Persian digits, the Toman sign as a word, n
   expect(doc.head.querySelector('style')?.textContent).toContain('letter-spacing:normal');
 });
 
+test('an icon keeps no margin of its own in the drawn copy (inside its SVG file the margin shifted and cut it)', () => {
+  const { prepareForImage } = jest.requireActual('./receiptShare');
+  const doc = document.implementation.createHTMLDocument('x');
+  // html2canvas's copy carries every computed style inline, the logical margin too
+  doc.body.innerHTML =
+    '<div style="display:flex"><svg id="pin" style="margin: 4px 0px 0px; margin-block: 4px 0px; flex: 0 0 auto" width="16" height="16"><circle r="3"/></svg><span>آدرس</span></div>' +
+    '<svg id="flat" width="16" height="16"></svg>';
+  prepareForImage(doc);
+  const pin = doc.getElementById('pin') as unknown as SVGSVGElement;
+  ['margin-top', 'margin-block-start', 'margin-bottom', 'margin-left', 'margin-right'].forEach(p =>
+    expect(pin.style.getPropertyValue(p)).toBe('0px'),
+  );
+  const wrap = pin.parentElement as HTMLElement;
+  expect(wrap.tagName).toBe('SPAN');
+  expect(wrap.style.marginTop).toBe('4px');
+  expect(wrap.style.flexShrink).toBe('0');
+  // an icon without a margin is left where it is
+  expect(doc.getElementById('flat')!.parentElement).toBe(doc.body);
+});
+
 test('what is only for the downloaded file (the office number) is shown in the drawn copy', () => {
   const { prepareForImage } = jest.requireActual('./receiptShare');
   const doc = document.implementation.createHTMLDocument('x');
