@@ -47,6 +47,7 @@ const DEFAULT_AVATAR = "https://cdn.paziresh24.com/getImage/p24/search-men/defau
 const MIN_LENGTH = 5;
 const VISIBLE_VISITS = 3;
 const TRIAGE_TIMEOUT_MS = 4000;
+const VISITS_CACHE_MS = 5 * 60 * 1000;
 
 const doctorName = (v) => `${v.doctor_info?.name || ""} ${v.doctor_info?.family || ""}`.trim() || "پزشک";
 
@@ -81,9 +82,10 @@ function useRecentVisits(enabled, userId) {
     const key = `support:visits:${userId || "anon"}`;
     const use = (arr) => alive && setState({ visits: arr.filter((v) => v.from >= since).sort((a, b) => b.from - a.from), error: "" });
     try {
+      // a short-lived cache: a visit booked a minute ago must show on the next visit to the form
       const cached = JSON.parse(window.sessionStorage.getItem(key) || "null");
-      if (Array.isArray(cached) && cached.some((v) => v.from >= since)) {
-        use(cached);
+      if (cached && Date.now() - cached.at < VISITS_CACHE_MS && Array.isArray(cached.list) && cached.list.some((v) => v.from >= since)) {
+        use(cached.list);
         return undefined;
       }
     } catch {
@@ -100,7 +102,7 @@ function useRecentVisits(enabled, userId) {
             const d = await r.json();
             const arr = Array.isArray(d) ? d : Array.isArray(d?.data) ? d.data : [];
             try {
-              if (arr.length) window.sessionStorage.setItem(key, JSON.stringify(arr));
+              if (arr.length) window.sessionStorage.setItem(key, JSON.stringify({ at: Date.now(), list: arr }));
             } catch {
               /* private mode */
             }

@@ -240,7 +240,7 @@ const FailedReceipt = ({ doctor }: { doctor: DabbehDoctor }) => {
           پرداخت دوباره
         </button>
         <OutlineButton onClick={() => router.push(`/dr/${doctor.slug}/`)}>بازگشت به صفحهٔ پزشک</OutlineButton>
-        <a href={DABBEH_SUPPORT_URL} className="py-2.5 text-xs font-bold text-center text-slate-600">
+        <a href={DABBEH_SUPPORT_URL} target="_blank" rel="noreferrer" className="py-2.5 text-xs font-bold text-center text-slate-600">
           ارتباط با پشتیبانی
         </a>
       </section>
@@ -416,7 +416,7 @@ export const DabbehReceiptView = () => {
             ورود به صف پزشک دیگر
           </OutlineButton>
           <div className="flex items-center justify-center gap-2">
-            <a href={DABBEH_SUPPORT_URL} className="px-3 py-2.5 text-xs font-bold text-slate-600">
+            <a href={DABBEH_SUPPORT_URL} target="_blank" rel="noreferrer" className="px-3 py-2.5 text-xs font-bold text-slate-600">
               ارتباط با پشتیبانی
             </a>
             <span className="w-px h-4 bg-slate-200" />
