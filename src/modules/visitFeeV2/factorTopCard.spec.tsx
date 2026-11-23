@@ -60,3 +60,20 @@ describe('address tooltip', () => {
     expect(screen.queryByTestId('factor-top-card__address-toggle')).toBeNull();
   });
 });
+
+describe('کارتِ بالا در مراحلِ نوبت‌دهی (پیش از انتخابِ زمان)', () => {
+  it('hideTimeUntilKnown و بی زمان ⇒ ردیفِ زمان اصلاً نیست (نه اسکلتی که هرگز پر نمی‌شود)', () => {
+    const { queryByTestId } = render(
+      <FactorTopCard fullName="الف ب" expertise="متخصص قلب" serviceTitle="ویزیت" isOffice address="تهران، خیابان یک" hideTimeUntilKnown />,
+    );
+    expect(queryByTestId('factor-top-card__time')).toBeNull();
+    expect(queryByTestId('factor-top-card__service')?.textContent).toContain('ویزیت');
+  });
+
+  it('hideTimeUntilKnown و زمانِ انتخاب‌شده ⇒ ردیفِ زمان هست', () => {
+    const { getByTestId } = render(
+      <FactorTopCard fullName="الف ب" expertise="متخصص قلب" date="فردا" time="14:00" isOffice hideTimeUntilKnown />,
+    );
+    expect(getByTestId('factor-top-card__time').textContent).toContain('ساعت 14:00');
+  });
+});
