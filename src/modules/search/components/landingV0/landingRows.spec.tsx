@@ -435,7 +435,7 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(g2Off.getAttribute('data-actions')).toBe('ویزیت آنلاین|دریافت نوبت(outline)');
     off.unmount();
 
-    window.localStorage.setItem('doctor_card_live', 'stack');
+    window.history.replaceState({}, '', window.location.pathname + '?doctor_card_live=2'); // the link counts only while in the URL (2026-11-23)
     __resetDoctorCardLiveFlag();
     renderRows();
     await screen.findByTestId('landing-row-recommended_gp');
@@ -460,7 +460,7 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(screen.queryByTestId('landing-hospitals-more')).toBeNull();
     off.unmount();
 
-    window.localStorage.setItem('doctor_card_live', 'stack');
+    window.history.replaceState({}, '', window.location.pathname + '?doctor_card_live=2'); // the link counts only while in the URL (2026-11-23)
     __resetDoctorCardLiveFlag();
     try {
       renderRows();
@@ -719,7 +719,7 @@ describe('DR-56 rows on the in-person landing', () => {
   });
 
   it('our design: «گروه‌های تخصصی» → «مشاهده همه» has a search (owner 2026-11-17)', async () => {
-    window.localStorage.setItem('doctor_card_live', 'stack');
+    window.history.replaceState({}, '', window.location.pathname + '?doctor_card_live=2'); // the link counts only while in the URL (2026-11-23)
     __resetDoctorCardLiveFlag();
     try {
       const many = [
@@ -988,3 +988,6 @@ describe('DR-56 rows on the nationwide landings (v1.9)', () => {
     expect(within(screen.getByTestId('landing-row-patients_pick')).queryByText('مشاهده همه')).toBeNull();
   });
 });
+
+// the preview link lives only in the URL: never leak it into the next test
+afterEach(() => window.history.replaceState({}, '', window.location.pathname));

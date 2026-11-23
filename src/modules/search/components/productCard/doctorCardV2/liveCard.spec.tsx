@@ -32,14 +32,18 @@ describe('real-data card (?doctor_card_live=)', () => {
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   };
 
-  it('own flag, separate from doctor_card_v2: 1 = design 1, 2 = design 2, 0 = off, stays on without the param', () => {
+  it('own flag from the URL only: on with the param, never kept, a stale stored value is dropped', () => {
     const s = store();
     expect(readDoctorCardLiveFlag('', s)).toBeNull();
     expect(readDoctorCardLiveFlag('?doctor_card_v2=2', s)).toBeNull();
-    // «کنار هم» (`=1`, design 1) removed 2026-11-22: it shows «زیرِ هم»
     expect(readDoctorCardLiveFlag('?doctor_card_live=1', s)).toBe('stack');
-    expect(readDoctorCardLiveFlag('', s)).toBe('stack');
     expect(readDoctorCardLiveFlag('?x=1&doctor_card_live=2', s)).toBe('stack');
+    // Mohammad 2026-11-23: the link must not follow the browser into the rest of search
+    expect(s.getItem('doctor_card_live')).toBeNull();
+    expect(readDoctorCardLiveFlag('', s)).toBeNull();
+    s.setItem('doctor_card_live', 'stack'); // left by the old code
+    expect(readDoctorCardLiveFlag('', s)).toBeNull();
+    expect(s.getItem('doctor_card_live')).toBeNull();
     expect(readDoctorCardLiveFlag('?doctor_card_live=0', s)).toBeNull();
     expect(readDoctorCardLiveFlag('?doctor_card_live=%', s)).toBeNull();
   });

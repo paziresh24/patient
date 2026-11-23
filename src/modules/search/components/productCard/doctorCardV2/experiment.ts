@@ -319,7 +319,8 @@ export const CARD_QA_COOKIE = 'dcard_qa';
 export const qaArmOf = (raw: unknown): CardArm | null => (raw === '1' ? 'design1' : raw === '2' ? 'design2' : raw === 'c' ? 'control' : null);
 
 /** A browser that opened one of the owner's own preview links (or Mr. Ghane's) keeps that preview, outside the arms. */
-export const PREVIEW_STORAGE_KEYS = ['doctor_card_live', 'doctor_card_v2', 'visit_price_preview'];
+// `doctor_card_live` is not kept any more (only its URL param counts): a stale stored value must not take a browser out of the arms
+export const PREVIEW_STORAGE_KEYS = ['doctor_card_v2', 'visit_price_preview'];
 export const DOCTOR_DEVICE_KEY = 'doctor-home-device';
 
 const SALT = 'dcard1:';

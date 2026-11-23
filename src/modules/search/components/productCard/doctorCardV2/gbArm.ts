@@ -136,7 +136,8 @@ export const isAppWebViewUserAgent = (ua: unknown) => {
   return (u.includes('android') && u.includes('wv')) || (u.includes('iphone') && !u.includes('safari'));
 };
 
-const PREVIEW_QUERY = [...PREVIEW_STORAGE_KEYS, 'dcard_qa'];
+// the live-card link still counts while it is in the URL (it is no longer kept in storage)
+const PREVIEW_QUERY = [...PREVIEW_STORAGE_KEYS, 'doctor_card_live', 'dcard_qa'];
 
 export type GbArm = {
   arm: CardArm;

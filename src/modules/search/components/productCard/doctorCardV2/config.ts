@@ -109,40 +109,33 @@ export const readDoctorCardLiveFlag = (
   storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null,
 ): DoctorCardV2Variant | null => {
   try {
+    // محمد 2026-11-23: «این لینک هیچ ربطی به جست و جو نداشته باشه». The link is read from the URL only and never kept:
+    // a value stored by the old code (it stayed forever and took the browser out of the card arms, so every search
+    // showed the old card) is dropped here.
+    if (storage?.getItem(LIVE_KEY) != null) storage.removeItem(LIVE_KEY);
     const m = search.match(/[?&]doctor_card_live=([^&#]*)/);
-    if (m && storage) {
-      const v = decodeURIComponent(m[1]);
-      if (v === '0' || v === 'off') storage.removeItem(LIVE_KEY);
-      else storage.setItem(LIVE_KEY, 'stack');
-    }
-    const stored = storage?.getItem(LIVE_KEY);
-    // «کنار هم» (`icon`, `=1`) is gone: a browser that stored it gets «زیرِ هم»
-    return stored === 'icon' || stored === 'stack' ? 'stack' : null;
+    if (!m) return null;
+    const v = decodeURIComponent(m[1]);
+    return v === '0' || v === 'off' ? null : 'stack';
   } catch {
     return null;
   }
 };
 
-let cachedLive: DoctorCardV2Variant | null | undefined;
-
 export const useDoctorCardLiveFlag = (): DoctorCardV2Variant | null => {
   const [flag, setFlag] = useState<DoctorCardV2Variant | null>(null);
   useEffect(() => {
-    if (cachedLive === undefined || window.location.search.includes('doctor_card_live=')) {
-      let storage: Storage | null = null;
-      try {
-        storage = window.localStorage;
-      } catch {
-        storage = null;
-      }
-      cachedLive = readDoctorCardLiveFlag(window.location.search, storage);
+    let storage: Storage | null = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      storage = null;
     }
-    if (cachedLive) setFlag(cachedLive);
+    const live = readDoctorCardLiveFlag(window.location.search, storage);
+    if (live) setFlag(live);
   }, []);
   return flag;
 };
 
-/** tests only */
-export const __resetDoctorCardLiveFlag = () => {
-  cachedLive = undefined;
-};
+/** tests only (kept for the specs; the flag has no cache any more) */
+export const __resetDoctorCardLiveFlag = () => undefined;

@@ -259,7 +259,7 @@ describe('pre-paint script on a two-card page', () => {
     for (const r of [
       { ua: DESKTOP },
       { mobile: false },
-      { storage: { doctor_card_live: '1' } },
+      { storage: { visit_price_preview: 'on' } },
       { cookie: 'visit_price_preview=on' },
       { search: '?visit_price_preview=1' },
     ]) {
