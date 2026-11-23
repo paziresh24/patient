@@ -133,7 +133,7 @@ describe('DoctorReviewsPage', () => {
     expect(state.openForm).toHaveBeenCalled();
   });
 
-  it('answer-quality box: tells how many questions went unanswered and quotes one, then opens the report', async () => {
+  it('answer-quality box: tells how many questions went unanswered, quotes one, and opens the whole report in a sheet', async () => {
     const base = get.getMockImplementation()!;
     get.mockImplementation(async (url: string, config?: any) => {
       if (url === '/ravi/v1/doctors/me/answer-quality/available') return { data: true };
@@ -151,13 +151,14 @@ describe('DoctorReviewsPage', () => {
       return base(url, config);
     });
     renderPage();
-    const link = await screen.findByRole('link', { name: 'گزارش پاسخ به سؤال‌های بیماران' });
-    expect(link).toHaveAttribute('href', '/dashboard/reviews/answer-quality');
     expect(await screen.findByText('۵ سؤال بیمار بی‌جواب ماند')).toBeInTheDocument();
     expect(screen.getByText('عمل درمان قطعی دارد؟')).toBeInTheDocument();
-    expect(screen.getByText('دیدن گفتگو')).toBeInTheDocument();
-    fireEvent.click(link);
+    // «شلوغ» is the summary's complaint here, not about answering: no reason line
+    expect(screen.queryByText(/در نظرها هم از/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /ببینید کجای گفتگو جا ماند/ }));
     expect(localStorage.getItem('ravi_aq_seen_month')).toBe(`${new Date().getFullYear()}-${new Date().getMonth() + 1}`);
+    // the whole report opens in a sheet on the page
+    expect(await screen.findByText(/نتیجه عمل/)).toBeInTheDocument();
   });
 
   it('answer-quality box stays hidden when ravi says false', async () => {

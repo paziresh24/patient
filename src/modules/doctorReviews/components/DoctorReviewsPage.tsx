@@ -216,7 +216,7 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
             distribution={distribution}
             distributionLoading={ratings.isLoading}
             said={said}
-            footer={<AnswerQualityBox />}
+            footer={<AnswerQualityBox inSheet={mode === 'sheet'} complaint={said.negative.find(item => /پاسخ/.test(item))} />}
             inSheet={mode === 'sheet'}
           />
         </aside>
