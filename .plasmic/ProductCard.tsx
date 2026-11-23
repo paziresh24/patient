@@ -13,6 +13,7 @@ import { getSpecialtyIcon } from "@/modules/search/functions/specialtyIcon";
 import { isInPersonView } from "@/modules/search/functions/inPersonView";
 import { useRouter } from "next/router";
 import Link from "next/link";
+import { openProfileOnPlainClick } from "@/modules/search/components/productCard/profileClickThrough";
 import styles from "@/modules/search/components/productCard/productCardCompact.module.css";
 import dynamic from "next/dynamic";
 import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
@@ -59,6 +60,13 @@ function PendingNewCard() {
 const CARD_PLACEHOLDER_HEIGHT = 325;
 
 export interface ProductCardProps extends DefaultProductCardProps {}
+
+/** A node of PlasmicProductCard by its CSS-module class: `PlasmicProductCard_<name>__<hash>` in a build, `<name>` under Jest. */
+const plasmicNode = (name: string) => `[class*="PlasmicProductCard_${name}__"],[class~="${name}"]`;
+/** Today's card: the buttons row and the badge chips (they open their explanation) keep their own click. */
+export const TODAYS_CARD_OWN_CLICK = [plasmicNode("actionButtonsContainer"), plasmicNode("badgesChip"), plasmicNode("badgesChip2")].join(",");
+/** today's card's name link: the `<a>` around its title */
+export const TODAYS_CARD_TITLE = plasmicNode("cardTitle");
 
 /** `/dr/<slug>/…` (relative or absolute) → `<slug>`; anything else → undefined. */
 export const slugFromProfileLink = (href: unknown): string | undefined => {
@@ -292,7 +300,20 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   const card = (
     <>
       {readyMark}
-      <PlasmicProductCard root={{ ref: setRefs, "data-doctor-slug": slug, className: styles.compact }} {...props} price={price as any} actionPrice={actionPrice} />
+      <PlasmicProductCard
+        root={{
+          ref: setRefs,
+          "data-doctor-slug": slug,
+          className: styles.compact,
+          // Mohammad 2026-11-23: a tap on the rating, tags, address … opens the profile through the name link
+          // (profileClickThrough); the buttons row and the badges (their explanation) keep their own click
+          onClick: (event: React.MouseEvent<HTMLDivElement>) =>
+            openProfileOnPlainClick(event, event.currentTarget.querySelector(TODAYS_CARD_TITLE)?.closest("a"), TODAYS_CARD_OWN_CLICK),
+        }}
+        {...props}
+        price={price as any}
+        actionPrice={actionPrice}
+      />
     </>
   );
   // «ذخیره» و «اشتراک‌گذاری» گوشهٔ بالای کارت (فقط کارت پزشک؛ کارت چت‌بات/متخصص‌آیکون‌دار ندارد).
