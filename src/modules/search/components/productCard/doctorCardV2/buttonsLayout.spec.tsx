@@ -173,7 +173,7 @@ describe('desktop design «و» (buttons)', () => {
 
   it('the icon design is untouched on desktop (no desk attribute, no buttons)', () => {
     setWidth(true);
-    const { container } = render(<DoctorCardV2 {...(base as any)} variant="icon" kind="both" actionButtons={[ONLINE, OFFICE]} />);
+    const { container } = render(<DoctorCardV2 {...(base as any)} variant="text" kind="both" actionButtons={[ONLINE, OFFICE]} />);
     expect(container.querySelector('[data-doctor-card-v2-desk]')).toBeNull();
     expect(container.textContent).not.toContain('نوبت حضوری');
     expect(container.querySelector('[data-card-address-line]')).toBeNull();

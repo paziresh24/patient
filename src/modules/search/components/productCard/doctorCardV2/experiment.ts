@@ -61,6 +61,13 @@ export const isPhoneUserAgent = (ua: unknown) => /Mobi/i.test(String(ua ?? ''));
 export const CARD_EXP_HOSTS = ['www.paziresh24.com'];
 
 /**
+ * The doctors whose online box opens the factor modal (today's card) instead of the new card. Was GrowthBook's
+ * `search-online-visit-factor-modal`; its value on 2026-11-22 was empty (default `[]`, no rules). In the code now, so no
+ * card waits for GrowthBook (a slow phone waited 3–5 s on a search inside the site) and both cards read the same list.
+ */
+export const FACTOR_MODAL_SLUGS: readonly string[] = Object.freeze([]);
+
+/**
  * Owner 2026-11-10: «نمیخوام این پرشه … داشته باشیم … تا میتونی کمش کن و درستش کن این تاخیر رو». A card drawn in the browser
  * comes only after the page has hydrated (~4-5s on a phone, measured on the live site: hydration is one long task, then
  * React #418 makes it redraw the whole page), so a visitor in a design arm either waited for the list or saw today's card
@@ -265,7 +272,7 @@ export const ssrCardArm = ({
   cdnKeysCookie?: boolean;
   /** the arm GrowthBook gave this logged-in phone visitor on the server (`gbArm.ts`); the CDN keys on the login cookie */
   gbArm?: CardArm | null;
-  /** whole-platform mode, a logged-out request (`gbAnonGlobal`): a design arm draws both cards (control: today's page) */
+  /** whole-platform mode with no known user (`cardAnonFor`): a design arm draws both cards (control: today's page) */
   anonGlobalArm?: CardArm | null;
 }): { arm: CardArm; qa: boolean; gb?: true; dual?: true } | null => {
   if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
@@ -376,8 +383,10 @@ export const cardArmFor = ({
 };
 
 /** The arm the card draws: design 1 = side by side (`icon`), design 2 = stacked (`stack`); control keeps today's card. */
-export const variantOfArm = (arm: CardArm | null): 'icon' | 'stack' | null =>
-  arm === 'design1' ? 'icon' : arm === 'design2' ? 'stack' : null;
+export const variantOfArm = (arm: CardArm | null): 'stack' | null =>
+  // «کنار هم» (design 1) was removed 2026-11-22 (owner: «کنار هم بره»): an arm that still names it (a QA look `?dcard_qa=1`,
+  // an old cookie) draws «زیرِ هم», never today's card and never an empty box
+  arm === 'design1' || arm === 'design2' ? 'stack' : null;
 
 /**
  * The inline script that runs before the first paint (same split as `cardArmFor`, kept in sync by a test). It hides

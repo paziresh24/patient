@@ -4,6 +4,7 @@ import { DOCTOR_CARD_V2_SLUGS, __resetDoctorCardV2Flag } from './config';
 import { render, waitFor } from '@testing-library/react';
 import React from 'react';
 import { TextDecoder, TextEncoder } from 'util';
+import { FACTOR_MODAL_SLUGS } from './experiment';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ query: {} }) }));
 let mockFactorModal: string[] | null = null;
@@ -59,7 +60,7 @@ const renderedV2 = async (ui: React.ReactElement) => {
   return container;
 };
 const setSearch = (search: string) => window.history.replaceState(null, '', `/s/${search}`);
-const on = (variant: 'text' | 'icon' = 'text') => window.localStorage.setItem('doctor_card_v2', variant);
+const on = (variant: 'text' | 'icon' | 'stack' = 'text') => window.localStorage.setItem('doctor_card_v2', variant);
 const settle = () => new Promise(r => setTimeout(r, 50));
 
 describe('ProductCard → new card gate (private: ?doctor_card_v2, off for everyone)', () => {
@@ -76,13 +77,14 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
   });
 
   it('?doctor_card_v2=1 turns it on, it stays on without the parameter, and ?doctor_card_v2=0 turns it off for good', async () => {
+    // «کنار هم» removed 2026-11-22: `=1` (design 1) shows «زیرِ هم»
     setSearch('?doctor_card_v2=1');
-    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
-    expect(window.localStorage.getItem('doctor_card_v2')).toBe('icon');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('stack');
+    expect(window.localStorage.getItem('doctor_card_v2')).toBe('stack');
 
     __resetDoctorCardV2Flag();
     setSearch('');
-    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('stack');
 
     __resetDoctorCardV2Flag();
     setSearch('?doctor_card_v2=0');
@@ -92,9 +94,9 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(window.localStorage.getItem('doctor_card_v2')).toBeNull();
   });
 
-  it('?doctor_card_v2=icon picks the icon variant', async () => {
+  it('?doctor_card_v2=icon (design 1, removed 2026-11-22) and a browser that stored it show «زیرِ هم»', async () => {
     on('icon');
-    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('icon');
+    expect(v2(await renderedV2(<ProductCard slug="dr-other" title="دیگری" actionButtons={BOTH} />))).toBe('stack');
   });
 
   it('Mohammad 2026-11-16: every doctor (new card) shows «اولین نوبت», not «آخرین بازدید»; no presence request (Mohammad 2026-11-20)', async () => {
@@ -232,11 +234,12 @@ describe('ProductCard → new card gate (private: ?doctor_card_v2, off for every
     expect(kindOf(await renderedV2(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />))).toBe('both');
   });
 
-  it('a doctor listed for the online-visit factor modal keeps the current card', async () => {
+  it('the factor-modal list is in the code (empty, as GrowthBook served it on 2026-11-22): GrowthBook\'s list is no longer read', async () => {
+    expect(FACTOR_MODAL_SLUGS).toEqual([]);
     on();
-    mockFactorModal = [SALEHI];
+    mockFactorModal = [SALEHI]; // a doctor added in GrowthBook changes nothing now
     const c = await rendered(<ProductCard slug={SALEHI} title="ایوب صالحی" actionButtons={BOTH} />);
     await settle();
-    expect(v2(c)).toBeNull();
+    expect(v2(c)).not.toBeNull();
   });
 });

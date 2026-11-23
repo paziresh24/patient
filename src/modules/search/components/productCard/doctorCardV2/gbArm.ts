@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { GrowthBook } from '@growthbook/growthbook-react';
 import { hasDoctorIdentity, type DoctorIdentityUser } from '@/common/utils/doctorIdentity';
 import {
   CARD_EXP_HOSTS,
@@ -31,6 +32,38 @@ import {
  * rule (off), nothing extra is asked: no user lookup, the page exactly as before.
  */
 export const CARD_ROLLOUT_FEATURE = 'search:doctor-card-rollout';
+
+/**
+ * The rollout rule, in the code (owner 2026-11-22: «من فقط میخوام همه چیو بیارم تو کد»): exactly what GrowthBook served on
+ * 2026-11-22 for `search:doctor-card-rollout` — its first rule `force: global:design2:blue`, which has no condition, so every
+ * later rule (the per-user lists, the 1% splits) was unreachable. The site behaves as it did with that rule (phones, patients and
+ * doctors: «زیرِ هم» with the blue ring; desktop: today's card; a logged-out /s/* page: the two-card copy), but no longer
+ * reads GrowthBook for it: turning the rule off in GrowthBook changes nothing. To change the card, change this value.
+ */
+export const CARD_ROLLOUT_IN_CODE: { defaultValue: string; rules: Array<{ force: string }> } = Object.freeze({
+  defaultValue: 'off',
+  rules: Object.freeze([Object.freeze({ force: 'global:design2:blue' })]),
+}) as never;
+
+/**
+ * A GrowthBook holding only the rollout rule above (`CARD_ROLLOUT_IN_CODE`), for the server's arm (`gbCardArm`,
+ * `gbAnonGlobal`): always «ready», evaluated with the attributes those set, never touching the request's own GrowthBook.
+ */
+export const codeCardGrowthBook = (): MinimalGrowthBook => {
+  const gb = new GrowthBook({ features: { [CARD_ROLLOUT_FEATURE]: CARD_ROLLOUT_IN_CODE } as never });
+  let attrs: Record<string, unknown> = {};
+  return {
+    ready: true,
+    getFeatures: () => ({ [CARD_ROLLOUT_FEATURE]: CARD_ROLLOUT_IN_CODE }),
+    getAttributes: () => attrs,
+    setAttributes: a => {
+      attrs = { ...a };
+      gb.setAttributes(attrs as never);
+    },
+    evalFeature: key => gb.evalFeature(key) as FeatureResultLike,
+    getFeatureValue: <T,>(key: string, fallback: T) => gb.getFeatureValue(key, fallback as never) as T,
+  };
+};
 /** The user lookup's own deadline: a slow answer leaves the visitor out (today's page), never waits longer. */
 export const ME_WAIT_MS = 400;
 
@@ -41,7 +74,7 @@ type FeatureResultLike = {
   /** the assignment itself (`key` there is the variation's key, not the experiment's) */
   experimentResult?: { variationId?: unknown; bucket?: unknown } | null;
 };
-type MinimalGrowthBook = {
+export type MinimalGrowthBook = {
   ready?: boolean;
   getFeatures?: () => Record<string, { rules?: unknown[] } | undefined>;
   getAttributes?: () => Record<string, unknown>;
@@ -281,3 +314,43 @@ export const gbAnonGlobal = ({
     return null;
   }
 };
+
+/**
+ * Whole-platform mode for a LOGGED-IN phone whose user lookup gave no answer (slow past `ME_WAIT_MS`, failed, breaker open,
+ * or a login cookie that is not a login): the mode's card does not depend on who the visitor is (phones, patients and
+ * doctors alike), so the page is drawn as for a logged-out phone — both cards, the pre-paint script shows «زیرِ هم» — never
+ * today's card (2026-11-23: a slow lookup drew a logged-in iPhone the old card). Only when `gbCardArm` is null: a known
+ * user keeps its own arm. Desktop, tablets and the apps' old web views stay out, as in `gbCardArm`. Never throws.
+ */
+export const gbLoggedInPhoneGlobal = ({
+  growthbook: growthbookIn,
+  host,
+  userAgent,
+  cookies,
+  query,
+}: {
+  growthbook: unknown;
+  host?: string | null;
+  userAgent?: unknown;
+  cookies?: Record<string, string | undefined>;
+  query?: Record<string, unknown>;
+}): GlobalCard | null => {
+  try {
+    const growthbook = growthbookIn as MinimalGrowthBook | null | undefined;
+    if (!growthbook?.ready) return null;
+    const card = globalCardOfRules(growthbook.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules);
+    if (!card) return null;
+    if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
+    if (query && PREVIEW_QUERY.some(k => k in query)) return null;
+    if (cookies?.visit_price_preview === 'on') return null;
+    if (!isPhoneUserAgent(userAgent) || isAppWebViewUserAgent(userAgent)) return null;
+    if (!(cookies?.token || cookies?.gozargah_token || cookies?.['gozargah-token'])) return null;
+    return card;
+  } catch {
+    return null;
+  }
+};
+
+/** The two-card copy for a page with no known user: logged out (`gbAnonGlobal`), or a logged-in phone not looked up in time. */
+export const cardAnonFor = (args: Parameters<typeof gbLoggedInPhoneGlobal>[0]): GlobalCard | null =>
+  gbAnonGlobal(args) ?? gbLoggedInPhoneGlobal(args);

@@ -30,7 +30,7 @@ const online = { title: 'ویزیت آنلاین', top_title: '', url: '/factor/
 const office = { title: 'نوبت‌دهی', outline: true, top_title: '<span>اولین نوبت: <b>فردا</b></span>', url: '/dr/x/' };
 const card = (slug: string, extra: Record<string, unknown> = {}) => (
   <DoctorCardV2
-    variant="icon"
+    variant="text"
     kind="both"
     slug={slug}
     title="دکتر"

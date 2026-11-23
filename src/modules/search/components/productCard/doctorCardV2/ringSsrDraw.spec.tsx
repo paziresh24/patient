@@ -110,7 +110,6 @@ const hydrate = async (html: string, ssr: CardSsr | null) => {
 };
 
 
-const BLUE1 = 'border-[#2b7fff]';
 const BLUE2 = 'border-[#4b92ff]';
 const GREY = 'border-[#94a3b8]';
 const asDrawnByServer = (arm: string, ring?: string) => {
@@ -124,7 +123,7 @@ const ringOf = (root: Element) => root.querySelector('[data-doctor-card-v2] a.re
 
 describe('ring colour on a page the server drew in a design arm', () => {
   for (const [arm, blue] of [
-    ['design1', BLUE1],
+    ['design1', BLUE2], // «کنار هم» removed 2026-11-22: design 1 draws «زیرِ هم» (its ring)
     ['design2', BLUE2],
   ] as const) {
     for (const ring of ['blue', 'grey', undefined] as const) {
@@ -162,14 +161,14 @@ describe('the card itself: only the ring and the tick change', () => {
       </QueryClientProvider>,
     );
   it('no ringTone and grey are byte for byte today’s card', () => {
-    for (const variant of ['icon', 'stack']) {
+    for (const variant of ['text', 'stack']) {
       expect(html({ variant, ringTone: 'grey' })).toBe(html({ variant }));
       expect(html({ variant, ringTone: null })).toBe(html({ variant }));
     }
   });
   it('blue differs from grey only in the ring and tick classes', () => {
     for (const [variant, hex] of [
-      ['icon', '#2b7fff'],
+      ['text', '#2b7fff'],
       ['stack', '#4b92ff'],
     ]) {
       const grey = html({ variant });

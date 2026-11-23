@@ -10,7 +10,7 @@ jest.mock('next/dynamic', () => ({
 const online = { title: 'ویزیت آنلاین', outline: false, top_title: '', url: 'https://www.paziresh24.com/factor/v2/dr-a/s1/' };
 const office = (top_title: string) => ({ title: 'نوبت‌دهی', outline: true, top_title, url: '/dr/dr-a/' });
 const base = {
-  variant: 'icon' as const,
+  variant: 'text' as const,
   kind: 'both' as const,
   slug: 'dr-a',
   title: 'ایوب صالحی',
@@ -36,8 +36,9 @@ describe('real-data card (?doctor_card_live=)', () => {
     const s = store();
     expect(readDoctorCardLiveFlag('', s)).toBeNull();
     expect(readDoctorCardLiveFlag('?doctor_card_v2=2', s)).toBeNull();
-    expect(readDoctorCardLiveFlag('?doctor_card_live=1', s)).toBe('icon');
-    expect(readDoctorCardLiveFlag('', s)).toBe('icon');
+    // «کنار هم» (`=1`, design 1) removed 2026-11-22: it shows «زیرِ هم»
+    expect(readDoctorCardLiveFlag('?doctor_card_live=1', s)).toBe('stack');
+    expect(readDoctorCardLiveFlag('', s)).toBe('stack');
     expect(readDoctorCardLiveFlag('?x=1&doctor_card_live=2', s)).toBe('stack');
     expect(readDoctorCardLiveFlag('?doctor_card_live=0', s)).toBeNull();
     expect(readDoctorCardLiveFlag('?doctor_card_live=%', s)).toBeNull();
@@ -50,7 +51,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   });
 
   it('in-person without a free slot: no «اولین نوبت» row and never «نامشخص» for in-person', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       for (const [kind, actions] of [
         ['both', [online, office('')]],
         ['clinic', [office('')]],
@@ -77,7 +78,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   });
 
   it('in-person tap follows Mr. Ghane booking steps (his BookingTapMark on the in-person box), in both designs', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('اولین نوبت: فردا')]} />);
       expect(container.querySelectorAll('.vpp-box')).toHaveLength(1);
       expect(container.querySelector('.vpp-box')?.textContent).toContain('ویزیت حضوری');
@@ -88,7 +89,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   // Mohammad 2026-11-12 then 2026-11-16: no in-person slot in search ⇒ no «ویزیت حضوری» box at all; the «مشاهده صفحه» info box
   // (the doctor page) takes its place, with an online visit only the online box is left.
   it('in-person without a free slot: no in-person box, the «مشاهده صفحه» info box to the doctor page instead', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       for (const [kind, actions] of [
         ['both', [online, office('')]],
         ['clinic', [office('')]],
@@ -120,7 +121,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   });
 
   it('live info box: no background of its own, no phone/hours row, «نوبت اینترنتی ندارد» under the title', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       for (const [kind, title, phone] of [
         ['no_booking', 'آدرس و اطلاعات بیشتر', false],
         ['phone', 'نوبت دهی تلفنی', true],
@@ -147,7 +148,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   it('risman card: «مشاهده صفحه» opens the doctor page in the same tab (live); DR-56 landing unchanged', () => {
     const external = { doctorId: '7', fullName: 'x', destination: { url: 'https://doctoreto.com/a', platform: 'doctoreto', 'btn-text': 'نوبت‌دهی در دکترتو', 'first-appointment': 'امروز' } };
     const phone = [{ title: 'نوبت دهی تلفنی', outline: true, url: '/dr/dr-a/' }];
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} kind="external" external={external as never} actionButtons={phone as never} />);
       const a = Array.from(container.querySelectorAll('a')).find(x => x.textContent?.includes('مشاهده صفحه'))!;
       expect([variant, a.getAttribute('href')?.replace(/\/$/, ''), a.getAttribute('target')]).toEqual([variant, '/dr/dr-a', null]);
@@ -171,7 +172,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   });
 
   it('a slot on the in-person action keeps the booking tap and never says «نوبت اینترنتی ندارد»', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('اولین نوبت: فردا')]} />);
       expect(container.textContent).not.toContain('نوبت اینترنتی ندارد');
       expect(container.querySelectorAll('.vpp-box')).toHaveLength(1);
@@ -186,7 +187,7 @@ describe('real-data card (?doctor_card_live=)', () => {
   });
 
   it('a tap on the info box that replaces a slot-less in-person box sends the card click once', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       const eventTrigger = jest.fn();
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} kind="clinic" eventTrigger={eventTrigger} actionButtons={[office('')]} />);
       fireEvent.click(container.querySelector('[data-testid="card-info-box"]')!);
@@ -205,7 +206,7 @@ describe('real-data card (?doctor_card_live=)', () => {
 // Mohammad 2026-11-14: «نوار دور … با رنگ cta یه جور نباشه … مشکی خیلی کم رنگ»، «کلا تیکه رو بردار فقط اون دایره باشه»
 describe('verified doctor avatar', () => {
   it('search card: a soft grey ring and grey tick (only for a verified doctor), never the CTA blue; DR-56 unchanged', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} avatarVerifiedTick actionButtons={[online]} />);
       const html = container.innerHTML;
       expect([variant, html.includes('border-[#94a3b8]'), html.includes('bg-[#94a3b8]'), /2b7fff|4b92ff/.test(html), !!container.querySelector('path[d="M2.5 6.3l2.3 2.2 4.7-4.9"]')]).toEqual([variant, true, true, false, true]);
@@ -226,7 +227,7 @@ describe('in-person box weights', () => {
     return el?.closest('[class*="font-"]')?.className ?? '';
   };
   it('search card: title medium, first-turn time normal (same as «اولین نوبت»); DR-56 strip unchanged', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online, office('<span>اولین نوبت: <b>امروز 5 عصر</b></span>')]} />);
       const time = Array.from(container.querySelectorAll('strong')).find(e => e.textContent?.includes('عصر'));
       expect([variant, weightOf(container, 'ویزیت حضوری').includes("[font-variation-settings:'wght'_500]"), time?.className.includes("[font-variation-settings:'wght'_400]")]).toEqual([variant, true, true]);

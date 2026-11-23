@@ -68,7 +68,7 @@ const setWidth = (desktop: boolean) => {
   });
 };
 
-const markup = (variant: 'icon' | 'stack', extra: Record<string, unknown>) => {
+const markup = (variant: 'stack', extra: Record<string, unknown>) => {
   const { container, unmount } = render(<DoctorCardV2 {...(base as any)} variant={variant} {...(extra as any)} />);
   const html = container.innerHTML;
   unmount();
@@ -80,9 +80,10 @@ describe('desktop designs of the new card never touch the phone card', () => {
     delete (window as any).matchMedia;
   });
 
-  for (const variant of ['icon', 'stack'] as const) {
+  // design 1 («کنار هم») was removed 2026-11-22: only design 2's snapshots remain, unchanged
+  for (const variant of ['stack'] as const) {
     for (const [name, extra] of CASES) {
-      it(`phone, design ${variant === 'icon' ? 1 : 2}, ${name}: markup identical to main`, () => {
+      it(`phone, design 2, ${name}: markup identical to main`, () => {
         setWidth(false);
         expect(markup(variant, extra)).toMatchSnapshot();
       });
@@ -92,9 +93,9 @@ describe('desktop designs of the new card never touch the phone card', () => {
   it('a browser without matchMedia (older webviews) also gets the phone card', () => {
     delete (window as any).matchMedia;
     setWidth(false);
-    const phone = markup('icon', CASES[0][1]);
+    const phone = markup('stack', CASES[0][1]);
     delete (window as any).matchMedia;
-    expect(markup('icon', CASES[0][1])).toBe(phone);
+    expect(markup('stack', CASES[0][1])).toBe(phone);
   });
 });
 
@@ -107,24 +108,9 @@ describe('desktop designs (Gemini 1 and 2, Mohammad 2026-11-11)', () => {
     expect(DESKTOP_LAYOUT_QUERY).toContain('(min-width: 768px)');
     expect(DESKTOP_LAYOUT_QUERY).toContain('(hover: hover)');
     expect(DESKTOP_LAYOUT_QUERY).toContain('(pointer: fine)');
-    expect(desktopLayoutFor('icon')).toBe('split');
     expect(desktopLayoutFor('stack')).toBe('buttons');
     expect(desktopLayoutFor('wide')).toBeNull();
     expect(desktopLayoutFor('text')).toBeNull();
-  });
-
-  it('link 1 on desktop: profile on the right, both boxes stacked in a 340px column on the left', () => {
-    setWidth(true);
-    const { container } = render(<DoctorCardV2 {...(base as any)} variant="icon" kind="both" actionButtons={[ONLINE, OFFICE]} />);
-    const column = container.querySelector('.max-w-\\[340px\\]') as HTMLElement;
-    expect(column).not.toBeNull();
-    expect(column.textContent).toContain('ویزیت آنلاین');
-    expect(column.textContent).toContain('ویزیت حضوری');
-    // the profile is outside the box column, beside it
-    expect(column.textContent).not.toContain('ایوب صالحی');
-    expect(column.previousElementSibling?.getAttribute('aria-hidden')).toBe('true');
-    // same texts as the phone card: nothing added, nothing renamed
-    expect(container.textContent).toContain('آنژیوگرافی');
   });
 
   it('link 2 on desktop (design «و»): the profile keeps the phone order, then a row of two 44px buttons', () => {
@@ -140,7 +126,7 @@ describe('desktop designs (Gemini 1 and 2, Mohammad 2026-11-11)', () => {
   });
 
   it('desktop changes layout only: same links and texts as the phone card of the same design', () => {
-    for (const variant of ['icon', 'stack'] as const) {
+    for (const variant of ['text', 'stack'] as const) {
       setWidth(false);
       const phone = render(<DoctorCardV2 {...(base as any)} variant={variant} kind="both" actionButtons={[ONLINE, OFFICE]} />);
       const phoneHrefs = Array.from(phone.container.querySelectorAll('a')).map(a => a.getAttribute('href')).sort();

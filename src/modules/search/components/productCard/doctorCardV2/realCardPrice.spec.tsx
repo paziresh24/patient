@@ -187,7 +187,7 @@ describe('کارتِ جستجو', () => {
   });
   it('کادرهای کنارِ هم (طرحِ اول): همان قیمت در پانویسِ کادرِ حضوری', async () => {
     mockFetch(list(true));
-    const { container } = render(<DoctorCardV2 {...props({ variant: 'icon' })} />);
+    const { container } = render(<DoctorCardV2 {...props({ variant: 'text' })} />);
     expect(priceOf(container)).toBeNull();
     await settle();
     expect(priceOf(container)).toContain('۱۵۰٬۰۰۰');
@@ -195,7 +195,7 @@ describe('کارتِ جستجو', () => {
   });
   it('کنارِ هم، فیلدِ جستجو none: بی پانویس', async () => {
     mockFetch(list(true));
-    const { container } = render(<DoctorCardV2 {...props({ variant: 'icon', feeLiberationStatus: 'none' })} />);
+    const { container } = render(<DoctorCardV2 {...props({ variant: 'text', feeLiberationStatus: 'none' })} />);
     await settle();
     expect(priceOf(container)).toBeNull();
     expect(calls).toHaveLength(0);
