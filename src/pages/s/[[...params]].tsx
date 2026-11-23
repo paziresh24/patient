@@ -12,7 +12,7 @@ import {
 import { CARD_EXP_HOSTS, isPhoneUserAgent, noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
 import { FACTOR_MODAL_SLUGS } from '@/modules/search/components/productCard/doctorCardV2/experiment';
-import { codeCardGrowthBook, gbAnonGlobal, gbCardArm, isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
+import { cardAnonFor, codeCardGrowthBook, gbAnonGlobal, gbCardArm, isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import {
   FILTER_ROLLOUT_FEATURE,
   ALL_PHONES_ARM,
@@ -697,7 +697,7 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     const factorModalSlugs: unknown = [...FACTOR_MODAL_SLUGS];
     // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
     let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
-    // whole-platform mode on a logged-out request (doctorCardV2/gbArm.ts `gbAnonGlobal`), from the rule in the code
+    // whole-platform mode with no known user (doctorCardV2/gbArm.ts `cardAnonFor`), from the rule in the code
     let cardAnon: ReturnType<typeof gbAnonGlobal> = null;
     // filter rollout (hooks/filterRolloutServer.ts): same idea — started alongside the search, null unless GrowthBook has a rule
     let filterGbArm: ReturnType<typeof gbFilterArm> = Promise.resolve(null);
@@ -731,9 +731,12 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     }
     // card rollout (doctorCardV2/gbArm.ts): the rule in the code (`codeCardGrowthBook`), not the request's GrowthBook
     try {
-      cardAnon = gbAnonGlobal({
+      // logged out, or a logged-in phone the user lookup below does not answer for in time: the two-card copy
+      // (cardSsrFor uses it only when that lookup gave no arm)
+      cardAnon = cardAnonFor({
         growthbook: codeCardGrowthBook(),
         host,
+        userAgent: context.req.headers['user-agent'],
         cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
         query: rawQuery,
       });

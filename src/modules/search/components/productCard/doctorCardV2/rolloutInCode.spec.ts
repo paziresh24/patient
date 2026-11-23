@@ -8,7 +8,7 @@
  * patients and doctors: «زیرِ هم» with the blue ring; desktop: today's card; a logged-out page: the two-card copy), and
  * turning the rule off in GrowthBook — or GrowthBook not loading at all — changes nothing.
  */
-import { CARD_ROLLOUT_FEATURE, CARD_ROLLOUT_IN_CODE, __resetMeBreaker, codeCardGrowthBook, gbAnonGlobal, gbCardArm, type MeUser } from './gbArm';
+import { CARD_ROLLOUT_FEATURE, CARD_ROLLOUT_IN_CODE, __resetMeBreaker, cardAnonFor, codeCardGrowthBook, gbAnonGlobal, gbCardArm, type MeUser } from './gbArm';
 import { armInBrowser, globalArmInBrowser, ringInBrowser, rolloutLiveInBrowser } from './cardExperimentClient';
 import { FACTOR_MODAL_SLUGS, globalCardOfRules } from './experiment';
 
@@ -122,5 +122,44 @@ describe('the page the server draws is the same as with GrowthBook\'s rule of 20
     expect(out).toMatchObject({ arm: 'design2', dual: true, global: true, ring: 'blue' });
     expect(await page(() => codeCardGrowthBook(), [], { userAgent: PHONE, cookies: { token: 't' } })).toMatchObject({ arm: 'design2', gb: true, ring: 'blue' });
     expect(await page(() => codeCardGrowthBook(), [], { userAgent: DESKTOP, cookies: { token: 't' } })).toBeNull();
+  });
+});
+
+describe('a logged-in phone whose user lookup gives no answer (2026-11-23: a slow lookup drew a logged-in iPhone the old card)', () => {
+  const { cardSsrFor } = jest.requireActual('./ssr') as typeof import('./ssr');
+  const reads = { get: async () => null, channels: async () => [], presence: async () => [], now: 1_795_000_000_000 };
+  const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+  const IOS_APP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+  // the page's own wiring ([[...params]].tsx): the lookup runs alongside the search, the two-card copy is decided up front
+  const drawn = async (userAgent: string, me: jest.Mock, cookies: Record<string, string | undefined> = { token: 'tok-slow' }) => {
+    __resetMeBreaker();
+    const common = { host: 'www.paziresh24.com', cookies, query: {} };
+    const gb = await gbCardArm({ ...common, growthbook: codeCardGrowthBook(), userAgent, me, waitMs: 20 });
+    const anon = cardAnonFor({ ...common, growthbook: codeCardGrowthBook(), userAgent });
+    return cardSsrFor({ ...common, searchData: { search: { result: [] } }, factorModalSlugs: [], gb, anon, ...reads });
+  };
+  const slow = () => jest.fn(() => new Promise<MeUser>(r => setTimeout(() => r(patient), 200)));
+  const failing = () => jest.fn(async () => Promise.reject(new Error('ECONNRESET')));
+  it.each([
+    ['slower than the deadline', slow],
+    ['failed', failing],
+    ['not a login (401)', () => jest.fn(async () => null)],
+  ])('lookup %s: «زیرِ هم» with the blue ring (the two-card copy; the phone shows the new card), never today\'s card', async (_, me) => {
+    for (const ua of [IPHONE, PHONE]) expect(await drawn(ua, me())).toMatchObject({ arm: 'design2', dual: true, ring: 'blue' });
+  });
+  it('a known user keeps its own arm (one card, not the two-card copy)', async () => {
+    expect(await drawn(IPHONE, jest.fn(async () => patient))).toMatchObject({ arm: 'design2', gb: true, ring: 'blue' });
+    expect(await drawn(IPHONE, jest.fn(async () => patient))).not.toHaveProperty('dual');
+  });
+  it('desktop and the apps\' old web views stay on today\'s card, also when the lookup fails', async () => {
+    expect(await drawn(DESKTOP, failing())).toBeNull();
+    expect(await drawn(IOS_APP, failing())).toBeNull();
+  });
+  it('previews and other hosts stay out', () => {
+    const args = { growthbook: codeCardGrowthBook(), host: 'www.paziresh24.com', userAgent: IPHONE, cookies: { token: 't' }, query: {} };
+    expect(cardAnonFor(args)).toEqual({ arm: 'design2', ring: 'blue' });
+    expect(cardAnonFor({ ...args, query: { doctor_card_live: 'stack' } })).toBeNull();
+    expect(cardAnonFor({ ...args, cookies: { token: 't', visit_price_preview: 'on' } })).toBeNull();
+    expect(cardAnonFor({ ...args, host: 'p24-patient.darkube.app' })).toBeNull();
   });
 });

@@ -314,3 +314,43 @@ export const gbAnonGlobal = ({
     return null;
   }
 };
+
+/**
+ * Whole-platform mode for a LOGGED-IN phone whose user lookup gave no answer (slow past `ME_WAIT_MS`, failed, breaker open,
+ * or a login cookie that is not a login): the mode's card does not depend on who the visitor is (phones, patients and
+ * doctors alike), so the page is drawn as for a logged-out phone — both cards, the pre-paint script shows «زیرِ هم» — never
+ * today's card (2026-11-23: a slow lookup drew a logged-in iPhone the old card). Only when `gbCardArm` is null: a known
+ * user keeps its own arm. Desktop, tablets and the apps' old web views stay out, as in `gbCardArm`. Never throws.
+ */
+export const gbLoggedInPhoneGlobal = ({
+  growthbook: growthbookIn,
+  host,
+  userAgent,
+  cookies,
+  query,
+}: {
+  growthbook: unknown;
+  host?: string | null;
+  userAgent?: unknown;
+  cookies?: Record<string, string | undefined>;
+  query?: Record<string, unknown>;
+}): GlobalCard | null => {
+  try {
+    const growthbook = growthbookIn as MinimalGrowthBook | null | undefined;
+    if (!growthbook?.ready) return null;
+    const card = globalCardOfRules(growthbook.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules);
+    if (!card) return null;
+    if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
+    if (query && PREVIEW_QUERY.some(k => k in query)) return null;
+    if (cookies?.visit_price_preview === 'on') return null;
+    if (!isPhoneUserAgent(userAgent) || isAppWebViewUserAgent(userAgent)) return null;
+    if (!(cookies?.token || cookies?.gozargah_token || cookies?.['gozargah-token'])) return null;
+    return card;
+  } catch {
+    return null;
+  }
+};
+
+/** The two-card copy for a page with no known user: logged out (`gbAnonGlobal`), or a logged-in phone not looked up in time. */
+export const cardAnonFor = (args: Parameters<typeof gbLoggedInPhoneGlobal>[0]): GlobalCard | null =>
+  gbAnonGlobal(args) ?? gbLoggedInPhoneGlobal(args);
