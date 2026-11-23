@@ -4,12 +4,15 @@ import useResponsive from '@/common/hooks/useResponsive';
 import classNames from '@/common/utils/classNames';
 import { X } from 'lucide-react';
 import { ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Drawer } from 'vaul';
+import { Drawer, type DialogProps, type WithFadeFromProps, type WithoutFadeFromProps } from 'vaul';
 import { ds } from '../designSystem/tokens';
 import { prefersReducedMotion } from '../utils/a11y';
 import { originTransformOrigin, type OriginRect } from '../utils/sharedElement';
 import { SharedElementFlight } from './sharedElementFlight';
 import { armDismissClickShield } from '../utils/dismissClickShield';
+
+/** growOnScroll: first stop ~60% of the screen, then the full sheet. */
+const GROW_SNAP_POINTS = [0.62, 1];
 
 /**
  * بالاتر از هدر/ناوبری (z-40/50) و پایین‌تر از `z-infinity` (999) —
@@ -45,6 +48,11 @@ interface DsDrawerProps {
   hasVisibleTitle?: boolean;
   /** Panel colour; `grey` for content laid out on the panel's #F2F2F2 page colour (e.g. the reviews page). */
   surface?: 'white' | 'grey';
+  /**
+   * Mobile: open at ~60% height and grow to full height as the user scrolls/drags the content up
+   * (vaul snap points). For long scrolling content such as the reviews page.
+   */
+  growOnScroll?: boolean;
 }
 
 const DesktopDrawerPanel = ({
@@ -190,10 +198,12 @@ const MobileDrawerPanel = ({
   onAnimationEnd,
   hasVisibleTitle,
   surface,
+  growOnScroll,
 }: {
   dismissible?: boolean;
   hasVisibleTitle?: boolean;
   surface?: 'white' | 'grey';
+  growOnScroll?: boolean;
   title?: string;
   description?: string;
   children: ReactNode;
@@ -209,6 +219,13 @@ const MobileDrawerPanel = ({
   const Root = nested ? Drawer.NestedRoot : Drawer.Root;
   const isFlush = className?.includes('!p-0');
   const accessibleLabel = title ?? description ?? 'پنجره';
+  const [snap, setSnap] = useState<number | string | null>(GROW_SNAP_POINTS[0]);
+  useEffect(() => {
+    if (mobileOpen) setSnap(GROW_SNAP_POINTS[0]);
+  }, [mobileOpen]);
+  const snapProps: (WithFadeFromProps | WithoutFadeFromProps) & Pick<DialogProps, 'activeSnapPoint' | 'setActiveSnapPoint'> = growOnScroll
+    ? { snapPoints: GROW_SNAP_POINTS, fadeFromIndex: 0, activeSnapPoint: snap, setActiveSnapPoint: setSnap }
+    : {};
 
   return (
     <Root
@@ -219,6 +236,7 @@ const MobileDrawerPanel = ({
       handleOnly={false}
       modal
       repositionInputs={false}
+      {...snapProps}
     >
       {trigger && <Drawer.Trigger asChild>{trigger}</Drawer.Trigger>}
       <Drawer.Portal>
@@ -231,7 +249,7 @@ const MobileDrawerPanel = ({
           className={classNames(
             'fixed inset-x-0 bottom-0 flex flex-col rounded-t-[24px] outline-none focus:outline-none focus-visible:outline-none',
             surface === 'grey' ? 'bg-slate-100' : 'bg-white',
-            fullHeight ? 'h-[90dvh] max-h-[90dvh]' : 'max-h-[90dvh]',
+            growOnScroll ? 'h-[94dvh] max-h-[94dvh]' : fullHeight ? 'h-[90dvh] max-h-[90dvh]' : 'max-h-[90dvh]',
           )}
           style={{ zIndex: DRAWER_BASE_Z + 1 + level * 10 }}
           dir="rtl"
@@ -274,6 +292,7 @@ export const DsDrawer = ({
   originRect = null,
   hasVisibleTitle = false,
   surface = 'white',
+  growOnScroll = false,
 }: DsDrawerProps) => {
   const { isDesktop } = useResponsive();
   const [desktopVisible, setDesktopVisible] = useState(false);
@@ -502,6 +521,7 @@ export const DsDrawer = ({
           onAnimationEnd={handleMobileAnimationEnd}
           hasVisibleTitle={hasVisibleTitle}
           surface={surface}
+          growOnScroll={growOnScroll}
         >
           {children}
         </MobileDrawerPanel>

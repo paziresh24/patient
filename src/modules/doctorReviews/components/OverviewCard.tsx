@@ -1,5 +1,6 @@
 import Skeleton from '@/common/components/atom/skeleton';
-import { ReactNode, useEffect, useState } from 'react';
+import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
+import { ReactNode, useState } from 'react';
 import { AvgWaitingItem } from '../api';
 import { useCenterName } from '../hooks';
 import { faLocale, formatWaitingMinutes, roundWaitingToFiveMinutes, toFaDigits } from '../utils/format';
@@ -42,34 +43,33 @@ const DistributionBars = ({ distribution }: { distribution: RatingDistribution }
   );
 };
 
-/** Bottom sheet with the three sub-scores; they are not on the page itself (owner 2026-11-23). */
-const ScoreDetailsSheet = ({ rate, onClose }: { rate: Record<string, number> | null | undefined; onClose: () => void }) => {
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center" role="dialog" aria-modal="true" aria-label="جزئیات امتیاز">
-      <button type="button" aria-label="بستن" className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative w-full max-w-lg rounded-t-3xl bg-white px-5 pb-8 pt-2 shadow-[0_-8px_40px_rgba(23,23,23,0.12)] md:rounded-3xl md:pb-6">
-        <div className="mx-auto h-1 w-9 rounded-full bg-slate-200 md:hidden" />
-        <p className="mt-4 text-[17px] font-bold text-slate-900">جزئیات امتیاز</p>
-        <div className="mt-1 divide-y divide-slate-100">
-          {RATE_SUBMETRICS.map(({ key, label }) => {
-            const value = Number(rate?.[key]);
-            return (
-              <div key={key} className="flex items-center gap-3 py-3.5">
-                <p className="flex-1 text-[15px] text-slate-700">{label}</p>
-                <p className="text-[17px] font-bold text-slate-900">{Number.isFinite(value) ? formatScore(value) : '—'}</p>
-              </div>
-            );
-          })}
-        </div>
-      </div>
+/** The three sub-scores, in the same vaul sheet as the rest of the doctor panel (owner 2026-11-23). */
+const ScoreDetailsSheet = ({
+  rate,
+  open,
+  onOpenChange,
+  inSheet,
+}: {
+  rate: Record<string, number> | null | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  inSheet?: boolean;
+}) => (
+  <DsDrawer open={open} onOpenChange={onOpenChange} title="جزئیات امتیاز" nested={inSheet} level={inSheet ? 1 : 0}>
+    <p className="px-5 text-[17px] font-bold text-slate-900">جزئیات امتیاز</p>
+    <div className="mt-1 divide-y divide-slate-100 px-5 pb-2">
+      {RATE_SUBMETRICS.map(({ key, label }) => {
+        const value = Number(rate?.[key]);
+        return (
+          <div key={key} className="flex items-center gap-3 py-3.5">
+            <p className="flex-1 text-[15px] text-slate-700">{label}</p>
+            <p className="text-[17px] font-bold text-slate-900">{Number.isFinite(value) ? formatScore(value) : '—'}</p>
+          </div>
+        );
+      })}
     </div>
-  );
-};
+  </DsDrawer>
+);
 
 interface OverviewCardProps {
   rate: Record<string, number> | null | undefined;
@@ -80,10 +80,12 @@ interface OverviewCardProps {
   strengths?: string[];
   /** The answer-quality row; rendered as the sheet's last section when present. */
   footer?: ReactNode;
+  /** The page itself is inside a doctor-home sheet: child sheets open nested. */
+  inSheet?: boolean;
 }
 
 /** One white sheet: score + recent distribution, what patients praise, waiting time, then the answer-quality row. */
-export const OverviewCard = ({ rate, total, isLoading, waiting = [], distribution, strengths = [], footer }: OverviewCardProps) => {
+export const OverviewCard = ({ rate, total, isLoading, waiting = [], distribution, strengths = [], footer, inSheet }: OverviewCardProps) => {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const avg = computeOverallRate(rate);
 
@@ -135,7 +137,7 @@ export const OverviewCard = ({ rate, total, isLoading, waiting = [], distributio
 
       {footer}
 
-      {detailsOpen && <ScoreDetailsSheet rate={rate} onClose={() => setDetailsOpen(false)} />}
+      <ScoreDetailsSheet rate={rate} open={detailsOpen} onOpenChange={setDetailsOpen} inSheet={inSheet} />
     </section>
   );
 };

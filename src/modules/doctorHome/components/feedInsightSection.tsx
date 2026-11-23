@@ -167,6 +167,7 @@ export const FeedInsightSection = ({
         description="راوی"
         fullHeight
         surface={nativeReviews ? 'grey' : 'white'}
+        growOnScroll={nativeReviews}
         className="!p-0"
       >
         {reviewsSheet.open && (

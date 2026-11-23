@@ -327,6 +327,7 @@ export const ReviewsFeedItem = ({
         description="نظرات بیماران"
         fullHeight
         surface={nativeReviews ? 'grey' : 'white'}
+        growOnScroll={nativeReviews}
         className="!p-0"
       >
         {allSheet.open && (

@@ -10,6 +10,8 @@ import { OverviewCard } from './OverviewCard';
 import { ReviewCard } from './ReviewCard';
 import { SummaryCards } from './SummaryCards';
 import { Icon, Panel } from './ui';
+import { DsDrawer } from '@/modules/doctorHome/components/DsDrawer';
+import { Check, ListFilter } from 'lucide-react';
 import { RatingDistribution } from './OverviewCard';
 import { computeCardRate } from '../utils/rating';
 
@@ -48,9 +50,9 @@ const usePreviousVisit = (slug?: string) => {
   return previous;
 };
 
-const CenterOption = ({ id }: { id: string }) => {
+const CenterName = ({ id }: { id: string }) => {
   const { data } = useCenterName(id);
-  return <option value={id}>{data ?? `مرکز ${toFaDigits(id)}`}</option>;
+  return <>{data ?? `مرکز ${toFaDigits(id)}`}</>;
 };
 
 const ReviewSkeleton = () => (
@@ -82,6 +84,7 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
   const previousVisit = usePreviousVisit(slug);
   const [filter, setFilter] = useState<Filter>('all');
   const [centerId, setCenterId] = useState('');
+  const [centersOpen, setCentersOpen] = useState(false);
   // What each rendered card's own reply query says — wins over the list, so replying or deleting updates «بی‌پاسخ» at once.
   const [replyOverrides, setReplyOverrides] = useState<Record<string, boolean>>({});
   const reportReply = useCallback((id: string, hasReply: boolean) => {
@@ -238,6 +241,7 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
             distribution={distribution}
             strengths={(insightsReport?.strengths ?? []).filter(Boolean)}
             footer={<AnswerQualityBox />}
+            inSheet={mode === 'sheet'}
           />
         </aside>
 
@@ -267,36 +271,17 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
               ))}
             </div>
             {centers.length > 1 && (
-              <label
+              <button
+                type="button"
+                aria-label="انتخاب مرکز"
+                onClick={() => setCentersOpen(true)}
                 className={classNames(
-                  'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-white',
+                  'flex h-10 w-10 shrink-0 items-center justify-center rounded-full border bg-white',
                   centerId ? 'border-primary text-primary' : 'border-slate-200/80 text-slate-600',
                 )}
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  aria-hidden
-                >
-                  <path d="M4 6h16M7 12h10M10 18h4" />
-                </svg>
-                <select
-                  className="absolute inset-0 cursor-pointer opacity-0"
-                  aria-label="انتخاب مرکز"
-                  value={centerId}
-                  onChange={event => setCenterId(event.target.value)}
-                >
-                  <option value="">همه مراکز</option>
-                  {centers.map(id => (
-                    <CenterOption key={id} id={id} />
-                  ))}
-                </select>
-              </label>
+                <ListFilter size={18} aria-hidden />
+              </button>
             )}
           </div>
 
@@ -368,6 +353,28 @@ export const DoctorReviewsPage = ({ mode = 'page' }: DoctorReviewsPageProps) => 
           )}
         </section>
       </div>
+
+      <DsDrawer open={centersOpen} onOpenChange={setCentersOpen} title="انتخاب مرکز" nested={mode === 'sheet'} level={mode === 'sheet' ? 1 : 0}>
+        <p className="px-5 text-[17px] font-bold text-slate-900">نظرهای کدام مرکز؟</p>
+        <div className="mt-1 divide-y divide-slate-100 px-5 pb-2" role="radiogroup" aria-label="انتخاب مرکز">
+          {['', ...centers].map(id => (
+            <button
+              key={id || 'all'}
+              type="button"
+              role="radio"
+              aria-checked={centerId === id}
+              onClick={() => {
+                setCenterId(id);
+                setCentersOpen(false);
+              }}
+              className="flex w-full items-center gap-3 py-3.5 text-right"
+            >
+              <span className="flex-1 text-[15px] text-slate-800">{id ? <CenterName id={id} /> : 'همه مراکز'}</span>
+              {centerId === id && <Check size={18} className="text-primary" aria-hidden />}
+            </button>
+          ))}
+        </div>
+      </DsDrawer>
     </div>
   );
 };
