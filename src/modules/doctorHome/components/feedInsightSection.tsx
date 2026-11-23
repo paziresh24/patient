@@ -2,7 +2,7 @@ import { DoctorReviewsPage, isNativeReviewsUser } from '@/modules/doctorReviews'
 import { convertLongToCompactNumber } from '@/common/utils/convertLongToCompactNumber';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { DsInsightCarousel, ds } from '../designSystem';
 import { useDoctorWalletBalance } from '../apis/walletBalance';
 import { useDoctorHomeStats } from '../hooks/useDoctorHomeStats';
@@ -17,7 +17,6 @@ import { useSheetDrawerProps } from '../hooks/doctorHomeSheetLayout';
 import { useSheetRoute } from '../hooks/useSheetRoute';
 import { FeedContentSwap } from './feedContentSwap';
 import { PageViewIcon, ReviewsIcon, WalletIcon } from './icons';
-import type { OriginRect } from '../utils/sharedElement';
 import { Toman, TomanPrice } from '@/common/components/atom/toman/toman';
 
 const MetricDrawerContent = ({
@@ -76,16 +75,9 @@ export const FeedInsightSection = ({
   const reviewsDrawerProps = useSheetDrawerProps(reviewsSheet);
   const walletDrawerProps = useSheetDrawerProps(walletSheet);
   const pageViewDrawerProps = useSheetDrawerProps(pageViewSheet);
-  const [sheetOrigin, setSheetOrigin] = useState<OriginRect | null>(null);
-
-  const openWithOrigin = (origin: DOMRect | undefined, open: () => void) => {
-    if (origin) {
-      setSheetOrigin({ x: origin.left, y: origin.top, width: origin.width, height: origin.height });
-    } else {
-      setSheetOrigin(null);
-    }
-    open();
-  };
+  // the card used to "fly" into the sheet as a white box; the box ended near the top of the screen while the sheet
+  // opened lower (the reviews sheet now opens at ~60%), so a lone white rectangle flashed there — removed (owner)
+  const openWithOrigin = (_origin: DOMRect | undefined, open: () => void) => open();
 
   const insightItems = [
     {
@@ -162,7 +154,6 @@ export const FeedInsightSection = ({
 
       <DsDrawer
         {...reviewsDrawerProps}
-        originRect={reviewsSheet.open ? sheetOrigin : null}
         title="نظرات بیماران"
         description="راوی"
         fullHeight
@@ -187,7 +178,6 @@ export const FeedInsightSection = ({
 
       <DsDrawer
         {...walletDrawerProps}
-        originRect={walletSheet.open ? sheetOrigin : null}
         title="کتیبه"
         description="مدیریت امور مالی"
         fullHeight
@@ -205,7 +195,6 @@ export const FeedInsightSection = ({
 
       <DsDrawer
         {...pageViewDrawerProps}
-        originRect={pageViewSheet.open ? sheetOrigin : null}
         title="بازدید پروفایل"
         description="آمار بازدید"
       >
