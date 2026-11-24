@@ -33,6 +33,7 @@ import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
 import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { isFilterSheetPreviewOn, useFilterSheetPersonal } from '@/modules/search/hooks/useFilterSheetPreview';
+import { INS_DEMO } from './insDemo';
 import { CENTERS } from '@/common/types/centers';
 import { getVisitFeeV2Price, subscribeVisitFeeV2Price } from '@/modules/visitFeeV2/visitFeeV2';
 import {
@@ -341,6 +342,8 @@ export interface PersonIns {
   supp: SuppIns;
   /** only on an entry that came from the automatic inquiry: the national code it was asked with (a changed code makes it stale) */
   nc?: string;
+  /** date of birth (YYYY-MM-DD), from the inquiry or typed by the patient: its age prices age rules (Luthuli `patient_age`) */
+  birth?: string;
 }
 /** forWhom: who the search is for — the account holder (undefined) or one of their family members (`sub:<id>`), and that person's name */
 type Store = { selected?: string; slug?: string; ins: Record<string, PersonIns>; forWhom?: string; forName?: string };
@@ -1694,6 +1697,32 @@ export function InsuranceEditTitle() {
   return <>{st.forWhom && st.forName ? `بیمهٔ ${st.forName}` : 'بیمهٔ خودم'}</>;
 }
 
+/**
+ * Whether the visitor is logged in, read lazily: the account store pulls the app's API clients in, and this file is read by
+ * pages that must not load them. Only asked when `enabled` (the personal preview's insurance chip/section).
+ */
+export function useIsLoginLazy(enabled: boolean): boolean {
+  const [login, setLogin] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    let off: (() => void) | undefined;
+    let alive = true;
+    import('@/modules/login/store/userInfo')
+      .then(m => {
+        if (!alive) return;
+        const store = m.useUserInfoStore as any;
+        setLogin(!!store.getState().isLogin);
+        off = store.subscribe((st: any) => setLogin(!!st.isLogin));
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+      off?.();
+    };
+  }, [enabled]);
+  return login;
+}
+
 export function SearchInsuranceChip({ modern = false, onOpen }: { modern?: boolean; onOpen?: () => void }) {
   const on = useClientFlag();
   const st = usePreviewStore();
@@ -1703,7 +1732,9 @@ export function SearchInsuranceChip({ modern = false, onOpen }: { modern?: boole
   // the redesigned filter row always carries it (owner 2026-11-22: «بیمه را بیاور بالا»); the old row only in the preview
   // the new look only in the owner's personal preview (?filter_sheet_navid=1), never for the rollout's `new` arm
   const personal = useFilterSheetPersonal();
-  if (!on && !(modern && personal)) return null;
+  // a visitor not logged in has no people and no inquiry: insurance means nothing to them yet (owner 2026-11-24)
+  const isLogin = useIsLoginLazy(modern && personal) || INS_DEMO;
+  if (!on && !(modern && personal && isLogin)) return null;
   // «for whom» is the personal preview's; everyone else keeps the account holder's own insurance, as before
   const key = personal ? activeKey() : SELF;
   // first name only — short, it sits in the filter row (owner 2026-11-23)

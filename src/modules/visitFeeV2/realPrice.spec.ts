@@ -136,6 +136,8 @@ describe('استعلامِ بیمه', () => {
     expect(inquiryToIns({ Insurance: 'خدمات درمانی', insurername: 'آسیا' }, SUPP)).toEqual({ base: 'salamat', supp: 'asia' });
     expect(inquiryToIns({ Insurance: 'نیروهای مسلح' }, SUPP).base).toBe('mosalah');
     expect(inquiryToIns({}, SUPP)).toEqual({ base: 'none', supp: 'none' });
+    // تاریخ تولدِ پاسخ استعلام نگه داشته می‌شود
+    expect(inquiryToIns({ Insurance: 'تامین اجتماعی', birthDate: '2018-06-02' }, SUPP)).toEqual({ base: 'tamin', supp: 'none', birth: '2018-06-02' });
     expect(inquiryToIns({ Insurance: 'سلامت', insurername: 'بیمه ایران معین' }, SUPP).supp).toBe('iran-moein');
   });
   it('یک بار برای هر کد ملی؛ کد نادرست ⇒ failed بی درخواست', async () => {
@@ -156,5 +158,10 @@ describe('استعلامِ بیمه', () => {
     });
     expect(insToCoverage({ base: 'none', supp: 'none' })).toEqual({});
     expect(insToCoverage(null)).toEqual({});
+    // سنِ مراجعه‌کننده از تاریخ تولد ⇒ patient_age (قاعدهٔ سنیِ لوتولی)، با بیمه یا بی آن
+    const age = new Date().getUTCFullYear() - 2010 - 1;
+    expect(insToCoverage({ base: 'tamin', supp: 'none', birth: '2010-12-31' })).toEqual({ primary_coverage: { payer: 'tamin' }, patient_age: age });
+    expect(insToCoverage({ base: 'none', supp: 'none', birth: '2010-12-31' })).toEqual({ patient_age: age });
+    expect(insToCoverage({ base: 'none', supp: 'none', birth: 'نامعتبر' })).toEqual({});
   });
 });

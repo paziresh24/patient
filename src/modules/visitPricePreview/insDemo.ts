@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 export const INS_DEMO = process.env.NEXT_PUBLIC_INS_DEMO === '1';
 
 export type DemoPerson = { id: string; name: string; family: string; national_code: string; gender?: string; cell?: string; created_at: string };
-type Ins = { base: 'none' | 'tamin' | 'salamat' | 'mosalah'; supp: string };
+type Ins = { base: 'none' | 'tamin' | 'salamat' | 'mosalah'; supp: string; birth?: string };
 
 const LS = 'ins_demo_people';
 // `?ins_demo_reset=1`: start over — the people, and the insurances and the chosen person kept from earlier tries
@@ -30,13 +30,15 @@ const SEED: DemoPerson[] = [
 ];
 /** what the made-up inquiry answers per code; 'fail-once' fails the first time only, 'fail' always (the service is down) */
 const ANSWERS: Record<string, Ins | 'fail' | 'fail-once'> = {
-  '0012345679': { base: 'tamin', supp: 'none' },
-  '0011111127': { base: 'salamat', supp: 'day' },
-  '0022222235': { base: 'none', supp: 'none' },
+  '0012345679': { base: 'tamin', supp: 'none', birth: '1990-03-21' },
+  // a child: the age rules (e.g. «زیر ۱۵ سال») apply
+  '0011111127': { base: 'salamat', supp: 'day', birth: '2018-06-02' },
+  '0022222235': { base: 'none', supp: 'none', birth: '1995-09-10' },
   '0044444451': 'fail-once',
   '0055555561': 'fail',
 };
-const ONCE_ANSWER: Ins = { base: 'mosalah', supp: 'none' };
+const ONCE_ANSWER: Ins = { base: 'mosalah', supp: 'none', birth: '1958-01-15' };
+// a new person: the inquiry knows the insurance but not the date of birth — the card asks for it
 const NEW_PERSON_ANSWER: Ins = { base: 'tamin', supp: 'iran' };
 
 let people: DemoPerson[] | null = null;
