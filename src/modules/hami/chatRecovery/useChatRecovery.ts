@@ -1,6 +1,6 @@
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
-import { growthbook } from 'src/pages/_app';
+import { growthbook } from '@/common/growthbook/client';
 import { getBalance } from '@/common/apis/services/wallet/getBalance';
 import { removeBook } from '@/common/apis/services/booking/removeBook';
 import { fetchMyBookings } from '@/modules/chat/userDataBridge';

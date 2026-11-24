@@ -1,4 +1,3 @@
-import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -25,11 +24,9 @@ interface UseRaviDoctorReplyParams {
 
 export const useRaviDoctorReply = ({ feedbackId, doctorSlug, doctorUserId, ownedByDoctorOnly = false }: UseRaviDoctorReplyParams) => {
   const queryClient = useQueryClient();
-  const currentUserId = useUserInfoStore(state => state.info?.id);
-  const isDoctor =
-    doctorUserId != null &&
-    currentUserId != null &&
-    String(currentUserId) === String(doctorUserId);
+  // ثبت/ویرایش/حذف پاسخ از پروفایل برداشته شده؛ پزشک فقط از docside پاسخ می‌دهد.
+  // (مسیرهای قدیمی apigw خطای 502 می‌دهند.) پاسخ‌های ثبت‌شده همچنان نمایش داده می‌شوند.
+  const isDoctor = false;
 
   const { data: reply, isLoading } = useFeedbackReply(doctorSlug, feedbackId, ownedByDoctorOnly ? doctorUserId : undefined);
   const [draft, setDraft] = useState('');

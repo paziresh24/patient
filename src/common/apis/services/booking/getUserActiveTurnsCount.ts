@@ -1,7 +1,7 @@
 import { clinicClient } from '@/common/apis/client';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { growthbook } from 'src/pages/_app';
+import { growthbook } from '@/common/growthbook/client';
 
 export const USER_ACTIVE_TURNS_COUNT_KEY = 'user-active-turns-count';
 // The badge does not need to be live: it is refreshed on book/cancel/move (see the invalidate hook),

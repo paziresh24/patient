@@ -10,7 +10,7 @@ import { useRouter } from 'next/router';
  * (product decision 2026-10-01).
  * Only with the new home (`apphome::new-home`); the legacy apphome keeps production's box.
  */
-export const SEARCH_APP_LAYOUT_CLASS = 'search-app-layout';
+export { SEARCH_APP_LAYOUT_CLASS } from './appSearchLayoutClass';
 
 export const useAppSearchLayout = () => {
   const { pathname } = useRouter() ?? {};

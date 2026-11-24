@@ -683,6 +683,8 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 
 تستِ کلیک (جستجو، تایپ، Enter → `/s/`، Back، دیالوگِ شهر، شیتِ ورود، منو، جستجوی apphome) روی هر دو نسخه سبز؛ اسکرین‌شاتِ `/`، `/apphome` و حالتِ تایپ‌شده بایت‌به‌بایت یکسان. روی همین مسیر main خطای hydration ‏#418 داد و نسخه‌ی جدید هیچ.
 
+**بودجه‌ی حجم (CI):** `scripts/check-initial-chunks.js` حالا برای `_app`، `/`، `/apphome`، `/s` و `/dr` سقفِ JSِ initial داره (`PAGE_BUDGET_KB`، اندازه‌ی بعد از همین بخش + ~۵٪). jobِ `initial-chunks` هر بار که imageِ CI ساخته می‌شه اجرا می‌شه، نه فقط با تغییرِ `_app`/layout. روی buildِ قبل از این بخش هر پنج صفحه قرمز می‌شد (مثلاً `/` ‏۳۳۴۶KB > ۲۱۲۰KB). رشدِ لازم: عدد رو در همون MR بالا ببر و دلیلش رو بنویس؛ صفحه سبک‌تر شد: عدد رو پایین بیار.
+
 **تله‌ها:**
 - حجمِ کمتر لزوماً CPUِ کمتر نیست: V8 ماژول‌هایی رو که اجرا نمی‌شن فقط سطحی parse می‌کنه. با ۱MB کمتر، زمانِ مشغول‌بودن تقریباً عوض نشد؛ کارِ تکراری مقصر بود.
 - هر `next/dynamic` که بعد از hydrate لود می‌شه یک commit می‌سازه؛ اگه ساختارِ بالای سرش memo نباشه، اون commit بخشِ بزرگی از صفحه رو دوباره رندر می‌کنه.
@@ -690,6 +692,316 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 - `src/common/fragment/growthbookGlobalContext.spec.tsx` روی main هم hang می‌کنه (mockش هنوز `src/pages/_app` رو mock می‌کنه، ولی کد GrowthBook رو از `@/common/growthbook/client` می‌گیره).
 
 ---
+## ۳.۲۴ کتابخونه‌های سنگین و تکراری در JS همه‌ی صفحه‌ها (2026-11-18)
+
+### lodash کامل دیگه با importهای Plasmic نمیاد
+
+**مشکل:** `lodash` هم در `experimental.optimizePackageImports` بود و هم در `modularizeImports`. در Next 14.1 اولی برنده‌ست. پس `import { uniq } from "lodash"` (کد تولیدی Plasmic در `.plasmic/**`، و دو فایل در `src`) به `__barrel_optimize__?names=uniq!=!lodash` تبدیل می‌شد. `lodash.js` یه فایل UMDه، barrel نیست. `next-barrel-loader` نمی‌تونه exportهاش رو جدا کنه و برمی‌گرده به `export * from "lodash.js"`. نتیجه: **کل lodash** توی chunkی که صفحه‌ی اصلی لود می‌کنه.
+
+**اصلاح:** `lodash` از `optimizePackageImports` حذف شد. حالا قانون `modularizeImports.lodash` (که خود Next هم پیش‌فرض داره) اعمال می‌شه و `uniq` می‌شه `lodash/uniq`.
+
+**شاهد (بدون build):** خروجی واقعی `transform` از `next/dist/build/swc` با config خود پروژه روی `PlasmicRecentSearch.tsx`:
+- قبل: `import { reverse as __lib_lodash__reverse } from "__barrel_optimize__?names=reverse!=!lodash"`
+- بعد: `import __lib_lodash__reverse from "lodash/reverse"`
+
+همین برای `isEqual` در `otpCode.tsx` و `template`/`templateSettings` در `booking/views` هم درست شد. webpack production فقط روی lodash:
+
+| | min | gzip |
+|---|---|---|
+| `{ uniq } from 'lodash'` (کل فایل) | ۷۰.۸KB | ۲۴.۹KB |
+| `uniq` + `random` + `reverse` (همه‌ی importهای Plasmic) | ۹.۵KB | ۳.۳KB |
+| هر شش عضو با `isEqual` و `template` | ۲۳.۶KB | — |
+
+`template` و `templateSettings` ماژولار همون object رو به اشتراک دارن، پس `templateSettings.interpolate = /{{…}}/g` در فلوی نوبت مثل قبل کار می‌کنه. هیچ وابستگی کلاینتی (`@plasmicapp`، `@plasmicpkgs`، `antd`، `@ant-design`) `lodash` کامل رو require نمی‌کنه. تست: `src/common/utils/lodashModularImports.test.ts` خروجی هر عضو رو با build کامل مقایسه می‌کنه.
+
+### jalali-moment از مسیر اولیه‌ی همه‌ی صفحه‌ها بیرون رفت
+
+`jalali-moment` همراه `moment` (بدون localeها، چون Next اون‌ها رو ignore می‌کنه) **۷۷.۷KB min / ۲۴.۵KB gzip** حجم داره. `moment` خالی در هیچ مسیر اولیه‌ای نبود. سه زنجیره‌ی import ایستا اون رو به صفحه‌ها می‌رسوند:
+
+| زنجیره | اصلاح |
+|---|---|
+| `_app` ← `PendingPaymentSheet` | با `DeferredGlobalSheets` در §۳.۲۳ حل شد: شیت فقط وقتی پرداخت معلق ثبت شده باشد بار می‌شود. |
+| `_app`/`index`/`apphome` ← `userInfo` ← `clearDoctorHomeViewSelection` ← `selectedDate` | `selectedDate.ts` دیگه به `jalali-moment` نیاز نداره. `todayGregorian` و `isWithinDriftWindow` با `Date` ساده بازنویسی شدن، دقیقاً با رفتار moment: parse سخت‌گیر، `new Date(y, m, d)` و diff روزانه با اصلاح offset و truncate. حتی نیمه‌شبی که به‌خاطر DST وجود نداره (تهران قبل از ۲۰۲۳) همون نتیجه‌ی moment رو می‌ده. یه بازنویسی ساده‌تر با تقویم UTC اونجا ۴ اختلاف داشت. |
+| `index` ← barrel `@/modules/doctorHome` | در §۳.۲۳ حل شد: `index` تکه‌ها را مستقیم import می‌کند. |
+
+**گراف import ایستا** (اسکریپت chain، فقط `import` ایستا):
+
+| entry | فایل‌های `src` قبل ← بعد | پکیج‌های حذف‌شده |
+|---|---|---|
+| `_app` | ۲۵۷ ← ۲۲۱ | `jalali-moment`، `@persian-tools/persian-tools` |
+| `index` | ۳۴۱ ← ۱۳۰ | `jalali-moment`، `lodash`، `vaul`، `react-spring`، `uuid`، … |
+| `apphome` | بدون `jalali-moment` | — |
+
+⚠️ این عددها گراف منبع هستن، نه خروجی webpack. ممکنه webpack قبلاً بخشی از barrel رو tree-shake می‌کرده. حجم واقعی chunkها رو بعد از build بعدی با `ANALYZE=true` بسنجید.
+
+**یه برد جانبی:** `useSelectedDateStore` موقع ساخته شدن، روی هر صفحه دو بار `moment(..., true)` صدا می‌زد. parse سخت‌گیر `jalali-moment` روی سرور ما حدود ۰.۹ms طول می‌کشه، یعنی ۱۰ برابر `moment` خالی. این هزینه حذف شد.
+
+**تست‌ها:** `selectedDate.spec.ts` نسخه‌ی جدید رو با کد moment قبلی مقایسه می‌کنه: روزهای اطراف تغییر DST در ۲۰۱۷ تا ۲۰۲۲، سال‌های کبیسه، سال‌های ۰ تا ۹۹ و تاریخ‌های نامعتبر. با `TZ=Asia/Tehran`، `America/Sao_Paulo`، `Europe/London` و `UTC` اجرا شد. `pendingPaymentSheetGate.spec.tsx` هم load، relay و دست‌به‌دست شدن listenerها رو چک می‌کنه.
+
+### `classNames` کش جدا لازم نداره (بررسی)
+
+`classNames` همون `twMerge(clsx(...))`ه. خود `tailwind-merge` (نسخه‌ی 1.10) یه کش LRU با ظرفیت ۵۰۰ داره که کلیدش همون رشته‌ی join‌شده‌ست. پس یه memo دیگه روی رشته‌ی ورودی همون کار رو تکرار می‌کنه: هر دو روی سرور ما حدود ۲µs برای هر صدا زدن. هزینه‌ی واقعی cache miss هست (حدود ۱۰۰µs برای یه رشته‌ی جدید). اگه تعداد رشته‌های یکتای یه صفحه از ۵۰۰ بیشتر بشه، ارزش داره `cacheSize` با `extendTailwindMerge` بزرگ‌تر بشه. خروجی عوض نمی‌شه، ولی اول باید تعداد کلیدهای یکتا روی صفحه‌های واقعی شمرده بشه. فعلاً تغییری داده نشد.
+---
+
+## ۳.۲۵ باکس جستجوی بسته‌ی صفحه‌ی اصلی بدون پلاسمیک (facade) (2026-11-18)
+
+**تصمیم مالک:** صفحه‌ی اصلی نباید برای رسم اولش کد پلاسمیکِ باکس جستجو رو لود کنه. تا الان `src/pages/index.tsx` خود `PlasmicSearch` رو مستقیم import می‌کرد و `/apphome` هم همون رو در SSR رسم می‌کرد، پس کل درخت باکس (لیست پیشنهاد، «نتایج» فوری با `SearchRequest`/`SearchResults`/`ProductCard`، انتخاب شهر با `LocationView`/`LocationList`/`ListItem`، `TextInput`) توی لود اول بود، فقط برای اینکه یه باکس بسته نشون بده.
+
+**الان (مرحله‌ی ۱):** باکس **بسته** روی `/` و هر دو نسخه‌ی `/apphome` یه کامپوننت ساده‌ی React‌ه (`searchBoxFacade.tsx`). باکس پلاسمیک فقط با اولین قصد کاربر لود و mount می‌شه و از اون به بعد همه‌چی خود پلاسمیکه. حالت باز دست نخورده (بازنویسی‌ش مرحله‌ی ۲ه).
+
+- **همون ظاهر، همون DOM:** facade همون المان‌ها رو با همون تودرتویی و همون کلاس‌ها رسم می‌کنه و همون فایل‌های `*.module.css` پلاسمیک (`PlasmicSearch`، `PlasmicSearchInput`، `PlasmicSearchTextInput`، `plasmic.module.css`) و همون آیکن‌ها رو import می‌کنه. پس استایل نمی‌تونه از پلاسمیک جدا بشه و selectorهای عمقی صفحه (`[&>div>div>div]…` برای قاب آبی ۲px موبایل) دست نخورده کار می‌کنن. شناسه‌ها (`searchInput`/`searchInput23`)، `name`، placeholder، `autoComplete`، `data-clarity-unmask`، `data-fragment-*` (برای e2e) و انیمیشن hint هم همونه. فقط یه `data-search-facade` اضافه داره که هیچ استایلی نمی‌خونه‌ش.
+- **قصد کاربر:** `pointerdown`/`touchstart` فقط دانلود رو شروع می‌کنه (اسکرولی که روی باکس شروع بشه باکس رو عوض نمی‌کنه). کلیک روی متن/×/آیکن جستجو/شهر، focus با کیبورد، تایپ و Enter باعث جابه‌جایی می‌شن. هر چیزی هم که بدون دست زدن به باکس بازش کنه: `isOpenSuggestion` در store (جستجوهای اخیر، `defaultOpen`)، و کلید `p24_search_recovery_text` در sessionStorage.
+- **جابه‌جایی:** باکس پلاسمیک توی همون جا و به شکل بسته mount می‌شه و کاری که کاربر روی facade کرده **از طریق خود DOM پلاسمیک** دوباره اجرا می‌شه (`replayFacadeIntent.ts`): focus، کلیک روی همون المان، متنِ تایپ‌شده با رویداد `input`، و Enter. پس همون handlerهای امروز اجرا می‌شن، با همون رویدادها: Splunk ‏`suggestion_open` (موبایل)، Clarity ‏`searchBoxOpen` (دسکتاپ)، GrowthBook ‏`search_query`، و همون URLها. اگه کد از قبل توی حافظه باشه، این کار داخل خود gesture کاربر (`flushSync`) انجام می‌شه تا focus (و کیبورد گوشی) مال کاربر بمونه. اگه نه، facade تا رسیدن کد سر جاش می‌مونه و متن تایپ‌شده رو نگه می‌داره.
+- **باز شدن از بیرون** (جستجوی اخیر): باکس پلاسمیک اول بسته mount می‌شه و commit بعدی باز می‌شه، درست مثل باکسی که از قبل mount بوده. متن جستجوی اخیر هم نگه داشته می‌شه، چون wrapper ‏`defaultInputValue` رو به محض باز شدن پاک می‌کنه.
+- **چیزهایی که عوض نشد:** `Suggestion` و hookهاش مثل قبل اجرا می‌شن (از جمله درخواست `seapi/v1/suggestion` و رویداد `suggestionEvents.view`). `SearchGlobalContextsProvider` (و CSSهای سراسری `EmbedCss`) هم سر جاشه. `/s/`، دکمه‌ی جستجوی هدر و تب بیمار خانه‌ی پزشک هم دست نخوردن. فلگ GrowthBook هم نداره.
+
+**چی از لود اول بیرون رفت** (تخمین از روی importها، build گرفته نشد): `PlasmicSearch` (~۱۰۷KB سورس)، `PlasmicSearchInput`، `PlasmicSearchTextInput`، `PlasmicSearchResultQs`، `PlasmicSearchContentSuggestion`، `PlasmicSearchResultSimple` → `SearchContentItem` → `PlasmicSearchRequest` (~۹۴KB) → `PlasmicSearchResults` (~۱۰۱KB) → `PlasmicProductCard` (~۱۴۸KB)، `PlasmicLocationView`، `PlasmicLocationList`، `PlasmicListItem`، `PlasmicTextInput` (factor) و `SideEffect`. روی هم حدود ۶۰۰KB سورس TS. `Dialog`/`Button` و runtime پلاسمیک می‌مونن، چون `LocationSelectionScript`، `RecentSearch` و `HomePageShortcuts` هم ازشون استفاده می‌کنن. عدد دقیق gzip رو باید از build گرفت.
+
+**تست:**
+- `searchBoxFacade.parity.spec.tsx`: هر دو باکس (پلاسمیک و facade) در موبایل و دسکتاپ، با و بدون layout خانه‌ی اپ و در ۷ حالت (خالی، با متن، اطراف من، hint صفحه، hint متحرک و در حال رفتن، overlay) رندر می‌شن و markup باید یکی باشه. CSS moduleها mock شدن تا هر کلاس اسم فایلش رو هم داشته باشه، پس «همون قانون CSS» ثابت می‌شه. HTML سرور (درخت دسکتاپ) حتی با ترتیب کلاس‌ها یکیه. اگه پلاسمیک دوباره generate بشه، این تست می‌گه facade کجا باید عوض بشه.
+- `suggestion.facade.spec.tsx`: هر gesture (تپ، تایپ بلافاصله بعد از تپ، Enter، شهر، آیکن جستجو، جستجوی اخیر، باز شدن از store، focus با کیبورد) یه بار روی باکس امروز و یه بار روی facade اجرا می‌شه، هم وقتی کد از قبل دانلود شده و هم وقتی هنوز در راهه، در موبایل و دسکتاپ. رویدادها (Splunk، Clarity، GrowthBook، ناوبری) و حالت نهایی (باز بودن، focus، متن، دیالوگ شهر) باید یکی باشن. یه تست هم چک می‌کنه ماژول `PlasmicSearch` قبل از اولین قصد لود نشه.
+- مرورگر (dev، Chromium محلی): باکس بسته‌ی facade و باکس پلاسمیک (بعد از جابه‌جایی) در ۳۹۰px@2x و ۱۲۸۰px **۰ پیکسل تفاوت** داشتن. قبل از قصد، chunk ‏`PlasmicSearch` درخواست نشد. تپ و تایپ فوری «قلب»: باکس باز، focus روی `searchInput22` (موبایل) / `searchInput` (دسکتاپ)، متن سالم و درخواست پیشنهاد برای «قلب» رفت.
+- **هنوز روی گوشی واقعی تست نشده.** مهم‌ترین مورد iOS Safari‌ه: اولین تپ قبل از دانلود کد، facade اول focus می‌گیره و بعد focus به input پلاسمیک منتقل می‌شه (بیرون از gesture). باید دید کیبورد باز می‌مونه یا نه.
+
+**تله:** facade باید همیشه با `PlasmicSearchInput`/`PlasmicSearchTextInput` هم‌قدم بمونه. هر تغییری توی پلاسمیک (مثلاً همگام‌سازی جدید) رو تست parity می‌گیره. پس اگه قرمز شد، facade رو درست کن، نه تست رو.
+
+## ۳.۲۶ تکه‌های سراسری `_app`: چی مال کیه، و کدوم‌ها از بار اول صفحه‌ی اصلی بیرون رفتن (2026-11-18)
+
+**سؤال:** هر چیزی که `_app` و `Provider` سوار می‌کنن روی **همه‌ی** صفحه‌ها hydrate می‌شه، از جمله `/` و `/apphome` که تقریباً همه‌ی بازدیدکننده‌هاش بیمار یا مهمانن. کدوم تکه‌ها فقط مال پزشک، پیام‌رسان (Hami) یا ابزارک‌های همدست‌ان و می‌شه بدون عوض شدن رفتار برای هیچ‌کس عقب انداختشون؟
+
+قبل از هر تغییر، هر تکه کامل خونده شد. «هزینه‌ی استاتیک» = ماژول‌هایی از کد خودمون که **فقط** از راه همین تکه به گراف import ایستای `_app` می‌رسن (`import()` دینامیک حساب نیست؛ مثل `chain2.py`). عدد بایت، سایز سورس‌ه، نه gzip.
+
+### نقشه
+
+| تکه | چی کار می‌کنه | مال کی / کدوم مسیر | باید از اولین رندر باشه؟ | هزینه‌ی استاتیک (انحصاری) | تصمیم |
+|---|---|---|---|---|---|
+| `GrowthBookProvider` | فلگ‌ها برای همه‌ی کامپوننت‌ها | همه | بله | — | بمونه |
+| `QueryClientProvider` | کش react-query | همه | بله | — | بمونه |
+| ↳ بازیابی/ذخیره‌ی کش خانه‌ی پزشک (`doctorHomeQueryPersist`) | موقع ساخت کلاینت از localStorage می‌خونه؛ با هر تغییر کش، کلیدهای `doctorHome`/`getNotifications`/`feedbacks`/… رو ذخیره می‌کنه؛ بعد از logout پاک می‌کنه | عمدتاً پزشک، ولی کلیدهایی مثل `feedbacks` و `getNotifications` برای بیمار هم پر می‌شن و **نوشته می‌شن** | بازیابی باید قبل از اولین رندر خانه‌ی پزشک باشه | ۰ (ماژول ۳.۵KB رو `userInfo` و `entryPoint` هم import می‌کنن) | بمونه: برای بیمار no-op نیست (نوشتن داره) |
+| `LoginModalProvider` + `LoginModal` | context بازکردن شیت ورود؛ خودِ شیت | همه (بیمار برای ورود) | context بله؛ شیت نه (بسته‌ست) | `Modal` ← `DsDrawer` (باتم‌شیت داشبورد پزشک) + vaul + react-spring + lucide-react | **شیت تنبل شد** (`LazyModal`). اثرهای `LoginModal` (آزاد کردن قفل اسکرول موقع mount و عوض شدن مسیر) دست‌نخورده، چون خودِ `LoginModal` هنوز همیشه mount‌ه |
+| `DoctorHomeEarlyRedirect` | دستگاه پزشک → خانه‌ی پزشک، قبل از paint | پزشک | **بله** (layout effect) | ۰.۷KB | بمونه |
+| `EntryPoint` | `getMe`، وضعیت ورود، منشی، پاک‌سازی کش پزشک | همه | بله | ۱۴KB | بمونه |
+| `AppBridge` (`useSetupAppBridge`) | `window.paziresh24` برای ابزارک‌ها (toast/modal/logger) + یه مودال | ابزارک‌های همدست | پل: بله (همون effect)؛ مودال: نه | همون `Modal` بالا | **مودال تنبل شد**؛ `window.paziresh24` مثل قبل |
+| `GoogleOneTap` | ورود با گوگل برای مهمان | مهمان | نه، ولی سبکه | ۲.۴KB | بمونه |
+| `OfflineBanner` | اعلان «بدون اینترنت» + `html[data-offline]` | اپ جدید | بله (گارد نوشتن) | ۴.۳KB | بمونه |
+| `ToastHaptics`, `PressFeedback`, `Toaster` | لرزش toast، بازخورد لمس، toastها | همه | بله | کم | بمونه |
+| `Splash` شریک | اسپلش ۶۰۰ms سایت شریک | شریک‌ها | بله | کم | بمونه |
+| `useOfflineAppointmentsSync` | کپی نوبت‌های بیمار روی دستگاه (اپ جدید، فقط وقتی وارد شده) | **بیمارِ** واردشده در اپ جدید (نه پزشک) | hook بله؛ خودِ sync نه | `sync.ts` + `getBooks` + `getAppointmentDoctor` + `getDoctorExpertise` + `getDisplayDoctorExpertise` (۶ ماژول، ۹.۸KB) | **`sync.ts` دینامیک شد**؛ شرط‌ها و زمان‌بندی (mount، visibility، online) همون |
+| Plasmic `GlobalContextsProvider` | Auth، Fragment، Growthbook، Splunk، PWA، `HamdastAppsSelectorModalProvider`، EmbedCss | صفحه‌های Plasmic (همه) | بله (داده‌ی Plasmic) | ۱۷ ماژول، ۴۷KB | فایل generate‌شده دست نخورد |
+| ↳ `HamdastAppsSelectorModalProvider` | انتخاب‌گر ابزارک (لیست، مودال، اجرای ابزارک) | دستیار پیام‌رسان (`chatAssistantNoWidgets`) و صفحه‌های Studio («Open Modal») | provider بله؛ انتخاب‌گر نه | انتخاب‌گر ۱۲KB + `prefetchOneApp`/`one-app`/`appUrl`/`getPageFromOneAppData` + classnames + `Modal` | **provider ارزون شد**: انتخاب‌گر (`apps-selector-modal-view.tsx`) با اولین `open` لود می‌شه؛ `open` قبلش صف می‌شه و همون آرگومان‌ها اجرا می‌شن |
+| `PlasmicRootProvider` | ریشه‌ی Plasmic | همه | بله | — | بمونه |
+| `NavigationPerf`, `BookingUxIssueRum` | prefetch/fade/RUM جابه‌جایی؛ رویداد مشکل نوبت | همه | بعد از mount | ۳۹KB و ۲۴KB | بمونه (پزشک/Hami نیستن؛ کاندید بعدی: لود بعد از idle) |
+| `PendingPaymentSheet`, `VisitPricePreviewBar` | | | | قبلاً تنبل شدن | — |
+| `SettingsSyncRunner` | صف تغییرات تنظیمات پزشک و پیامک‌های نوبت (localStorage) | پزشک/منشی | فقط وقتی کسی وارد شده یا چیزی در صفه | قبلاً هم `ssr:false` بود، ولی chunkش (APIهای تنظیمات) برای **هر** بازدیدکننده بعد از hydration لود و اجرا می‌شد | **گیت شد** (`SettingsSyncGate`): فقط وقتی وارد شده، دستگاه پزشکه، یا چیزی در صف مونده؛ بعد از mount دیگه unmount نمی‌شه |
+| `Hydrate` | state سرور react-query | همه | بله | — | بمونه |
+| `GlobalAudioHost` | پخش‌کننده‌ی صوت/ویدئوی پیام‌رسان بالای همه‌ی صفحه‌ها | Hami — ولی مصرف‌کننده‌ها (`MessageAttachments`، `VoiceCallMessage`، …) غیر از `/_/` روی `/patient` و `/sokan-preview/vardast` هم رندر می‌شن | context بله (پخش وسط جابه‌جایی صفحه ادامه داره) | ۲ ماژول، ۱۰KB؛ موتور wavesurfer از قبل تنبله | **بمونه**: شرط «فقط زیر مسیرهای Hami» برقرار نیست، و stub + host تنبل یه commit تأخیر روی هر به‌روزرسانی پخش اضافه می‌کرد؛ سود ~۲.۵KB gzip |
+| `KeepAlivePages` | keep-alive سرچ | همه | بله | ۱۹KB | بمونه |
+| `FloatingBottomNavigation` | ناوبری پایین اپ جدید و پزشک | اپ جدید/پزشک | بله | ۵KB (خود nav تنبله) | بمونه |
+| `useNativePushAutoLink` | لینک بی‌صدای پوش اندروید به حساب | **هر** کاربر واردشده در اپ (نه فقط پزشک) | بعد از login | ۲.۳KB (`nativePush`/`inbox` رو `entryPoint` و Fragment هم دارن) | بمونه |
+| `useNotificationPermission` | auto-subscribe اعلان (rasan) | واردشده | بعد از login | ۶KB | بمونه |
+| najva، ارتقای توکن گذرگاه، RUM، GTM، Plus host، Risman/RoutedExternalScripts | | همه | بعد از mount / idle | کم یا از قبل دینامیک | بمونه |
+
+### چی عوض شد (همه بدون عوض شدن رفتار)
+
+- **`LazyModal`** (`src/common/components/atom/modal/lazyModal.tsx`): برای سه میزبانی که همیشه در `_app` هستن (شیت ورود، مودال `AppBridge`، انتخاب‌گر همدست). `Modal` واقعی با اولین باز شدن لود می‌شه و اولین idle هم پیش‌گرم می‌شه، پس در عمل موقع تپ آماده‌ست. ترتیبی که `Modal` واقعی می‌بینه همون قبلیه: اول بسته mount می‌شه و commit بعدی باز می‌شه (انیمیشن، `?sheets=` و قفل اسکرول دست‌نخورده) و بعدش mount می‌مونه. `Modal` بسته قبلاً هم چیزی رندر نمی‌کرد (پورتال‌ها فقط بعد از mount)، پس HTML سرور یکیه.
+- **انتخاب‌گر همدست**: provider سبک موند (همون context، همون `GlobalActionsProvider` با `open`/`close`). `useHamdastAppsSelectorModal()` هنوز یه ref برمی‌گردونه؛ فرقش اینه که `current`ش حالا همیشه هست (قبلاً تا mount شدن null بود و صدا زدن بی‌اثر می‌موند). `close` قبل از اولین باز شدن همون کاری رو می‌کنه که `useModal.handleClose` برای انتخاب‌گر بسته می‌کرد (آزاد کردن شمارنده‌ی قفل اسکرول).
+- **`SettingsSyncGate`**: کلیدهای localStorage صف‌ها به `settingsSyncPending.ts` رفتن تا ریشه بدون لود صف‌ها بفهمه چیزی منتظره یا نه. تنها فرق برای مهمانِ بی‌صف: یه خط `LOAD` در لاگ دیباگ `p24-sync-log` دیگه نوشته نمی‌شه.
+- **`useOfflineAppointmentsSync`**: `import('./sync')` داخل همون شرط (اپ جدید + login + userId).
+
+### نتیجه‌ی گراف ایستا (کد خودمون، بدون `import()`؛ بایت = سورس)
+
+| | قبل | بعد |
+|---|---|---|
+| `_app` | ۱۵۱ ماژول، ۴۷۳KB، ۲۷ پکیج | **۱۳۲ ماژول، ۴۱۳KB، ۲۲ پکیج** |
+| `_app` + `/` | ۲۱۴، ۶۰۳KB، ۲۷ | **۱۹۹، ۵۵۴KB، ۲۳** |
+| `_app` + `/apphome` | ۲۰۵، ۵۷۸KB، ۲۷ | **۱۹۰، ۵۲۹KB، ۲۲** |
+| `/` + `homePageBody` (dynamic با SSR، پس قبل از hydration لود می‌شه) | ۳۸۷، ۱٬۷۷۴KB، ۳۴ | ۳۸۱، ۱٬۷۵۸KB، ۳۳ |
+| `/apphome` + محتوای بیمار | ۳۰۰، ۱٬۰۰۵KB، ۳۱ | ۲۹۵، ۹۹۰KB، ۳۰ |
+
+پکیج‌هایی که از `_app` بیرون رفتن: vaul، react-spring، lucide-react، classnames (و react-dom/createPortal از راه `clientOnlyPortal`، که Next به‌هرحال لود می‌کنه).
+
+**تله:** روی خودِ `/` و `/apphome` بیشتر این سود رو محتوای صفحه پس می‌گیره، چون `Modal` (و با اون `DsDrawer`، vaul، react-spring) از چند راه دیگه هم میاد: `useSearch` ← `visitPricePreview.tsx` (۱۹۳۴ خط، فقط برای پیش‌نمایش قیمت) ← `Modal`؛ `search/components/card` ← `badge` ← `Modal`؛ `ProductCard` Plasmic ← `visitPricePreview`؛ `PlasmicLocationSelectionScript` ← `.plasmic/Dialog` ← `sheetDialog` ← `Modal`. بزرگ‌ترین‌های `homePageBody`: `PlasmicTagsRow` ‏(۱۵۰KB)، `PlasmicProductCard` ‏(۱۴۸KB)، `visitPricePreview` ‏(۸۷KB)، `doctorCardV2/experiment` ‏(۵۲KB). قدم بعدی واقعی برای صفحه‌ی اصلی همین‌هان، نه `_app`.
+
+### تست‌ها
+`lazyModal.spec.tsx`، `settingsSyncGate.spec.tsx` (مهمان / بیمار واردشده / دستگاه پزشک / صف مونده)، `apps-selector-modal.spec.tsx`، `useOfflineAppointmentsSync.spec.tsx`.
+
+## ۳.۲۷ کل باکس جستجو (پیشنهادها + انتخاب شهر) بدون پلاسمیک (2026-11-18)
+
+**تصمیم مالک:** «کل باکس ساجسشن و شهر رو نیتیو کن». ویرایش این باکس از پلاسمیک (کار تیم آقای قانع) عمداً کنار گذاشته شد.
+
+**الان:** هر جا `Suggestion` باکس پلاسمیک رو رسم می‌کرد (صفحه‌ی اصلی، هر دو نسخه‌ی `/apphome`، تب بیمار خانه‌ی پزشک، `/s/` و دکمه‌ی جستجوی هدر روی `/dr` و `/center`)، حالا یه باکس React ساده رسم می‌شه: `src/modules/search/view/suggestion/searchBox/`. همون props ‏`PlasmicSearch` رو می‌گیره و هیچ‌کدوم از `PlasmicSearch`، `PlasmicSearchInput`، `PlasmicSearchTextInput`، `PlasmicSearchResultQs`، `PlasmicSearchContentSuggestion`، `PlasmicLocationView`، `PlasmicLocationList`، `PlasmicListItem`، `TextInput` (factor) و `Button` دیگه لود نمی‌شن. facade و replay بخش ۳.۲۵ حذف شدن، چون خود باکس دیگه سبکه.
+
+- **همون ظاهر:** همون المان‌ها با همون تودرتویی (selectorهای عمقی صفحه مثل `[&>div>div>div]` دست نخوردن)، همون کلاس‌ها از **همون فایل‌های `*.module.css`** پلاسمیک، همون آیکن‌ها، همون شناسه‌ها (`searchInput` دسکتاپ، `searchInput23` موبایل بسته، `searchInput22` لایه‌ی تمام‌صفحه‌ی موبایل)، placeholderها، انیمیشن hint، `data-fragment-*`، کلاس‌های `patient-field-*`، layout خانه‌ی اپ و استایل focus-visible (همون `useTrigger` پلاسمیک). `SearchGlobalContextsProvider` (و CSSهای سراسری `EmbedCss`) سر جاشه.
+- **همون رفتار، قدم به قدم:** سه فیلد با رفتار جدا مثل قبل: باز شدن دسکتاپ (store ‏`false` + تگ Clarity ‏`searchBoxOpen` بعد از ۵۰۰ms)، باز شدن موبایل (Splunk ‏`suggestion_open` با `is_application:true`)، debounce ‏۶۰۰/۹۰۰ms، GrowthBook ‏`search_query` در هر کلید، URLهای Enter و آیکن جستجو برای هر فیلد، overlay، فلش برگشت، ×، کلیک ردیف پیشنهاد (`pushSearchHistory`، `buildSearchBoxUrl`، `onFocusChange()`)، `defaultValue`، `p24_search_recovery_text`، و attributeهای GrowthBook. state هم با معنای پلاسمیک نگه داشته شد: مقدارها mutable‌ان (هر رندر آخرین مقدار رو می‌خونه) و state‌ای که از یه prop شروع می‌شه با عوض شدن اون prop ریست می‌شه (`boxState.ts`). بدون این، «جستجوی اخیر» یه درخواست اضافه با متن خالی می‌فرستاد.
+- **همون درخواست‌ها:** لیست پیشنهاد از همون `ApiRequest` با همون props می‌ره (URL خام، هدر `apikey`، پارامتر `university` سایت‌های همکار، کلید react-query)، پس spinner، کش و `suggestion_view` مثل قبله. لیست شهر/استان (`clinic/v2/baseinfo`) هم اولین بار با اولین باز شدن دیالوگ شهر درخواست می‌شه.
+- **انتخاب شهر** یه chunk جداست (`searchBoxCityDialog.tsx`): با اولین تماس با باکس (`pointerdown`) دانلود و با اولین باز شدن دیالوگ mount می‌شه. پوسته‌ی دیالوگ همون `.plasmic/Dialog` سایته (Radix دسکتاپ، باتم‌شیت موبایل).
+- **نتایج فوری** («نتایج»، فلگ `is_instant_search_enabled` که برای همه خاموشه) هنوز همون زیر‌درخت پلاسمیک `SearchResultSimple`ه و فقط وقتی قراره نشون داده بشه دانلود می‌شه.
+- **تنها تفاوت DOM:** `Fragment2` فلگ‌های `fragment::*` رو به‌عنوان prop به ریشه‌ی باکس پلاسمیک می‌داد که بعضی‌هاش attributeهای بی‌معنی DOM می‌شدن. باکس جدید اون‌ها رو نداره (facade بخش ۳.۲۵ هم نداشت). هیچ استایل یا کدی اون‌ها رو نمی‌خونه.
+- فلگ GrowthBook نداره.
+
+**اندازه‌گیری** (build production، `.next/build-manifest.json`، JS اولیه‌ی خام؛ مقایسه با build ‏facade):
+
+| صفحه | facade | native |
+|---|---|---|
+| `/` | 1345KB | 1345KB |
+| `/apphome` | 1340KB | 1341KB |
+| `/s/[[...params]]` | 1895KB | 1907KB (+۱۲KB، gzip +۴KB) |
+
+اثر اصلی بعد از لود اوله:
+
+| | قبل | الان |
+|---|---|---|
+| صفحه‌ی اصلی، اولین تپ روی باکس | chunk ‏`PlasmicSearch`: ۱۹ فایل، 549KB خام / 136KB gzip، قبل از باز شدن | هیچ دانلودی، باز شدن در همون gesture |
+| صفحه‌ی اصلی، اولین کلیک روی شهر | همون 549KB | 107KB خام / 34KB gzip (دیالوگ، یه بار) |
+| `/s/`، لود صفحه | preload ‏`PlasmicSearch`: 421KB خام / 94KB gzip | ۰ (باکس با ۱۲KB توی JS خود صفحه‌ست) |
+| `/s/`، اولین کلیک روی شهر | – | 22KB خام / 7KB gzip |
+
+**تست:**
+- `searchBox.parity.spec.tsx`: هر سناریو یه بار با `PlasmicSearch` واقعی (از طریق `plasmicSearchComponent` که فقط برای تسته) و یه بار با باکس جدید، در موبایل و دسکتاپ، از داخل `Suggestion` اجرا می‌شه و این‌ها باید یکی باشن: DOM در هر checkpoint (با portal)، focus، payload کامل Splunk/Clarity/GrowthBook، درخواست‌ها (URL، params، headers)، `router.push` و `changeRoute`، store، کوکی‌ها، localStorage ‏`history` و sessionStorage. سناریوها: بسته (خانه، layout اپ، اطراف من، متن URL)، تپ و لود پیشنهادهای محبوب، تایپ/×/فلش برگشت/بدون نتیجه، کلیک ردیف، Enter با پارامترهای صفحه، آیکن جستجو، overlay، focus کیبورد، جستجوی اخیر، دکمه‌ی هدر، session recovery، GrowthBook آماده و نتایج فوری با/بدون فلگ، remount با متن URL، دیالوگ شهر (استان ← شهر ← انتخاب، جستجو، همه شهرها، اطراف من، بستن). HTML سرور هم با ترتیب کلاس‌ها یکیه. یه تست هم چک می‌کنه هر کلاس از همون فایل CSS خونده بشه که کد پلاسمیک می‌خونه (چون next/jest همه‌ی CSS moduleها رو یه proxy می‌کنه). CI: job ‏`search-box-unit` (۵ suite).
+- مرورگر (build production هر دو، Chromium، 390px@2x و 1280px، داده‌ی پیشنهاد ثابت): بسته، باز، تایپ‌شده با پیشنهادها، دیالوگ شهر، استان ← شهرها، جستجوی شهر، `/s/` بسته و باز، خانه‌ی اپ بسته، و «اطراف من» (خانه و خانه‌ی اپ): **۰ پیکسل تفاوت** در همه‌ی ۲۲ حالت. (آواتار پزشک‌ها و نتایج زنده‌ی `/s` پنهان/برش خوردن چون بین دو سرور فرق دارن و مال باکس نیستن؛ `terminal_id` ثابت شد چون شاخه‌ی آزمایش hint خانه از روی اون انتخاب می‌شه. تنها پیکسل‌های متفاوت باقی‌مونده، ۱۸ پیکسل روی دکمه‌ی «ورود» هدر `/apphome` دسکتاپه، بیرون از باکس.) حالت باز `/apphome` جدا گرفته نشد (input روی layout جدید با Playwright قابل کلیک نبود، در هر دو build)؛ DOMش با تست parity پوشش داده شده.
+- **هنوز روی گوشی واقعی تست نشده.**
+
+**تله:** اگه کسی باکس رو توی پلاسمیک عوض کنه و sync کنه، باکس سایت عوض **نمی‌شه** و تست parity قرمز می‌شه. اون موقع باید تغییر رو دستی به `searchBox/` آورد، نه اینکه تست رو عوض کرد.
+
+## ۳.۲۹ ارتقای Next به ۱۴.۲ (14.1.0 → 14.2.35) (2026-11-18)
+
+**چرا:** وصله‌های امنیتی (14.1.0 در npm deprecated‌ه به‌خاطر آسیب‌پذیری)، رفع باگ‌ها، و runtime کلاینت. قرار بود رفتار هیچ‌جا عوض نشه.
+
+### چی عوض شد
+
+- `package.json`: فقط `next` ‏14.1.0 → 14.2.35 (`@next/env`، `@swc/helpers` 0.5.5 و باینری‌های SWC هم همراهش). `@next/third-parties` ‏(15.3.4)، `next-translate` ‏1.6.0 و `@next/bundle-analyzer` با 14.2 سازگارن و دست نخوردن. `@next/font` جایی import نمی‌شه.
+- `next.config.js`: `rc-util`، `rc-picker`، `rc-pagination` و `@ant-design/icons-svg` به `transpilePackages` اضافه شدن. **دلیل:** از 14.2 هر چی در `optimizePackageImports` هست (مال ما و لیست پیش‌فرض خود Next، از جمله `antd`) خودکار به `transpilePackages` هم اضافه می‌شه. پس باندل سرور صفحه‌ها (pages) دیگه `antd/lib` رو require نمی‌کنه و نسخه‌ی `es` رو باندل می‌کنه. اون کد مستقیم `rc-util/es/...` و مشابهش رو import می‌کنه. اگه اینا external بمونن، Node فایل‌های ESMی رو لود می‌کنه که importهاشون پسوند ندارن، و build با `ERR_MODULE_NOT_FOUND` / `Failed to collect page data for /factor/v3` می‌شکنه. باندل کردن این چهار پکیج همون توصیه‌ی خود antd برای pages router‌ه. روی کد کلاینت اثر قابل‌دیدنی نداره (پایین).
+- lodash: لیست پیش‌فرض `optimizePackageImports` و قانون پیش‌فرض `modularizeImports.lodash` در 14.2 با 14.1 یکیه. در هیچ source mapی `lodash/lodash.js` نیست و `lodashModularImports.test.ts` سبزه (§۳.۲۴ سر جاشه).
+
+### اندازه‌ی JS اولیه (`build-manifest`، `_app` + صفحه، gzip سطح ۹)
+
+| صفحه | قبل خام / gz | بعد خام / gz |
+|---|---|---|
+| `_app` | 1271 / 394KB | **1252 / 397KB** |
+| `/` | 1331 / 415KB | **1312 / 418KB** |
+| `/apphome` | 1327 / 414KB | **1308 / 416KB** |
+| `/s/[[...params]]` | 1888 / 594KB | **1872 / 597KB** |
+| `/dr/[slug]` | 2032 / 634KB | **2013 / 636KB** |
+
+تعداد فایل‌های اولیه همون (23/26/26/42/44)؛ `check-initial-chunks.js` سبز. بیشترِ تفاوت از اینجاست: `lib-lucide-react` ‏61→38KB (barrel optimization حالا واقعاً کار می‌کنه)، runtime خود Next (`lib-next` + `webpack` + `main`) ‏+6.3KB خام / +2KB gz (یعنی runtime **سبک‌تر نشد**)، و `plasmic` ‏−1KB خام ولی +1.7KB gz (حالا از SWC رد می‌شه چون در `optimizePackageImports`ه). جمعاً حدود ۱۹KB خام کمتر و ۳KB gzip بیشتر.
+
+### CSS: یه تغییر رفتاری واقعی
+
+در 14.2، `react-loadable-manifest` برای هر `next/dynamic` همه‌ی فایل‌های CSS گروه chunkش رو داره (۶۹ → ۳۰۷ ورودی CSS). پس CSS کامپوننت‌های dynamicی که در SSR رندر می‌شن حالا از اول در `<head>` لینک می‌شه. قبلاً بعضی‌هاشون رو JS بعد از لود chunk تزریق می‌کرد. CSS که از اول لود می‌شه (render-blocking):
+
+| صفحه | قبل | بعد |
+|---|---|---|
+| `/` | ۲ فایل، 541KB خام / 87KB gz | ۹ فایل، 561KB / 92KB |
+| `/apphome/` | ۴ فایل، 604KB / 98KB | ۹ فایل، 561KB / 92KB |
+| `/s/` | ۵ فایل، 799KB / 126KB | ۱۲ فایل، 773KB / 123KB |
+
+قوانین CSS همونن (قبلی‌ها همه هستن، به‌علاوه‌ی CSS کامپوننت‌هایی مثل `RaviSummery`). اسکرین‌شات بعد از لود یکسانه. FCP در ۶ بار اجرا تفاوت معناداری نداشت (نویز ±۲۰۰ms).
+
+### هدرها
+
+- `/rate-us/`: قبلاً Next هدر `Cache-Control` خودش (`s-maxage=31536000, stale-while-revalidate`) رو جای هدر `headers()` می‌ذاشت. حالا همون هدری که در config نوشته شده (`public, max-age=86400, s-maxage=31536000, stale-while-revalidate=604800`، DR-13) واقعاً فرستاده می‌شه.
+- صفحه‌های 404: `Cache-Control` حالا `private, no-cache, no-store, …` هست (قبلاً بدون `private`). قبلاً هم `no-store` بود، پس CDN کش نمی‌کرد و فرقی نداره.
+- HTML صفحه‌های استاتیک (مثل `/rate-us/`) دیگه `crossorigin=""` روی تگ‌های script/link نداره. حالا مثل صفحه‌های SSR شده. همه same-origin هستن، پس اثری نداره.
+- redirectها، rewriteها، `robots.txt`، favicon، `sitemap-areas.xml` و `/_next/image`: status و بدنه یکی.
+
+### اندازه‌گیری در مرورگر (Chromium headless، موبایل 390px، build production، ۳ بار به نوبت)
+
+| صفحه | JS پارس‌شده | JS اجراشده | فراخوانی تابع تا `afterHydrate` + ۵s (۳ بار) |
+|---|---|---|---|
+| `/` قبل | 2610KB | 767KB | 236158، 236076، 244073 |
+| `/` بعد | **2593KB** | **765KB** | 236034، 237711، 230273 |
+| `/apphome/` قبل | 2610KB | 756KB | 217702، 223679، 207061 |
+| `/apphome/` بعد | **2594KB** | **754KB** | 216053، 231491، 231067 |
+
+تعداد فراخوانی‌ها در محدوده‌ی نویز اجراهاست (±۱۰٪). یعنی ارتقا اجرای کد رو نه کندتر کرد نه سریع‌تر؛ سودش امنیت و رفع باگه، نه سرعت.
+
+- **خطای hydration در لود:** `/` و `/apphome/` هر دو ۰ (۲ بار).
+- **۸ تست کلیک** (جستجو: تپ، تایپ، Enter → `/s`؛ برگشت؛ دیالوگ شهر؛ ورود؛ منو؛ جستجوی apphome): ۸/۸ در هر دو. React #418 در فلو کلیک در هر دو نسخه بین ۰ تا ۳۸ بار بود (همون نویز main) و نوع خطای جدیدی دیده نشد.
+- **پیکسل:** `/` و `/apphome/` در 390 و 1280px، قبل و بعد بایت‌به‌بایت یکسان.
+
+### تست‌ها
+`tsc`: ‏۵۰۷ خطا قبل و ۵۰۷ بعد، لیست‌ها یکی. Jest: ‏`lodashModularImports.test.ts`، `scripts/*.test.mjs`، و ۷۲ suite که `next/router|link|dynamic|head|image|script` یا `next.config` رو import می‌کنن: همه سبز، جز `AppointmentSms` (روی base هم fail می‌شه). `landingRows` و `productCardPresence` یه بار زیر بار fail شدن ولی جداگونه روی هر دو نسخه ۲ از ۲ سبز بودن.
+
+## ۳.۳۰ صفحهٔ اصلی سبک (lean home) برای بازدید معمولی مرورگر (2026-11-19)
+
+**تصمیم مالک:** صفحهٔ اصلی واقعی (`/`) همون اسپایک `/lab-home` بشه، بدون هیچ تغییر دیدنی یا رفتاری، فقط سریع‌تر. بدون فلگ GrowthBook.
+
+**الان:** `getServerSideProps` ‏`/` همون قراردادِ قبل رو داره (هدر `Cache-Control: public, s-maxage=3600`، `withCSR`، `withServerUtils`، همون فلگ‌ها، همون `<head>` و JSON-LD از `HomeSeo`) و فقط یه `lean: true` اضافه می‌کنه وقتی بازدید «معمولی» باشه. `_app` برای صفحه‌ای که `Component.lean(pageProps)` بگه بله، فقط خود صفحه رو رندر می‌کنه (بدون درخت providerهای سراسری)؛ بقیه‌ی صفحه‌ها مثل قبل `FullApp` می‌گیرن.
+
+- **ثابت، هیچ‌وقت hydrate نمی‌شن** (HTML سرور، کدشون به مرورگر نمی‌رسه — `labHome/server/renderStatic.tsx`): لوگو، میان‌برها، بنر اپ، خط SEO.
+- **باکس جستجو:** island خود صفحه، بلافاصله hydrate می‌شه (`labHome/searchIsland.tsx`، کار ایجنت دیگه).
+- **islandهای تأخیری** (`labHome/islands/`): روی سرور داخل درخت خود صفحه رندر می‌شن (همون markup صفحه‌ی کامل)، کدشون chunk جداست و فقط وقتی «دروازه»‌شون باز شد درخواست می‌شه: بعد از idle، یا با اولین لمس/hover/focus روی خودشون. تا اون موقع React همون HTML سرور رو نگه می‌داره (Suspense dehydrated) و بعد سرجاش hydrate می‌کنه. کلیکی که قبل از رسیدن کد بخوره رو React 18 دور می‌ریزه؛ اسکریپت inline ‏`ISLAND_CAPTURE_JS` اون رو در فاز capture می‌گیره، island رو باز می‌کنه و بعد از hydrate روی **همون گره‌ی DOM** دوباره `click()` می‌کنه. لینک‌ها (`<a href>`) دست نمی‌خورن. islandها `memo`ان چون boundaryِ dehydrateای که قبل از رسیدن کدش آپدیت بگیره رو React دور می‌ریزه و client-render می‌کنه.
+  - `session-header`: همون `Header` (پروفایل/«ورود»، زنگ اعلان، همبرگر، مگامنو و زیرمنوها) داخل همون providerهای `_app` (GrowthBook، `Provider` = react-query + مودال ورود + `EntryPoint`/getMe + app bridge + Google One Tap + toast، Plasmic global contexts = auth و exposureهای GrowthBook) به‌علاوه‌ی کار هر صفحه‌ی `_app` که حالا در `layouts/appGlobals.tsx` مشترکه (لود GrowthBook، RUM الاستیک، attribution، GTM ← Clarity/GA، push، ارتقای توکن، شیت پرداخت معوق، اسکریپت‌های routed، Plus SDK، `NavigationPerf`).
+  - `location` (Plasmic `LocationSelectionScript`)، `recent` (جستجوهای اخیر Plasmic + ورودی سازمانی برای کاربر واردشده؛ کلیک روی جستجوی اخیر از طریق `userSearchValue` در store جستجو به باکس می‌رسه)، `health` (دکمه‌ی دستیارهای سلامتی، فقط وقتی فلگ `home-page::health-assistants-button` روی سرور روشن باشه)، `consult` (`OnlineVisitPromote`)، `footer` (آکاردئون موبایل)، `bottom-nav`.
+  - هر island قبل از اولین رندر، کامپوننت‌های `next/dynamic` داخلش رو `preload` می‌کنه (`utils/preloadDynamic.ts`): next/dynamic در اولین رندر حتی با ماژول حاضر `null` می‌کشه و این برای HTMLی که بعداً hydrate می‌شه mismatch بود. chunkهاشون هم عمداً در اسکریپت‌های اول صفحه نیستن (LoadableContext روی سرور گزارش نمی‌شه).
+- **در idle:** رویداد Splunk ‏`home-page-load` (همون group/type/payload)، `router.prefetch('/s/[[...params]]')`، `warmAppShell`، و لود+اجرای chunk ‏`fullApp` تا رفتن به `/s` منتظرش نمونه.
+
+**کی صفحه‌ی کامل (همون صفحه‌ی امروز)؟**
+- سرور (`labHome/leanEligibility.ts`): زبان غیر از `fa` (‏`/en`)؛ هر سایت همکار یا هر `theme-config:<host>`ی که چیزی از قسمت‌های کشیده‌شده رو عوض کنه (فقط کلیدهای `oauth` و `shortcuts` با `homePageShortcuts` خاموش مجازن — `www.paziresh24.com` همینه)؛ `?partner:title=`؛ فلگ `search_plasmic_online_visit` روشن. ناوبری client-side به `/` هم همیشه کامله (`withCSR` ‏`{}` برمی‌گردونه).
+- کلاینت، `requestFullPage()` (`layouts/leanPage.ts`): کد کامل اول لود می‌شه، بعد `_app` همون صفحه رو کامل رندر می‌کنه (بدون فریم خالی). موقع بوت (`handOverAtBoot.ts`): دستگاه پزشک (`data-doctor-device`؛ پزشک موبایل از قبل با اسکریپت `_document` به `/_/` رفته)، شل اپ جدید، web view اپ، PWA نصب‌شده. بعد از getMe (`handOver.tsx`): دقیقاً وقتی صفحه‌ی امروز چیزی غیر از بدنه‌ی بیمار می‌کشید — `DoctorViewSwitcher` (`useDoctorViewSwapActive`/`useIsNewDoctorLauncherLoading`)، لودینگ ریدایرکت پزشک، یا هر هویت پزشک واردشده.
+- صفحه‌ی کامل حالا `modules/home/views/fullHome.tsx`ه (همون `Home` + layout قبلی، پشت `next/dynamic`)؛ `fullApp` با شروع ناوبری به `/` chunkش رو موازی با chunk صفحه می‌گیره (`homeRouteWarmup.tsx`).
+
+**chunk ‏`app-shell` (next.config):** از وقتی `fullApp` یه chunk async ‏`_app` شد، صفحه‌ها (که فقط chunkهای initial ‏`_app` رو می‌شناسن) هر ماژولی که با `fullApp` مشترک داشتن رو دوباره در chunkهای خودشون می‌آوردن: در اسپایک `/s` ‏+۱۶۱KB، `/dr` ‏+۱۱۸KB، `/apphome` ‏+۹۲KB خام. گروه `appShell` ماژول‌هایی که هم در chunk خود `full-app` هستن و هم در chunk initial یه صفحه رو در یه chunk می‌ذاره (بالاتر از `commons`، با `enforce` چون `/s` و `/dr` به `maxInitialRequests` می‌رسن). صفحه‌ی lean و islandهاش بیرون می‌مونن. فقط chunk خود `full-app`، نه chunkهای lazy زیرش: با اون‌ها (هدر، مودال ورود…) نصف اپ توی یه chunk ‏1.6MB جمع می‌شد و همه‌ی صفحه‌ها بیشتر دانلود می‌کردن (امتحان شد و برگشت).
+
+| JS خام که HTML درخواست می‌کنه | فعلی (4512) | اسپایک | الان |
+|---|---|---|---|
+| `/` | 2054KB (58 فایل) | – | **631KB (14 فایل، با island جستجو)** |
+| `/s/tehran/cardiovascular/` | 2433KB | 2594KB | 2501KB (+۶۸) |
+| `/dr/<slug>` | 2363KB | 2481KB | 2393KB (+۳۰) |
+| `/apphome` | 2073KB | 2165KB | 2090KB (+۱۷) |
+| `/booking/<slug>` | 2026KB | – | 2082KB (+۵۶) |
+
+باقی‌مونده‌ی چند ده KB، ماژول‌هاییه که بین chunkهای lazy زیر `fullApp` و صفحه‌ها مشترکن (قبلاً در initial ‏`_app` بودن).
+
+**باگ پیداشده در اسپایک:** مودال ورودِ lazy (`used`) وقتی برای اولین بار باز می‌شد، روی mount با effect ‏`pathname` خودش رو می‌بست — روی همه‌ی صفحه‌ها، نه فقط خانه. درست شد (`views/loginModal.tsx`).
+
+**گارد lint:** `no-restricted-imports` هر import از `src/pages/_app` رو خطا می‌کنه (اسپایک سه import ساکت `undefined` داشت). specهایی که `_app` رو mock می‌کردن حالا `@/common/growthbook/client` رو mock می‌کنن.
+
+**اندازه‌گیری:** پایین‌تر (جدول) — build production، Chromium sandbox، 390px@2x، CPU ×4، ۱۰۰ms / 1.2MB/s، سه اجرای یک‌درمیان در برابر build فعلی (`perf-search-native`، پورت 4512).
+
+**جعبه‌ی جستجوی سبک (island نازک، کار `sanij/thinisle`):** کامیت‌های `59524b424..d4503332d` اینجا cherry-pick شدن. island جستجو با `next/dynamic` (SSR) لود می‌شه تا chunkهاش (`lean-search`، حدود ۵۴KB خام) جزو اسکریپت‌های HTML باشن و با خود صفحه hydrate بشه — تنها استثنای قاعده‌ی «chunk island در اسکریپت‌های اول نیست». ماژول‌های `lean-search` و هرچی زیرشه هیچ‌وقت به `app-shell` نمی‌رن (next.config)، وگرنه `app-shell` ‏(۳۲۵KB) جزو JS اول خانه می‌شد (۵۷۶←۹۵۲KB؛ دیده و درست شد).
+
+**خانه ← `/s` بعد از lean:** اولین ناوبری، درخت `fullApp` رو برای اولین بار mount می‌کنه. سه چیز اون mount رو از صفحه‌ی فعلی سنگین‌تر می‌کرد و درست شد:
+- `Provider` یه QueryClient تازه می‌ساخت: حالا در مرورگر یکی برای هر بار لود صفحه (`layouts/appQueryClient.ts`)؛ islandهای خانه و `fullApp` همون رو می‌گیرن.
+- `EntryPoint` دوباره getMe می‌زد و یه چرخه‌ی `pending` وسط رندر `/s` می‌انداخت: حالا یه بار برای هر لود صفحه.
+- RUM انتقال صفحه، fade، prefetch داده و route changeهای Elastic با unmount شدن island وسط همون ناوبری قطع می‌شدن (همون انتقال گم می‌شد): `useSharedEffect` (یکی برای هر لود صفحه، تحویل بدون توقف در همون commit).
+
+با این‌ها (build قبل از island نازک، ۷ اجرا): URL ‏4553 در برابر 4651، اولین کارت 14123 در برابر 14446 — برابر یا بهتر.
+
+**کد `fullApp` و `/s` زودتر** (سه نسخه build و اندازه‌گیری شد):
+- chunkهای `fullApp` با `webpackPrefetch` (‏`leanPage.ts`) از اول با کمترین اولویت دانلود می‌شن (`<link rel=prefetch>`، جلوی درخواست‌های خود صفحه رو نمی‌گیرن) ولی اجرا نمی‌شن؛ chunkهای `/s` بعد از island هدر prefetch می‌شن.
+- **اجرا** (`warmSearchRoute` در `leanHome.tsx`: ‏`loadFullApp` + ‏`router.prefetch(..., { priority: true })` که ماژول صفحه رو هم اجرا می‌کنه): با اولین لمس/focus/کلید روی جعبه‌ی جستجو، وگرنه بعد از islandها در idle.
+- امتحان‌شده و کنار گذاشته: گرفتن و اجرای همه‌چیز بلافاصله بعد از island هدر با اولویت عادی ← ورود ۰.۸ ثانیه کندتر از فعلی و پنل ۳ ثانیه دیرتر؛ اجرا با اولین کلید تایپ‌شده (نه لمس) ← Enter ← `/s` حدود ۲.۵ ثانیه کندتر از فعلی (کد هنوز در حال اجرا بود).
+- هزینه: JS که تا ۶ ثانیه بعد از load دانلود می‌شه حالا هم‌اندازه‌ی فعلیه (۲۴۳۹ در برابر ۲۴۳۱KB، با کمترین اولویت)؛ JS اولیه‌ی HTML همون ۶۳۱KB.
+
+**اندازه‌گیری نهایی** (build ‏`HEAD`؛ میانه‌ی ۳ اجرای یک‌درمیان، Enter ۵ اجرا، ناوبری‌ها ۷ و ۵ اجرا)، میلی‌ثانیه از شروع ناوبری:
+
+| | فعلی (4512) | lean (4532) |
+|---|---|---|
+| JS خامی که HTML درخواست می‌کنه | 2054KB (58 فایل) | **631KB (14 فایل)** |
+| JS دانلودشده تا ۶ ثانیه بعد از load | 2431KB | 2439KB (fullApp با کمترین اولویت) |
+| FCP | 1648 | 1416 |
+| تعاملی (hydrate صفحه) | 6216 | **3016** |
+| باکس جستجو با tap باز می‌شه | 9309 | **1785** |
+| پنل پیشنهاد دیده می‌شه | 10487 | **7079** |
+| ردیف‌های پیشنهاد (بدون تایپ، `rows.js`) | 11807 | **10910** |
+| Enter ← URL ‏`/s` (فاصله از Enter) | 1981 | **918** |
+| Enter ← URL ‏`/s` (زمان مطلق) | 14345 | **9122** |
+| دکمه‌ی «ورود» کار می‌کنه / مودال دیده می‌شه | 12314 / 13857 | **9293 / 10952** |
+| خانه ← `/s` ۱۲ ثانیه بعد از load (۷ اجرا): URL / اولین کارت | 4580 / 14302 | 4858 / 14370 |
+| خانه ← `/s` در ثانیه‌ی ۱۷.۵ (۵ اجرا): URL / اولین کارت | 3919 / 12743 | 4645 / 14203 ⚠️ |
+
+عددها پرنوسانن (CPU مشترک سرور؛ کارت lean در ثانیه‌ی ۱۷.۵ بین ۱۲.۳ و ۱۶.۰ ثانیه).
+- **ناوبری بدون لمس جعبه** (مثلاً میان‌بر یا لینک): کد آماده‌ست؛ چیزی که مونده mount اول درخت `fullApp` (providerها، هدر) سر همون ناوبریه که در صفحه‌ی فعلی از قبل mount شده: URL حدود ۰.۳ تا ۰.۷ ثانیه و اولین کارت ۰ تا ۱.۵ ثانیه کندتر. تنها راه باقی‌مونده، تحویل خانه به `fullApp` در idle (رندر کامل خانه، همون هزینه‌ای که lean حذف کرده) یا mount از پیش providerهاست؛ انجام نشده.
+- **ردیف‌ها دیرتر از پنل:** بخش پیشنهاد با providerهای واقعی بعد از باز شدن پنل لود می‌شه و اجرای `fullApp` با لمس جعبه هم‌زمانه، پس ردیف‌ها حدود ۴ تا ۵ ثانیه بعد از پنل میان (فعلی حدود ۰.۵ ثانیه)، ولی در زمان مطلق هنوز زودتر از فعلی. «rows: null» در اندازه‌گیری island نازک همینه: Enter قبل از رسیدن ردیف‌ها. باگ نیست: تایپ ردیف‌ها رو نشون می‌ده (تست کلیک).
+
+**برابری رویدادها** (`lean/parity.js`، ۲۵ ثانیه، ناشناس موبایل): همون رویدادهای آماری (Splunk ‏`home-page-load`، GTM/dataLayer، Clarity، Plus SDK، RUM، getMe، megaMenu، GrowthBook). فرق‌ها: `home-page-load` در lean ‏`terminal_id` هم داره؛ `setTerminal` یه بار به‌جای دو بار؛ `seapi/v1/search/ir` و `getbaseinfo` در lean تا اولین تماس با جعبه‌ی جستجو زده نمی‌شن (درخواست داده‌ی جعبه‌ی جستجوست، رویداد آماری نیست؛ طراحی island نازک).
+
+**کلیک‌ها** (`clicks.js`): tap جستجو، تایپ و ردیف‌ها، Enter ← `/s`، back، دیالوگ شهر، ورود (مودال)، همبرگر، جستجوی `/apphome` — هر ۸ مورد روی هر دو OK. مگامنو دسکتاپ (کلیک زود، replay) OK، زیرمنو با hover ‏۵۳←۵۳ لینک، آکاردئون فوتر موبایل ۰←۱۱. خطای hydration: `/`، `/dr`، `/apphome`، `/booking` صفر؛ `/s` همون خطاهای 418/423/425 فعلی (هر دو یکسان).
+
+**تست:** پیکسل `/` ناشناس 390@2x و 1280 در برابر 4512: **۰ پیکسل تفاوت**. خطای hydration روی `/`: ۰. tsc: ۵۰۷ خطا، برابر پایه. jest: ۲۲ suite / ۱۵۸ تست (همراه specهای parity جعبه‌ی جستجو). specها: `labHome/__tests__/` (قواعد صلاحیت، hand-over با getMe ماک، island + replay کلیک)، `layouts/leanPage.spec.tsx`.
+
+**هنوز روی حساب واقعی تست نشده** (بدون حساب در sandbox): کاربر واردشده (آواتار/منو/زنگ اعلان/شیت پرداخت معوق/ورودی سازمانی)، پزشک دسکتاپ (hand-over و `DoctorViewSwitcher`)، پزشک موبایل بدون فلگ دستگاه، نمای بیمارِ پزشک، اپ اندروید (web view/شل جدید) و PWA نصب‌شده.
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 

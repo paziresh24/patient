@@ -17,7 +17,6 @@ import { Section } from '../../types/suggestion';
 import classNames from '@/common/utils/classNames';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { Fragment } from '@/common/fragment';
-import { preloadable } from '@/common/fragment/preloadable';
 import { useSearch } from '../../hooks/useSearch';
 import { useSearchHint } from '../../hooks/useSearchHint';
 const SuggestionContent = dynamic(() => import('../../components/suggestion/suggestionContent'));
@@ -25,16 +24,9 @@ const SuggestionContent = dynamic(() => import('../../components/suggestion/sugg
 // lazily and client-only so a search box on a partner/university host (where it is
 // never allowed to render) does not even pay for the bytes.
 import SearchGlobalContextsProvider from '../../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
-import { Fragment2 } from '@/common/fragment/fragment2';
-// Preloadable so a page can load it before its first render: as a plain dynamic() the box rendered
-// nothing in its first commit and appeared a painted frame later, pushing the whole search page down
-// ~58px on home → /s/… (docs/performance.md §۳.۲۱). The header also imports this file, so nothing
-// here preloads eagerly; the search page calls `preloadSearchBox()`.
-const { Component: PlasmicSearchLazy, preload: preloadSearchBox } = preloadable(
-  dynamic(() => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch')),
-  () => import('.plasmic/plasmic/paziresh_24_search/PlasmicSearch').then(m => m.default),
-);
-export { preloadSearchBox };
+import { Fragment2, fragmentDataAttributes } from '@/common/fragment/fragment2';
+import ErrorBoundary from '@/common/components/layouts/errorBoundary';
+import { SearchBox } from './searchBox/fullSearchBox';
 
 interface SuggestionProps {
   overlay?: boolean;
@@ -43,6 +35,10 @@ interface SuggestionProps {
   defaultInputValue?: string;
   setDefaultInputValue?: (value: string) => void;
   showPlasmicSuggestion?: boolean;
+  /**
+   * Test seam: render this component (PlasmicSearch's props API) instead of the plain-React box — the parity specs
+   * pass the generated PlasmicSearch here to compare the two. Pages never set it. docs/performance.md §۳.۲۷
+   */
   plasmicSearchComponent?: ComponentType<any>;
   className?: string;
   /** `home` = the web home page (hint experiment); `keep` = leave the page's own hint (app home). Anywhere else: «جستجو در پذیرش۲۴». */
@@ -74,7 +70,6 @@ export const Suggestion = (props: SuggestionProps) => {
     className,
     searchHint,
   } = props;
-  const PlasmicSearch = plasmicSearchComponent ?? PlasmicSearchLazy;
   const router = useSearchRouter();
   const { selectedFilters, searchCity } = useSearch();
   const isOpenSuggestion = useSearchStore(state => state.isOpenSuggestion);
@@ -301,39 +296,43 @@ export const Suggestion = (props: SuggestionProps) => {
 
   if (showPlasmicSuggestion) {
     const textFromQuery = typeof router.query.text === 'string' ? router.query.text : '';
+    const args = {
+      onClickCity: (val: any) => {
+        onChangeCity({ ...val });
+      },
+      selectedCity: city,
+      // On a search page the URL says what was searched: the store and the previous response (kept while the
+      // next one loads) still hold the last text for a moment.
+      defaultValue: router.pathname.startsWith('/s')
+        ? textFromQuery || defaultInputValue || ''
+        : textFromQuery || userSearchValue || defaultInputValue || selectedFilters?.text || '',
+      onClickOverlay: handleClickOverlay,
+      onFocusChange: (val: any) => {
+        setIsOpenSuggestion(val);
+      },
+      isAroundMe: city.is_aroundme,
+      searchPlaceholder: hint.placeholder,
+      searchPlaceholderAnimated: hint.animated,
+      searchPlaceholderLeaving: hint.leaving,
+    };
     return (
       <div ref={setPlasmicBox} className={classNames('w-full lg:w-[50rem] py-2 px-2 md:px-0', className)}>
         <SearchGlobalContextsProvider>
-          {/* Keyed on the URL's text: the Plasmic box reads `defaultValue` once, so after Back from «دیسک کمر» to a
+          {/* Keyed on the URL's text: the box reads `defaultValue` once, so after Back from «دیسک کمر» to a
               page without a text it kept «دیسک کمر», and the next search carried it (owner, 2026-10-29). */}
-          <Fragment2
-            key={textFromQuery}
-            name="SearchInput"
-            Component={PlasmicSearch}
-            args={{
-              onClickCity: (val: any) => {
-                onChangeCity({ ...val });
-              },
-              selectedCity: city,
-              // On a search page the URL says what was searched: the store and the previous response (kept while the
-              // next one loads) still hold the last text for a moment.
-              defaultValue: router.pathname.startsWith('/s')
-                ? textFromQuery || defaultInputValue || ''
-                : textFromQuery || userSearchValue || defaultInputValue || selectedFilters?.text || '',
-              onClickOverlay: handleClickOverlay,
-              onFocusChange: (val: any) => {
-                setIsOpenSuggestion(val);
-              },
-              isAroundMe: city.is_aroundme,
-              searchPlaceholder: hint.placeholder,
-              searchPlaceholderAnimated: hint.animated,
-              searchPlaceholderLeaving: hint.leaving,
-            }}
-            variants={{
-              hasOverlay: overlay,
-              isFocus: isOpenSuggestion,
-            }}
-          />
+          {plasmicSearchComponent ? (
+            <Fragment2
+              key={textFromQuery}
+              name="SearchInput"
+              Component={plasmicSearchComponent}
+              args={args}
+              variants={{ hasOverlay: overlay, isFocus: isOpenSuggestion }}
+            />
+          ) : (
+            <ErrorBoundary key={textFromQuery}>
+              <SearchBox {...fragmentDataAttributes('SearchInput')} {...args} hasOverlay={overlay} isFocus={isOpenSuggestion} />
+            </ErrorBoundary>
+          )}
         </SearchGlobalContextsProvider>
       </div>
     );
@@ -341,7 +340,12 @@ export const Suggestion = (props: SuggestionProps) => {
   return (
     <div className="w-full py-2 px-2 md:px-0 lg:w-[50rem] relative" ref={ref}>
       {isOpenSuggestion && overlay && (
-        <div data-hide-bottom-nav="" className="fixed top-0 bottom-0 left-0 right-0 z-infinity bg-slate-900 bg-opacity-60" id="modal" onClick={handleClose} />
+        <div
+          data-hide-bottom-nav=""
+          className="fixed top-0 bottom-0 left-0 right-0 z-infinity bg-slate-900 bg-opacity-60"
+          id="modal"
+          onClick={handleClose}
+        />
       )}
       <SearchBar
         isOpenSuggestion={isOpenSuggestion}

@@ -14,6 +14,7 @@
 import { viewPageLink } from "@/modules/search/functions/viewPageLink";
 import { searchActionTitleFor } from "@/modules/profile/utils/psychologistWording";
 import { tomanSign } from '@/common/components/atom/toman/toman';
+import { useHydrated } from "@/common/hooks/useHydrated";
 import * as React from "react";
 
 import Head from "next/head";
@@ -265,6 +266,8 @@ function PlasmicProductCard__RenderFunc(props: {
   const $refs = refsRef.current;
 
   const globalVariants = _useGlobalVariants();
+  // the hostname is only known in the browser: false until hydrated, so the first render matches the server HTML
+  const isHydrated = useHydrated();
 
   const stateSpecs: Parameters<typeof useDollarState>[0] = React.useMemo(
     () => [
@@ -2089,9 +2092,11 @@ function PlasmicProductCard__RenderFunc(props: {
           {(() => {
             try {
               return (() => {
-                const isSpecificDomain = new RegExp(
-                  "paziresh24.com|plasmic.app"
-                ).test(globalThis.location.hostname);
+                const isSpecificDomain =
+                  isHydrated &&
+                  new RegExp("paziresh24.com|plasmic.app").test(
+                    globalThis.location.hostname
+                  );
                 const isOutline = $props.actionButtons?.[0]?.outline;
                 const noTopTitle = !$props.actionButtons?.[0]?.top_title;
                 return isSpecificDomain && isOutline && noTopTitle;

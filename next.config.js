@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 
 const nextTranslate = require('next-translate');
+const { withSentryConfig } = require('@sentry/nextjs/config');
 const { consultLegacyRedirects, consultRetiredRedirects } = require('./src/common/constants/consultLegacyRedirects');
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -54,7 +55,11 @@ const nextConfig = {
       'antd',
       '@ant-design/icons',
       '@ant-design/pro-components',
-      'lodash',
+      // 'lodash' must NOT be listed here: optimizePackageImports wins over modularizeImports, so
+      // `import { uniq } from "lodash"` (Plasmic codegen in .plasmic/**) became
+      // `__barrel_optimize__?names=uniq!=!lodash`. lodash.js is a UMD bundle, not a barrel, so the
+      // barrel loader falls back to re-exporting the WHOLE file (~70KB min). Without it the
+      // `modularizeImports.lodash` rule below rewrites to `lodash/uniq` (docs/performance.md §۳.۲۴).
       'lucide-react',
     ],
   },
@@ -73,10 +78,16 @@ const nextConfig = {
       transform: 'lodash/{{member}}',
     },
   },
-  transpilePackages: ['@plasmicpkgs/plasmic-rich-components'],
+  // Since Next 14.2 every `optimizePackageImports` entry (ours + Next's defaults, e.g. antd) is also added to
+  // transpilePackages, so pages' server bundles now bundle antd's `es/` build instead of requiring `antd/lib`.
+  // That code deep-imports `rc-util/es/…`, `rc-picker/es/…`, `rc-pagination/es/…`, `@ant-design/icons-svg/es/…`:
+  // left external, Node loads those ESM files with extensionless imports and fails (ERR_MODULE_NOT_FOUND,
+  // "Failed to collect page data for /factor/v3"). Bundling them too is antd's own advice for the pages router.
+  // docs/performance.md §۳.۲۹
+  transpilePackages: ['@plasmicpkgs/plasmic-rich-components', 'rc-util', 'rc-picker', 'rc-pagination', '@ant-design/icons-svg'],
   compress: true,
   poweredByHeader: false,
-  webpack: (config, { isServer, dev }) => {
+  webpack: (config, { isServer, dev, nextRuntime }) => {
     // Hami messenger stylesheets: injected only while the messenger is mounted (see the loader).
     const cssRule = config.module.rules.find(rule => Array.isArray(rule.oneOf));
     if (cssRule) {
@@ -110,6 +121,13 @@ const nextConfig = {
       return config;
     }
 
+    // Not for the edge runtime (Sentry's edge instrumentation): its named chunks (lib-next.js …) land in
+    // .next/server next to the Node ones with the same names, and the edge copy (uses `self`) overwrote the
+    // Node chunk → "self is not defined" at build.
+    if (nextRuntime === 'edge') {
+      return config;
+    }
+
     // بهینه‌سازی webpack splitChunks
     config.optimization = {
       ...config.optimization,
@@ -139,6 +157,35 @@ const nextConfig = {
             type: /javascript/,
             minChunks: 4,
             priority: 5,
+          },
+          // Lean split (docs/performance.md §۳.۳۰): the full app tree is an async chunk of `_app` now (`full-app`,
+          // leanPage.ts), and pages only know about `_app`'s *initial* chunks — so every module the full app shares
+          // with a page used to be shipped twice (in the page's chunks and in the full app's). Those modules go into
+          // one `app-shell` chunk instead: every non-lean page loads the full app anyway, so it adds nothing there;
+          // the lean `/` and its islands are left out (they load it only in idle, with the full app).
+          appShell: {
+            name: 'app-shell',
+            type: /javascript/,
+            chunks: chunk => chunk.name !== 'pages/index' && chunk.name !== 'pages/_app',
+            // ...or in one of the lean home's lazy chunks (its islands load the same providers and header code the full
+            // app has; the lean home loads the full app in idle, so that code would otherwise come twice).
+            // in the full app's own chunk (not its lazy chunks: through the header, the login modal… they reach
+            // most of the app, and this chunk would become all of it) and in some page's initial chunk
+            test: (module, { chunkGraph }) => {
+              const chunks = Array.from(chunkGraph.getModuleChunksIterable(module));
+              return (
+                // the search island is in the lean home's HTML: what it shares with the full app stays out of here,
+                // or the home would load the full app's shared code before it is interactive
+                !chunks.some(chunk => chunk.name === 'lean-search') &&
+                chunks.some(chunk => chunk.name === 'full-app') &&
+                chunks.some(chunk => (chunk.name !== 'pages/index' && chunk.canBeInitial()) || isLazyUnderHome(chunk))
+              );
+            },
+            // above `commons`: a module both groups want would otherwise stay duplicated whenever a page is at
+            // maxInitialRequests (/s, /dr) — `enforce` ignores that limit
+            enforce: true,
+            priority: 6,
+            reuseExistingChunk: true,
           },
           antd: {
             test: /[\\/]node_modules[\\/](antd|@ant-design|rc-)/,
@@ -515,4 +562,55 @@ const nextConfig = {
 
 const moduleExports = () => plugins.reduce((acc, next) => next(acc), nextConfig);
 
-module.exports = moduleExports();
+
+
+// A lazy chunk of the home page (the lean home's deferred islands, the full home; not the search island) — `appShell` group.
+const lazyUnderHome = new WeakMap();
+function isLazyUnderHome(chunk) {
+  if (chunk.canBeInitial()) return false;
+  if (lazyUnderHome.has(chunk)) return lazyUnderHome.get(chunk);
+  let found = false;
+  const seen = new Set();
+  const queue = Array.from(chunk.groupsIterable);
+  let underSearch = false;
+  while (queue.length && !underSearch) {
+    const group = queue.shift();
+    if (seen.has(group)) continue;
+    seen.add(group);
+    // the search island (and what it loads on the first tap) must never wait for `app-shell`: its chunks are in
+    // the home's HTML (leanHome.tsx), and `app-shell` is the full app's code
+    if (group.chunks.some(c => c.name === 'lean-search')) underSearch = true;
+    else if (group.chunks.some(c => c.name === 'pages/index')) found = true;
+    else queue.push(...group.parentsIterable);
+  }
+  if (underSearch) found = false;
+  lazyUnderHome.set(chunk, found);
+  return found;
+}
+
+// Sentry (official setup, self-hosted https://sentry.p24cloud.ir). Source maps are uploaded only when
+// SENTRY_AUTH_TOKEN exists at build time (the production image build in CI); other builds skip it.
+module.exports = withSentryConfig(moduleExports(), {
+  sentryUrl: 'https://sentry.p24cloud.ir/',
+  org: 'paziresh24',
+  project: 'patient',
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  release: { name: process.env.SENTRY_RELEASE || undefined },
+  // Only print upload logs in CI.
+  silent: !process.env.CI,
+  // Upload a larger set of source maps for more readable stack traces.
+  widenClientFileUpload: true,
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+    // productionBrowserSourceMaps above keeps the maps public on purpose (owner, 2025-12-11);
+    // Sentry would otherwise delete the browser maps after upload.
+    deleteSourcemapsAfterUpload: false,
+  },
+  webpack: {
+    autoInstrumentServerFunctions: true,
+    autoInstrumentMiddleware: true,
+    treeshake: {
+      removeDebugLogging: true,
+    },
+  },
+});

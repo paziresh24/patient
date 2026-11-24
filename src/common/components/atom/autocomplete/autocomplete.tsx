@@ -73,7 +73,8 @@ export const Autocomplete = (props: AutocompleteProps) => {
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.keyCode === 13) {
-      handleSetInputValue(filteredSuggestions[activeSuggestion]);
+      const selected = filteredSuggestions[activeSuggestion];
+      if (selected) handleSetInputValue(selected);
     } else if (e.keyCode === 38) {
       if (activeSuggestion === 0) {
         return;

@@ -20,7 +20,8 @@ jest.mock('next/config', () => {
 });
 jest.mock('uuid', () => ({ v4: () => 'id' }));
 jest.mock('next/dynamic', () => ({ __esModule: true, default: () => () => null }));
-jest.mock('../../pages/_app', () => ({ growthbook: { ready: true } }));
+jest.mock('@/common/growthbook/client', () => ({
+  isEnabledGrowthbook: false, growthbook: { ready: true } }));
 jest.mock('@growthbook/growthbook-react', () => ({
   useFeatureValue: (key: string, fallback: unknown) => (key === 'search:use-front-end-search-view-event' ? { routes: ['*'] } : fallback),
   useFeatureIsOn: () => false,
@@ -44,7 +45,7 @@ jest.mock('next/router', () => ({
   useRouter: () => ({ ...route, events: { on() {}, off() {} }, push() {}, replace() {}, prefetch: async () => undefined }),
 }));
 jest.mock('@/modules/search/view/suggestion', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/modules/search/view/suggestion/suggestion', () => ({ preloadSearchBox: async () => undefined }));
+jest.mock('@/modules/search/view/suggestion/suggestion', () => ({ __esModule: true, default: () => null, Suggestion: () => null }));
 jest.mock('@/modules/search/components/filters/mobileToolbar', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/modules/search/components/filters/rowFilter', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/modules/search/view/filter', () => ({ __esModule: true, default: () => null }));

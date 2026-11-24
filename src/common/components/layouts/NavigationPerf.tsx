@@ -1,6 +1,6 @@
 import Router from 'next/router';
 import getConfig from 'next/config';
-import { useEffect } from 'react';
+import { useSharedEffect } from '@/common/hooks/useSharedEffect';
 import { markHydrated } from '@/common/hooks/useProgressiveMount';
 import { startNextDataPrefetch } from '@/common/services/navigation/nextDataPrefetch';
 import { startRouteFade } from '@/common/services/navigation/routeFade';
@@ -12,7 +12,8 @@ import { startRouteTransitionRum } from '@/common/services/rum/routeTransition';
  * Renders nothing. See docs/performance.md.
  */
 export default function NavigationPerf() {
-  useEffect(() => {
+  // one per page load: the lean home's island and the full app hand it over without losing a transition (useSharedEffect.ts)
+  useSharedEffect('navigation-perf', () => {
     // Runs after the hydration commit: from now on long lists mount progressively.
     markHydrated();
     const stopPrefetch = startNextDataPrefetch(Router);
@@ -25,7 +26,7 @@ export default function NavigationPerf() {
       stopFade();
       stopRum();
     };
-  }, []);
+  });
 
   return null;
 }

@@ -3,7 +3,7 @@ import { formData } from '@/common/utils/formData';
 import { useMutation } from '@tanstack/react-query';
 import { useInvalidateUserActiveTurnsCount } from '@/common/apis/services/booking/getUserActiveTurnsCount';
 import { setTerminal } from '../auth/setTerminal';
-import { growthbook } from 'src/pages/_app';
+import { growthbook } from '@/common/growthbook/client';
 import { getCookie } from 'cookies-next';
 
 interface Params {

@@ -443,9 +443,10 @@ function PlasmicProfileHead__RenderFunc(props: {
                       typeof destination === "string" &&
                       destination.startsWith("#")
                     ) {
+                      // Not every profile renders the target section (e.g. no phone/address block).
                       document
                         .getElementById(destination.substr(1))
-                        .scrollIntoView({ behavior: "smooth" });
+                        ?.scrollIntoView({ behavior: "smooth" });
                     } else {
                       __nextRouter?.push(destination);
                     }
@@ -487,9 +488,10 @@ function PlasmicProfileHead__RenderFunc(props: {
                       typeof destination === "string" &&
                       destination.startsWith("#")
                     ) {
+                      // Not every profile renders the target section (e.g. no phone/address block).
                       document
                         .getElementById(destination.substr(1))
-                        .scrollIntoView({ behavior: "smooth" });
+                        ?.scrollIntoView({ behavior: "smooth" });
                     } else {
                       __nextRouter?.push(destination);
                     }

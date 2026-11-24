@@ -9,9 +9,17 @@ const calendarFormat = {
   sameElse: 'jD jMMMM ساعت HH:mm',
 } as const;
 
+/** Iran: +03:30 all year (no daylight saving since 2022). */
+const TEHRAN_OFFSET_MINUTES = 210;
+
+/**
+ * The clinic's clock in Iran (fixed +03:30), whatever the runtime's time zone — also for «امروز / فردا». The server
+ * (UTC) and the browser must draw the same text, else React #418/#423 on the doctor page (live 2026-11-24: server
+ * «جمعه ساعت 04:30», browser «جمعه ساعت 08:00»).
+ */
 export const formatSamanAvailabilityTime = (timeString?: string | null) => {
   if (!timeString) return '';
-  return moment(timeString).locale('fa').calendar(undefined, calendarFormat);
+  return moment(timeString).utcOffset(TEHRAN_OFFSET_MINUTES).locale('fa').calendar(undefined, calendarFormat);
 };
 
 export const samanTimeToUnixSeconds = (timeString?: string | null): number | null => {

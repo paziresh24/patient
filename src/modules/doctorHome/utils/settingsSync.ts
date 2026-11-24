@@ -1,6 +1,7 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import { create } from 'zustand';
 import { syncLog } from './syncLog';
+import { SETTINGS_SYNC_STORAGE_KEY } from './settingsSyncPending';
 
 /**
  * One queue for every change made on the profile/settings screens.
@@ -24,7 +25,7 @@ type Handler<P> = {
   targets: (payload: P) => Target[];
 };
 
-const STORAGE_KEY = 'p24-settings-sync';
+const STORAGE_KEY = SETTINGS_SYNC_STORAGE_KEY;
 const RETRY_AFTER_MS = [2_000, 5_000, 10_000, 20_000, 30_000, 60_000];
 const handlers = new Map<string, Handler<any>>();
 let client: QueryClient | null = null;

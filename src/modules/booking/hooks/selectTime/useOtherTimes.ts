@@ -24,10 +24,7 @@ export const useOtherTimes = ({ centerId, serviceId, userCenterId, serverId, onE
       return_type: 'calendar',
     });
     onEvent(data);
-    const {
-      calendar: { turns },
-    } = data;
-    return turns;
+    return data?.calendar?.turns ?? [];
   };
 
   const getTimeByDay = async (day: number) => {

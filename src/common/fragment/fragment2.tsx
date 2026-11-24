@@ -1,6 +1,6 @@
 import { ComponentType } from 'react';
 import ErrorBoundary from '../components/layouts/errorBoundary';
-import { growthbook } from 'src/pages/_app';
+import { growthbook } from '@/common/growthbook/client';
 import { getFeatures } from './features';
 
 type ComponentMeta = {
@@ -49,6 +49,16 @@ const componentMetaByName: Record<string, ComponentMeta> = {
   Risman: { id: 'KinPlL1Jj1j3', projectId: 'bN5uNsAhTefwW3S14VjvMG' },
 };
 
+/** The attributes `Fragment2` puts on a component's root (e2e and analytics find the component by them). */
+export const fragmentDataAttributes = (name: string) => {
+  const meta = componentMetaByName[name];
+  return {
+    'data-fragment-component-id': meta?.id ?? '',
+    'data-fragment-project-id': meta?.projectId ?? '',
+    'data-fragment-component': name,
+  };
+};
+
 interface DynamicPlasmicProps {
   name: string;
   Component: ComponentType<any>;
@@ -59,15 +69,12 @@ interface DynamicPlasmicProps {
 export const Fragment2 = ({ name, Component, variants, args }: DynamicPlasmicProps) => {
   if (!Component || !name) return null;
 
-  const meta = componentMetaByName[name];
   const features = getFeatures({ provider: growthbook });
 
   return (
     <ErrorBoundary>
       <Component
-        data-fragment-component-id={meta?.id ?? ''}
-        data-fragment-project-id={meta?.projectId ?? ''}
-        data-fragment-component={name}
+        {...fragmentDataAttributes(name)}
         {...args}
         {...features}
         {...variants}
