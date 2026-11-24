@@ -7,7 +7,7 @@ import { useRouter } from 'next/router';
 import { ReactNode, useEffect } from 'react';
 import { DoctorReviewsV2 } from './DoctorReviewsV2';
 
-export const REVIEWS_V2_PATH = '/dashboard/reviews-v2';
+export const REVIEWS_V2_PATH = '/dashboard/ravi/docside';
 export const loginUrlFor = (path: string) => `/login?redirect_url=${encodeURIComponent(path)}`;
 
 const Centered = ({ children }: { children: ReactNode }) => <div className="flex flex-grow items-center justify-center p-6 text-center">{children}</div>;
