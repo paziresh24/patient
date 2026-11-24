@@ -617,6 +617,47 @@ describe('server HTML', () => {
       expect(native).toBe(plasmic);
     }
   });
+
+  // /s/?text=… : the hidden URL-text node is empty on the server, so the hydration render must be empty too —
+  // otherwise React #418/#423 and the whole page is re-rendered on the client (live 2026-11-24, /s/lordegan/?text=قلب).
+  it('hydrates a /s/?text=… page without a mismatch, the URL text right after', async () => {
+    const { renderToString } = require('react-dom/server');
+    const { hydrateRoot } = require('react-dom/client');
+    mockScreen = [];
+    window.history.replaceState(null, '', '/s/lordegan/?text=%D9%82%D9%84%D8%A8');
+    const { DataProvider } = jest.requireActual('@plasmicapp/host');
+    const { SearchBox } = require('./fullSearchBox');
+    const box = (
+      <DataProvider name="Growthbook" data={{ isReady: false, features: {}, attributes: {} }}>
+        <SearchBox
+          data-fragment-component-id="d_qMEJ14UZf0"
+          data-fragment-project-id="sMdpLWyxbzDCruwMRffW2m"
+          data-fragment-component="SearchInput"
+          selectedCity={ALL_CITIES}
+          isFocus={false}
+        />
+      </DataProvider>
+    );
+    const html = renderToString(box);
+    expect(html).not.toContain('قلب');
+    const host = document.createElement('div');
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    const recoverable: unknown[] = [];
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    let root: any;
+    await act(async () => {
+      root = hydrateRoot(host, box, { onRecoverableError: (e: unknown) => recoverable.push(e) });
+    });
+    const mismatches = errors.mock.calls.filter(c => /did not match|Expected server HTML|Hydration failed|while hydrating/i.test(String(c[0])));
+    errors.mockRestore();
+    expect(recoverable).toEqual([]);
+    expect(mismatches).toEqual([]);
+    expect(host.textContent).toContain('قلب');
+    act(() => root.unmount());
+    host.remove();
+    window.history.replaceState(null, '', '/');
+  });
 });
 
 describe('class provenance', () => {
