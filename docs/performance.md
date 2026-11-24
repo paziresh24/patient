@@ -863,6 +863,66 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 
 **تله:** اگه کسی باکس رو توی پلاسمیک عوض کنه و sync کنه، باکس سایت عوض **نمی‌شه** و تست parity قرمز می‌شه. اون موقع باید تغییر رو دستی به `searchBox/` آورد، نه اینکه تست رو عوض کرد.
 
+## ۳.۲۹ ارتقای Next به ۱۴.۲ (14.1.0 → 14.2.35) (2026-11-18)
+
+**چرا:** وصله‌های امنیتی (14.1.0 در npm deprecated‌ه به‌خاطر آسیب‌پذیری)، رفع باگ‌ها، و runtime کلاینت. قرار بود رفتار هیچ‌جا عوض نشه.
+
+### چی عوض شد
+
+- `package.json`: فقط `next` ‏14.1.0 → 14.2.35 (`@next/env`، `@swc/helpers` 0.5.5 و باینری‌های SWC هم همراهش). `@next/third-parties` ‏(15.3.4)، `next-translate` ‏1.6.0 و `@next/bundle-analyzer` با 14.2 سازگارن و دست نخوردن. `@next/font` جایی import نمی‌شه.
+- `next.config.js`: `rc-util`، `rc-picker`، `rc-pagination` و `@ant-design/icons-svg` به `transpilePackages` اضافه شدن. **دلیل:** از 14.2 هر چی در `optimizePackageImports` هست (مال ما و لیست پیش‌فرض خود Next، از جمله `antd`) خودکار به `transpilePackages` هم اضافه می‌شه. پس باندل سرور صفحه‌ها (pages) دیگه `antd/lib` رو require نمی‌کنه و نسخه‌ی `es` رو باندل می‌کنه. اون کد مستقیم `rc-util/es/...` و مشابهش رو import می‌کنه. اگه اینا external بمونن، Node فایل‌های ESMی رو لود می‌کنه که importهاشون پسوند ندارن، و build با `ERR_MODULE_NOT_FOUND` / `Failed to collect page data for /factor/v3` می‌شکنه. باندل کردن این چهار پکیج همون توصیه‌ی خود antd برای pages router‌ه. روی کد کلاینت اثر قابل‌دیدنی نداره (پایین).
+- lodash: لیست پیش‌فرض `optimizePackageImports` و قانون پیش‌فرض `modularizeImports.lodash` در 14.2 با 14.1 یکیه. در هیچ source mapی `lodash/lodash.js` نیست و `lodashModularImports.test.ts` سبزه (§۳.۲۴ سر جاشه).
+
+### اندازه‌ی JS اولیه (`build-manifest`، `_app` + صفحه، gzip سطح ۹)
+
+| صفحه | قبل خام / gz | بعد خام / gz |
+|---|---|---|
+| `_app` | 1271 / 394KB | **1252 / 397KB** |
+| `/` | 1331 / 415KB | **1312 / 418KB** |
+| `/apphome` | 1327 / 414KB | **1308 / 416KB** |
+| `/s/[[...params]]` | 1888 / 594KB | **1872 / 597KB** |
+| `/dr/[slug]` | 2032 / 634KB | **2013 / 636KB** |
+
+تعداد فایل‌های اولیه همون (23/26/26/42/44)؛ `check-initial-chunks.js` سبز. بیشترِ تفاوت از اینجاست: `lib-lucide-react` ‏61→38KB (barrel optimization حالا واقعاً کار می‌کنه)، runtime خود Next (`lib-next` + `webpack` + `main`) ‏+6.3KB خام / +2KB gz (یعنی runtime **سبک‌تر نشد**)، و `plasmic` ‏−1KB خام ولی +1.7KB gz (حالا از SWC رد می‌شه چون در `optimizePackageImports`ه). جمعاً حدود ۱۹KB خام کمتر و ۳KB gzip بیشتر.
+
+### CSS: یه تغییر رفتاری واقعی
+
+در 14.2، `react-loadable-manifest` برای هر `next/dynamic` همه‌ی فایل‌های CSS گروه chunkش رو داره (۶۹ → ۳۰۷ ورودی CSS). پس CSS کامپوننت‌های dynamicی که در SSR رندر می‌شن حالا از اول در `<head>` لینک می‌شه. قبلاً بعضی‌هاشون رو JS بعد از لود chunk تزریق می‌کرد. CSS که از اول لود می‌شه (render-blocking):
+
+| صفحه | قبل | بعد |
+|---|---|---|
+| `/` | ۲ فایل، 541KB خام / 87KB gz | ۹ فایل، 561KB / 92KB |
+| `/apphome/` | ۴ فایل، 604KB / 98KB | ۹ فایل، 561KB / 92KB |
+| `/s/` | ۵ فایل، 799KB / 126KB | ۱۲ فایل، 773KB / 123KB |
+
+قوانین CSS همونن (قبلی‌ها همه هستن، به‌علاوه‌ی CSS کامپوننت‌هایی مثل `RaviSummery`). اسکرین‌شات بعد از لود یکسانه. FCP در ۶ بار اجرا تفاوت معناداری نداشت (نویز ±۲۰۰ms).
+
+### هدرها
+
+- `/rate-us/`: قبلاً Next هدر `Cache-Control` خودش (`s-maxage=31536000, stale-while-revalidate`) رو جای هدر `headers()` می‌ذاشت. حالا همون هدری که در config نوشته شده (`public, max-age=86400, s-maxage=31536000, stale-while-revalidate=604800`، DR-13) واقعاً فرستاده می‌شه.
+- صفحه‌های 404: `Cache-Control` حالا `private, no-cache, no-store, …` هست (قبلاً بدون `private`). قبلاً هم `no-store` بود، پس CDN کش نمی‌کرد و فرقی نداره.
+- HTML صفحه‌های استاتیک (مثل `/rate-us/`) دیگه `crossorigin=""` روی تگ‌های script/link نداره. حالا مثل صفحه‌های SSR شده. همه same-origin هستن، پس اثری نداره.
+- redirectها، rewriteها، `robots.txt`، favicon، `sitemap-areas.xml` و `/_next/image`: status و بدنه یکی.
+
+### اندازه‌گیری در مرورگر (Chromium headless، موبایل 390px، build production، ۳ بار به نوبت)
+
+| صفحه | JS پارس‌شده | JS اجراشده | فراخوانی تابع تا `afterHydrate` + ۵s (۳ بار) |
+|---|---|---|---|
+| `/` قبل | 2610KB | 767KB | 236158، 236076، 244073 |
+| `/` بعد | **2593KB** | **765KB** | 236034، 237711، 230273 |
+| `/apphome/` قبل | 2610KB | 756KB | 217702، 223679، 207061 |
+| `/apphome/` بعد | **2594KB** | **754KB** | 216053، 231491، 231067 |
+
+تعداد فراخوانی‌ها در محدوده‌ی نویز اجراهاست (±۱۰٪). یعنی ارتقا اجرای کد رو نه کندتر کرد نه سریع‌تر؛ سودش امنیت و رفع باگه، نه سرعت.
+
+- **خطای hydration در لود:** `/` و `/apphome/` هر دو ۰ (۲ بار).
+- **۸ تست کلیک** (جستجو: تپ، تایپ، Enter → `/s`؛ برگشت؛ دیالوگ شهر؛ ورود؛ منو؛ جستجوی apphome): ۸/۸ در هر دو. React #418 در فلو کلیک در هر دو نسخه بین ۰ تا ۳۸ بار بود (همون نویز main) و نوع خطای جدیدی دیده نشد.
+- **پیکسل:** `/` و `/apphome/` در 390 و 1280px، قبل و بعد بایت‌به‌بایت یکسان.
+
+### تست‌ها
+`tsc`: ‏۵۰۷ خطا قبل و ۵۰۷ بعد، لیست‌ها یکی. Jest: ‏`lodashModularImports.test.ts`، `scripts/*.test.mjs`، و ۷۲ suite که `next/router|link|dynamic|head|image|script` یا `next.config` رو import می‌کنن: همه سبز، جز `AppointmentSms` (روی base هم fail می‌شه). `landingRows` و `productCardPresence` یه بار زیر بار fail شدن ولی جداگونه روی هر دو نسخه ۲ از ۲ سبز بودن.
+
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |

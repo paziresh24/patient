@@ -78,7 +78,13 @@ const nextConfig = {
       transform: 'lodash/{{member}}',
     },
   },
-  transpilePackages: ['@plasmicpkgs/plasmic-rich-components'],
+  // Since Next 14.2 every `optimizePackageImports` entry (ours + Next's defaults, e.g. antd) is also added to
+  // transpilePackages, so pages' server bundles now bundle antd's `es/` build instead of requiring `antd/lib`.
+  // That code deep-imports `rc-util/es/…`, `rc-picker/es/…`, `rc-pagination/es/…`, `@ant-design/icons-svg/es/…`:
+  // left external, Node loads those ESM files with extensionless imports and fails (ERR_MODULE_NOT_FOUND,
+  // "Failed to collect page data for /factor/v3"). Bundling them too is antd's own advice for the pages router.
+  // docs/performance.md §۳.۲۹
+  transpilePackages: ['@plasmicpkgs/plasmic-rich-components', 'rc-util', 'rc-picker', 'rc-pagination', '@ant-design/icons-svg'],
   compress: true,
   poweredByHeader: false,
   webpack: (config, { isServer, dev, nextRuntime }) => {
