@@ -250,7 +250,7 @@ function PlasmicServices__RenderFunc(props: {
             <React.Fragment>
               {(() => {
                 try {
-                  return <TomanPrice>{(withOnlineVisitVat($props.service.free_price, onlinePriceWithVat) / 10).toLocaleString()}</TomanPrice>;
+                  return <TomanPrice>{(withOnlineVisitVat($props.service.free_price, onlinePriceWithVat) / 10).toLocaleString('fa-IR')}</TomanPrice>;
                 } catch (e) {
                   if (e instanceof TypeError || e?.plasmicType === 'PlasmicUndefinedDataError') {
                     return <TomanPrice>-</TomanPrice>;
