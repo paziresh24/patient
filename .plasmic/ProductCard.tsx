@@ -30,6 +30,7 @@ import {
 } from "@/modules/search/components/productCard/doctorCardV2/gate";
 import type { DoctorCardV2Props } from "@/modules/search/components/productCard/doctorCardV2/doctorCardV2";
 import { firstTurnDoctor, phoneCallOf, presenceOf } from "@/modules/search/components/productCard/doctorCardV2/ssrShared";
+import { cardPlaceholderHeight, watchCardHeight } from "@/modules/search/components/productCard/cardHeight";
 
 // دکمه‌های «ذخیره/اشتراک» فقط سمت کلاینت بارگیری می‌شوند: لایهٔ API/لاگین را از bundle اولیهٔ لیست بیرون نگه می‌دارد.
 const CardActions = dynamic(() => import("@/modules/search/components/productCard/cardActions"), { ssr: false, loading: () => null });
@@ -53,11 +54,8 @@ function PendingNewCard() {
   const useIso = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect;
   // unmounted (replaced by its card in a later commit): the list may be ready now
   useIso(() => () => { void Promise.resolve().then(markCardsReady); }, []);
-  return <div data-card-placeholder {...{ [CARD_PENDING_ATTR]: "" }} aria-hidden style={{ minHeight: CARD_PLACEHOLDER_HEIGHT }} />;
+  return <div data-card-placeholder {...{ [CARD_PENDING_ATTR]: "" }} aria-hidden style={{ minHeight: cardPlaceholderHeight() }} />;
 }
-
-/** Rendered card height on mobile (measured 2026-09-26); keeps scroll position stable. */
-const CARD_PLACEHOLDER_HEIGHT = 325;
 
 export interface ProductCardProps extends DefaultProductCardProps {}
 
@@ -161,16 +159,23 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
     },
     [ref]
   );
+  // the height the next placeholders hold is the height of the cards drawn here (cardHeight.ts)
+  const unwatchHeight = React.useRef<(() => void) | null>(null);
+  const unwatchDualHeight = React.useRef<(() => void) | null>(null);
   // today's card keeps `cardRef` (presence is applied to it); on a two-card page the caller's ref gets the box on screen
   const setRefs = React.useCallback(
     (node: HTMLDivElement | null) => {
       cardRef.current = node;
+      unwatchHeight.current?.();
+      unwatchHeight.current = node ? watchCardHeight(node) : null;
       if (!dualDrawn || hiddenDualBox() !== "d") forwardRef_(node);
     },
     [forwardRef_, dualDrawn]
   );
   const setDualDesignRef = React.useCallback(
     (node: HTMLDivElement | null) => {
+      unwatchDualHeight.current?.();
+      unwatchDualHeight.current = node ? watchCardHeight(node) : null;
       if (hiddenDualBox() === "d") forwardRef_(node);
     },
     [forwardRef_]
@@ -207,7 +212,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
   if (!mounted) {
     // a design arm's hidden list waits for these too (one per frame), so it is shown with every card in place
     if (armVariant && !liveFlag && v2Slug && (props as { recordType?: string }).recordType !== "application.chatbot") return <PendingNewCard />;
-    return <div data-card-placeholder aria-hidden style={{ minHeight: CARD_PLACEHOLDER_HEIGHT }} />;
+    return <div data-card-placeholder aria-hidden style={{ minHeight: cardPlaceholderHeight() }} />;
   }
 
   // کارتِ تازه (طرحِ 2026-11-08، همه‌ی حالت‌های نوعِ خدمت): فقط برای پزشک‌های doctorCardV2/config.ts یا مرورگری که
