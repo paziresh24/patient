@@ -10,6 +10,9 @@ import {
 
 Sentry.init({
   dsn: SENTRY_DSN,
+  // Only real visitors of paziresh24.com: CI e2e runs (http://app:3000) and local builds were sending
+  // their errors to the production project.
+  enabled: typeof window !== 'undefined' && /(^|\.)paziresh24\.com$/i.test(window.location.hostname),
   environment: ENVIRONMENT,
   tracesSampleRate: TRACES_SAMPLE_RATE,
   dataCollection: DATA_COLLECTION,
