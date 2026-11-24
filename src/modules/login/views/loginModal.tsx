@@ -1,4 +1,5 @@
-import Modal from '@/common/components/atom/modal';
+// Lazy: the sheet is closed on almost every page view; loaded on first open / first idle. docs/performance.md §۳.۲۶
+import Modal from '@/common/components/atom/modal/lazyModal';
 import useModal from '@/common/hooks/useModal';
 import dynamic from 'next/dynamic';
 import { useEffect } from 'react';

@@ -14,6 +14,7 @@ import {
 } from '../apis/appointmentNotifications';
 import { setExtraPending } from './settingsSync';
 import { syncLog } from './syncLog';
+import { LEGACY_SMS_OUTBOX_KEY, SMS_SYNC_STORAGE_KEY } from './settingsSyncPending';
 
 /**
  * Appointment-SMS switches, built around how that server behaves: its rules are rebuilt by a workflow, so for a few
@@ -29,7 +30,7 @@ export type SmsWant = { on: boolean; content?: string; tokens?: SmsToken[] };
 type Entry = SmsWant & { failures: number; sentAt?: number };
 type State = { userId: string | number; wants: Record<string, Entry> };
 
-const STORAGE_KEY = 'p24-sms-wanted';
+const STORAGE_KEY = SMS_SYNC_STORAGE_KEY;
 const MAX_FAILURES = 6;
 /** The server's list can take this long to show an accepted change; the write is repeated only after it. */
 const SERVER_LAG_MS = 12_000;
@@ -55,7 +56,7 @@ const pause = (ms: number) =>
 const load = (): State | null => {
   if (typeof window === 'undefined') return null;
   try {
-    window.localStorage.removeItem('p24-sms-outbox'); // the old queue, replaced by this one
+    window.localStorage.removeItem(LEGACY_SMS_OUTBOX_KEY); // the old queue, replaced by this one
     return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? 'null') as State | null;
   } catch {
     return null;

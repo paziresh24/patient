@@ -765,6 +765,66 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 
 **تله:** facade باید همیشه با `PlasmicSearchInput`/`PlasmicSearchTextInput` هم‌قدم بمونه. هر تغییری توی پلاسمیک (مثلاً همگام‌سازی جدید) رو تست parity می‌گیره. پس اگه قرمز شد، facade رو درست کن، نه تست رو.
 
+## ۳.۲۶ تکه‌های سراسری `_app`: چی مال کیه، و کدوم‌ها از بار اول صفحه‌ی اصلی بیرون رفتن (2026-11-18)
+
+**سؤال:** هر چیزی که `_app` و `Provider` سوار می‌کنن روی **همه‌ی** صفحه‌ها hydrate می‌شه، از جمله `/` و `/apphome` که تقریباً همه‌ی بازدیدکننده‌هاش بیمار یا مهمانن. کدوم تکه‌ها فقط مال پزشک، پیام‌رسان (Hami) یا ابزارک‌های همدست‌ان و می‌شه بدون عوض شدن رفتار برای هیچ‌کس عقب انداختشون؟
+
+قبل از هر تغییر، هر تکه کامل خونده شد. «هزینه‌ی استاتیک» = ماژول‌هایی از کد خودمون که **فقط** از راه همین تکه به گراف import ایستای `_app` می‌رسن (`import()` دینامیک حساب نیست؛ مثل `chain2.py`). عدد بایت، سایز سورس‌ه، نه gzip.
+
+### نقشه
+
+| تکه | چی کار می‌کنه | مال کی / کدوم مسیر | باید از اولین رندر باشه؟ | هزینه‌ی استاتیک (انحصاری) | تصمیم |
+|---|---|---|---|---|---|
+| `GrowthBookProvider` | فلگ‌ها برای همه‌ی کامپوننت‌ها | همه | بله | — | بمونه |
+| `QueryClientProvider` | کش react-query | همه | بله | — | بمونه |
+| ↳ بازیابی/ذخیره‌ی کش خانه‌ی پزشک (`doctorHomeQueryPersist`) | موقع ساخت کلاینت از localStorage می‌خونه؛ با هر تغییر کش، کلیدهای `doctorHome`/`getNotifications`/`feedbacks`/… رو ذخیره می‌کنه؛ بعد از logout پاک می‌کنه | عمدتاً پزشک، ولی کلیدهایی مثل `feedbacks` و `getNotifications` برای بیمار هم پر می‌شن و **نوشته می‌شن** | بازیابی باید قبل از اولین رندر خانه‌ی پزشک باشه | ۰ (ماژول ۳.۵KB رو `userInfo` و `entryPoint` هم import می‌کنن) | بمونه: برای بیمار no-op نیست (نوشتن داره) |
+| `LoginModalProvider` + `LoginModal` | context بازکردن شیت ورود؛ خودِ شیت | همه (بیمار برای ورود) | context بله؛ شیت نه (بسته‌ست) | `Modal` ← `DsDrawer` (باتم‌شیت داشبورد پزشک) + vaul + react-spring + lucide-react | **شیت تنبل شد** (`LazyModal`). اثرهای `LoginModal` (آزاد کردن قفل اسکرول موقع mount و عوض شدن مسیر) دست‌نخورده، چون خودِ `LoginModal` هنوز همیشه mount‌ه |
+| `DoctorHomeEarlyRedirect` | دستگاه پزشک → خانه‌ی پزشک، قبل از paint | پزشک | **بله** (layout effect) | ۰.۷KB | بمونه |
+| `EntryPoint` | `getMe`، وضعیت ورود، منشی، پاک‌سازی کش پزشک | همه | بله | ۱۴KB | بمونه |
+| `AppBridge` (`useSetupAppBridge`) | `window.paziresh24` برای ابزارک‌ها (toast/modal/logger) + یه مودال | ابزارک‌های همدست | پل: بله (همون effect)؛ مودال: نه | همون `Modal` بالا | **مودال تنبل شد**؛ `window.paziresh24` مثل قبل |
+| `GoogleOneTap` | ورود با گوگل برای مهمان | مهمان | نه، ولی سبکه | ۲.۴KB | بمونه |
+| `OfflineBanner` | اعلان «بدون اینترنت» + `html[data-offline]` | اپ جدید | بله (گارد نوشتن) | ۴.۳KB | بمونه |
+| `ToastHaptics`, `PressFeedback`, `Toaster` | لرزش toast، بازخورد لمس، toastها | همه | بله | کم | بمونه |
+| `Splash` شریک | اسپلش ۶۰۰ms سایت شریک | شریک‌ها | بله | کم | بمونه |
+| `useOfflineAppointmentsSync` | کپی نوبت‌های بیمار روی دستگاه (اپ جدید، فقط وقتی وارد شده) | **بیمارِ** واردشده در اپ جدید (نه پزشک) | hook بله؛ خودِ sync نه | `sync.ts` + `getBooks` + `getAppointmentDoctor` + `getDoctorExpertise` + `getDisplayDoctorExpertise` (۶ ماژول، ۹.۸KB) | **`sync.ts` دینامیک شد**؛ شرط‌ها و زمان‌بندی (mount، visibility، online) همون |
+| Plasmic `GlobalContextsProvider` | Auth، Fragment، Growthbook، Splunk، PWA، `HamdastAppsSelectorModalProvider`، EmbedCss | صفحه‌های Plasmic (همه) | بله (داده‌ی Plasmic) | ۱۷ ماژول، ۴۷KB | فایل generate‌شده دست نخورد |
+| ↳ `HamdastAppsSelectorModalProvider` | انتخاب‌گر ابزارک (لیست، مودال، اجرای ابزارک) | دستیار پیام‌رسان (`chatAssistantNoWidgets`) و صفحه‌های Studio («Open Modal») | provider بله؛ انتخاب‌گر نه | انتخاب‌گر ۱۲KB + `prefetchOneApp`/`one-app`/`appUrl`/`getPageFromOneAppData` + classnames + `Modal` | **provider ارزون شد**: انتخاب‌گر (`apps-selector-modal-view.tsx`) با اولین `open` لود می‌شه؛ `open` قبلش صف می‌شه و همون آرگومان‌ها اجرا می‌شن |
+| `PlasmicRootProvider` | ریشه‌ی Plasmic | همه | بله | — | بمونه |
+| `NavigationPerf`, `BookingUxIssueRum` | prefetch/fade/RUM جابه‌جایی؛ رویداد مشکل نوبت | همه | بعد از mount | ۳۹KB و ۲۴KB | بمونه (پزشک/Hami نیستن؛ کاندید بعدی: لود بعد از idle) |
+| `PendingPaymentSheet`, `VisitPricePreviewBar` | | | | قبلاً تنبل شدن | — |
+| `SettingsSyncRunner` | صف تغییرات تنظیمات پزشک و پیامک‌های نوبت (localStorage) | پزشک/منشی | فقط وقتی کسی وارد شده یا چیزی در صفه | قبلاً هم `ssr:false` بود، ولی chunkش (APIهای تنظیمات) برای **هر** بازدیدکننده بعد از hydration لود و اجرا می‌شد | **گیت شد** (`SettingsSyncGate`): فقط وقتی وارد شده، دستگاه پزشکه، یا چیزی در صف مونده؛ بعد از mount دیگه unmount نمی‌شه |
+| `Hydrate` | state سرور react-query | همه | بله | — | بمونه |
+| `GlobalAudioHost` | پخش‌کننده‌ی صوت/ویدئوی پیام‌رسان بالای همه‌ی صفحه‌ها | Hami — ولی مصرف‌کننده‌ها (`MessageAttachments`، `VoiceCallMessage`، …) غیر از `/_/` روی `/patient` و `/sokan-preview/vardast` هم رندر می‌شن | context بله (پخش وسط جابه‌جایی صفحه ادامه داره) | ۲ ماژول، ۱۰KB؛ موتور wavesurfer از قبل تنبله | **بمونه**: شرط «فقط زیر مسیرهای Hami» برقرار نیست، و stub + host تنبل یه commit تأخیر روی هر به‌روزرسانی پخش اضافه می‌کرد؛ سود ~۲.۵KB gzip |
+| `KeepAlivePages` | keep-alive سرچ | همه | بله | ۱۹KB | بمونه |
+| `FloatingBottomNavigation` | ناوبری پایین اپ جدید و پزشک | اپ جدید/پزشک | بله | ۵KB (خود nav تنبله) | بمونه |
+| `useNativePushAutoLink` | لینک بی‌صدای پوش اندروید به حساب | **هر** کاربر واردشده در اپ (نه فقط پزشک) | بعد از login | ۲.۳KB (`nativePush`/`inbox` رو `entryPoint` و Fragment هم دارن) | بمونه |
+| `useNotificationPermission` | auto-subscribe اعلان (rasan) | واردشده | بعد از login | ۶KB | بمونه |
+| najva، ارتقای توکن گذرگاه، RUM، GTM، Plus host، Risman/RoutedExternalScripts | | همه | بعد از mount / idle | کم یا از قبل دینامیک | بمونه |
+
+### چی عوض شد (همه بدون عوض شدن رفتار)
+
+- **`LazyModal`** (`src/common/components/atom/modal/lazyModal.tsx`): برای سه میزبانی که همیشه در `_app` هستن (شیت ورود، مودال `AppBridge`، انتخاب‌گر همدست). `Modal` واقعی با اولین باز شدن لود می‌شه و اولین idle هم پیش‌گرم می‌شه، پس در عمل موقع تپ آماده‌ست. ترتیبی که `Modal` واقعی می‌بینه همون قبلیه: اول بسته mount می‌شه و commit بعدی باز می‌شه (انیمیشن، `?sheets=` و قفل اسکرول دست‌نخورده) و بعدش mount می‌مونه. `Modal` بسته قبلاً هم چیزی رندر نمی‌کرد (پورتال‌ها فقط بعد از mount)، پس HTML سرور یکیه.
+- **انتخاب‌گر همدست**: provider سبک موند (همون context، همون `GlobalActionsProvider` با `open`/`close`). `useHamdastAppsSelectorModal()` هنوز یه ref برمی‌گردونه؛ فرقش اینه که `current`ش حالا همیشه هست (قبلاً تا mount شدن null بود و صدا زدن بی‌اثر می‌موند). `close` قبل از اولین باز شدن همون کاری رو می‌کنه که `useModal.handleClose` برای انتخاب‌گر بسته می‌کرد (آزاد کردن شمارنده‌ی قفل اسکرول).
+- **`SettingsSyncGate`**: کلیدهای localStorage صف‌ها به `settingsSyncPending.ts` رفتن تا ریشه بدون لود صف‌ها بفهمه چیزی منتظره یا نه. تنها فرق برای مهمانِ بی‌صف: یه خط `LOAD` در لاگ دیباگ `p24-sync-log` دیگه نوشته نمی‌شه.
+- **`useOfflineAppointmentsSync`**: `import('./sync')` داخل همون شرط (اپ جدید + login + userId).
+
+### نتیجه‌ی گراف ایستا (کد خودمون، بدون `import()`؛ بایت = سورس)
+
+| | قبل | بعد |
+|---|---|---|
+| `_app` | ۱۵۱ ماژول، ۴۷۳KB، ۲۷ پکیج | **۱۳۲ ماژول، ۴۱۳KB، ۲۲ پکیج** |
+| `_app` + `/` | ۲۱۴، ۶۰۳KB، ۲۷ | **۱۹۹، ۵۵۴KB، ۲۳** |
+| `_app` + `/apphome` | ۲۰۵، ۵۷۸KB، ۲۷ | **۱۹۰، ۵۲۹KB، ۲۲** |
+| `/` + `homePageBody` (dynamic با SSR، پس قبل از hydration لود می‌شه) | ۳۸۷، ۱٬۷۷۴KB، ۳۴ | ۳۸۱، ۱٬۷۵۸KB، ۳۳ |
+| `/apphome` + محتوای بیمار | ۳۰۰، ۱٬۰۰۵KB، ۳۱ | ۲۹۵، ۹۹۰KB، ۳۰ |
+
+پکیج‌هایی که از `_app` بیرون رفتن: vaul، react-spring، lucide-react، classnames (و react-dom/createPortal از راه `clientOnlyPortal`، که Next به‌هرحال لود می‌کنه).
+
+**تله:** روی خودِ `/` و `/apphome` بیشتر این سود رو محتوای صفحه پس می‌گیره، چون `Modal` (و با اون `DsDrawer`، vaul، react-spring) از چند راه دیگه هم میاد: `useSearch` ← `visitPricePreview.tsx` (۱۹۳۴ خط، فقط برای پیش‌نمایش قیمت) ← `Modal`؛ `search/components/card` ← `badge` ← `Modal`؛ `ProductCard` Plasmic ← `visitPricePreview`؛ `PlasmicLocationSelectionScript` ← `.plasmic/Dialog` ← `sheetDialog` ← `Modal`. بزرگ‌ترین‌های `homePageBody`: `PlasmicTagsRow` ‏(۱۵۰KB)، `PlasmicProductCard` ‏(۱۴۸KB)، `visitPricePreview` ‏(۸۷KB)، `doctorCardV2/experiment` ‏(۵۲KB). قدم بعدی واقعی برای صفحه‌ی اصلی همین‌هان، نه `_app`.
+
+### تست‌ها
+`lazyModal.spec.tsx`، `settingsSyncGate.spec.tsx` (مهمان / بیمار واردشده / دستگاه پزشک / صف مونده)، `apps-selector-modal.spec.tsx`، `useOfflineAppointmentsSync.spec.tsx`.
+
 ## ۳.۲۷ کل باکس جستجو (پیشنهادها + انتخاب شهر) بدون پلاسمیک (2026-11-18)
 
 **تصمیم مالک:** «کل باکس ساجسشن و شهر رو نیتیو کن». ویرایش این باکس از پلاسمیک (کار تیم آقای قانع) عمداً کنار گذاشته شد.

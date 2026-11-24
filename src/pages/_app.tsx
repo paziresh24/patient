@@ -49,6 +49,8 @@ import { useNotificationPermission } from "@/common/hooks/useNotificationPermiss
 import useIsNewAppShell from "@/common/hooks/useIsNewAppShell";
 import { useNativePushAutoLink } from "@/modules/doctorHome/hooks/useNativePushAutoLink";
 import { useAppInstallReport } from "@/modules/doctorHome/hooks/useAppInstallReport";
+// Doctor settings queues: mounted only for a signed-in user, a doctor's device, or a change still waiting. §۳.۲۶
+import SettingsSyncGate from "@/modules/doctorHome/components/settingsSyncGate";
 import { sendWebVital } from "@/common/services/rum/webVitals";
 import { setRumUser } from "@/common/services/rum/elastic/ids";
 import * as Sentry from "@sentry/nextjs";
@@ -276,7 +278,7 @@ function MyApp(props: AppProps) {
               <NavigationPerf />
               <BookingUxIssueRum />
               <DeferredGlobalSheets />
-              <SettingsSyncRunner />
+              <SettingsSyncGate />
               <Hydrate state={pageProps.dehydratedState}>
                 <GlobalAudioHost>
                 <KeepAlivePages
@@ -333,6 +335,5 @@ const AppWaitSheet = dynamic(() => import('@/modules/doctorWait/components/appWa
 // before the first API call, so there it stays a static import exactly as before. The condition is a
 // build-time constant: production bundles drop this require entirely.
 if (process.env.NEXT_PUBLIC_VISIT_PRICE_PREVIEW === '1') require('@/modules/visitPricePreview/visitPricePreview');
-const SettingsSyncRunner = dynamic(() => import('@/modules/doctorHome/components/settingsSyncRunner'), { ssr: false });
 
 export default MyApp;
