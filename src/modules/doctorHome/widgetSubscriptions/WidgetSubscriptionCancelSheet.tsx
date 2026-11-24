@@ -51,6 +51,8 @@ export const WidgetSubscriptionCancelSheet = () => {
     } finally {
       setBusy(false);
       void queryClient.invalidateQueries(MY_WIDGET_SUBSCRIPTIONS_KEY);
+      // the server also takes the app's widget off the profile, so the widget lists must reload
+      void queryClient.invalidateQueries(['getWidgets']);
     }
   };
 
