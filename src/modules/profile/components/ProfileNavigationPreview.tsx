@@ -24,6 +24,22 @@ export { profileSlugFromUrl };
 /** A tap counts as the start of the navigation it triggers for this long. */
 const TAP_TO_ROUTE_START_MS = 3000;
 
+/**
+ * Run `fn` in its own task right after the next frame is painted (rAF runs just before that paint; the
+ * timeout queued from it runs after). Returns a cancel function.
+ */
+const afterNextPaint = (fn: () => void): (() => void) => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const later = () => { timer = setTimeout(fn, 0); };
+  // rAF does not fire in a hidden tab (useProgressiveMount does the same)
+  const frame = typeof requestAnimationFrame === 'function' && document.visibilityState !== 'hidden' ? requestAnimationFrame(later) : undefined;
+  if (frame === undefined) later();
+  return () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    if (timer !== undefined) clearTimeout(timer);
+  };
+};
+
 type Preview = { slug: string; decoded: string; seed: HeadSeed | null; headerHtml: string; head: Record<string, any> | null };
 
 /** New app: the real page's first paint has the app bar (back) and the section tabs; the preview draws the same two, so nothing is added or moved when the real page takes over. */
@@ -67,8 +83,8 @@ const PreviewHead = memo(({ preview, showRateAndReviews }: { preview: Preview; s
  * Next renders the new route inside a React transition. On a mid-range phone (CPU ×4) that render
  * competes with third-party scripts reacting to the URL change and only commits after ~5s (when the
  * transition expires) — all that time the user saw the search page, then a dimmed 3-dot overlay.
- * Instead, the moment the tapped navigation starts, this paints what the profile's first frame will
- * be: the site header, the profile head filled from the tapped card (name, the card's already-cached
+ * Instead, right after the tap's own frame (its press feedback, painted at once), this paints what the
+ * profile's first frame will be: the site header, the profile head filled from the tapped card (name, the card's already-cached
  * photo, chips), the real booking card when a pause/tap already prefetched its data (PreviewBooking,
  * else its skeleton) and the address skeleton, at the exact positions of the real page
  * (measured at 412px). When the profile commits, the search page — and this layer with it — is
@@ -91,6 +107,12 @@ export const ProfileNavigationPreview = () => {
   useEffect(() => {
     let tappedPath: string | null = null;
     let tappedAt = 0;
+    // The preview of the navigation in progress, waiting for the tap's own frame to be painted.
+    let cancelPending: (() => void) | null = null;
+    const cancel = () => {
+      cancelPending?.();
+      cancelPending = null;
+    };
     const onClick = (event: MouseEvent) => {
       const anchor = event.target instanceof Element ? (event.target.closest('a[href]') as HTMLAnchorElement | null) : null;
       if (!anchor) return;
@@ -104,6 +126,7 @@ export const ProfileNavigationPreview = () => {
       }
     };
     const onStart = (url: string) => {
+      cancel();
       const slug = profileSlugFromUrl(url);
       const path = url.split(/[?#]/)[0];
       const tapped = !!tappedPath && Date.now() - tappedAt < TAP_TO_ROUTE_START_MS && decodeURI(tappedPath) === decodeURI(path);
@@ -122,38 +145,54 @@ export const ProfileNavigationPreview = () => {
           .findAll(['profilePiece', 'name'])
           .some(q => (q.queryKey[2] === decoded || q.queryKey[2] === slug) && q.state.data !== undefined);
       }
-      // The booking card's data, from the tap instead of from the profile's (late) commit. Any tapped
-      // profile, desktop too; a revisit within staleTime is a no-op.
-      if (decoded && tapped) {
+      const show = !!slug && tapped && !cached && !window.matchMedia?.('(min-width: 1024px)').matches;
+      if (!show) setPreview(null);
+      if (!(decoded && tapped)) return;
+      // routeChangeStart runs inside the tap (click → router.push). Everything below — the booking card's
+      // requests and the preview's render (the Plasmic profile head and booking card: ~0.6–1s at CPU ×4,
+      // plus their style recalc) — used to run there too, so the tap's first paint (INP) waited ~1.3s on a
+      // mid-range phone. Now the tap paints at once (its press feedback) and all of it follows in the next
+      // task. What the preview shows is unchanged (the real booking card when its data is in the cache, §۳.۱۹).
+      cancelPending = afterNextPaint(() => {
+        cancelPending = null;
+        // The booking card's data, from the tap instead of from the profile's (late) commit. Any tapped
+        // profile, desktop too; a revisit within staleTime is a no-op.
         try {
-          prefetchBookingPieces(queryClient, decoded, university);
+          prefetchBookingPieces(queryClient, decoded!, university);
           void preloadProfileAsideCode();
         } catch {
           // Best-effort; never let a prefetch break the navigation.
         }
-      }
-      if (!slug || !tapped || cached || window.matchMedia?.('(min-width: 1024px)').matches) {
-        setPreview(null);
-        return;
-      }
-      const header = document.querySelector('header');
-      markNavigationPreviewShown(); // it fades in on its own (no View Transition)
-      setPreview({
-        slug,
-        decoded: decoded ?? slug,
-        seed: getProfileSeedFromSearch(queryClient, slug),
-        headerHtml: header?.outerHTML ?? '',
-        head: buildPreviewHead(queryClient, slug),
+        if (!show || !slug) return;
+        const header = document.querySelector('header');
+        markNavigationPreviewShown(); // it fades in on its own (no View Transition)
+        setPreview({
+          slug,
+          decoded: decoded ?? slug,
+          seed: getProfileSeedFromSearch(queryClient, slug),
+          headerHtml: header?.outerHTML ?? '',
+          head: buildPreviewHead(queryClient, slug),
+        });
       });
     };
-    const onDone = () => setPreview(null);
+    // The new page's data is in and its commit is next (routeFade, mounted before this page, has already chosen its
+    // View Transition: no preview was marked shown). A preview still waiting for its frame would only flash now.
+    const onBeforeHistoryChange = () => cancel();
+    const onDone = () => {
+      // A navigation that is already over (or failed) shows no preview; its requests are not needed either.
+      cancel();
+      setPreview(null);
+    };
     document.addEventListener('click', onClick, { capture: true, passive: true });
     router.events.on('routeChangeStart', onStart);
+    router.events.on('beforeHistoryChange', onBeforeHistoryChange);
     router.events.on('routeChangeComplete', onDone);
     router.events.on('routeChangeError', onDone);
     return () => {
+      cancel();
       document.removeEventListener('click', onClick, { capture: true });
       router.events.off('routeChangeStart', onStart);
+      router.events.off('beforeHistoryChange', onBeforeHistoryChange);
       router.events.off('routeChangeComplete', onDone);
       router.events.off('routeChangeError', onDone);
     };
