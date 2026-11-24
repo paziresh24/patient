@@ -1,5 +1,7 @@
 import "../../.plasmic/plasmic/hamdast_khedmat/plasmic.css"; // plasmic-import: 666TdydnqTmUJpihDvjWrt/projectcss
 import { syncClarityForPath } from '@/common/services/clarity/pauseOnPrivatePages';
+// CSS of components _app used to import statically, in their old place in the stylesheet (cascade unchanged). §۳.۲۳
+import "../styles/appCssOrder";
 import dynamic from 'next/dynamic';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
 import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
