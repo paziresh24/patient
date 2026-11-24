@@ -599,7 +599,7 @@ describe('server HTML', () => {
     const { renderToString } = require('react-dom/server');
     mockScreen = [];
     const { DataProvider } = jest.requireActual('@plasmicapp/host');
-    const { SearchBox } = require('./searchBox');
+    const { SearchBox } = require('./fullSearchBox');
     const cases = [{}, { isAroundMe: true }, { searchPlaceholder: 'متخصص قلب', searchPlaceholderAnimated: true }, { hasOverlay: true }];
     const attrs = {
       'data-fragment-component-id': 'd_qMEJ14UZf0',

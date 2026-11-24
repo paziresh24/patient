@@ -158,6 +158,35 @@ const nextConfig = {
             minChunks: 4,
             priority: 5,
           },
+          // Lean split (docs/performance.md §۳.۳۰): the full app tree is an async chunk of `_app` now (`full-app`,
+          // leanPage.ts), and pages only know about `_app`'s *initial* chunks — so every module the full app shares
+          // with a page used to be shipped twice (in the page's chunks and in the full app's). Those modules go into
+          // one `app-shell` chunk instead: every non-lean page loads the full app anyway, so it adds nothing there;
+          // the lean `/` and its islands are left out (they load it only in idle, with the full app).
+          appShell: {
+            name: 'app-shell',
+            type: /javascript/,
+            chunks: chunk => chunk.name !== 'pages/index' && chunk.name !== 'pages/_app',
+            // ...or in one of the lean home's lazy chunks (its islands load the same providers and header code the full
+            // app has; the lean home loads the full app in idle, so that code would otherwise come twice).
+            // in the full app's own chunk (not its lazy chunks: through the header, the login modal… they reach
+            // most of the app, and this chunk would become all of it) and in some page's initial chunk
+            test: (module, { chunkGraph }) => {
+              const chunks = Array.from(chunkGraph.getModuleChunksIterable(module));
+              return (
+                // the search island is in the lean home's HTML: what it shares with the full app stays out of here,
+                // or the home would load the full app's shared code before it is interactive
+                !chunks.some(chunk => chunk.name === 'lean-search') &&
+                chunks.some(chunk => chunk.name === 'full-app') &&
+                chunks.some(chunk => (chunk.name !== 'pages/index' && chunk.canBeInitial()) || isLazyUnderHome(chunk))
+              );
+            },
+            // above `commons`: a module both groups want would otherwise stay duplicated whenever a page is at
+            // maxInitialRequests (/s, /dr) — `enforce` ignores that limit
+            enforce: true,
+            priority: 6,
+            reuseExistingChunk: true,
+          },
           antd: {
             test: /[\\/]node_modules[\\/](antd|@ant-design|rc-)/,
             name: 'antd',
@@ -532,6 +561,32 @@ const nextConfig = {
 };
 
 const moduleExports = () => plugins.reduce((acc, next) => next(acc), nextConfig);
+
+
+
+// A lazy chunk of the home page (the lean home's deferred islands, the full home; not the search island) — `appShell` group.
+const lazyUnderHome = new WeakMap();
+function isLazyUnderHome(chunk) {
+  if (chunk.canBeInitial()) return false;
+  if (lazyUnderHome.has(chunk)) return lazyUnderHome.get(chunk);
+  let found = false;
+  const seen = new Set();
+  const queue = Array.from(chunk.groupsIterable);
+  let underSearch = false;
+  while (queue.length && !underSearch) {
+    const group = queue.shift();
+    if (seen.has(group)) continue;
+    seen.add(group);
+    // the search island (and what it loads on the first tap) must never wait for `app-shell`: its chunks are in
+    // the home's HTML (leanHome.tsx), and `app-shell` is the full app's code
+    if (group.chunks.some(c => c.name === 'lean-search')) underSearch = true;
+    else if (group.chunks.some(c => c.name === 'pages/index')) found = true;
+    else queue.push(...group.parentsIterable);
+  }
+  if (underSearch) found = false;
+  lazyUnderHome.set(chunk, found);
+  return found;
+}
 
 // Sentry (official setup, self-hosted https://sentry.p24cloud.ir). Source maps are uploaded only when
 // SENTRY_AUTH_TOKEN exists at build time (the production image build in CI); other builds skip it.

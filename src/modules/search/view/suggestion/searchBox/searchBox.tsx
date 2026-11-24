@@ -8,37 +8,31 @@
  * `searchBox.parity.spec.tsx` runs every gesture on this box and on PlasmicSearch and compares DOM, events, requests,
  * store, URLs and focus; if Plasmic regenerates the box, that spec says what changed here.
  */
-import { classNames, hasVariant } from '@plasmicapp/react-web';
-import { useDataEnv, useGlobalActions } from '@plasmicapp/react-web/lib/host';
-import dynamic from 'next/dynamic';
+import classNames from 'classnames';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { preloadable } from '@/common/fragment/preloadable';
 import { stripLegacySearchParams } from '@/modules/search/functions/searchBoxUrl';
 import { shouldShowInstantResults } from '@/modules/search/functions/shouldShowInstantResults';
-import { _useGlobalVariants } from '.plasmic/plasmic/paziresh_24_search/plasmic';
-import { _useStyleTokens } from '.plasmic/plasmic/paziresh_24_search/PlasmicStyleTokensProvider';
 import projectcss from '.plasmic/plasmic/fragment_design_system/plasmic.module.css';
 import sty from '.plasmic/plasmic/paziresh_24_search/PlasmicSearch.module.css';
-import '@plasmicapp/react-web/lib/plasmic.css';
-import { goToPage, guard, runHandler, terminalIdFromCookie, tick, useMutableState, usePropResetState } from './boxState';
+import {
+  goToPage,
+  guard,
+  runHandler,
+  terminalIdFromCookie,
+  tick,
+  useIsomorphicLayoutEffect,
+  useMutableState,
+  usePropResetState,
+} from './boxState';
+import { hasVariant, useSearchBoxRuntime } from './runtime';
 import { plasmicRootClasses, SearchBoxInput } from './searchBoxInput';
 import { SearchBoxSuggestions } from './searchBoxSuggestions';
 
-/** The city picker: nothing of it is on screen before the first click on the city (§۳.۲۷). */
-const { Component: SearchBoxCityDialog, preload: preloadCityDialog } = preloadable(
-  dynamic(() => import('./searchBoxCityDialog')),
-  () => import('./searchBoxCityDialog').then(m => m.default),
-);
-export { preloadCityDialog };
-
-/**
- * Instant results («نتایج», doctor cards) under the suggestions — only while GrowthBook `is_instant_search_enabled` is
- * on (off for everyone today). It is still the Plasmic subtree (SearchResultSimple → SearchRequest → ProductCard) and is
- * downloaded only when it is about to show.
- */
-const SearchResultSimple = dynamic(() => import('.plasmic/SearchResultSimple'));
+/* The city picker (nothing of it is on screen before the first click on the city, §۳.۲۷) and the instant results
+ * («نتایج», doctor cards, only while GrowthBook `is_instant_search_enabled` is on — off for everyone today; still the
+ * Plasmic subtree SearchResultSimple → SearchRequest → ProductCard) come from the runtime: both are lazy chunks. */
 
 const SEARCH_RECOVERY_KEY = 'p24_search_recovery_text';
 
@@ -71,7 +65,8 @@ const SideEffect = ({ deps, run }: { deps?: unknown[]; run: () => unknown }) => 
 const citySlugOf = (selectedCity: any) =>
   guard(() => (selectedCity.en_slug != 'ir' && selectedCity.en_slug ? selectedCity.en_slug : ''), undefined);
 
-export const SearchBox = (props: SearchBoxProps) => {
+/** The box itself; the page renders it through `fullSearchBox.tsx` (or the lean island runtime), which supplies the runtime. */
+export const SearchBoxView = (props: SearchBoxProps) => {
   const {
     onClickCity,
     selectedCity,
@@ -85,12 +80,14 @@ export const SearchBox = (props: SearchBoxProps) => {
     className,
   } = props;
   const isAroundMe = props.isAroundMe === undefined ? false : props.isAroundMe;
+  const runtime = useSearchBoxRuntime();
+  const { CityDialog: SearchBoxCityDialog, preloadCityDialog, InstantResults: SearchResultSimple } = runtime;
   const router = useRouter();
-  const $ctx: any = useDataEnv?.() || {};
-  const globalActions: any = useGlobalActions?.();
-  const globalVariants = _useGlobalVariants();
+  const $ctx: any = runtime.useDataEnv() || {};
+  const globalActions: any = runtime.useGlobalActions();
+  const globalVariants = runtime.useGlobalVariants();
   const isMobile = hasVariant(globalVariants, 'screen', 'mobileOnly');
-  const styleTokens = _useStyleTokens();
+  const styleTokens = runtime.useStyleTokens();
 
   // PlasmicSearch $state (plasmic-search-spec §4.1)
   const [isFocusState, setIsFocus, isFocusRef] = usePropResetState<boolean | undefined>(props.isFocus);
@@ -223,6 +220,45 @@ export const SearchBox = (props: SearchBoxProps) => {
 
   const onCityChosen = (city: unknown) => onClickCity?.(city);
 
+  // ── Text typed into the server-drawn field before the island hydrated (runtime.adoptServerInput, home only):
+  // React keeps the DOM value on hydration but its state is empty, and on a phone the hydrated desktop field is swapped
+  // for the phone one right after. So read what is there (text, focus, caret) while the hydrated field is still in the
+  // DOM, and once the screen variant has settled replay it through the box's own handlers — as if the tap and the typing
+  // had happened now: the same state, events (`suggestion_open` on a phone, Clarity on desktop, GrowthBook
+  // `search_query`) and requests.
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pendingAdopt = useRef<{ value: string; focused: boolean; start: number | null; end: number | null } | null>(null);
+  useIsomorphicLayoutEffect(() => {
+    if (!runtime.adoptServerInput) return;
+    const input = rootRef.current?.querySelector('input');
+    if (!input) return;
+    const focused = input.ownerDocument.activeElement === input;
+    if (!input.value && !focused) return;
+    pendingAdopt.current = { value: input.value, focused, start: input.selectionStart, end: input.selectionEnd };
+  }, []);
+  useIsomorphicLayoutEffect(() => {
+    const pending = pendingAdopt.current;
+    if (!pending || runtime.screenSettled?.(isMobile) === false) return;
+    pendingAdopt.current = null;
+    void (async () => {
+      if (pending.focused) await (isMobile ? inlineFocuse(true) : desktopFocuse());
+      if (pending.value) await changeInput(isMobile ? 900 : 600, !isMobile)(pending.value);
+      if (!pending.focused) return;
+      // after the fields took the text: the caret where it was (a phone moves focus to the full-screen field)
+      requestAnimationFrame(() => {
+        const field = document.getElementById(isMobile ? 'searchInput22' : 'searchInput') as HTMLInputElement | null;
+        if (!field) return;
+        if (document.activeElement !== field) field.focus();
+        const end = field.value.length;
+        try {
+          field.setSelectionRange(Math.min(pending.start ?? end, end), Math.min(pending.end ?? end, end));
+        } catch {
+          // a field type without a selection
+        }
+      });
+    })();
+  });
+
   // ── SideEffects (spec §5.11)
   const applyDefaultValue = async () => {
     if ((defaultValue as string)?.length > 0) setInputValue(defaultValue as string);
@@ -282,6 +318,7 @@ export const SearchBox = (props: SearchBoxProps) => {
 
   return (
     <div
+      ref={rootRef}
       className={classNames(
         plasmicRootClasses(styleTokens),
         sty.root,
@@ -435,4 +472,4 @@ export const SearchBox = (props: SearchBoxProps) => {
   );
 };
 
-export default SearchBox;
+export default SearchBoxView;

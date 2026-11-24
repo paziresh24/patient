@@ -2,7 +2,7 @@
 import Modal from '@/common/components/atom/modal/lazyModal';
 import useModal from '@/common/hooks/useModal';
 import dynamic from 'next/dynamic';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLoginModalContext } from '../context/loginModal';
 const LoginForm = dynamic(() => import('./loginForm'));
 import { useRouter } from 'next/router';
@@ -18,9 +18,14 @@ export const LoginModal = () => {
     if (!loginModalState.state) handleClose();
   }, [loginModalState]);
 
+  // Close on navigation — not on mount: the provider mounts this lazily, already open (context/loginModal.tsx), and a
+  // close here would cancel the open above in the same commit.
+  const mountedPath = useRef(pathname);
   useEffect(() => {
-    handleClose()
-  }, [pathname])
+    if (mountedPath.current === pathname) return;
+    mountedPath.current = pathname;
+    handleClose();
+  }, [pathname]);
 
   return (
     <Modal name="login-modal"

@@ -21,7 +21,8 @@ jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeCo
 jest.mock('next/dynamic', () => () => () => null);
 jest.mock('next/head', () => ({ __esModule: true, default: () => null }));
 jest.mock('next/script', () => ({ __esModule: true, default: () => null }));
-jest.mock('../../../pages/_app', () => ({ growthbook: null }));
+jest.mock('@/common/growthbook/client', () => ({
+  isEnabledGrowthbook: false, growthbook: null }));
 jest.mock('@growthbook/growthbook-react', () => ({
   ...jest.requireActual('@growthbook/growthbook-react'),
   useFeatureIsOn: () => false,

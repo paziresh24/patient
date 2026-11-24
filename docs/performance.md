@@ -922,6 +922,86 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 ### تست‌ها
 `tsc`: ‏۵۰۷ خطا قبل و ۵۰۷ بعد، لیست‌ها یکی. Jest: ‏`lodashModularImports.test.ts`، `scripts/*.test.mjs`، و ۷۲ suite که `next/router|link|dynamic|head|image|script` یا `next.config` رو import می‌کنن: همه سبز، جز `AppointmentSms` (روی base هم fail می‌شه). `landingRows` و `productCardPresence` یه بار زیر بار fail شدن ولی جداگونه روی هر دو نسخه ۲ از ۲ سبز بودن.
 
+## ۳.۳۰ صفحهٔ اصلی سبک (lean home) برای بازدید معمولی مرورگر (2026-11-19)
+
+**تصمیم مالک:** صفحهٔ اصلی واقعی (`/`) همون اسپایک `/lab-home` بشه، بدون هیچ تغییر دیدنی یا رفتاری، فقط سریع‌تر. بدون فلگ GrowthBook.
+
+**الان:** `getServerSideProps` ‏`/` همون قراردادِ قبل رو داره (هدر `Cache-Control: public, s-maxage=3600`، `withCSR`، `withServerUtils`، همون فلگ‌ها، همون `<head>` و JSON-LD از `HomeSeo`) و فقط یه `lean: true` اضافه می‌کنه وقتی بازدید «معمولی» باشه. `_app` برای صفحه‌ای که `Component.lean(pageProps)` بگه بله، فقط خود صفحه رو رندر می‌کنه (بدون درخت providerهای سراسری)؛ بقیه‌ی صفحه‌ها مثل قبل `FullApp` می‌گیرن.
+
+- **ثابت، هیچ‌وقت hydrate نمی‌شن** (HTML سرور، کدشون به مرورگر نمی‌رسه — `labHome/server/renderStatic.tsx`): لوگو، میان‌برها، بنر اپ، خط SEO.
+- **باکس جستجو:** island خود صفحه، بلافاصله hydrate می‌شه (`labHome/searchIsland.tsx`، کار ایجنت دیگه).
+- **islandهای تأخیری** (`labHome/islands/`): روی سرور داخل درخت خود صفحه رندر می‌شن (همون markup صفحه‌ی کامل)، کدشون chunk جداست و فقط وقتی «دروازه»‌شون باز شد درخواست می‌شه: بعد از idle، یا با اولین لمس/hover/focus روی خودشون. تا اون موقع React همون HTML سرور رو نگه می‌داره (Suspense dehydrated) و بعد سرجاش hydrate می‌کنه. کلیکی که قبل از رسیدن کد بخوره رو React 18 دور می‌ریزه؛ اسکریپت inline ‏`ISLAND_CAPTURE_JS` اون رو در فاز capture می‌گیره، island رو باز می‌کنه و بعد از hydrate روی **همون گره‌ی DOM** دوباره `click()` می‌کنه. لینک‌ها (`<a href>`) دست نمی‌خورن. islandها `memo`ان چون boundaryِ dehydrateای که قبل از رسیدن کدش آپدیت بگیره رو React دور می‌ریزه و client-render می‌کنه.
+  - `session-header`: همون `Header` (پروفایل/«ورود»، زنگ اعلان، همبرگر، مگامنو و زیرمنوها) داخل همون providerهای `_app` (GrowthBook، `Provider` = react-query + مودال ورود + `EntryPoint`/getMe + app bridge + Google One Tap + toast، Plasmic global contexts = auth و exposureهای GrowthBook) به‌علاوه‌ی کار هر صفحه‌ی `_app` که حالا در `layouts/appGlobals.tsx` مشترکه (لود GrowthBook، RUM الاستیک، attribution، GTM ← Clarity/GA، push، ارتقای توکن، شیت پرداخت معوق، اسکریپت‌های routed، Plus SDK، `NavigationPerf`).
+  - `location` (Plasmic `LocationSelectionScript`)، `recent` (جستجوهای اخیر Plasmic + ورودی سازمانی برای کاربر واردشده؛ کلیک روی جستجوی اخیر از طریق `userSearchValue` در store جستجو به باکس می‌رسه)، `health` (دکمه‌ی دستیارهای سلامتی، فقط وقتی فلگ `home-page::health-assistants-button` روی سرور روشن باشه)، `consult` (`OnlineVisitPromote`)، `footer` (آکاردئون موبایل)، `bottom-nav`.
+  - هر island قبل از اولین رندر، کامپوننت‌های `next/dynamic` داخلش رو `preload` می‌کنه (`utils/preloadDynamic.ts`): next/dynamic در اولین رندر حتی با ماژول حاضر `null` می‌کشه و این برای HTMLی که بعداً hydrate می‌شه mismatch بود. chunkهاشون هم عمداً در اسکریپت‌های اول صفحه نیستن (LoadableContext روی سرور گزارش نمی‌شه).
+- **در idle:** رویداد Splunk ‏`home-page-load` (همون group/type/payload)، `router.prefetch('/s/[[...params]]')`، `warmAppShell`، و لود+اجرای chunk ‏`fullApp` تا رفتن به `/s` منتظرش نمونه.
+
+**کی صفحه‌ی کامل (همون صفحه‌ی امروز)؟**
+- سرور (`labHome/leanEligibility.ts`): زبان غیر از `fa` (‏`/en`)؛ هر سایت همکار یا هر `theme-config:<host>`ی که چیزی از قسمت‌های کشیده‌شده رو عوض کنه (فقط کلیدهای `oauth` و `shortcuts` با `homePageShortcuts` خاموش مجازن — `www.paziresh24.com` همینه)؛ `?partner:title=`؛ فلگ `search_plasmic_online_visit` روشن. ناوبری client-side به `/` هم همیشه کامله (`withCSR` ‏`{}` برمی‌گردونه).
+- کلاینت، `requestFullPage()` (`layouts/leanPage.ts`): کد کامل اول لود می‌شه، بعد `_app` همون صفحه رو کامل رندر می‌کنه (بدون فریم خالی). موقع بوت (`handOverAtBoot.ts`): دستگاه پزشک (`data-doctor-device`؛ پزشک موبایل از قبل با اسکریپت `_document` به `/_/` رفته)، شل اپ جدید، web view اپ، PWA نصب‌شده. بعد از getMe (`handOver.tsx`): دقیقاً وقتی صفحه‌ی امروز چیزی غیر از بدنه‌ی بیمار می‌کشید — `DoctorViewSwitcher` (`useDoctorViewSwapActive`/`useIsNewDoctorLauncherLoading`)، لودینگ ریدایرکت پزشک، یا هر هویت پزشک واردشده.
+- صفحه‌ی کامل حالا `modules/home/views/fullHome.tsx`ه (همون `Home` + layout قبلی، پشت `next/dynamic`)؛ `fullApp` با شروع ناوبری به `/` chunkش رو موازی با chunk صفحه می‌گیره (`homeRouteWarmup.tsx`).
+
+**chunk ‏`app-shell` (next.config):** از وقتی `fullApp` یه chunk async ‏`_app` شد، صفحه‌ها (که فقط chunkهای initial ‏`_app` رو می‌شناسن) هر ماژولی که با `fullApp` مشترک داشتن رو دوباره در chunkهای خودشون می‌آوردن: در اسپایک `/s` ‏+۱۶۱KB، `/dr` ‏+۱۱۸KB، `/apphome` ‏+۹۲KB خام. گروه `appShell` ماژول‌هایی که هم در chunk خود `full-app` هستن و هم در chunk initial یه صفحه رو در یه chunk می‌ذاره (بالاتر از `commons`، با `enforce` چون `/s` و `/dr` به `maxInitialRequests` می‌رسن). صفحه‌ی lean و islandهاش بیرون می‌مونن. فقط chunk خود `full-app`، نه chunkهای lazy زیرش: با اون‌ها (هدر، مودال ورود…) نصف اپ توی یه chunk ‏1.6MB جمع می‌شد و همه‌ی صفحه‌ها بیشتر دانلود می‌کردن (امتحان شد و برگشت).
+
+| JS خام که HTML درخواست می‌کنه | فعلی (4512) | اسپایک | الان |
+|---|---|---|---|
+| `/` | 2054KB (58 فایل) | – | **631KB (14 فایل، با island جستجو)** |
+| `/s/tehran/cardiovascular/` | 2433KB | 2594KB | 2501KB (+۶۸) |
+| `/dr/<slug>` | 2363KB | 2481KB | 2393KB (+۳۰) |
+| `/apphome` | 2073KB | 2165KB | 2090KB (+۱۷) |
+| `/booking/<slug>` | 2026KB | – | 2082KB (+۵۶) |
+
+باقی‌مونده‌ی چند ده KB، ماژول‌هاییه که بین chunkهای lazy زیر `fullApp` و صفحه‌ها مشترکن (قبلاً در initial ‏`_app` بودن).
+
+**باگ پیداشده در اسپایک:** مودال ورودِ lazy (`used`) وقتی برای اولین بار باز می‌شد، روی mount با effect ‏`pathname` خودش رو می‌بست — روی همه‌ی صفحه‌ها، نه فقط خانه. درست شد (`views/loginModal.tsx`).
+
+**گارد lint:** `no-restricted-imports` هر import از `src/pages/_app` رو خطا می‌کنه (اسپایک سه import ساکت `undefined` داشت). specهایی که `_app` رو mock می‌کردن حالا `@/common/growthbook/client` رو mock می‌کنن.
+
+**اندازه‌گیری:** پایین‌تر (جدول) — build production، Chromium sandbox، 390px@2x، CPU ×4، ۱۰۰ms / 1.2MB/s، سه اجرای یک‌درمیان در برابر build فعلی (`perf-search-native`، پورت 4512).
+
+**جعبه‌ی جستجوی سبک (island نازک، کار `sanij/thinisle`):** کامیت‌های `59524b424..d4503332d` اینجا cherry-pick شدن. island جستجو با `next/dynamic` (SSR) لود می‌شه تا chunkهاش (`lean-search`، حدود ۵۴KB خام) جزو اسکریپت‌های HTML باشن و با خود صفحه hydrate بشه — تنها استثنای قاعده‌ی «chunk island در اسکریپت‌های اول نیست». ماژول‌های `lean-search` و هرچی زیرشه هیچ‌وقت به `app-shell` نمی‌رن (next.config)، وگرنه `app-shell` ‏(۳۲۵KB) جزو JS اول خانه می‌شد (۵۷۶←۹۵۲KB؛ دیده و درست شد).
+
+**خانه ← `/s` بعد از lean:** اولین ناوبری، درخت `fullApp` رو برای اولین بار mount می‌کنه. سه چیز اون mount رو از صفحه‌ی فعلی سنگین‌تر می‌کرد و درست شد:
+- `Provider` یه QueryClient تازه می‌ساخت: حالا در مرورگر یکی برای هر بار لود صفحه (`layouts/appQueryClient.ts`)؛ islandهای خانه و `fullApp` همون رو می‌گیرن.
+- `EntryPoint` دوباره getMe می‌زد و یه چرخه‌ی `pending` وسط رندر `/s` می‌انداخت: حالا یه بار برای هر لود صفحه.
+- RUM انتقال صفحه، fade، prefetch داده و route changeهای Elastic با unmount شدن island وسط همون ناوبری قطع می‌شدن (همون انتقال گم می‌شد): `useSharedEffect` (یکی برای هر لود صفحه، تحویل بدون توقف در همون commit).
+
+با این‌ها (build قبل از island نازک، ۷ اجرا): URL ‏4553 در برابر 4651، اولین کارت 14123 در برابر 14446 — برابر یا بهتر.
+
+**کد `fullApp` و `/s` زودتر** (سه نسخه build و اندازه‌گیری شد):
+- chunkهای `fullApp` با `webpackPrefetch` (‏`leanPage.ts`) از اول با کمترین اولویت دانلود می‌شن (`<link rel=prefetch>`، جلوی درخواست‌های خود صفحه رو نمی‌گیرن) ولی اجرا نمی‌شن؛ chunkهای `/s` بعد از island هدر prefetch می‌شن.
+- **اجرا** (`warmSearchRoute` در `leanHome.tsx`: ‏`loadFullApp` + ‏`router.prefetch(..., { priority: true })` که ماژول صفحه رو هم اجرا می‌کنه): با اولین لمس/focus/کلید روی جعبه‌ی جستجو، وگرنه بعد از islandها در idle.
+- امتحان‌شده و کنار گذاشته: گرفتن و اجرای همه‌چیز بلافاصله بعد از island هدر با اولویت عادی ← ورود ۰.۸ ثانیه کندتر از فعلی و پنل ۳ ثانیه دیرتر؛ اجرا با اولین کلید تایپ‌شده (نه لمس) ← Enter ← `/s` حدود ۲.۵ ثانیه کندتر از فعلی (کد هنوز در حال اجرا بود).
+- هزینه: JS که تا ۶ ثانیه بعد از load دانلود می‌شه حالا هم‌اندازه‌ی فعلیه (۲۴۳۹ در برابر ۲۴۳۱KB، با کمترین اولویت)؛ JS اولیه‌ی HTML همون ۶۳۱KB.
+
+**اندازه‌گیری نهایی** (build ‏`HEAD`؛ میانه‌ی ۳ اجرای یک‌درمیان، Enter ۵ اجرا، ناوبری‌ها ۷ و ۵ اجرا)، میلی‌ثانیه از شروع ناوبری:
+
+| | فعلی (4512) | lean (4532) |
+|---|---|---|
+| JS خامی که HTML درخواست می‌کنه | 2054KB (58 فایل) | **631KB (14 فایل)** |
+| JS دانلودشده تا ۶ ثانیه بعد از load | 2431KB | 2439KB (fullApp با کمترین اولویت) |
+| FCP | 1648 | 1416 |
+| تعاملی (hydrate صفحه) | 6216 | **3016** |
+| باکس جستجو با tap باز می‌شه | 9309 | **1785** |
+| پنل پیشنهاد دیده می‌شه | 10487 | **7079** |
+| ردیف‌های پیشنهاد (بدون تایپ، `rows.js`) | 11807 | **10910** |
+| Enter ← URL ‏`/s` (فاصله از Enter) | 1981 | **918** |
+| Enter ← URL ‏`/s` (زمان مطلق) | 14345 | **9122** |
+| دکمه‌ی «ورود» کار می‌کنه / مودال دیده می‌شه | 12314 / 13857 | **9293 / 10952** |
+| خانه ← `/s` ۱۲ ثانیه بعد از load (۷ اجرا): URL / اولین کارت | 4580 / 14302 | 4858 / 14370 |
+| خانه ← `/s` در ثانیه‌ی ۱۷.۵ (۵ اجرا): URL / اولین کارت | 3919 / 12743 | 4645 / 14203 ⚠️ |
+
+عددها پرنوسانن (CPU مشترک سرور؛ کارت lean در ثانیه‌ی ۱۷.۵ بین ۱۲.۳ و ۱۶.۰ ثانیه).
+- **ناوبری بدون لمس جعبه** (مثلاً میان‌بر یا لینک): کد آماده‌ست؛ چیزی که مونده mount اول درخت `fullApp` (providerها، هدر) سر همون ناوبریه که در صفحه‌ی فعلی از قبل mount شده: URL حدود ۰.۳ تا ۰.۷ ثانیه و اولین کارت ۰ تا ۱.۵ ثانیه کندتر. تنها راه باقی‌مونده، تحویل خانه به `fullApp` در idle (رندر کامل خانه، همون هزینه‌ای که lean حذف کرده) یا mount از پیش providerهاست؛ انجام نشده.
+- **ردیف‌ها دیرتر از پنل:** بخش پیشنهاد با providerهای واقعی بعد از باز شدن پنل لود می‌شه و اجرای `fullApp` با لمس جعبه هم‌زمانه، پس ردیف‌ها حدود ۴ تا ۵ ثانیه بعد از پنل میان (فعلی حدود ۰.۵ ثانیه)، ولی در زمان مطلق هنوز زودتر از فعلی. «rows: null» در اندازه‌گیری island نازک همینه: Enter قبل از رسیدن ردیف‌ها. باگ نیست: تایپ ردیف‌ها رو نشون می‌ده (تست کلیک).
+
+**برابری رویدادها** (`lean/parity.js`، ۲۵ ثانیه، ناشناس موبایل): همون رویدادهای آماری (Splunk ‏`home-page-load`، GTM/dataLayer، Clarity، Plus SDK، RUM، getMe، megaMenu، GrowthBook). فرق‌ها: `home-page-load` در lean ‏`terminal_id` هم داره؛ `setTerminal` یه بار به‌جای دو بار؛ `seapi/v1/search/ir` و `getbaseinfo` در lean تا اولین تماس با جعبه‌ی جستجو زده نمی‌شن (درخواست داده‌ی جعبه‌ی جستجوست، رویداد آماری نیست؛ طراحی island نازک).
+
+**کلیک‌ها** (`clicks.js`): tap جستجو، تایپ و ردیف‌ها، Enter ← `/s`، back، دیالوگ شهر، ورود (مودال)، همبرگر، جستجوی `/apphome` — هر ۸ مورد روی هر دو OK. مگامنو دسکتاپ (کلیک زود، replay) OK، زیرمنو با hover ‏۵۳←۵۳ لینک، آکاردئون فوتر موبایل ۰←۱۱. خطای hydration: `/`، `/dr`، `/apphome`، `/booking` صفر؛ `/s` همون خطاهای 418/423/425 فعلی (هر دو یکسان).
+
+**تست:** پیکسل `/` ناشناس 390@2x و 1280 در برابر 4512: **۰ پیکسل تفاوت**. خطای hydration روی `/`: ۰. tsc: ۵۰۷ خطا، برابر پایه. jest: ۲۲ suite / ۱۵۸ تست (همراه specهای parity جعبه‌ی جستجو). specها: `labHome/__tests__/` (قواعد صلاحیت، hand-over با getMe ماک، island + replay کلیک)، `layouts/leanPage.spec.tsx`.
+
+**هنوز روی حساب واقعی تست نشده** (بدون حساب در sandbox): کاربر واردشده (آواتار/منو/زنگ اعلان/شیت پرداخت معوق/ورودی سازمانی)، پزشک دسکتاپ (hand-over و `DoctorViewSwitcher`)، پزشک موبایل بدون فلگ دستگاه، نمای بیمارِ پزشک، اپ اندروید (web view/شل جدید) و PWA نصب‌شده.
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 

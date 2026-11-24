@@ -41,12 +41,14 @@ const DENYLIST = [
  * اگر رشدِ واقعی و لازم است: عدد را در همان MR بالا ببر و دلیلش را در توضیحِ MR بنویس.
  * اگر صفحه سبک‌تر شد: عدد را پایین بیاور تا جای خالی پر نشود.
  */
+// 2026-11-24: lean home (§۳.۳۰) and the whole chain measured together, lowered to the new sizes + ~5%. They include
+// Sentry (!1130: ~315KB raw on every page — core, browser, replay), which is in `_app`'s first scripts.
 const PAGE_BUDGET_KB = {
-  '/_app': 1430,
-  '/': 2120,
-  '/apphome': 1480,
-  '/s/[[...params]]': 1970,
-  '/dr/[slug]': 2140,
+  '/_app': 820,
+  '/': 865,
+  '/apphome': 1400,
+  '/s/[[...params]]': 2360,
+  '/dr/[slug]': 2530,
 };
 const WATCHED_PAGES = Object.keys(PAGE_BUDGET_KB);
 

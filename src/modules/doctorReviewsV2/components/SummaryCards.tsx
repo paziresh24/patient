@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useCenterName } from '@/modules/doctorReviews/hooks';
+import { AnswerQualityPage } from '@/modules/doctorReviews/answerQuality/AnswerQualityPage';
+import { BottomSheet } from './BottomSheet';
 import { BuildingIcon, ChevronDownIcon, MessageIcon, StarIcon, VideoIcon } from './icons';
 import { CAPTION, CARD, TITLE, TONAL } from './styles';
 import type { CenterWait } from '../types';
@@ -31,7 +33,9 @@ export const StatsCard = ({ rating, count }: { rating?: number | null; count?: n
 );
 
 /** White card with a single link to the answer-quality analysis. */
-export const QualityCard = () => (
+export const QualityCard = () => {
+  const [open, setOpen] = useState(false);
+  return (
   <section className="flex w-full flex-col gap-4 rounded-xl bg-white p-4 text-[#2b2f33] shadow-sm" aria-labelledby="rv2-quality-title">
     <div className="flex items-center justify-between gap-3">
       <span className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-white text-[#008a8a]" aria-hidden>
@@ -43,14 +47,15 @@ export const QualityCard = () => (
         </h3>
       </div>
     </div>
-    <a
-      href={ANSWER_QUALITY_URL}
-      className={`flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 text-sm font-bold no-underline ${TONAL}`}
-    >
+    <button type="button" onClick={() => setOpen(true)} className={`flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 text-sm font-bold ${TONAL}`}>
       مشاهده تحلیل
-    </a>
+    </button>
+    <BottomSheet open={open} onClose={() => setOpen(false)} label="کیفیت پاسخ‌گویی در ویزیت آنلاین" tall>
+      <AnswerQualityPage embedded />
+    </BottomSheet>
   </section>
-);
+  );
+};
 
 /** Center name from the doctor's profile; falls back to ravi's center lookup. */
 const CenterName = ({ id }: { id: string }) => {
@@ -73,7 +78,6 @@ export const WaitingCard = ({ waits }: { waits: CenterWait[] }) => {
         <h3 className={TITLE} id="rv2-wait-title">
           میانگین زمان انتظار
         </h3>
-        <span className={CAPTION}>۳۰ روز اخیر</span>
       </div>
       <ul className="m-0 flex list-none flex-col p-0" aria-label="مراکز">
         {rows.map(row => (

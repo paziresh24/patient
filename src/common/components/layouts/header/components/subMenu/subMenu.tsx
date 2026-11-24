@@ -1,10 +1,12 @@
 import Text from '@/common/components/atom/text';
 import ChevronIcon from '@/common/components/icons/chevron';
 import dynamic from 'next/dynamic';
+import { preloadDynamic } from '@/common/utils/preloadDynamic';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useClickAway } from 'react-use';
 const Transition = dynamic(() => import('@/common/components/atom/transition'));
+export const preloadSubMenu = () => preloadDynamic(Transition);
 
 interface Item {
   title: React.ReactNode;

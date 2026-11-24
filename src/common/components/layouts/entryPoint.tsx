@@ -22,6 +22,17 @@ import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { rememberNativePushCapability } from '@/modules/doctorHome/utils/nativePush';
 import { ReactElement, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
+/**
+ * getMe runs once per page load. The full app mounted EntryPoint once and kept it; the lean `/` mounts it in its
+ * session island and the full app mounts another on the first navigation — that one must not ask again (a second
+ * `pending` cycle re-rendered the new page while it was drawing). docs/performance.md §۳.۳۰
+ */
+let meRequested = false;
+/** For tests. */
+export const __resetEntryPointMe = () => {
+  meRequested = false;
+};
+
 export const EntryPoint = ({ children }: { children: ReactElement }) => {
   const setUserInfo = useUserInfoStore(state => state.setUserInfo);
   const setPending = useUserInfoStore(state => state.setPending);
@@ -152,9 +163,10 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
   syncDoctorCentersRef.current = syncDoctorCenters;
 
   useEffect(() => {
-    if (typeof window === 'undefined' || hasCalledLogin.current) return;
+    if (typeof window === 'undefined' || hasCalledLogin.current || meRequested) return;
 
     hasCalledLogin.current = true;
+    meRequested = true;
 
     const fetchUserData = async () => {
       setPending(true);
@@ -202,6 +214,7 @@ export const EntryPoint = ({ children }: { children: ReactElement }) => {
           const retry = () => {
             window.removeEventListener('online', retry);
             hasCalledLogin.current = false;
+            meRequested = false;
             void fetchUserData();
           };
           window.addEventListener('online', retry);

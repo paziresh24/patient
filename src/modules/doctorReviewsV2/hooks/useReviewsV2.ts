@@ -1,8 +1,7 @@
 import { fetchFeedbackReply } from '@/modules/rate-and-review/api';
-import { deleteReply, editReply, reportFeedback, submitReply } from '@/modules/doctorHome/apis/reviewInteractions';
 import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
-import { PAGE_SIZE, fetchCenterWaits, fetchReviewsPage } from '../api';
+import { PAGE_SIZE, createObjection, createReply, fetchCenterWaits, fetchReviewsPage, removeReply, updateReply } from '../api';
 import type { ReviewReply, ReviewV2 } from '../types';
 import { mergeReviewPages } from '../utils/reviews';
 
@@ -60,12 +59,12 @@ export const useReplyActions = (slug?: string, doctorUserId?: string) => {
   const queryClient = useQueryClient();
   const refresh = useCallback((feedbackId: string) => queryClient.invalidateQueries({ queryKey: replyKey(slug, feedbackId) }), [queryClient, slug]);
   const save = useMutation(async ({ review, existing, text }: { review: ReviewV2; existing?: ReviewReply; text: string }) => {
-    if (existing) await editReply({ replyId: existing.id, description: text });
-    else await submitReply({ feedbackId: review.id, description: text, doctorId: doctorUserId });
+    if (existing) await updateReply({ replyId: existing.id, description: text });
+    else await createReply({ feedbackId: review.id, description: text, doctorId: doctorUserId });
     await refresh(review.id);
   });
   const remove = useMutation(async ({ review, existing }: { review: ReviewV2; existing: ReviewReply }) => {
-    await deleteReply({ replyId: existing.id });
+    await removeReply({ replyId: existing.id });
     await refresh(review.id);
   });
   return { save, remove };
@@ -73,6 +72,6 @@ export const useReplyActions = (slug?: string, doctorUserId?: string) => {
 
 export const useReportReview = () =>
   useMutation(async ({ feedbackId, text }: { feedbackId: string; text: string }) => {
-    const result = await reportFeedback({ feedbackId, reportText: text });
+    const result = await createObjection({ feedbackId, reason: text });
     return (result?.message as string | undefined) ?? null;
   });

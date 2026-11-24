@@ -570,7 +570,7 @@ describe('UX issue detector — review round 2 (2026-10-01)', () => {
 
 describe('UX issue detector — mounted in the app', () => {
   it('is started from _app through its own component', () => {
-    const app = fs.readFileSync(path.join(process.cwd(), 'src/pages/_app.tsx'), 'utf8');
+    const app = fs.readFileSync(path.join(process.cwd(), 'src/common/components/layouts/fullApp.tsx'), 'utf8');
     expect(app).toContain('<BookingUxIssueRum />');
     const mount = fs.readFileSync(
       path.join(process.cwd(), 'src/common/components/layouts/BookingUxIssueRum.tsx'),
