@@ -63,6 +63,15 @@ beforeEach(() => {
   // an earlier page of this browser already got the arm from GrowthBook (see decideConsultDesign)
   localStorage.setItem('p24_consult_banner_arm', 'v2');
   Element.prototype.getClientRects = () => [{}] as any;
+  // the modal (useModal) asks for the viewport
+  window.matchMedia = ((q: string) => ({
+    matches: true,
+    media: q,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+  })) as any;
 });
 
 test('summary: online doctors only, photos max 4, lowest fee in toman', () => {
@@ -72,7 +81,7 @@ test('summary: online doctors only, photos max 4, lowest fee in toman', () => {
   expect(s.minPriceToman).toBe(40000);
 });
 
-test('with a category: no «متخصص», count + fee, tap goes to the online list with has_category true', () => {
+test('with a category: no «متخصص», count + fee, the button and the box open today’s modal (one open-modal), never the online list', () => {
   mockLive = live(eye);
   render(<ConsultBanner />);
   const bar = screen.getByTestId('consult-banner');
@@ -86,8 +95,23 @@ test('with a category: no «متخصص», count + fee, tap goes to the online li
   expect(bar.querySelectorAll('img')).toHaveLength(3);
   expect(sent('bar-view')[0].event.design).toBe('v2');
   fireEvent.click(screen.getByText('شروع گفت‌وگو'));
-  expect(sent('click-button')[0].event).toEqual({ has_category: true, design: 'v2' });
-  expect(sent('open-modal')).toHaveLength(0);
+  expect(sent('open-modal')).toHaveLength(1);
+  expect(sent('click-button')).toHaveLength(0);
+  expect(mockChangeRoute).not.toHaveBeenCalled();
+  fireEvent.click(bar);
+  expect(sent('open-modal')).toHaveLength(2);
+  expect(mockChangeRoute).not.toHaveBeenCalled();
+});
+
+test('without a category: the same as today — the box sends click-bar, the button click-button, both go to the online list', () => {
+  mockLive = live(undefined);
+  render(<ConsultBanner />);
+  fireEvent.click(screen.getByText('شروع گفت‌وگو'));
+  expect(sent('click-button')).toHaveLength(1);
+  expect(sent('click-bar')).toHaveLength(0);
+  fireEvent.click(screen.getByTestId('consult-banner'));
+  expect(sent('click-bar')).toHaveLength(1);
+  expect(mockChangeRoute).toHaveBeenCalledTimes(2);
   expect(mockChangeRoute).toHaveBeenCalledWith({ query: { turn_type: 'consult' } });
 });
 
