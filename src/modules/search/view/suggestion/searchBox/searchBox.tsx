@@ -12,6 +12,7 @@ import classNames from 'classnames';
 import { useRouter } from 'next/router';
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useHydrated } from '@/common/hooks/useHydrated';
 import { stripLegacySearchParams } from '@/modules/search/functions/searchBoxUrl';
 import { shouldShowInstantResults } from '@/modules/search/functions/shouldShowInstantResults';
 import projectcss from '.plasmic/plasmic/fragment_design_system/plasmic.module.css';
@@ -301,10 +302,16 @@ export const SearchBoxView = (props: SearchBoxProps) => {
     }
   };
 
-  // the hidden `.text` element: the URL's `text=` (empty on the server)
+  // the hidden `.text` element: the URL's `text=` — empty on the server and in the hydration render
+  // (same as the server HTML, else React #418/#423 on every /s/?text=… page), the term right after
+  const urlTextReady = useHydrated();
   const urlText = guard(
     () =>
-      globalThis.location.href.includes('text=') ? decodeURIComponent(globalThis.location.href.split('text=')[1].split('&')[0]) : null,
+      !urlTextReady
+        ? ''
+        : globalThis.location.href.includes('text=')
+        ? decodeURIComponent(globalThis.location.href.split('text=')[1].split('&')[0])
+        : null,
     '',
   );
 

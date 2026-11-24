@@ -1,5 +1,6 @@
 import {
   enrichProfileCentersWithSamanAvailability,
+  formatSamanAvailabilityTime,
   getClosedInPersonCenterName,
   mapSamanAvailabilityToCenters,
 } from './mapSamanAvailabilityToCenters';
@@ -135,5 +136,28 @@ describe('mapSamanAvailabilityToCenters', () => {
     const mapped = mapSamanAvailabilityToCenters(centers, samanData);
     expect(mapped[0].is_active).toBe(true);
     expect(mapped[0].freeturns_info).toEqual([]);
+  });
+});
+
+describe('formatSamanAvailabilityTime', () => {
+  // The doctor page draws this on the server (UTC) and again in the browser (Tehran): both must say the same, else
+  // React #418/#423 (live 2026-11-24: server «جمعه ساعت 04:30», browser «جمعه ساعت 08:00»).
+  const tz = process.env.TZ;
+  beforeEach(() => jest.useFakeTimers().setSystemTime(new Date('2026-11-24T10:00:00Z'))); // Tuesday 13:30 Tehran
+  afterEach(() => {
+    jest.useRealTimers();
+    process.env.TZ = tz;
+  });
+
+  it.each(['UTC', 'Asia/Tehran', 'America/New_York'])('the clinic clock in Iran, whatever the runtime zone (%s)', zone => {
+    process.env.TZ = zone;
+    expect(formatSamanAvailabilityTime('2026-11-27T04:30:00Z')).toBe('جمعه ساعت 08:00'); // Friday 08:00 Tehran
+    expect(formatSamanAvailabilityTime('2026-11-24T16:00:00Z')).toBe('امروز ساعت 19:30');
+    // 22:00 UTC is already tomorrow 01:30 in Tehran
+    expect(formatSamanAvailabilityTime('2026-11-24T22:00:00Z')).toBe('فردا ساعت 01:30');
+  });
+
+  it('empty for no time', () => {
+    expect(formatSamanAvailabilityTime(null)).toBe('');
   });
 });
