@@ -376,7 +376,13 @@ describe.each([
         await wait(2100);
         snap('typed suggestions');
         fireEvent.click($('[class*="svg__iia8L"]')!);
-        await wait(20);
+        // Compare the settled state, not the first 20 ms (same as searchBox.parity.spec.tsx): both boxes share the
+        // react-query cache, so whether the previous rows or the spinner show in that instant depends on cache
+        // freshness, which differs between the two sequential runs on a loaded CI runner.
+        await waitFor(() => expect($$('#suggestionContent [class*="searchContentSuggestion"]').length).toBeGreaterThan(0), {
+          timeout: 15000,
+        });
+        await wait(2100);
         snap('cleared');
         fireEvent.click($$('[class*="svg__wUsh"]').pop()!);
         await wait(50);
