@@ -3,6 +3,7 @@ import classNames from '@/common/utils/classNames';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { useClickAway } from 'react-use';
+import { sendMenuEvent } from '../menuEvents';
 import { MenuItem } from './menuItem';
 import SidebarItem from './sidebarItem';
 
@@ -40,7 +41,13 @@ const SidebarNav = ({ menu, closeSidebar }: { menu: MenuItem; closeSidebar: () =
 
   return (
     <li className="border-b border-slate-200" ref={ref}>
-      <div onClick={() => setOpen(prev => !prev)} className="flex items-center justify-between px-3 py-3 text-sm cursor-pointer">
+      <div
+        onClick={() => {
+          if (!open) sendMenuEvent('group_open', { title: menu.title?.trim() });
+          setOpen(prev => !prev);
+        }}
+        className="flex items-center justify-between px-3 py-3 text-sm cursor-pointer"
+      >
         {menu.title}
         <ChevronIcon dir={`${open ? 'bottom' : 'left'}`} />
       </div>

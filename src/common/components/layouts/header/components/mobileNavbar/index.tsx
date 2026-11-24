@@ -12,6 +12,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { useClickAway } from 'react-use';
 import { articleMenus, consultMenus, developersMenu, medicalCenterMenu, withDoctorMenu, withUserMenu } from '../../data/links';
+import { sendMenuEvent } from './menuEvents';
 import { useMenuV2 } from './menuV2';
 import HeaderLogo from '../logo/logo';
 import UserProfile from '../userProfile';
@@ -154,7 +155,13 @@ const MobileNavbar = (props: MobileNavbarProps) => {
                 </svg>
               </button>
             ) : (
-              <div className="flex items-center justify-center w-8 h-8" onClick={() => setOpen(true)}>
+              <div
+                className="flex items-center justify-center w-8 h-8"
+                onClick={() => {
+                  sendMenuEvent('menu_open');
+                  setOpen(true);
+                }}
+              >
                 <HumbuggerMenu />
               </div>
             ))}
