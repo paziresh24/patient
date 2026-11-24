@@ -55,6 +55,8 @@ export const MOBILE_QUERY = '(max-width: 767px)';
  * pre-paint script can read it without importing the card.
  */
 export const DESKTOP_CARD_QUERY = '(min-width: 768px) and (hover: hover) and (pointer: fine)';
+/** The desktop two-column card (Tailwind `desk:` in tailwind.config.js uses the same query): a desktop at least 1024px wide. */
+export const DESK_COLS_QUERY = '(min-width: 1024px) and (hover: hover) and (pointer: fine)';
 /** A phone browser: every phone browser puts «Mobi» in its user agent (iPhone, Android phones); desktops and tablets do not. */
 export const isPhoneUserAgent = (ua: unknown) => /Mobi/i.test(String(ua ?? ''));
 

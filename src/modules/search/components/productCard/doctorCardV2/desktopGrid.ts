@@ -7,7 +7,7 @@
  * بیخودی، باید حداقل برن اون نزدیکِ فیلترها»)؛ فضای خالی سمتِ چپ می‌ماند. همه‌ی ردیف‌های همان
  * فهرست (کارتِ قبلی، پیشنهادی، جانگهدار) هم همان عرض را می‌گیرند تا لبه‌ها یک‌خط بمانند؛ ترتیبِ نتایج عوض نمی‌شود.
  */
-import { DESKTOP_CARD_QUERY } from './experiment';
+import { DESK_COLS_QUERY } from './experiment';
 
 export const DESKTOP_GRID_STYLE_ID = 'doctor-card-v2-desktop-grid';
 
@@ -29,7 +29,7 @@ export const DESKTOP_LIST_MAX = 820;
 /**
  * The desktop «columns» layout of «زیرِ هم» (owner 2026-11-22/23): no max width, so the cards' edges line up with the logo and
  * the login button. Only a list holding such a card (`data-dcard-cols`, drawn by the server) on a real desktop
- * (`DESKTOP_CARD_QUERY`, the same query as the card's own `desk:` CSS): the other designs keep their 820px list, and a tablet
+ * at least 1024px wide (`DESK_COLS_QUERY`, the same query as the card's own `desk:` CSS): the other designs keep their 820px list, and a tablet
  * without a mouse keeps the phone card at 820px as before.
  */
 export const DESKTOP_LIST_MAX_BUTTONS: number | null = null;
@@ -49,7 +49,7 @@ ${LIST} { row-gap: 14px; }
 ${LIST} > *, ${TOP} > * { width: 100%; min-width: 0; }
 ${LIST} [data-doctor-card-v2], ${TOP} [data-doctor-card-v2] { margin-top: 0; margin-bottom: 0; }
 }
-@media ${DESKTOP_CARD_QUERY} {
+@media ${DESK_COLS_QUERY} {
 ${LIST}:has(${BUTTONS}), ${TOP}:has(${BUTTONS}) { max-width: ${DESKTOP_LIST_MAX_BUTTONS == null ? 'none' : `${DESKTOP_LIST_MAX_BUTTONS}px`}; }
 }`;
 
