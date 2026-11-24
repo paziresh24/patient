@@ -51,6 +51,7 @@ import { useNativePushAutoLink } from "@/modules/doctorHome/hooks/useNativePushA
 import { useAppInstallReport } from "@/modules/doctorHome/hooks/useAppInstallReport";
 import { sendWebVital } from "@/common/services/rum/webVitals";
 import { setRumUser } from "@/common/services/rum/elastic/ids";
+import * as Sentry from "@sentry/nextjs";
 import { scheduleGozargahTokenUpgrade } from "@/modules/login/utils/gozargahTokenUpgrade";
 import { growthbook, isEnabledGrowthbook } from "@/common/growthbook/client";
 import { hideAppSplash } from "@/common/utils/appSplash";
@@ -164,6 +165,7 @@ function MyApp(props: AppProps) {
   useEffect(() => {
     // user.id on RUM events (APM is behind SSO + IP allowlist); queued until the agent starts.
     setRumUser(isLogin ? user?.id : undefined);
+    Sentry.setUser(isLogin && user?.id ? { id: String(user.id) } : null);
   }, [isLogin, user?.id]);
   useEffect(() => {
     // /apphome hides the app splash itself once its content chunk arrives; any other page
