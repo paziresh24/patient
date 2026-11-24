@@ -68,7 +68,7 @@ export const ReviewCard = forwardRef<HTMLElement, ReviewCardProps>(({ review, re
         <MoreMenu label="گزینه‌های بیشتر" className="-me-2 -mt-2" actions={[{ label: 'گزارش', danger: true, onSelect: () => onReport(review) }]} />
       </div>
 
-      {review.description ? <p className={`${TEXT} whitespace-pre-line`}>{review.description}</p> : <p className="m-0 text-xs leading-[1.9] text-[#6c757d]">فقط امتیاز ثبت شده، بیمار متنی ننوشته است.</p>}
+      {review.description ? <p className={`${TEXT} whitespace-pre-line`}>{review.description}</p> : <p className="m-0 text-xs leading-[1.9] text-[#6c757d]">بیمار متنی ننوشته است.</p>}
 
       {review.isPrivate && (
         <Chip>
