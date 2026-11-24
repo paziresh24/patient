@@ -1,10 +1,12 @@
 import "../../.plasmic/plasmic/hamdast_khedmat/plasmic.css"; // plasmic-import: 666TdydnqTmUJpihDvjWrt/projectcss
 import { syncClarityForPath } from '@/common/services/clarity/pauseOnPrivatePages';
-import { VisitPricePreviewBar } from '@/modules/visitPricePreview/visitPricePreview';
-import PendingPaymentSheet from '@/modules/booking/components/pendingPaymentSheet/pendingPaymentSheet';
+// CSS of components _app used to import statically, in their old place in the stylesheet (cascade unchanged). §۳.۲۳
+import "../styles/appCssOrder";
 import dynamic from 'next/dynamic';
 import ErrorBoundary from "@/common/components/layouts/errorBoundary";
 import PlusHostBootstrap from "@/common/components/layouts/plusHostBootstrap";
+// Pending-payment sheet + visit-price preview bar, loaded only when they could show (tiny, no extra commit).
+import DeferredGlobalSheets from "@/common/components/layouts/deferredGlobalSheets";
 import { captureFirstTouchAttribution } from "@/common/analytics/attribution";
 import { ensureBuildManifest } from "@/common/utils/buildManifestRecovery";
 import useApplication from "@/common/hooks/useApplication";
@@ -24,7 +26,7 @@ import Head from "next/head";
 import { useAppUpdate } from "@/common/hooks/useAppUpdate";
 import { NextRouter, useRouter } from "next/router";
 import Script from "next/script";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import "react-photo-view/dist/react-photo-view.css";
 import "../styles/globals.css";
 // The per-project plasmic.css files are not imported: components use the identical
@@ -256,22 +258,23 @@ function MyApp(props: AppProps) {
     return cleanup;
   }, [router.pathname, router.asPath, isGtmDisabled]);
   const getLayout = Component.getLayout ?? (page => page);
-  return (
-    <ErrorBoundary>
+  // The providers + page, memoized on exactly what they read from this component: the page, its props
+  // and the router state. MyApp re-renders for reasons of its own — the GTM switch below, the login
+  // store (read only by the effects above), useApplication / network status — and each of those used
+  // to re-render the whole page (~300 components; 3 extra full renders right after hydration of the
+  // home page, ~1s on a mid-range phone, while taps did nothing). The page still re-renders on
+  // navigation and router updates as before; stores and contexts reach their consumers directly.
+  // docs/performance.md §۳.۲۳
+  const tree = useMemo(
+    () => (
       <GrowthBookProvider growthbook={growthbook}>
         <Provider pageProps={pageProps}>
           <GlobalContextsProvider>
             <PlasmicRootProvider disableLoadingBoundary>
               <NavigationPerf />
               <BookingUxIssueRum />
-              <PendingPaymentSheet />
+              <DeferredGlobalSheets />
               <SettingsSyncRunner />
-              <Head>
-                <meta
-                  name="viewport"
-                  content={`viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=${isApplication ? "1.0" : "5.0"}`}
-                />
-              </Head>
               <Hydrate state={pageProps.dehydratedState}>
                 <GlobalAudioHost>
                 <KeepAlivePages
@@ -280,20 +283,9 @@ function MyApp(props: AppProps) {
                   renderPage={() => getLayout(<Component {...pageProps} />, router)}
                 />
                 <FloatingBottomNavigation />
-                <VisitPricePreviewBar />
                 {isNewAppShell && !isAppCallScreen && <AppWaitSheet />}
                 </GlobalAudioHost>
               </Hydrate>
-              {!isGtmDisabled && isGtmReady && (
-                <Script
-                  id="gtm-script"
-                  strategy="afterInteractive"
-                  dangerouslySetInnerHTML={{
-                    __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');`
-                  }}
-                />
-              )}
-              {!isAppCallScreen && <MetrikaScript ready={!isGtmDisabled && isGtmReady} />}
               {!isAppCallScreen && <RismanSurveyScript />}
               {!isAppCallScreen && <RoutedExternalScripts />}
               {!isAppCallScreen && <PlusHostBootstrap />}
@@ -301,6 +293,30 @@ function MyApp(props: AppProps) {
           </GlobalContextsProvider>
         </Provider>
       </GrowthBookProvider>
+    ),
+    // `router` is Next's single mutable instance: its fields are the real inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [Component, pageProps, router, router.asPath, router.pathname, router.query, router.isReady, router.isPreview, router.locale, isAppCallScreen, isNewAppShell],
+  );
+  return (
+    <ErrorBoundary>
+      {tree}
+      <Head>
+        <meta
+          name="viewport"
+          content={`viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=${isApplication ? "1.0" : "5.0"}`}
+        />
+      </Head>
+      {!isGtmDisabled && isGtmReady && (
+        <Script
+          id="gtm-script"
+          strategy="afterInteractive"
+          dangerouslySetInnerHTML={{
+            __html: `(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','${gtmId}');`
+          }}
+        />
+      )}
+      {!isAppCallScreen && <MetrikaScript ready={!isGtmDisabled && isGtmReady} />}
     </ErrorBoundary>
   );
 }
@@ -311,6 +327,10 @@ export function reportWebVitals(metric: NextWebVitalsMetric) {
   sendWebVital(metric);
 }
 const AppWaitSheet = dynamic(() => import('@/modules/doctorWait/components/appWaitSheet'), { ssr: false });
+// A preview build (never production) relies on this module's import-time fetch/XHR rewrite running
+// before the first API call, so there it stays a static import exactly as before. The condition is a
+// build-time constant: production bundles drop this require entirely.
+if (process.env.NEXT_PUBLIC_VISIT_PRICE_PREVIEW === '1') require('@/modules/visitPricePreview/visitPricePreview');
 const SettingsSyncRunner = dynamic(() => import('@/modules/doctorHome/components/settingsSyncRunner'), { ssr: false });
 
 export default MyApp;

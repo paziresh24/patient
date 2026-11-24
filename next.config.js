@@ -122,7 +122,13 @@ const nextConfig = {
           default: false,
           vendors: false,
           commons: {
-            name: 'commons',
+            // No fixed name. With `name: 'commons'` every module used by 4+ chunks — async ones too
+            // (the Hami app, Saman booking, reviews, doctor home…) — went into ONE file, and a page
+            // that needed one small module of it downloaded and ran all of it: 1.1MB on every page,
+            // ~1s of script on a fast CPU, 3–4s on a mid-range phone. Unnamed, webpack keeps one
+            // shared chunk per set of chunks that really share the modules, so a page loads only
+            // what its own code reaches. Same modules, same code; only the file split changes.
+            // Same lesson as the `lib` group below (DR-08 §۱۲).
             chunks: 'all',
             // JS only. With CSS in this single named group, the CSS modules of every component
             // used by 4+ pages (search, ravi, booking, profile Plasmic projects…) merged into one

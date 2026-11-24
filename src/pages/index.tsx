@@ -7,12 +7,14 @@ import { useDoctorHomeRedirectLoading } from '@/common/hooks/useDoctorHomeRedire
 import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
 import { getServerSideGrowthBookContext } from '@/common/helper/getServerSideGrowthBookContext';
 import { getHost, HeaderBag } from '@/common/utils/getHost';
-import {
-  DoctorViewSwitcher,
-  useDoctorViewRouteGuard,
-  useDoctorViewSwapActive,
-  useIsNewDoctorLauncherLoading,
-} from '@/modules/doctorHome';
+// Direct paths, not the `@/modules/doctorHome` barrel: the barrel also re-exports the doctor feed,
+// the secretary feed and the launcher, and webpack cannot drop them from this page (the package has no
+// `sideEffects: false`), so every patient on the home page loaded the whole doctor dashboard (~90KB).
+// docs/performance.md §۳.۲۳
+import { DoctorViewSwitcher } from '@/modules/doctorHome/components/doctorViewSwitcher';
+import { useDoctorViewRouteGuard } from '@/modules/doctorHome/hooks/useDoctorViewRouteGuard';
+import { useDoctorViewSwapActive } from '@/modules/doctorHome/hooks/useDoctorViewSwapActive';
+import { useIsNewDoctorLauncherLoading } from '@/modules/doctorHome/hooks/useNewDoctorLauncher';
 import { GrowthBook } from '@growthbook/growthbook-react';
 import dynamic from 'next/dynamic';
 import { GetServerSidePropsContext, NextApiRequest } from 'next/types';

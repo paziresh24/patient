@@ -9,7 +9,7 @@ import SupportButtonBamdad from '@/modules/bamdad/components/suppoortButton';
 import useTranslation from 'next-translate/useTranslation';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, memo } from 'react';
 import { useClickAway } from 'react-use';
 import HeaderLogo from './components/logo/logo';
 import { articleMenus, consultMenus, developersMenu, medicalCenterMenu, withDoctorMenu, withUserMenu } from './data/links';
@@ -196,4 +196,9 @@ const Header = (props: HeaderProps) => {
   );
 };
 
-export default Header;
+// memo: the layout re-renders with every page render (KeepAlivePages builds the page element anew), and
+// this component re-rendered with it each time although its props are plain flags and everything else
+// comes from its own hooks — ~150 components per commit, in most of the ~15 commits right after the home
+// page hydrates. Its own hooks (user, menu query, router, customize…) still re-render it as before.
+// docs/performance.md §۳.۲۳
+export default memo(Header);
