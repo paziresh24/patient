@@ -92,6 +92,10 @@ export const fetchReviewerInfo = async (
   };
 };
 
+// The CDN on ravi-apis caches 200s by URL for ~30 minutes, ignoring no-store and cookies. Without a unique
+// URL this personal list is served to whoever asks next (another user, or nobody logged in).
+const uniqueRequestKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
 interface FeedbackRepliesResponse {
   data?: Array<Record<string, unknown>>;
 }
@@ -118,10 +122,12 @@ export const fetchFeedbackReply = async (
   doctorSlug: string,
   feedbackId: string,
   ownerUserId?: string,
+  options?: { fresh?: boolean },
 ): Promise<RaviFeedbackReply | null> => {
+  // the CDN caches this GET for 3 hours (s-maxage=10800); a unique URL skips it so a just-written reply shows up
   const { data } = await raviApisClient.get<FeedbackRepliesResponse>(
     `/ravi/v1/feedbacks/${encodeURIComponent(feedbackId)}/replies`,
-    { params: { limit: 50, offset: 0 } },
+    { params: { limit: 50, offset: 0, ...(options?.fresh ? { _nocache: uniqueRequestKey() } : {}) } },
   );
   const owned = (data?.data ?? []).filter(item => isOwnUndeletedReply(item, doctorSlug, feedbackId, ownerUserId));
   const item = owned.at(-1);
@@ -193,10 +199,6 @@ export interface MyFeedbacksPage {
     nextOffset: number | null;
   };
 }
-
-// The CDN on ravi-apis caches 200s by URL for ~30 minutes, ignoring no-store and cookies. Without a unique
-// URL this personal list is served to whoever asks next (another user, or nobody logged in).
-const uniqueRequestKey = () => `${Date.now()}-${Math.random().toString(36).slice(2)}`;
 
 export const fetchMyFeedbacks = async (params: { limit?: number; offset?: number } = {}): Promise<MyFeedbacksPage> => {
   const { data } = await raviApisClient.get<MyFeedbacksPage>('/ravi/v1/feedbacks/patients/me', {

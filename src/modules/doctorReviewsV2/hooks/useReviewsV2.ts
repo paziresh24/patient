@@ -27,7 +27,7 @@ export const useReplies = (slug: string | undefined, doctorUserId: string | unde
     queries: reviews.map(review => ({
       queryKey: replyKey(slug, review.id),
       queryFn: async (): Promise<ReviewReply | null> => {
-        const reply = await fetchFeedbackReply(slug!, review.id, doctorUserId);
+        const reply = await fetchFeedbackReply(slug!, review.id, doctorUserId, { fresh: true });
         return reply ? { id: reply.id, description: reply.description, createdAt: reply.createdAt } : null;
       },
       enabled: Boolean(slug && doctorUserId),
