@@ -8,9 +8,10 @@ jest.mock('next/dynamic', () => ({
 }));
 
 /**
- * The desktop designs (link 1: two columns, link 2: the two boxes side by side under the profile) must never change the
- * card on a phone: the 2% phone rollout of design 1 and 2 shares this component. The mobile snapshots below were recorded
- * on main before the desktop designs were written; they may not change for a desktop-only edit.
+ * The desktop design must never change the card on a phone. The mobile snapshots below record the phone markup; since
+ * 2026-11-23 the desktop layout is CSS in that same markup (`desk:` classes, `data-dcard-cols`, a `display: contents`
+ * wrapper, a hidden line and address line), so the snapshots carry those classes — they never match on a phone, which the
+ * live check (element boxes of every card, phone, main vs this branch) confirms.
  */
 
 const ONLINE = {
@@ -83,7 +84,7 @@ describe('desktop designs of the new card never touch the phone card', () => {
   // design 1 («کنار هم») was removed 2026-11-22: only design 2's snapshots remain, unchanged
   for (const variant of ['stack'] as const) {
     for (const [name, extra] of CASES) {
-      it(`phone, design 2, ${name}: markup identical to main`, () => {
+      it(`phone, design 2, ${name}: the phone markup (main + desktop-only desk: classes)`, () => {
         setWidth(false);
         expect(markup(variant, extra)).toMatchSnapshot();
       });
@@ -113,17 +114,19 @@ describe('desktop designs (Gemini 1 and 2, Mohammad 2026-11-11)', () => {
     expect(desktopLayoutFor('text')).toBeNull();
   });
 
-  it('stack on desktop (owner 2026-11-23): profile column, a 1px line, then the 340px box column', () => {
-    setWidth(true);
-    const { container } = render(<DoctorCardV2 {...(base as any)} variant="stack" kind="both" actionButtons={[ONLINE, OFFICE]} />);
-    const cols = container.querySelector('[data-card-columns]') as HTMLElement;
-    expect(cols).not.toBeNull();
-    expect(cols.children).toHaveLength(3);
-    expect(cols.children[0].querySelector('h3')).not.toBeNull();
-    expect(cols.children[2].textContent).toContain('ویزیت آنلاین');
-    expect(cols.children[2].textContent).toContain('ویزیت حضوری');
-    // name is not on one row with the rating (that was `bottom`)
-    expect(container.querySelector('.pl-14.flex')).toBeNull();
+  it('stack (owner 2026-11-23): profile, a 1px line, then the 340px box column — the same markup on every device', () => {
+    for (const desktop of [true, false]) {
+      setWidth(desktop);
+      const { container, unmount } = render(<DoctorCardV2 {...(base as any)} variant="stack" kind="both" actionButtons={[ONLINE, OFFICE]} />);
+      const cols = container.querySelector('[data-card-columns]') as HTMLElement;
+      expect(cols.children).toHaveLength(3);
+      expect(cols.children[0].querySelector('h3')).not.toBeNull();
+      expect(cols.children[2].textContent).toContain('ویزیت آنلاین');
+      expect(cols.children[2].textContent).toContain('ویزیت حضوری');
+      // name is not on one row with the rating (that was `bottom`)
+      expect(container.querySelector('.pl-14.flex')).toBeNull();
+      unmount();
+    }
   });
 
   it('desktop changes layout only: same links and texts as the phone card of the same design', () => {

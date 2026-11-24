@@ -341,24 +341,17 @@ describe('pre-paint script: the arm cookie (what the server reads)', () => {
     expect(runScript({ terminalId: t, cookie: 'dcard_arm=qa_design1', ssr: { arm: 'design1', qa: true }, storage: { 'doctor-home-device': '1' } }).armCookie).toBe('qa_design1');
   });
 
-  it('a server-drawn design arm on a desktop: the list waits for the first card commit (no phone card first), failsafe after 4 s', () => {
-    for (const arm of ['design1', 'design2']) {
+  it('a server-drawn design arm on a desktop: the list is shown at once (the desktop layout is CSS in the server HTML), no timer', () => {
+    for (const arm of ['design1', 'design2', 'control']) {
       const t = inArm(arm);
       const r = runScript({ terminalId: t, cookie: `dcard_arm=${arm}`, ssr: { arm }, mobile: false, desktop: true });
       expect(r.arm).toBe(arm);
-      expect(CARD_READY_ATTR in r.attrs).toBe(false); // hidden by CARD_ARM_CSS until markCardsReady
-      expect(r.timers).toHaveLength(1);
-      expect(r.ready()).toBe(true); // the failsafe shows it
+      expect(CARD_READY_ATTR in r.attrs).toBe(true);
+      expect(r.timers).toHaveLength(0);
     }
-    // a JS hide since (a later search) owns the list: the pre-paint timer stands down
+    // the phone, as before
     const t = inArm('design2');
-    const r = runScript({ terminalId: t, cookie: 'dcard_arm=design2', ssr: { arm: 'design2' }, mobile: false, desktop: true });
-    r.window[GEN_KEY] = 1;
-    expect(r.ready()).toBe(false);
-    // the phone and today's card (control) are shown at once, as before
     expect(CARD_READY_ATTR in runScript({ terminalId: t, cookie: 'dcard_arm=design2', ssr: { arm: 'design2' } }).attrs).toBe(true);
-    const c = inArm('control');
-    expect(CARD_READY_ATTR in runScript({ terminalId: c, cookie: 'dcard_arm=control', ssr: { arm: 'control' }, mobile: false, desktop: true }).attrs).toBe(true);
   });
 
   it('a server-drawn arm this browser is not in (a CDN copy for someone else) is marked as a leak, never switched', () => {

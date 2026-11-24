@@ -4,6 +4,7 @@ import { hasDoctorIdentity, type DoctorIdentityUser } from '@/common/utils/docto
 import {
   CARD_EXP_HOSTS,
   CARD_RING_FEATURE,
+  DESK_SPLIT_ON,
   PREVIEW_STORAGE_KEYS,
   globalCardOfRules,
   isCardRing,
@@ -352,6 +353,39 @@ export const gbLoggedInPhoneGlobal = ({
   }
 };
 
-/** The two-card copy for a page with no known user: logged out (`gbAnonGlobal`), or a logged-in phone not looked up in time. */
+/**
+ * The desktop split (experiment.ts `DESK_SPLIT_ON`, owner 2026-11-23: «50 درصد کل کاربرای دستاپ»): a LOGGED-IN request that is
+ * not a phone gets the two-card copy too, so the pre-paint script can split it like a logged-out desktop (its own CDN copy:
+ * the CDN keys on the login cookie). Who sees what is decided only in the browser (a real desktop, no doctor device, the
+ * `dcard_desk` bucket); a tablet or anything else that is not a desktop gets today's card from the same copy. Never throws.
+ */
+export const gbLoggedInDesktopGlobal = ({
+  growthbook: growthbookIn,
+  host,
+  userAgent,
+  cookies,
+  query,
+}: Parameters<typeof gbLoggedInPhoneGlobal>[0]): GlobalCard | null => {
+  try {
+    if (!DESK_SPLIT_ON) return null;
+    const growthbook = growthbookIn as MinimalGrowthBook | null | undefined;
+    if (!growthbook?.ready) return null;
+    const card = globalCardOfRules(growthbook.getFeatures?.()?.[CARD_ROLLOUT_FEATURE]?.rules);
+    if (!card || card.arm === 'control') return null;
+    if (!CARD_EXP_HOSTS.includes(String(host ?? ''))) return null;
+    if (query && PREVIEW_QUERY.some(k => k in query)) return null;
+    if (cookies?.visit_price_preview === 'on') return null;
+    if (isPhoneUserAgent(userAgent) || isAppWebViewUserAgent(userAgent)) return null;
+    if (!(cookies?.token || cookies?.gozargah_token || cookies?.['gozargah-token'])) return null;
+    return card;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * The two-card copy for a page with no known user: logged out (`gbAnonGlobal`), a logged-in phone not looked up in time, or
+ * a logged-in desktop (the desktop split).
+ */
 export const cardAnonFor = (args: Parameters<typeof gbLoggedInPhoneGlobal>[0]): GlobalCard | null =>
-  gbAnonGlobal(args) ?? gbLoggedInPhoneGlobal(args);
+  gbAnonGlobal(args) ?? gbLoggedInPhoneGlobal(args) ?? gbLoggedInDesktopGlobal(args);

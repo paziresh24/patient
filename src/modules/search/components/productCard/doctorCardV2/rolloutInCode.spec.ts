@@ -151,9 +151,11 @@ describe('a logged-in phone whose user lookup gives no answer (2026-11-23: a slo
     expect(await drawn(IPHONE, jest.fn(async () => patient))).toMatchObject({ arm: 'design2', gb: true, ring: 'blue' });
     expect(await drawn(IPHONE, jest.fn(async () => patient))).not.toHaveProperty('dual');
   });
-  it('desktop and the apps\' old web views stay on today\'s card, also when the lookup fails', async () => {
-    expect(await drawn(DESKTOP, failing())).toBeNull();
+  it('the apps\' old web views stay on today\'s card, also when the lookup fails', async () => {
     expect(await drawn(IOS_APP, failing())).toBeNull();
+  });
+  it('a logged-in desktop gets the two-card copy (the desktop split, owner 2026-11-23): the browser shows one of the two', async () => {
+    expect(await drawn(DESKTOP, failing())).toMatchObject({ arm: 'design2', dual: true, global: true });
   });
   it('previews and other hosts stay out', () => {
     const args = { growthbook: codeCardGrowthBook(), host: 'www.paziresh24.com', userAgent: IPHONE, cookies: { token: 't' }, query: {} };

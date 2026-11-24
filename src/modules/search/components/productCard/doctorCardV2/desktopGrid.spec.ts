@@ -24,7 +24,9 @@ describe('desktop list of the new card: one per row, narrower, next to the filte
 
   it('desktop columns layout: no max width, so card edges line up with the logo and the login button; only for lists that drew it', () => {
     expect(DESKTOP_LIST_MAX_BUTTONS).toBeNull();
-    expect(DESKTOP_GRID_CSS).toMatch(/:has\(\[data-doctor-card-v2-desk="columns"\]\)[^{]*\{ max-width: none; \}/);
+    expect(DESKTOP_GRID_CSS).toMatch(/:has\(\[data-dcard-cols\]\)[^{]*\{ max-width: none; \}/);
+    // only on a real desktop (a tablet without a mouse keeps 820px with the phone card)
+    expect(DESKTOP_GRID_CSS).toContain('@media (min-width: 768px) and (hover: hover) and (pointer: fine) {');
     // the other designs keep their 820px list
     expect(DESKTOP_GRID_CSS).toContain(`max-width: ${DESKTOP_LIST_MAX}px`);
   });

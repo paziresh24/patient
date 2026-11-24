@@ -361,5 +361,14 @@ module.exports = {
       }),
     },
   },
-  plugins: [require('tailwindcss-rtl')],
+  plugins: [
+    require('tailwindcss-rtl'),
+    // `desk:` — the new search card's desktop layout (doctorCardV2, owner 2026-11-23): a real desktop (wide, hover, fine
+    // pointer; the same query as DESKTOP_CARD_QUERY) and only inside a card marked `data-dcard-cols`. In CSS, so the server HTML
+    // is already the desktop card: no wait for JavaScript, no switch after the first paint. `:is` (not `:where`) so it
+    // outweighs the `md:` classes that come after it in the stylesheet.
+    require('tailwindcss/plugin')(({ addVariant }) =>
+      addVariant('desk', '@media (min-width: 768px) and (hover: hover) and (pointer: fine) { &:is([data-dcard-cols], [data-dcard-cols] *) }'),
+    ),
+  ],
 };

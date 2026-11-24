@@ -57,7 +57,12 @@ import {
   cardUserIsDoctor,
   searchKeyOf,
   isHeldSearch,
+  CARD_DESK_ATTR,
+  CARD_DESK_COOKIE,
+  DESKTOP_CARD_QUERY,
+  deskBucketOf,
 } from './experiment';
+import { DESKTOP_GRID_CSS, DESKTOP_GRID_STYLE_ID } from './desktopGrid';
 import type { RismanDoctor } from './gate';
 import { CARD_ROLLOUT_FEATURE, CARD_ROLLOUT_IN_CODE, isAppWebViewUserAgent } from './gbArm';
 import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
@@ -122,6 +127,12 @@ export const cardArmEnv = () => {
     // an old browser without matchMedia: leave it out
   }
   const armCookie = getCookie(CARD_ARM_COOKIE);
+  let desktop = false; // unknown ⇒ not a desktop ⇒ left out
+  try {
+    desktop = !isPhoneUserAgent(window.navigator.userAgent) && window.matchMedia(DESKTOP_CARD_QUERY).matches;
+  } catch {
+    // an old browser without matchMedia: leave it out
+  }
   let phoneUa = false;
   try {
     phoneUa = isPhoneUserAgent(window.navigator.userAgent) && !isAppWebViewUserAgent(window.navigator.userAgent);
@@ -146,6 +157,8 @@ export const cardArmEnv = () => {
     phoneUa,
     gbLive: rolloutLiveInBrowser(),
     globalArm: globalArmInBrowser(),
+    desktop,
+    deskCookie: getCookie(CARD_DESK_COOKIE) ?? null,
   };
 };
 
@@ -312,7 +325,9 @@ export const cardArmTag = (): string | null => {
   // an entry page load (today's card: the server did not draw it in the arm) and a leaked page (the server drew an arm
   // this browser is not in) are never counted as the arm
   const leak = typeof document !== 'undefined' && document.documentElement.hasAttribute(CARD_LEAK_ATTR);
-  return `${isQaView() ? 'qa_' : ''}${leak ? 'leak_' : ''}${entry ? 'entry_' : ''}${arm}`;
+  // the desktop split (owner 2026-11-23): `desk_design2` / `desk_control`, never mixed with the phones' values
+  const desk = typeof document !== 'undefined' && document.documentElement.hasAttribute(CARD_DESK_ATTR);
+  return `${desk ? 'desk_' : ''}${isQaView() ? 'qa_' : ''}${leak ? 'leak_' : ''}${entry ? 'entry_' : ''}${arm}`;
 };
 
 const listeners = new Set<() => void>();
@@ -396,6 +411,9 @@ export const CardExperimentPrePaint = () => {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: CARD_ARM_CSS }} />
+      {/* the new card's desktop list (width, edges), in the server HTML so the first paint is already right; the card's layout
+          effect (`ensureDesktopGrid`) finds it by id and adds nothing */}
+      <style id={DESKTOP_GRID_STYLE_ID} dangerouslySetInnerHTML={{ __html: DESKTOP_GRID_CSS }} />
       {/* a two-card page only (whole-platform mode, logged out): which of the two boxes is shown */}
       {ssr?.dual ? <style dangerouslySetInnerHTML={{ __html: CARD_DUAL_CSS }} /> : null}
       {/* before the script: it reads the arm the server drew this page in */}
@@ -559,7 +577,10 @@ export const trackCardArmView = (arm: CardArm, event: Record<string, unknown>) =
       entry: document.documentElement.hasAttribute(CARD_ENTRY_ATTR),
       leak: document.documentElement.getAttribute(CARD_LEAK_ATTR),
       // who decided the arm: GrowthBook on the server (logged-in phone), or the QA link
-      assigned_by: document.documentElement.hasAttribute(CARD_SSR_GB_ATTR) ? 'growthbook' : isQaView() ? 'qa' : document.documentElement.hasAttribute(CARD_GLOBAL_ATTR) ? 'global' : 'terminal',
+      assigned_by: document.documentElement.hasAttribute(CARD_SSR_GB_ATTR) ? 'growthbook' : isQaView() ? 'qa' : document.documentElement.hasAttribute(CARD_DESK_ATTR) ? 'desk' : document.documentElement.hasAttribute(CARD_GLOBAL_ATTR) ? 'global' : 'terminal',
+      // the desktop split: which device the arm was given on, and this browser's bucket (0–99, `dcard_desk`)
+      device: document.documentElement.hasAttribute(CARD_DESK_ATTR) ? 'desktop' : 'mobile',
+      desk_bucket: document.documentElement.hasAttribute(CARD_DESK_ATTR) ? deskBucketOf(getCookie(CARD_DESK_COOKIE)) : null,
       // whole-platform mode (the hourly test) and, for a logged-out page load, the two-card copy
       global: document.documentElement.hasAttribute(CARD_GLOBAL_ATTR),
       dual: document.documentElement.getAttribute(CARD_DUAL_ATTR),
