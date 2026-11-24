@@ -18,7 +18,6 @@ import { RoutedExternalScripts } from '@/common/components/layouts/RoutedExterna
 import { growthbook } from '@/common/growthbook/client';
 import { GrowthBookProvider } from '@growthbook/growthbook-react';
 import { PlasmicRootProvider } from '@plasmicapp/react-web';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/router';
 import { memo } from 'react';
 import GlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider';
