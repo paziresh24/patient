@@ -21,6 +21,7 @@ import { PlasmicRootProvider } from '@plasmicapp/react-web';
 import { useRouter } from 'next/router';
 import { memo } from 'react';
 import GlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24/PlasmicGlobalContextsProvider';
+import { whenBootSettledOrInteraction } from '../bootSettled';
 import { HandOverWatcher } from '../handOver';
 
 // Doctor settings queues: mounted only for a signed-in user, a doctor's device, or a change still waiting (as in fullApp). §۳.۲۶
@@ -31,10 +32,13 @@ export interface SessionHeaderProps {
   query?: Record<string, unknown>;
 }
 
+// GTM (→ GA, Clarity) and Metrika: once the lean boot work is done or at the first interaction, not at the next idle. §۳.۳۱
+const LEAN_GLOBAL_OPTIONS = { gtmGate: whenBootSettledOrInteraction };
+
 /** `_app`'s per-page work (fullApp.tsx MyApp), for the lean page. */
 const LeanAppGlobals = memo(({ pageProps }: { pageProps: SessionHeaderProps }) => {
   const router = useRouter();
-  const { isGtmDisabled, isGtmReady, isAppCallScreen } = useAppGlobalEffects(router, pageProps);
+  const { isGtmDisabled, isGtmReady, isAppCallScreen } = useAppGlobalEffects(router, pageProps, LEAN_GLOBAL_OPTIONS);
   return <GtmScript isGtmDisabled={isGtmDisabled} isGtmReady={isGtmReady} isAppCallScreen={isAppCallScreen} />;
 });
 LeanAppGlobals.displayName = 'LeanAppGlobals';

@@ -7,7 +7,7 @@
  * - the search box: the page's own island, hydrated with the page (searchIsland.tsx, next/dynamic, its chunks in the HTML);
  * - deferred islands (islands/), hydrated after idle or at the first touch, with the click replayed: the header
  *   with the session (getMe, profile menu, login modal, notifications, menus) and `_app`'s per-page work
- *   (GrowthBook, RUM, GTM, attribution…), the city script, recent searches, consult promote, footer, bottom bar.
+ *   (GrowthBook, RUM, attribution…; GTM once the boot work is done or at the first interaction), the city script, recent searches, consult promote, footer, bottom bar.
  *
  * Doctors, the app's web view, the new app shell and installed PWAs hand over to the full home (handOver.tsx).
  * The full app's code and the search page's chunks are prefetched early at low priority and evaluated after the
@@ -19,6 +19,7 @@ import { HomeSeo } from '@/modules/home/views/homeSeo';
 import { NextRouter, useRouter } from 'next/router';
 import dynamic from 'next/dynamic';
 import { FormEvent, memo, Suspense, useCallback, useEffect, useRef } from 'react';
+import { markBootSettled, whenBootSettledOrInteraction } from './bootSettled';
 import { handOverAtBoot } from './handOverAtBoot';
 import {
   BottomNavIsland,
@@ -128,10 +129,15 @@ const LeanHome = (props: LeanHomeProps) => {
   useEffect(() => {
     if (handOverAtBoot()) return;
     startIslands(ISLAND_STAGES);
-    void import('./leanBoot').then(boot => boot.startLeanBoot());
+    // GrowthBook is not started here: the page's own flags come from the server, and the first client code that
+    // reads flags is the session island, which starts GrowthBook when it hydrates (appGlobals.tsx). §۳.۳۱
+    // Listen for the first interaction from now on: GTM waits for it or for the end of the chain below (bootSettled.ts).
+    void whenBootSettledOrInteraction();
     void whenPageIdle().then(async () => {
-      const { sendHomePageLoad } = await import('./leanBoot');
-      sendHomePageLoad({ healthAssistantsButton });
+      // a failed chunk must not hold back the rest of the chain (GTM waits for its end)
+      await import('./leanBoot')
+        .then(({ sendHomePageLoad }) => sendHomePageLoad({ healthAssistantsButton }))
+        .catch(() => undefined);
       // What today's home does after hydration — the search page's chunks, the full app's code (every other page
       // renders inside it), then the patient routes. The first two start once the header island is in (it is the
       // biggest one), in parallel with the small ones, so a navigation soon after load does not wait for them.
@@ -146,7 +152,12 @@ const LeanHome = (props: LeanHomeProps) => {
         new Promise(resolve => setTimeout(resolve, 8000)),
       ]);
       await nextIdle();
-      await warmSearchRoute(router);
+      const warm = warmSearchRoute(router);
+      // its download is low priority: on a slow network GTM does not wait for all of it
+      await Promise.race([warm, new Promise(resolve => setTimeout(resolve, 6000))]);
+      await nextIdle();
+      markBootSettled();
+      await warm;
       await nextIdle();
       void import('@/common/utils/warmAppShell').then(m => m.warmAppShell(router));
     });

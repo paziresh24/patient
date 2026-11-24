@@ -34,7 +34,15 @@ function updateGrowthBookURL() {
   growthbook.setURL(window.location.href);
 }
 
-export function useAppGlobalEffects(router: NextRouter, pageProps: any) {
+export interface AppGlobalOptions {
+  /**
+   * When GTM (and Metrika, same gate) may load, instead of the next idle moment. The lean home passes "its boot work
+   * is done, or the visitor's first interaction" (labHome/bootSettled.ts). docs/performance.md §۳.۳۱
+   */
+  gtmGate?: () => Promise<void>;
+}
+
+export function useAppGlobalEffects(router: NextRouter, pageProps: any, options: AppGlobalOptions = {}) {
   useNetworkStatus();
   useAppUpdate(router);
   const isApplication = useApplication();
@@ -182,6 +190,13 @@ export function useAppGlobalEffects(router: NextRouter, pageProps: any) {
       window.removeEventListener("touchstart", onInteract);
       window.removeEventListener("scroll", onInteract);
     };
+    if (options.gtmGate) {
+      let cancelled = false;
+      options.gtmGate().then(() => !cancelled && enable(), () => !cancelled && enable());
+      return () => {
+        cancelled = true;
+      };
+    }
     if (isDoctorPage) {
       window.addEventListener("pointerdown", onInteract, {
         passive: true,
@@ -216,7 +231,7 @@ export function useAppGlobalEffects(router: NextRouter, pageProps: any) {
       else timeoutId = setTimeout(enable, 1500);
     }
     return cleanup;
-  }, [router.pathname, router.asPath, isGtmDisabled]);
+  }, [router.pathname, router.asPath, isGtmDisabled, options.gtmGate]);
   return { isApplication, isAppCallScreen, isGtmDisabled, isGtmReady };
 }
 
