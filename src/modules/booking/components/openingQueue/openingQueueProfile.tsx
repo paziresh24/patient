@@ -71,8 +71,11 @@ const LAST_SECONDS_MS = 10_000;
  */
 const watchedTickets = new Set<string>();
 
-const receiptPath = (book: { requires_payment?: boolean; center_id: string; book_id: string }) =>
-  `/${book.requires_payment ? 'factor' : 'receipt'}/${book.center_id}/${book.book_id}`;
+/** the receipt carries the ticket (?oq=…): it asks «این روش نوبت‌دهی چطور بود؟» there (resultFeedback.tsx) */
+const receiptPath = (book: { requires_payment?: boolean; center_id: string; book_id: string }, ticketId?: string) =>
+  book.requires_payment
+    ? `/factor/${book.center_id}/${book.book_id}`
+    : `/receipt/${book.center_id}/${book.book_id}${ticketId ? `?oq=${encodeURIComponent(ticketId)}` : ''}`;
 
 /** a value on its way into a line of the card that is set as HTML (ServiceCard body): never markup */
 const plain = (value: unknown) => String(value ?? '').replace(/[<>&"]/g, '');
@@ -253,7 +256,7 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
         },
         { auto: true, requires_payment: !!ticket.book.requires_payment },
       );
-      router.push(receiptPath(ticket.book));
+      router.push(receiptPath(ticket.book, ticket.ticket_id));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ticket?.ticket_id, ticket?.state]);
@@ -539,7 +542,7 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
               text: book.requires_payment ? 'پرداخت' : 'مشاهده قبض نوبت',
               onClick: () => {
                 track('receipt_open', { auto: false, requires_payment: !!book.requires_payment });
-                router.push(receiptPath(book));
+                router.push(receiptPath(book, ticket.ticket_id));
               },
             },
           ],

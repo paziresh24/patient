@@ -53,6 +53,8 @@ import {
 } from '@/modules/myTurn/constants/deleteTurnReasons';
 import { CenterType } from '@/modules/myTurn/types/centerType';
 import BookInfo from '@/modules/receipt/views/bookInfo/bookInfo';
+import ResultFeedback from '@/modules/booking/components/openingQueue/resultFeedback';
+import { sendOpeningQueueEvent } from '@/modules/booking/events/openingQueue';
 import { ReceiptCancelSheet, receiptBookingId, redesignCancelPolicy, useReceiptCancelInfo, useReceiptRedesign } from '@/modules/visitPricePreview/receiptRedesign';
 import { bookCommerceV2, isBookingOwner, isNewPaymentBooking, isReceiptPreviewOn, isReceiptRolloutCenter, officeVisitBook, RECEIPT_REDESIGN_ALL_FLAG } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 import { fetchQuotePayableToman } from '@/modules/visitFeeV2/visitFeeV2';
@@ -94,7 +96,7 @@ const Receipt = () => {
   const queryClient = useQueryClient();
   const shouldUsePlasmicActionButtons = useFeatureIsOn('plasmic:receipt-action-buttons|enabled');
   const {
-    query: { bookId, centerId, pincode, action },
+    query: { bookId, centerId, pincode, action, oq },
     ...router
   } = useRouter();
   // Reaching the receipt means the gateway trip succeeded — clear this tab's pending trip and tell every
@@ -1545,6 +1547,11 @@ const Receipt = () => {
             />
             {/* the redesigned ticket draws the refund inside itself; today's receipt keeps the card below */}
             <RefundReceiptCard receipt={ticketReceipt ? null : refundReceipt} />
+            {/* a turn given by the opening queue: its one-line question, here because a patient who watched the result
+                is brought straight to this receipt (openingQueueProfile.tsx receiptPath) */}
+            {typeof oq === 'string' && !!oq && !pincode && getReceiptDetails.isSuccess && (
+              <ResultFeedback ticket={{ ticket_id: oq }} className="pb-4" onAnswer={score => sendOpeningQueueEvent('feedback', { slug: bookDetailsData?.doctor?.slug ?? '', ticket_id: oq, center_id: String(centerId ?? '') }, { score, state: 'booked', where: 'receipt' })} />
+            )}
           </div>
           {bookDetailsData?.services?.[0]?.service_type_id === 9 && !turnStatus?.deletedTurn && (
             <>

@@ -269,7 +269,8 @@ describe('the opening of an in-person center on the doctor profile', () => {
       }),
     };
     view.rerender(draw());
-    expect(push).toHaveBeenCalledWith('/receipt/200/b1');
+    // the receipt carries the ticket: it asks the one-line question there
+    expect(push).toHaveBeenCalledWith('/receipt/200/b1?oq=t-watch');
     expect(screen.getByText('نوبت شما با موفقیت ثبت شد')).toBeTruthy();
   });
 
@@ -289,7 +290,7 @@ describe('the opening of an in-person center on the doctor profile', () => {
     expect(push).not.toHaveBeenCalled();
     expect(box()?.textContent).toContain('کد پیگیری: ۴۸۲۱');
     fireEvent.click(screen.getByRole('button', { name: 'مشاهده قبض نوبت' }));
-    expect(push).toHaveBeenCalledWith('/receipt/200/b3');
+    expect(push).toHaveBeenCalledWith('/receipt/200/b3?oq=t-late');
   });
 
   it('registering is over and this account is not in: said so, and no button to get a turn', () => {
