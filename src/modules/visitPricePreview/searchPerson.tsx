@@ -300,8 +300,14 @@ function PersonCard({ p, chosen, onPick, onEdit, onRefresh }: { p: PersonRow; ch
             )}
             {birth && (
               <div className="text-xs text-slate-500" data-testid="person-birth">
-                تاریخ تولد: {isoToPersianText(birth)}
-                {age !== undefined && <span className={age < 15 ? 'font-bold text-slate-700' : ''}> · {age.toLocaleString('fa-IR')} ساله</span>}
+                {/* the slashed date is isolated, or the right-to-left line flips it with the age */}
+                تاریخ تولد: <bdi dir="ltr">{isoToPersianText(birth)}</bdi>
+                {age !== undefined && (
+                  <>
+                    {' · '}
+                    <bdi className={age < 15 ? 'font-bold text-slate-700' : ''}>{age.toLocaleString('fa-IR')} ساله</bdi>
+                  </>
+                )}
               </div>
             )}
             {chosen && asked && !pending && !birth && <BirthInput p={p} />}
