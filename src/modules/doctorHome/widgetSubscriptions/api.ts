@@ -1,8 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 
-/** hamdast-payments: the signed-in doctor's own widget subscriptions (session cookie). */
-export const HAMDAST_PAYMENTS_URL = 'https://hamdast-payments.paziresh24.com';
+/**
+ * hamdast-payments through the same public path the subscribe flow uses: the Hamdast nginx sends
+ * /api/v1/apps/<key>/billing/… to /v1/hamdast/apps/<key>/… (session cookie). The list is not per widget,
+ * so any key will do there.
+ */
+export const HAMDAST_BILLING_URL = 'https://hamdast.paziresh24.com/api/v1/apps';
 
 export interface MyWidgetSubscription {
   app_key: string;
@@ -30,7 +34,7 @@ export interface CancelWidgetSubscriptionResult {
 export const MY_WIDGET_SUBSCRIPTIONS_KEY = ['my-widget-subscriptions'] as const;
 
 export const fetchMyWidgetSubscriptions = async (): Promise<MyWidgetSubscription[]> => {
-  const { data } = await axios.get<{ items: MyWidgetSubscription[] }>(`${HAMDAST_PAYMENTS_URL}/v1/hamdast/me/subscriptions`, {
+  const { data } = await axios.get<{ items: MyWidgetSubscription[] }>(`${HAMDAST_BILLING_URL}/all/billing/my-subscriptions`, {
     withCredentials: true,
   });
   return Array.isArray(data?.items) ? data.items : [];
@@ -38,7 +42,7 @@ export const fetchMyWidgetSubscriptions = async (): Promise<MyWidgetSubscription
 
 export const cancelMyWidgetSubscription = async (appKey: string): Promise<CancelWidgetSubscriptionResult> => {
   const { data } = await axios.post<CancelWidgetSubscriptionResult>(
-    `${HAMDAST_PAYMENTS_URL}/v1/hamdast/me/subscriptions/${encodeURIComponent(appKey)}/cancel`,
+    `${HAMDAST_BILLING_URL}/${encodeURIComponent(appKey)}/billing/subscriptions/cancel`,
     {},
     { withCredentials: true },
   );

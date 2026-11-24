@@ -50,9 +50,9 @@ const SAMPLE_DOCTOR = {
 
 const FIXTURES = [
   { match: /\/auth\/me/, data: { users: [SAMPLE_DOCTOR] } },
-  { match: /\/hamdast\/me\/subscriptions\/[^/]+\/cancel/, data: { app_key: 'prescription', canceled: true, refunded: true, refund_amount: 1200000 } },
+  { match: /\/billing\/subscriptions\/cancel/, data: { app_key: 'prescription', canceled: true, refunded: true, refund_amount: 1200000 } },
   {
-    match: /\/hamdast\/me\/subscriptions/,
+    match: /\/billing\/my-subscriptions/,
     data: {
       items: [
         {
