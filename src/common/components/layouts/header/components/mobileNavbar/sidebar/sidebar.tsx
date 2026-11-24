@@ -1,11 +1,13 @@
 import Logo from '@/common/components/atom/logo';
 import ChevronIcon from '@/common/components/icons/chevron';
 import dynamic from 'next/dynamic';
+import { preloadDynamic } from '@/common/utils/preloadDynamic';
 import { useEffect } from 'react';
 import BackDrop from './backdrop';
 import { MenuItem } from './menuItem';
 import SidebarNav from './sidebarNav';
 const Transition = dynamic(() => import('@/common/components/atom/transition'));
+export const preloadSidebar = () => preloadDynamic(Transition);
 
 interface SidebarProps {
   closeSidebar: () => void;

@@ -29,7 +29,8 @@ const growthbookMock = {
   subscribe: jest.fn(() => jest.fn()),
 };
 
-jest.mock('src/pages/_app', () => ({
+jest.mock('@/common/growthbook/client', () => ({
+  isEnabledGrowthbook: false,
   get growthbook() {
     return growthbookMock;
   },

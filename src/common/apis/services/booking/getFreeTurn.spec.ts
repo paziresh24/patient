@@ -1,7 +1,8 @@
 const post = jest.fn((..._args: any[]) => Promise.resolve({ data: {} }));
 
 jest.mock('@/common/apis/client', () => ({ clinicClient: { post: (...args: any[]) => post(...args) } }));
-jest.mock('src/pages/_app', () => ({ growthbook: { getFeatureValue: () => ({}) } }));
+jest.mock('@/common/growthbook/client', () => ({
+  isEnabledGrowthbook: false, growthbook: { getFeatureValue: () => ({}) } }));
 jest.mock('../auth/setTerminal', () => ({ setTerminal: () => undefined }));
 jest.mock('cookies-next', () => ({ getCookie: () => 'term-1' }));
 

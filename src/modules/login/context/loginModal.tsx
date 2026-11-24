@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { UserInfo } from '../store/userInfo';
-import { LoginModal } from '../views/loginModal';
+import dynamic from 'next/dynamic';
+// Lazy (lab-home spike): the modal's code (react-aria, vaul, spring…) is fetched the first time it opens.
+const LoginModal = dynamic<{}>(() => import('../views/loginModal').then(m => m.LoginModal), { ssr: false });
 
 interface State {
   state: boolean;
@@ -45,11 +47,13 @@ const LoginModalProvider = ({ children }: any) => {
     setLoginModalState({ ...state, closable: state.closable ?? true });
   }, []);
   const value = useMemo(() => ({ loginModalState, handleOpenLoginModal }), [loginModalState, handleOpenLoginModal]);
+  const [used, setUsed] = useState(false);
+  if (loginModalState.state && !used) setUsed(true);
 
   return (
     <LoginModalContext.Provider value={value}>
       {children}
-      <LoginModal />
+      {used && <LoginModal />}
     </LoginModalContext.Provider>
   );
 };

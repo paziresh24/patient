@@ -8,6 +8,7 @@ import ChevronIcon from '@/components/icons/chevron';
 import SupportButtonBamdad from '@/modules/bamdad/components/suppoortButton';
 import useTranslation from 'next-translate/useTranslation';
 import dynamic from 'next/dynamic';
+import { preloadDynamic } from '@/common/utils/preloadDynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState, memo } from 'react';
 import { useClickAway } from 'react-use';
@@ -20,6 +21,13 @@ const MegaMenuContent = dynamic(() => import('./components/megaMenu/megaMenuCont
 const SubMenu = dynamic(() => import('./components/subMenu'));
 const UserProfile = dynamic(() => import('./components/userProfile'));
 const PromoteAppBanner = dynamic(() => import('../promoteAppBanner'));
+/** Everything the header draws on its first render, for HTML that hydrates later (utils/preloadDynamic.ts). */
+export const preloadHeader = () =>
+  Promise.all([
+    preloadDynamic(Transition, MobileNavbar, SubMenu, UserProfile, PromoteAppBanner),
+    import('./components/mobileNavbar').then(m => m.preloadMobileNavbar()),
+    import('./components/subMenu/subMenu').then(m => m.preloadSubMenu()),
+  ]);
 // Doctor-only (see render below); static imports put the launcher's CSS/JS on every page.
 const LauncherDesktopApps = dynamic(() => import('.plasmic/LauncherDesktopApps'));
 const GlobalContextsProvider = dynamic(() => import('.plasmic/plasmic/launcher/PlasmicGlobalContextsProvider'));

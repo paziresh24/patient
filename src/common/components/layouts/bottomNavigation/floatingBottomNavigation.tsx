@@ -3,10 +3,12 @@ import useIsNewAppShell from '@/common/hooks/useIsNewAppShell';
 import { useIsomorphicLayoutEffect } from '@/common/hooks/useIsomorphicLayoutEffect';
 import { useKeepAliveActive } from '@/common/hooks/useKeepAliveShown';
 import dynamic from 'next/dynamic';
+import { preloadDynamic } from '@/common/utils/preloadDynamic';
 import { useState } from 'react';
 import { create } from 'zustand';
 
 const BottomNavigation = dynamic(() => import('./bottomNavigation'));
+export const preloadBottomNavigation = () => preloadDynamic(BottomNavigation);
 
 const HIDE_GRACE_MS = 400;
 

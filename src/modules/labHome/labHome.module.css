@@ -1,0 +1,80 @@
+/* CSS of the static parts and of the islands' server HTML (their code is server-only). @plasmicapp/react-web/lib/plasmic.css is copied here
+   scoped to the page root with zero specificity (:where) — importing it from node_modules would pull the whole `plasmic` JS chunk into the page. */
+@import '../../../.plasmic/plasmic/fragment_design_system/plasmic.module.css';
+@import '../../../.plasmic/plasmic/paziresh_24_search/PlasmicHomePageShortcuts.module.css';
+/* islands rendered on the server before their chunk (and its CSS) loads: their Plasmic CSS must be in the page */
+@import '../../../.plasmic/plasmic/paziresh_24_search/PlasmicRecentSearch.module.css';
+@import '../../../.plasmic/plasmic/paziresh_24_search/PlasmicLocationSelectionScript.module.css';
+
+:where(.root) :global(:where(.__wab_flex-container)),
+:where(.root) :global(:where(.ρfc)) {
+  display: flex;
+  flex: 1;
+  align-self: stretch;
+  pointer-events: none;
+}
+
+:where(.root) :global(:where(.__wab_flex-container > *)),
+:where(.root) :global(:where(.ρfc > *)) {
+  pointer-events: auto;
+}
+
+:where(.root) :global(:where(.__wab_slot)),
+:where(.root) :global(:where(.ρs)) {
+  display: contents;
+}
+
+:where(.root) :global(:where(.__wab_slot-string-wrapper)),
+:where(.root) :global(:where(.ρsw)) {
+  position: relative;
+}
+
+:where(.root) :global(:where(.__wab_passthrough)) {
+  display: contents;
+}
+
+:where(.root) :global(:where(.__wab_img-wrapper)) {
+  position: relative;
+  display: inherit;
+  flex-direction: column;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+:where(.root) :global(:where(.__wab_slot > .__wab_img-wrapper)),
+:where(.root) :global(:where(.ρs > .__wab_img-wrapper)) {
+  display: block;
+}
+
+:where(.root) :global(:where(.__wab_passthrough > .__wab_img-wrapper)) {
+  display: block;
+}
+
+:where(.root) :global(:where(.__wab_img-spacer-svg)) {
+  display: block;
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+
+:where(.root) :global(:where(.__wab_img)) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+  display: block;
+  width: 100%;
+  min-width: 100%;
+  max-width: 100%;
+  min-height: 100%;
+  max-height: 100%;
+  box-sizing: border-box;
+}
+
+:where(.root) :global(:where(.__wab_picture)) {
+  display: contents;
+}
