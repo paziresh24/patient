@@ -212,7 +212,8 @@ describe('verified doctor avatar', () => {
   it('search card: a soft grey ring and grey tick (only for a verified doctor), never the CTA blue; DR-56 unchanged', () => {
     for (const variant of ['text', 'stack'] as const) {
       const { container, unmount } = render(<DoctorCardV2 {...base} variant={variant} avatarVerifiedTick actionButtons={[online]} />);
-      const html = container.innerHTML;
+      // the phone's classes (the desktop layout's `desk:` classes always draw the blue ring, and never match on a phone)
+      const html = container.innerHTML.replace(/ desk:[^\s"]+/g, '');
       expect([variant, html.includes('border-[#94a3b8]'), html.includes('bg-[#94a3b8]'), /2b7fff|4b92ff/.test(html), !!container.querySelector('path[d="M2.5 6.3l2.3 2.2 4.7-4.9"]')]).toEqual([variant, true, true, false, true]);
       unmount();
       const plain = render(<DoctorCardV2 {...base} variant={variant} actionButtons={[online]} />);

@@ -9,7 +9,9 @@ jest.mock('next/dynamic', () => ({
 
 /**
  * Desktop layout of «زیرِ هم» (stack), owner 2026-11-23 (replaces design «و»): profile on the right, a 1px line, the phone
- * card's own boxes in a 340px column on the left. Only on a real desktop (matchMedia, after mount); the phone card is untouched.
+ * card's own boxes in a 340px column on the left. Drawn by CSS: `desk:` classes (tailwind.config.js — a real desktop only,
+ * inside a card marked `data-dcard-cols`), already in the server HTML. jsdom applies no CSS, so these tests read the classes:
+ * a phone never matches `desk:`, and every class without the prefix is the phone card's own.
  */
 
 const ONLINE = {
@@ -58,72 +60,68 @@ const draw = (extra: Record<string, unknown>, desktop = true) => {
 const column = (c: HTMLElement) => c.querySelector('[data-card-box-column]') as HTMLElement;
 const boxes = (c: HTMLElement) => Array.from(column(c).querySelectorAll('a')) as HTMLElement[];
 const ONLINE_BLUE = 'bg-[#E8F0FF]';
+const tokens = (el: Element) => (el.getAttribute('class') ?? '').split(/\s+/).filter(Boolean);
+/** the classes a real desktop adds (prefix stripped) */
+const desk = (el: Element) => tokens(el).filter(t => t.startsWith('desk:')).map(t => t.slice(5));
+/** the phone's own classes */
+const phone = (el: Element) => tokens(el).filter(t => !t.startsWith('desk:'));
 
 describe('desktop columns layout of «زیرِ هم»', () => {
   afterEach(() => {
     delete (window as any).matchMedia;
   });
 
-  it('card frame: white, 16px padding, profile | 1px #eef2f6 line | 340px column centred', () => {
+  it('card frame: white, 16px padding, profile | 1px #eef2f6 line | 340px column centred — desktop classes only', () => {
     const { container } = draw({ kind: 'both', actionButtons: [ONLINE, OFFICE] });
     const root = container.querySelector('[data-doctor-card-v2]') as HTMLElement;
-    expect(root.getAttribute('data-doctor-card-v2-desk')).toBe('columns');
-    expect(root.className).toContain('p-4');
-    expect(root.className).not.toContain('p-3.5');
-    expect(root.className).toContain('bg-white');
-    expect(root.className).toContain('border-[#e2e8f0e6]');
-    expect(root.className).toContain('rounded-lg');
-    // the 14→16px padding of the switch must not animate after the reveal
-    expect(root.className).not.toContain('transition');
+    expect(root.hasAttribute('data-dcard-cols')).toBe(true);
+    expect(desk(root)).toEqual(expect.arrayContaining(['p-4', 'transition-none']));
+    // the phone's own frame is untouched
+    expect(phone(root)).toEqual(expect.arrayContaining(['p-3.5', 'transition-all', 'bg-white', 'border-[#e2e8f0e6]', 'rounded-lg']));
     const cols = container.querySelector('[data-card-columns]') as HTMLElement;
-    expect(cols.className).toContain('gap-4');
+    expect(phone(cols)).toEqual(['contents']);
+    expect(desk(cols)).toEqual(['flex', 'items-stretch', 'gap-4', 'min-w-0']);
     const [profile, line, right] = Array.from(cols.children) as HTMLElement[];
-    expect(profile.className).toContain('flex-1');
-    expect(profile.className).toContain('self-start');
-    expect(line.className).toContain('w-px');
-    expect(line.className).toContain('self-stretch');
-    expect(line.className).toContain('bg-[#eef2f6]');
-    expect(right.className).toContain('w-[340px]');
-    expect(right.className).toContain('self-center');
+    expect(desk(profile)).toEqual(['flex-1', 'self-start']);
+    expect(phone(line)).toEqual(expect.arrayContaining(['hidden', 'w-px', 'self-stretch', 'bg-[#eef2f6]']));
+    expect(desk(line)).toEqual(['block']);
+    expect(desk(right)).toEqual(['mt-0', 'w-[340px]', 'max-w-[48%]', 'shrink-0', 'self-center']);
     expect(right).toBe(column(container));
   });
 
-  it('profile: 72px avatar, 14px gap, h3 16/24 bold #0f172b one line, specialties 12.5px one line', () => {
+  it('profile: 72px avatar, 14px gap, h3 16/24 bold one line, specialties #45556c one line', () => {
     const { container } = draw({ kind: 'both', actionButtons: [ONLINE, OFFICE] });
     const avatar = container.querySelector('a > div.rounded-full') as HTMLElement;
-    expect(avatar.className).toContain('w-[72px] h-[72px]');
-    expect(avatar.className).not.toContain('md:w-[76px]');
-    expect(container.querySelector('.gap-\\[14px\\]')).not.toBeNull();
+    expect(desk(avatar)).toEqual(expect.arrayContaining(['w-[72px]', 'h-[72px]']));
+    expect(container.querySelector('[class~="desk:gap-[14px]"]')).not.toBeNull();
     const h3 = container.querySelector('h3')!;
-    for (const c of ['text-[16px]', 'leading-6', "'wght'_700", 'font-bold', 'text-[#0f172b]', 'truncate', 'pl-14'])
-      expect(h3.className).toContain(c);
+    expect(desk(h3)).toEqual(['leading-6', 'mt-0', 'font-bold', "[font-variation-settings:'wght'_700]"]);
+    expect(phone(h3)).toEqual(expect.arrayContaining(['md:text-[16px]', 'text-[#0f172b]', 'truncate', 'pl-14']));
     expect(h3.className).not.toMatch(/text-\[#(2563EB|1D4ED8)\]/i);
-    const spec = h3.closest('a')!.nextElementSibling as HTMLElement;
-    expect(spec.tagName).toBe('P');
-    expect(spec.className).toContain('text-[12.5px]');
-    expect(spec.className).toContain('text-[#45556c]');
-    expect(spec.className).toContain('truncate');
-    expect(spec.textContent).toBe('فلوشیپ قلب • متخصص قلب و عروق');
+    // one line (a sideways row, as on the phone), every specialty in #45556c on desktop
+    const row = h3.closest('a')!.nextElementSibling as HTMLElement;
+    expect(row.textContent).toContain('فلوشیپ قلب');
+    expect(row.textContent).toContain('متخصص قلب و عروق');
+    const second = Array.from(row.querySelectorAll('span')).find(e => e.textContent === 'متخصص قلب و عروق') as HTMLElement;
+    expect(desk(second)).toEqual(['text-[#45556c]']);
+    expect(row.querySelector('[class~="md:text-[12.5px]"]') ?? row.matches('[class~="md:text-[12.5px]"]') ?? null).toBeTruthy();
   });
 
-  it('rating: yellow star, bold #1d293d number and #62748e count at 12px; tags mt-2', () => {
+  it('rating: bold #1d293d number and #62748e count at 12px; tags mt-2', () => {
     const { container } = draw({ kind: 'both', actionButtons: [ONLINE, OFFICE] });
     const row = container.querySelector('[data-trait-row]') as HTMLElement;
-    expect(row.className).toContain('mt-1');
+    expect(desk(row)).toEqual(['mt-1']);
     expect(row.querySelector('svg.text-\\[\\#EAB308\\]')).not.toBeNull();
-    const num = Array.from(row.querySelectorAll('span')).find(
-      s => s.textContent?.trim() === '۴.۷' || s.textContent?.trim() === '۴٫۷' || /^[۰-۹.]+$/.test(s.textContent?.trim() ?? ''),
-    ) as HTMLElement;
-    expect(num.className).toContain('text-[#1d293d]');
-    expect(num.className).toContain('font-bold');
-    expect(num.className).toContain('text-[12px]');
-    const count = Array.from(row.querySelectorAll('span')).find(s => s.textContent?.includes('نظر')) as HTMLElement;
-    expect(count.className).toContain('text-[#62748e]');
-    expect(count.className).toContain('text-[12px]');
-    const tag = Array.from(container.querySelectorAll('span')).find(s => s.textContent === 'آنژیوگرافی') as HTMLElement;
+    const num = Array.from(row.querySelectorAll('span')).find(e => /^[۰-۹.٫]+$/.test(e.textContent?.trim() ?? '')) as HTMLElement;
+    expect(desk(num)).toEqual(['text-[#1d293d]', 'font-bold', "[font-variation-settings:'wght'_700]"]);
+    expect(phone(num)).toContain('md:text-[12px]');
+    const count = Array.from(row.querySelectorAll('span')).find(e => e.textContent?.includes('نظر')) as HTMLElement;
+    expect(phone(count)).toContain('text-[#62748e]');
+    expect(desk(count)).toEqual(['text-[12px]']);
+    const tag = Array.from(container.querySelectorAll('span')).find(e => e.textContent === 'آنژیوگرافی') as HTMLElement;
     expect(tag.className).toContain('bg-[#f1f5f9]');
     expect(tag.className).toContain('rounded-md');
-    expect(tag.closest('.mt-2')).not.toBeNull();
+    expect(desk(tag.closest('.mt-2\\.5') as HTMLElement)).toEqual(['mt-2']);
   });
 
   it('both services: the phone boxes (online light blue border-2, in-person white), price once, no address in the box', () => {
@@ -141,8 +139,9 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     expect(inPerson.className).toContain('border-[#e2e8f0e6]');
     expect(inPerson.textContent).toContain('ویزیت حضوری');
     expect(inPerson.textContent).toContain('امروز ۱۶:۰۰');
-    expect(inPerson.textContent).not.toContain('مرزداران');
-    expect(inPerson.querySelector('[data-address-more]')).toBeNull();
+    // the box's own short address is the phone's; on desktop it is hidden (the profile column has the line)
+    const boxAddr = inPerson.querySelector('[data-address-more]')?.closest('.relative.min-w-0') ?? Array.from(inPerson.querySelectorAll('.relative.min-w-0')).find(e => e.textContent?.includes('مرزداران'));
+    expect(boxAddr && desk(boxAddr)).toEqual(['hidden']);
     expect((container.textContent!.match(/۶۱۸٬۰۰۰/g) ?? []).length).toBe(1);
     // nothing solid blue
     expect(container.querySelector('a.bg-\\[\\#2563EB\\]')).toBeNull();
@@ -150,6 +149,8 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     const line = container.querySelector('[data-card-address-line]') as HTMLElement;
     expect(line.textContent).toBe('تهران، بلوار مرزداران، از غرب به شرق');
     expect(line.getAttribute('title')).toBe('تهران، تهران، بلوار مرزداران، از غرب به شرق');
+    expect(phone(line)).toContain('hidden');
+    expect(desk(line)).toEqual(['flex']);
     expect(line.className).toContain('text-[12px]');
     expect(line.className).toContain('text-[#62748e]');
     expect(line.querySelector('svg')!.getAttribute('class')).toContain('text-[#90a1b9]');
@@ -232,18 +233,22 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     expect(boxes(b.container)).toHaveLength(1);
   });
 
-  it('loading: a fixed-height placeholder in the box column, card still pending', () => {
+  it('loading: a fixed-height (140px) placeholder in the box column on desktop, the phone\'s 72px elsewhere; card pending', () => {
     const { container } = draw({ kind: 'both', actionButtons: [ONLINE, OFFICE], boxesLoading: true });
-    const ph = column(container).querySelectorAll('[data-card-boxes-loading] > .h-\\[66px\\].animate-pulse');
-    expect(ph).toHaveLength(2);
+    const ph = column(container).querySelector('[data-card-boxes-loading]') as HTMLElement;
+    expect(phone(ph)).toEqual(expect.arrayContaining(['mt-2.5', 'h-[72px]', 'animate-pulse']));
+    expect(desk(ph)).toEqual(['mt-0', 'h-[140px]']);
     expect(container.querySelector('[data-dcard-pending]')).not.toBeNull();
   });
 
-  it('verified doctor: ring and tick are blue #4b92ff whatever the ring split says', () => {
+  it('verified doctor: ring and tick blue #4b92ff on desktop whatever the ring split says; the phone keeps its split', () => {
     const { container } = draw({ kind: 'both', actionButtons: [ONLINE, OFFICE], ringTone: 'grey' });
-    expect(container.querySelector('.border-\\[\\#4b92ff\\]')).not.toBeNull();
-    expect(container.querySelector('.bg-\\[\\#4b92ff\\]')).not.toBeNull();
-    expect(container.querySelector('.border-\\[\\#94a3b8\\]')).toBeNull();
+    const avatar = container.querySelector('a > div.rounded-full') as HTMLElement;
+    expect(phone(avatar)).toContain('border-[#94a3b8]');
+    expect(desk(avatar)).toEqual(expect.arrayContaining(['border-[#4b92ff]', 'bg-gradient-to-b', 'from-[#eff6ff]', 'to-[#f1f5f9]']));
+    const tick = avatar.parentElement!.querySelector('span.absolute') as HTMLElement;
+    expect(phone(tick)).toContain('bg-[#94a3b8]');
+    expect(desk(tick)).toEqual(['bg-[#4b92ff]']);
   });
 
   it('save and share stay in the top-left corner of the profile column', () => {
@@ -300,26 +305,22 @@ describe('desktop columns layout of «زیرِ هم»', () => {
     ]);
   });
 
-  it('phone: no columns, no desk attribute, no address line, 750 name weight', () => {
-    const { container } = draw({ kind: 'both', actionButtons: [ONLINE, OFFICE] }, false);
-    expect(container.querySelector('[data-card-columns]')).toBeNull();
-    expect(container.querySelector('[data-doctor-card-v2-desk]')).toBeNull();
-    expect(container.querySelector('[data-card-address-line]')).toBeNull();
+  it('phone: every desktop class is behind `desk:` (never matches on a phone); the address line is hidden there', () => {
+    const { container } = draw({ kind: 'both', actionButtons: [ONLINE, OFFICE] });
+    expect(phone(container.querySelector('[data-card-address-line]')!)).toContain('hidden');
+    expect(phone(container.querySelector('[data-card-columns]')!)).toEqual(['contents']);
     expect(container.querySelector('h3')!.className).toContain("'wght'_750");
-    expect((container.querySelector('[data-doctor-card-v2]') as HTMLElement).className).toContain('p-3.5');
-    expect((container.querySelector('[data-doctor-card-v2]') as HTMLElement).className).toContain('transition-all');
+    // no un-prefixed desktop size leaks onto the phone card
+    for (const el of Array.from(container.querySelectorAll('*'))) expect(phone(el)).not.toContain('w-[340px]');
   });
 
-  it('the icon design and the DR-56 landing are untouched on desktop', () => {
-    setWidth(true);
+  it('the icon design and the DR-56 landing have no desktop columns (no attribute, no desk: class)', () => {
     const icon = render(<DoctorCardV2 {...(base as any)} variant="text" kind="both" actionButtons={[ONLINE, OFFICE]} />);
-    expect(icon.container.querySelector('[data-doctor-card-v2-desk]')).toBeNull();
-    expect(icon.container.querySelector('[data-card-columns]')).toBeNull();
+    expect(icon.container.querySelector('[data-dcard-cols]')).toBeNull();
+    expect(icon.container.innerHTML).not.toContain('desk:');
     icon.unmount();
-    const landing = render(
-      <DoctorCardV2 {...(base as any)} variant="stack" cardDesign="stack" kind="both" actionButtons={[ONLINE, OFFICE]} />,
-    );
-    expect(landing.container.querySelector('[data-doctor-card-v2-desk]')).toBeNull();
-    expect(landing.container.querySelector('[data-card-columns]')).toBeNull();
+    const landing = render(<DoctorCardV2 {...(base as any)} variant="stack" cardDesign="stack" kind="both" actionButtons={[ONLINE, OFFICE]} />);
+    expect(landing.container.querySelector('[data-dcard-cols]')).toBeNull();
+    expect(landing.container.innerHTML).not.toContain('desk:');
   });
 });

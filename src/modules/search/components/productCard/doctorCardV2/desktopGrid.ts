@@ -7,6 +7,8 @@
  * بیخودی، باید حداقل برن اون نزدیکِ فیلترها»)؛ فضای خالی سمتِ چپ می‌ماند. همه‌ی ردیف‌های همان
  * فهرست (کارتِ قبلی، پیشنهادی، جانگهدار) هم همان عرض را می‌گیرند تا لبه‌ها یک‌خط بمانند؛ ترتیبِ نتایج عوض نمی‌شود.
  */
+import { DESK_COLS_QUERY } from './experiment';
+
 export const DESKTOP_GRID_STYLE_ID = 'doctor-card-v2-desktop-grid';
 
 // Plasmic در صفحه‌ی واقعی `data-plasmic-name` را در DOM نمی‌گذارد (روی سایت دیده شد، 2026-11-09)؛ فقط کلاسِ CSS-moduleِ
@@ -25,12 +27,13 @@ const TOP = `${NOT_DUAL_D}[class*="PlasmicSearchResults_topSuggestedCardVertical
 export const DESKTOP_LIST_MAX = 820;
 
 /**
- * Design «و» (stack on desktop, owner 2026-11-22): no max width, so the cards' edges line up with the logo and the login button.
- * Only a list whose card really drew the desktop «columns» layout (`data-doctor-card-v2-desk`, set after matchMedia in a layout effect):
- * the icon design keeps its 820px list, and a tablet without a mouse keeps the phone card at 820px as before.
+ * The desktop «columns» layout of «زیرِ هم» (owner 2026-11-22/23): no max width, so the cards' edges line up with the logo and
+ * the login button. Only a list holding such a card (`data-dcard-cols`, drawn by the server) on a real desktop
+ * at least 1024px wide (`DESK_COLS_QUERY`, the same query as the card's own `desk:` CSS): the other designs keep their 820px list, and a tablet
+ * without a mouse keeps the phone card at 820px as before.
  */
 export const DESKTOP_LIST_MAX_BUTTONS: number | null = null;
-const BUTTONS = '[data-doctor-card-v2-desk="columns"]';
+const BUTTONS = '[data-dcard-cols]';
 
 /**
  * The results column (the page's `flex flex-col w-full`, a flex item of the row beside the filters) shrinks to its share:
@@ -42,10 +45,12 @@ const COLUMN = `${NOT_DUAL_D}div:has(> div > [class*="PlasmicSearchResults_resul
 export const DESKTOP_GRID_CSS = `@media (min-width: 768px) {
 ${COLUMN} { min-width: 0; }
 ${LIST}, ${TOP} { width: 100%; max-width: ${DESKTOP_LIST_MAX}px; margin-right: 0 !important; margin-left: auto !important; }
-${LIST}:has(${BUTTONS}), ${TOP}:has(${BUTTONS}) { max-width: ${DESKTOP_LIST_MAX_BUTTONS == null ? 'none' : `${DESKTOP_LIST_MAX_BUTTONS}px`}; }
 ${LIST} { row-gap: 14px; }
 ${LIST} > *, ${TOP} > * { width: 100%; min-width: 0; }
 ${LIST} [data-doctor-card-v2], ${TOP} [data-doctor-card-v2] { margin-top: 0; margin-bottom: 0; }
+}
+@media ${DESK_COLS_QUERY} {
+${LIST}:has(${BUTTONS}), ${TOP}:has(${BUTTONS}) { max-width: ${DESKTOP_LIST_MAX_BUTTONS == null ? 'none' : `${DESKTOP_LIST_MAX_BUTTONS}px`}; }
 }`;
 
 /** Adds the grid rule to the page once; a no-op on the server and when it is already there. */

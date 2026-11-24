@@ -361,5 +361,15 @@ module.exports = {
       }),
     },
   },
-  plugins: [require('tailwindcss-rtl')],
+  plugins: [
+    require('tailwindcss-rtl'),
+    // `desk:` — the new search card's desktop layout (doctorCardV2, owner 2026-11-23): a real desktop at least 1024px wide
+    // (hover, fine pointer; DESK_COLS_QUERY in experiment.ts) and only inside a card marked `data-dcard-cols`. Narrower
+    // windows keep the phone card's stacked boxes (the profile column would be too narrow beside a 340px column). In CSS, so the server HTML
+    // is already the desktop card: no wait for JavaScript, no switch after the first paint. `:is` (not `:where`) so it
+    // outweighs the `md:` classes that come after it in the stylesheet.
+    require('tailwindcss/plugin')(({ addVariant }) =>
+      addVariant('desk', '@media (min-width: 1024px) and (hover: hover) and (pointer: fine) { &:is([data-dcard-cols], [data-dcard-cols] *) }'),
+    ),
+  ],
 };

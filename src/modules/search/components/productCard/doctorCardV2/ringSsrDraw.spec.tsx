@@ -119,7 +119,9 @@ const asDrawnByServer = (arm: string, ring?: string) => {
   // what the pre-paint script copies from the marker
   if (ring) document.documentElement.setAttribute(CARD_RING_ATTR, ring);
 };
-const ringOf = (root: Element) => root.querySelector('[data-doctor-card-v2] a.relative > div')?.className ?? '';
+// the phone's classes only: the desktop layout's `desk:` classes (always the blue ring) never match on a phone
+const noDesk = (s: string) => s.replace(/ desk:[^\s"]+/g, '');
+const ringOf = (root: Element) => noDesk(root.querySelector('[data-doctor-card-v2] a.relative > div')?.className ?? '');
 
 describe('ring colour on a page the server drew in a design arm', () => {
   for (const [arm, blue] of [
@@ -174,7 +176,7 @@ describe('the card itself: only the ring and the tick change', () => {
       const grey = html({ variant });
       const blue = html({ variant, ringTone: 'blue' });
       const normalize = (s: string) =>
-        s
+        noDesk(s)
           .replace(`border-2 border-[${hex}] bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`, 'RING')
           .replace('border-2 border-[#94a3b8] bg-[#f8fafc]', 'RING')
           .replace(`bg-[${hex}] text-white`, 'TICK')

@@ -24,7 +24,9 @@ describe('desktop list of the new card: one per row, narrower, next to the filte
 
   it('desktop columns layout: no max width, so card edges line up with the logo and the login button; only for lists that drew it', () => {
     expect(DESKTOP_LIST_MAX_BUTTONS).toBeNull();
-    expect(DESKTOP_GRID_CSS).toMatch(/:has\(\[data-doctor-card-v2-desk="columns"\]\)[^{]*\{ max-width: none; \}/);
+    expect(DESKTOP_GRID_CSS).toMatch(/:has\(\[data-dcard-cols\]\)[^{]*\{ max-width: none; \}/);
+    // only on a real desktop (a tablet without a mouse keeps 820px with the phone card)
+    expect(DESKTOP_GRID_CSS).toContain('@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {');
     // the other designs keep their 820px list
     expect(DESKTOP_GRID_CSS).toContain(`max-width: ${DESKTOP_LIST_MAX}px`);
   });
@@ -35,5 +37,16 @@ describe('desktop list of the new card: one per row, narrower, next to the filte
     );
     // the two-card page that shows today's card keeps today's layout
     expect(DESKTOP_GRID_CSS).toContain('html:not([data-dcard-dual="d"]) div:has(');
+  });
+});
+
+describe('the card CSS and the list CSS use one desktop query', () => {
+  it('tailwind.config.js `desk:` = DESK_COLS_QUERY', () => {
+    const fs = require('fs') as typeof import('fs');
+    const path = require('path') as typeof import('path');
+    const { DESK_COLS_QUERY } = jest.requireActual('./experiment') as typeof import('./experiment');
+    const config = fs.readFileSync(path.join(__dirname, '../../../../../../tailwind.config.js'), 'utf8');
+    expect(config).toContain(`addVariant('desk', '@media ${DESK_COLS_QUERY} { &:is([data-dcard-cols], [data-dcard-cols] *) }')`);
+    expect(DESKTOP_GRID_CSS).toContain(`@media ${DESK_COLS_QUERY} {`);
   });
 });
