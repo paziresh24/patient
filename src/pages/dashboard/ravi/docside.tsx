@@ -12,7 +12,7 @@ import { ReactElement } from 'react';
 export const ReviewsV2Page = () => (
   <>
     <Seo title="نظرات بیماران" noIndex />
-    <div className="flex md:h-[calc(100vh-80px)] flex-grow w-full overflow-y-auto bg-white">
+    <div className="flex md:h-[calc(100vh-80px)] flex-grow w-full overflow-y-auto bg-[#f2f3f5]">
       <DoctorReviewsV2Page />
     </div>
   </>
