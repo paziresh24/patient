@@ -11,13 +11,18 @@ import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 import { useClickAway } from 'react-use';
 import { articleMenus, consultMenus, developersMenu, medicalCenterMenu, withDoctorMenu, withUserMenu } from '../../data/links';
+import { useMenuV2 } from './menuV2';
 import HeaderLogo from '../logo/logo';
 import UserProfile from '../userProfile';
 const Sidebar = dynamic(() => import('./sidebar'));
+const SidebarV2 = dynamic(() => import('./sidebar/v2/sidebarV2'));
 // Lazy: rendered only for signed-in users, but a static import put the whole launcher's CSS/JS on every page.
 const LauncherBlockNotifications = dynamic(() => import('.plasmic/LauncherBlockNotifications'));
 // «ویزیت آنلاین سازمانی»: signed-in users only, and it renders for one account (corporate/rollout.ts).
-const CorporateHeaderMark = dynamic<{ size?: 'mobile' | 'desktop' }>(() => import('@/modules/corporate/live').then(m => m.CorporateHeaderMark), { ssr: false });
+const CorporateHeaderMark = dynamic<{ size?: 'mobile' | 'desktop' }>(
+  () => import('@/modules/corporate/live').then(m => m.CorporateHeaderMark),
+  { ssr: false },
+);
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 
 interface MobileNavbarProps {
@@ -34,6 +39,15 @@ const MobileNavbar = (props: MobileNavbarProps) => {
   const router = useRouter();
   const menuItemExpertise = useGetMegaMenu();
   const customize = useCustomize(state => state.customize);
+  const menuV2 = useMenuV2();
+  const SidebarComponent = menuV2 ? SidebarV2 : Sidebar;
+
+  // Redesigned menu (owner preview only): same links, wording «ویزیت آنلاین درمانگر» and short pill titles («دکتر آنلاین X» → «X»).
+  const consultMenuItemsV2 = consultMenus.map((item, index) =>
+    index === 0
+      ? { ...item, title: 'ویزیت آنلاین با درمانگر', highlight: true }
+      : { ...item, title: item.title.replace(/^دکتر آنلاین\s*/, '').trim() },
+  );
 
   const sidebarMenu = [
     {
@@ -83,6 +97,15 @@ const MobileNavbar = (props: MobileNavbarProps) => {
     },
   ];
 
+  const sidebarMenuV2 = sidebarMenu.map(menu =>
+    menu.id === 1
+      ? { ...menu, title: 'ویزیت آنلاین درمانگر', sub_menu: consultMenuItemsV2 }
+      : {
+          ...menu,
+          title: menu.title.replace('تخصص ها', 'تخصص‌ها').replace('مجله سلامتی', 'مجلهٔ سلامت').replace('توسعه دهندگان', 'توسعه‌دهندگان'),
+        },
+  );
+
   useClickAway(ref, () => {
     setOpen(false);
   });
@@ -114,11 +137,25 @@ const MobileNavbar = (props: MobileNavbarProps) => {
           </div>
         )}
         <div className="flex flex-row items-center gap-2">
-          {(customize.showSideBar || !!customize.menuNavigation?.length) && (
-            <div className="flex items-center justify-center w-8 h-8" onClick={() => setOpen(true)}>
-              <HumbuggerMenu />
-            </div>
-          )}
+          {(customize.showSideBar || !!customize.menuNavigation?.length) &&
+            (menuV2 ? (
+              <button
+                type="button"
+                aria-label="باز کردن منو"
+                aria-haspopup="dialog"
+                aria-expanded={open}
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-none bg-transparent text-slate-700 transition-colors active:bg-slate-100"
+                onClick={() => setOpen(true)}
+              >
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M4 6.5H20M4 12H20M10 17.5H20" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+                </svg>
+              </button>
+            ) : (
+              <div className="flex items-center justify-center w-8 h-8" onClick={() => setOpen(true)}>
+                <HumbuggerMenu />
+              </div>
+            ))}
           {shouldShowBrand && (
             <Link href="/" shallow prefetch={false} className="pwa:hidden">
               <HeaderLogo
@@ -149,7 +186,7 @@ const MobileNavbar = (props: MobileNavbarProps) => {
           )}
           {customize.showUserProfile && <UserProfile />}
         </div>
-        <Sidebar
+        <SidebarComponent
           menus={
             customize.menuNavigation?.length
               ? customize.menuNavigation?.map((menu, index) => ({
@@ -160,6 +197,8 @@ const MobileNavbar = (props: MobileNavbarProps) => {
                       ? menu.items?.map(item => ({ title: item.label, link: item.link, newTab: item.newTab })) ?? []
                       : [{ title: menu.label, link: menu.link, newTab: menu.newTab }],
                 }))
+              : menuV2
+              ? sidebarMenuV2
               : sidebarMenu
           }
           closeSidebar={() => setOpen(false)}
