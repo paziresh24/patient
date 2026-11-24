@@ -182,7 +182,6 @@ export const DoctorReviewsV2 = ({ slug, doctorUserId }: Props) => {
         title="گزارش نظر"
         placeholder={`گزارش شما درباره نظر ${reportName} ...`}
         submitLabel="گزارش"
-        minLength={10}
         busy={report.isLoading}
         onSubmit={submitReport}
         onClose={closeReport}
