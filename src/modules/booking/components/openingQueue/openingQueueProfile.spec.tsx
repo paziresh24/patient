@@ -324,7 +324,7 @@ describe('the opening of an in-person center on the doctor profile', () => {
     const none = ticket('t-no', { state: 'not_booked', next_opening: WINDOW.next_opening });
     queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: none }) };
     const view = render(draw());
-    expect(screen.getByText('روند ثبت درخواست و اعلام نتیجه چطور بود؟')).toBeTruthy();
+    expect(screen.getByText('این روش نوبت‌دهی چطور بود؟')).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'بد' }));
     });
@@ -335,7 +335,7 @@ describe('the opening of an in-person center on the doctor profile', () => {
     view.unmount();
     queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: { ...none, feedback: 3 } }) };
     render(draw());
-    expect(screen.queryByText('روند ثبت درخواست و اعلام نتیجه چطور بود؟')).toBeNull();
+    expect(screen.queryByText('این روش نوبت‌دهی چطور بود؟')).toBeNull();
   });
 
   it('no turn because of our side: said plainly, first in line next time, no «register earlier»', () => {

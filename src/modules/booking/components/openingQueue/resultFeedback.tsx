@@ -42,7 +42,7 @@ export const ResultFeedback = ({ ticket, onAnswer }: { ticket: OpeningQueueTicke
 
   return (
     <div className="flex flex-col items-center gap-2 pt-3" data-testid="opening-queue-feedback">
-      <p className="text-xs text-slate-600">روند ثبت درخواست و اعلام نتیجه چطور بود؟</p>
+      <p className="text-xs text-slate-600">این روش نوبت‌دهی چطور بود؟</p>
       <div className="flex gap-2">
         {CHOICES.map(choice => (
           <button
