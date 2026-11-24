@@ -692,6 +692,55 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 - `src/common/fragment/growthbookGlobalContext.spec.tsx` روی main هم hang می‌کنه (mockش هنوز `src/pages/_app` رو mock می‌کنه، ولی کد GrowthBook رو از `@/common/growthbook/client` می‌گیره).
 
 ---
+## ۳.۲۴ کتابخونه‌های سنگین و تکراری در JS همه‌ی صفحه‌ها (2026-11-18)
+
+### lodash کامل دیگه با importهای Plasmic نمیاد
+
+**مشکل:** `lodash` هم در `experimental.optimizePackageImports` بود و هم در `modularizeImports`. در Next 14.1 اولی برنده‌ست. پس `import { uniq } from "lodash"` (کد تولیدی Plasmic در `.plasmic/**`، و دو فایل در `src`) به `__barrel_optimize__?names=uniq!=!lodash` تبدیل می‌شد. `lodash.js` یه فایل UMDه، barrel نیست. `next-barrel-loader` نمی‌تونه exportهاش رو جدا کنه و برمی‌گرده به `export * from "lodash.js"`. نتیجه: **کل lodash** توی chunkی که صفحه‌ی اصلی لود می‌کنه.
+
+**اصلاح:** `lodash` از `optimizePackageImports` حذف شد. حالا قانون `modularizeImports.lodash` (که خود Next هم پیش‌فرض داره) اعمال می‌شه و `uniq` می‌شه `lodash/uniq`.
+
+**شاهد (بدون build):** خروجی واقعی `transform` از `next/dist/build/swc` با config خود پروژه روی `PlasmicRecentSearch.tsx`:
+- قبل: `import { reverse as __lib_lodash__reverse } from "__barrel_optimize__?names=reverse!=!lodash"`
+- بعد: `import __lib_lodash__reverse from "lodash/reverse"`
+
+همین برای `isEqual` در `otpCode.tsx` و `template`/`templateSettings` در `booking/views` هم درست شد. webpack production فقط روی lodash:
+
+| | min | gzip |
+|---|---|---|
+| `{ uniq } from 'lodash'` (کل فایل) | ۷۰.۸KB | ۲۴.۹KB |
+| `uniq` + `random` + `reverse` (همه‌ی importهای Plasmic) | ۹.۵KB | ۳.۳KB |
+| هر شش عضو با `isEqual` و `template` | ۲۳.۶KB | — |
+
+`template` و `templateSettings` ماژولار همون object رو به اشتراک دارن، پس `templateSettings.interpolate = /{{…}}/g` در فلوی نوبت مثل قبل کار می‌کنه. هیچ وابستگی کلاینتی (`@plasmicapp`، `@plasmicpkgs`، `antd`، `@ant-design`) `lodash` کامل رو require نمی‌کنه. تست: `src/common/utils/lodashModularImports.test.ts` خروجی هر عضو رو با build کامل مقایسه می‌کنه.
+
+### jalali-moment از مسیر اولیه‌ی همه‌ی صفحه‌ها بیرون رفت
+
+`jalali-moment` همراه `moment` (بدون localeها، چون Next اون‌ها رو ignore می‌کنه) **۷۷.۷KB min / ۲۴.۵KB gzip** حجم داره. `moment` خالی در هیچ مسیر اولیه‌ای نبود. سه زنجیره‌ی import ایستا اون رو به صفحه‌ها می‌رسوند:
+
+| زنجیره | اصلاح |
+|---|---|
+| `_app` ← `PendingPaymentSheet` | با `DeferredGlobalSheets` در §۳.۲۳ حل شد: شیت فقط وقتی پرداخت معلق ثبت شده باشد بار می‌شود. |
+| `_app`/`index`/`apphome` ← `userInfo` ← `clearDoctorHomeViewSelection` ← `selectedDate` | `selectedDate.ts` دیگه به `jalali-moment` نیاز نداره. `todayGregorian` و `isWithinDriftWindow` با `Date` ساده بازنویسی شدن، دقیقاً با رفتار moment: parse سخت‌گیر، `new Date(y, m, d)` و diff روزانه با اصلاح offset و truncate. حتی نیمه‌شبی که به‌خاطر DST وجود نداره (تهران قبل از ۲۰۲۳) همون نتیجه‌ی moment رو می‌ده. یه بازنویسی ساده‌تر با تقویم UTC اونجا ۴ اختلاف داشت. |
+| `index` ← barrel `@/modules/doctorHome` | در §۳.۲۳ حل شد: `index` تکه‌ها را مستقیم import می‌کند. |
+
+**گراف import ایستا** (اسکریپت chain، فقط `import` ایستا):
+
+| entry | فایل‌های `src` قبل ← بعد | پکیج‌های حذف‌شده |
+|---|---|---|
+| `_app` | ۲۵۷ ← ۲۲۱ | `jalali-moment`، `@persian-tools/persian-tools` |
+| `index` | ۳۴۱ ← ۱۳۰ | `jalali-moment`، `lodash`، `vaul`، `react-spring`، `uuid`، … |
+| `apphome` | بدون `jalali-moment` | — |
+
+⚠️ این عددها گراف منبع هستن، نه خروجی webpack. ممکنه webpack قبلاً بخشی از barrel رو tree-shake می‌کرده. حجم واقعی chunkها رو بعد از build بعدی با `ANALYZE=true` بسنجید.
+
+**یه برد جانبی:** `useSelectedDateStore` موقع ساخته شدن، روی هر صفحه دو بار `moment(..., true)` صدا می‌زد. parse سخت‌گیر `jalali-moment` روی سرور ما حدود ۰.۹ms طول می‌کشه، یعنی ۱۰ برابر `moment` خالی. این هزینه حذف شد.
+
+**تست‌ها:** `selectedDate.spec.ts` نسخه‌ی جدید رو با کد moment قبلی مقایسه می‌کنه: روزهای اطراف تغییر DST در ۲۰۱۷ تا ۲۰۲۲، سال‌های کبیسه، سال‌های ۰ تا ۹۹ و تاریخ‌های نامعتبر. با `TZ=Asia/Tehran`، `America/Sao_Paulo`، `Europe/London` و `UTC` اجرا شد. `pendingPaymentSheetGate.spec.tsx` هم load، relay و دست‌به‌دست شدن listenerها رو چک می‌کنه.
+
+### `classNames` کش جدا لازم نداره (بررسی)
+
+`classNames` همون `twMerge(clsx(...))`ه. خود `tailwind-merge` (نسخه‌ی 1.10) یه کش LRU با ظرفیت ۵۰۰ داره که کلیدش همون رشته‌ی join‌شده‌ست. پس یه memo دیگه روی رشته‌ی ورودی همون کار رو تکرار می‌کنه: هر دو روی سرور ما حدود ۲µs برای هر صدا زدن. هزینه‌ی واقعی cache miss هست (حدود ۱۰۰µs برای یه رشته‌ی جدید). اگه تعداد رشته‌های یکتای یه صفحه از ۵۰۰ بیشتر بشه، ارزش داره `cacheSize` با `extendTailwindMerge` بزرگ‌تر بشه. خروجی عوض نمی‌شه، ولی اول باید تعداد کلیدهای یکتا روی صفحه‌های واقعی شمرده بشه. فعلاً تغییری داده نشد.
 
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
