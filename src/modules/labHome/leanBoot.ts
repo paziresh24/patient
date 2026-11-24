@@ -1,28 +1,11 @@
 /**
- * The lean home's own boot work (its chunk loads right after hydration; leanHome.tsx).
- * - GrowthBook starts loading the flags at once, as `_app` did on hydration (the search box reads flags; the
- *   session island repeats the same calls later, which GrowthBook dedupes).
- * - `home-page-load` (Splunk), the event today's home body sends on mount — same group/type/payload.
+ * The lean home's own boot work, loaded in idle (leanHome.tsx): `home-page-load` (Splunk), the event today's home
+ * body sends on mount — same group/type/payload.
+ * GrowthBook is not started here any more: the session island starts it when it hydrates (appGlobals.tsx), so its
+ * 1.2 MB flags payload is not fetched, parsed and cached at boot. docs/performance.md §۳.۳۱
  */
-import { growthbook, isEnabledGrowthbook } from '@/common/growthbook/client';
 import { splunkInstance } from '@/common/services/splunk';
 import { decideHomeHintArm } from '@/modules/search/hooks/useSearchHint';
-import { getCookie } from 'cookies-next';
-
-export const startLeanBoot = () => {
-  if (!isEnabledGrowthbook) return;
-  void growthbook.loadFeatures({
-    autoRefresh: true,
-    skipCache: new URLSearchParams(location.search).get('skipFlagsCache') === 'true',
-  });
-  growthbook.setAttributes({
-    ...growthbook.getAttributes(),
-    id: getCookie('terminal_id'),
-    url: location.href,
-    host: location.host,
-    timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-  });
-};
 
 export const sendHomePageLoad = ({ healthAssistantsButton }: { healthAssistantsButton: boolean }) => {
   splunkInstance('homepage').sendEvent({

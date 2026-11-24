@@ -1003,6 +1003,40 @@ index=booking_events event_group=UxIssue api=book (event_type=slow_api OR event_
 
 **هنوز روی حساب واقعی تست نشده** (بدون حساب در sandbox): کاربر واردشده (آواتار/منو/زنگ اعلان/شیت پرداخت معوق/ورودی سازمانی)، پزشک دسکتاپ (hand-over و `DoctorViewSwitcher`)، پزشک موبایل بدون فلگ دستگاه، نمای بیمارِ پزشک، اپ اندروید (web view/شل جدید) و PWA نصب‌شده.
 
+## ۳.۳۱ CPU صفحهٔ اصلی سبک: GTM و GrowthBook از بوت بیرون (2026-11-24)
+
+**هدف (مالک):** کار main-thread صفحهٔ `/` (ناشناس، موبایل) در ثانیه‌های اول کم بشه، بدون تغییر دیدنی یا رفتاری و بدون از دست رفتن داده‌ی آماری.
+
+**تغییرها:**
+- **GTM (و Metrika که هم‌دروازه‌ست):** روی صفحهٔ سبک دیگه در idle بعد از island هدر لود نمی‌شه؛ صبر می‌کنه تا کار بوت تموم بشه (همه‌ی islandها hydrate شدن و کد `/s` گرم شد، حداکثر ۶ ثانیه انتظار برای دانلودش) **یا** اولین تعامل (لمس، کلید، اسکرول) و بعدش یه لحظه‌ی idle — هر کدوم زودتر (`labHome/bootSettled.ts`، گزینه‌ی `gtmGate` در `appGlobals.tsx`). همون container، همون اسنیپت و همون ترتیب؛ اپ هیچ‌جا `dataLayer.push` مستقیم نداره، پس رویدادی صف نمی‌شه که گم بشه. صفحه‌های دیگه (fullApp) دست نخوردن.
+- **GrowthBook:** `leanBoot` دیگه موقع بوت GrowthBook رو شروع نمی‌کنه. فلگ‌های خود صفحه از سرور میان؛ اولین کد کلاینتی که فلگ می‌خونه island هدره و GrowthBook با لود chunk همون island شروع می‌شه (سازنده‌ی `growthbook/client.ts` خودش fetch رو شروع می‌کنه) و `appGlobals` مثل قبل `loadFeatures`/attributeها رو می‌زنه. جعبه‌ی جستجو فلگ نمی‌خونه (بلوک نتایج فوری fail-closed ه).
+
+**یافته‌ها:**
+- payload فلگ‌های GrowthBook **۱.۲MB** ه (۳۳۲ فلگ). دو فلگ `use-katibe-payment-for-earnest-factor` (۴۷۷KB) و `workhour-office-date-exception` (۳۰۸KB) دو سومشن (لیست‌های بلند شناسه). هر بار لود: parse پاسخ، `JSON.stringify` کل کش برای localStorage (‏`updatePersistentCache`، حدود ۱۴۰ms در ×4) و ارزیابی همه‌ی فلگ‌ها. کوچیک کردن این دو فلگ (مثلاً saved group سمت سرور) بزرگ‌ترین صرفه‌جویی واقعیِ باقی‌مونده‌ی GrowthBookه — کار کد نیست.
+- خود `webpack.js` (self ‏`__webpack_require__`) عملاً هزینه‌ی کامپایل lazy کارخونه‌ی ماژول‌هاست که V8 به caller نسبت می‌ده. سهم بوت واقعی (تا hydrate جعبه‌ی جستجو، بدون Sentry) حدود ۱۸۰ms ه و بقیه مال island هدر، islandهای دیگه و گرم کردن `fullApp`/`/s` در idle ه.
+- اولین استفاده از `Intl` حدود ۱۱۰ms (×4) هزینه داره، هر کی اول صداش کنه (قبلاً `leanBoot`، الان react-aria در island). حذفش نمی‌شه، فقط جابه‌جا می‌شه.
+- hydrate بوت (صفحه + جعبه‌ی جستجو) حدود ۲۰۰ms ه؛ بقیه‌ی react-dom مال islandهای تأخیری و `fullApp` ه. Preact امتحان نشد: islandها به Suspense dehydrated و hydrate انتخابی React 18 تکیه دارن و Plasmic/react-aria/radix با compat تضمینی نیستن.
+- **CPU کل ثابته:** کاری که از پنجره بیرون رفت (GTM) جاش رو زنجیره‌ی idle (گرم کردن `fullApp` و `/s`) زودتر پر می‌کنه؛ پس مجموع busy پنجره تقریباً همونه ولی کار شخص ثالث دیگه با اولین لمس‌ها رقابت نمی‌کنه و کد `/s` زودتر آماده‌ست. بزرگ‌ترین مصرف‌کننده‌ی باقی‌مونده Sentry Replay ه (~۱.۵ ثانیه، branch جدا).
+
+**اندازه‌گیری** (build production، sandbox، 390px@2x، CPU ×4، میانه‌ی ۵ اجرای یک‌درمیان در برابر build ‏`main`، self time به ms؛ پنجره = تا FCP+5.86s، معادل ۶.۵ ثانیه‌ی سایت زنده):
+
+| | main | این تغییر |
+|---|---|---|
+| gtm.js در پنجره | 399 | **0** |
+| GTM / Clarity / Metrika (gtm+clarity+tag) در ۱۲ ثانیه | 950 | 905 (همون کار، دیرتر) |
+| lib-growthbook در پنجره | 203 | 195 (حالا با island هدر، نه بوت) |
+| chunk ‏leanBoot (Intl) | 121 | 1 |
+| webpack.js / react-dom در پنجره | 450 / 310 | 583 / 364 (گرم کردن `/s` زودتر) |
+| busy کل پنجره | 6220 | 6174 |
+| جعبه‌ی جستجو hydrate شد | 2822 | 2687 |
+| island هدر آماده | 4282 | 4494 |
+| درخواست GrowthBook | 2704 | 3405 |
+| درخواست gtm.js / Clarity | 4763 / 5810 | 6624 / 7607 |
+
+**اثر روی آمار:** همون رویدادها و درخواست‌ها (`parity.js`، ۲۵ ثانیه: dataLayer ‏gtm.js/gtm.dom/gtm.load/scrollDepth، Clarity، Metrika، GA، Splunk ‏`home-page-load`، GrowthBook، Plus، megaMenu، setTerminal — همه برابر). فرقش زمانه: GTM حدود ۲ ثانیه دیرتر (در ×4) لود می‌شه، پس بازدیدی که قبل از اون و بدون هیچ لمس/اسکرولی بسته بشه، pageview ‏GA/Clarity/Metrika نمی‌فرسته (قبلاً هم بستن زیر حدود ۵ ثانیه همین بود؛ پنجره بزرگ‌تر شده). `gtm.start` همون لحظه‌ی تزریق اسنیپته، مثل قبل. Splunk و RUM الاستیک دست نخوردن.
+
+**تست:** کلیک‌ها (۸ مورد) روی هر دو OK، پیکسل `/` موبایل و دسکتاپ **۰**، jest ‏labHome + leanPage (همراه `bootSettled.spec.ts`)، tsc ‏۵۱۲ خطا برابر پایه.
+
 ## ۴. نقشه‌ی راه (به ترتیب اولویت)
 
 | # | کار | وضعیت | یادداشت |
