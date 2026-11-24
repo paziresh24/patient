@@ -29,6 +29,7 @@ import { PIC_USER_IMAGE_FALLBACK_URL, picUserImageUrl } from '@/common/utils/pic
 import { applyOnlineVisitPatientDisplayBufferMs } from '@/modules/booking/utils/onlineVisitPatientDisplayTime';
 import { splunkInstance } from '@/common/services/splunk';
 import FactorTopCard, { friendlyDay } from '@/modules/visitFeeV2/factorTopCard';
+import { useDoctorCenterServices } from '@/common/apis/services/doctor/getDoctorCenterServices';
 
 const Factor = () => {
   const {
@@ -147,6 +148,19 @@ const Factor = () => {
     return picUserImageUrl(res.user_id);
   }, [bookDetailsData, v2Info, doctorUserIdFromBook, doctorSlugForImage, doctorSlugForImageResponse]);
 
+  // The booking row often has no service title: read it from the same list the booking steps showed.
+  const factorServiceId = bookDetailsData?.services?.[0]?.id ?? bookDetailsData?.services?.[0]?.service_id;
+  const factorSlug = doctorSlugFromBook ?? (typeof visitFeeV2?.doctor?.slug === 'string' ? visitFeeV2.doctor.slug : undefined);
+  const needCenterServices =
+    centerId !== CENTERS.CONSULT && !!factorSlug && !(typeof bookDetailsData?.services?.[0]?.title === 'string' && bookDetailsData.services[0].title.trim());
+  const factorCenterServices = useDoctorCenterServices(factorSlug ?? '', needCenterServices ? (centerId as string) : undefined);
+  const centerServiceTitle = useMemo(() => {
+    const list = factorCenterServices.data ?? [];
+    const hit = (factorServiceId && list.find(item => item.service?.id === factorServiceId)) || (list.length === 1 ? list[0] : undefined);
+    const title = hit?.service?.title;
+    return typeof title === 'string' ? title.trim() || undefined : undefined;
+  }, [factorCenterServices.data, factorServiceId]);
+
   const isOnlineVisitTurn = !!bookDetailsData?.book_params?.online_channel;
   const convertTime = (time: string) => {
     const parsed = moment.from(digitsFaToEn(time), 'fa', 'JYYYY/JMM/JDD HH:mm');
@@ -214,7 +228,8 @@ const Factor = () => {
               slug={doctorSlugFromBook ?? (typeof visitFeeV2?.doctor?.slug === 'string' ? visitFeeV2.doctor.slug : undefined)}
               serviceTitle={
                 (typeof bookDetailsData?.services?.[0]?.title === 'string' && bookDetailsData.services[0].title.trim()) ||
-                (typeof visitFeeV2?.service?.title === 'string' ? visitFeeV2.service.title.trim() : undefined)
+                (typeof visitFeeV2?.service?.title === 'string' ? visitFeeV2.service.title.trim() : undefined) ||
+                centerServiceTitle
               }
               date={friendlyDay(factorTime, moment().utcOffset(210).locale('fa'))}
               time={factorTime?.format('HH:mm')}
