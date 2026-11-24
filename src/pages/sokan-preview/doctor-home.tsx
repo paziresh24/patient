@@ -11,6 +11,7 @@ import { FeedGrowthPathSection, FeedGrowthPathSheets } from '@/modules/doctorHom
 import { FeedReviewsSection } from '@/modules/doctorHome/components/feedReviewsSection';
 import { FeedTodaySection } from '@/modules/doctorHome/components/feedTodaySection';
 import { FeedWidgetsSection } from '@/modules/doctorHome/components/feedWidgetsSection';
+import { ActiveSubscriptionsCard } from '@/modules/doctorHome/widgetSubscriptions/ActiveSubscriptionsCard';
 import { DoctorHomeSheetLayoutProvider } from '@/modules/doctorHome/hooks/doctorHomeSheetLayout';
 import { DoctorHomeAppModalProvider } from '@/modules/doctorHome/hooks/useDoctorHomeAppModal';
 import { installPreviewMocks } from '@/modules/sokanPreview/mockApi';
@@ -49,6 +50,24 @@ const SAMPLE_DOCTOR = {
 
 const FIXTURES = [
   { match: /\/auth\/me/, data: { users: [SAMPLE_DOCTOR] } },
+  { match: /\/billing\/subscriptions\/cancel/, data: { app_key: 'prescription', canceled: true, refunded: true, refund_amount: 1200000 } },
+  {
+    match: /\/billing\/my-subscriptions/,
+    data: {
+      items: [
+        {
+          app_key: 'prescription', app_name: 'نسخهٔ الکترونیک', subscription_id: 's1', plan_title: 'اشتراک ماهانه', plan_amount: 1200000,
+          interval: 'monthly', is_trial: false, subscription_at: '2026-11-20 08:00:00.000Z', ending_at: '2026-12-21 23:59:59.999Z',
+          auto_renew: true, refund: { eligible: true, amount: 1200000, until: '2026-12-05T08:00:00.000Z' },
+        },
+        {
+          app_key: 'secretary', app_name: 'منشی', subscription_id: 's2', plan_title: 'اشتراک سه ماهه', plan_amount: 3000000,
+          interval: 'quarterly', is_trial: false, subscription_at: '2026-09-01 08:00:00.000Z', ending_at: '2026-12-03 23:59:59.999Z',
+          auto_renew: true, refund: { eligible: false, amount: null, until: null },
+        },
+      ],
+    },
+  },
   {
     match: /\/allbooks/,
     data: {
@@ -94,7 +113,7 @@ const FIXTURES = [
   { match: /\/users\//, data: { users: [{ name: 'کاربر پذیرش۲۴' }] } },
   { match: /\/page-view/, data: { page_view: 1840 } },
   { match: /\/rate/, data: { quality_of_treatment: 4.8, doctor_encounter: 4.9, explanation_of_issue: 4.7, count_rates: 126 } },
-  { match: /\/api\/v1\/widgets/, data: [] },
+  { match: /\/api\/v1\/widgets/, data: [{ id: 'w1', app: 'prescription' }, { id: 'w2', app: 'secretary' }] },
   {
     match: /\/api\/v1\/list/,
     data: [
@@ -131,6 +150,7 @@ const DoctorHomePreview = () => {
         <section data-preview="alerts">
           <FeedAlertsSection />
         </section>
+        <ActiveSubscriptionsCard />
         <section data-preview="today">
           <FeedTodaySection />
         </section>

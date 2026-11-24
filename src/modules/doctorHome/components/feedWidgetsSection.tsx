@@ -15,6 +15,8 @@ import { groupActiveAppsByCategory } from '../utils/widgetCapabilitySections';
 import { ActiveWidgetRow } from './feedWidgets/activeWidgetsCard';
 import { ToolboxIcon } from './icons';
 import { ToolboxDrawer } from './toolboxDrawer';
+import { subscriptionOf, useMyWidgetSubscriptions } from '../widgetSubscriptions/api';
+import { useWidgetSubscriptionCancelStore } from '../widgetSubscriptions/cancelStore';
 
 export const FeedWidgetsSection = ({ widgetShell = false }: { widgetShell?: boolean }) => {
   const userId = useUserInfoStore(state => state.info?.id);
@@ -24,6 +26,8 @@ export const FeedWidgetsSection = ({ widgetShell = false }: { widgetShell?: bool
   const shouldFetch = inView || toolboxSheet.open;
   const { data: apps, isLoading } = useHamdastAppCatalog({ enabled: shouldFetch });
   const { installedKeys } = useInstalledAppKeys(userId, { enabled: shouldFetch });
+  const { data: subscriptions } = useMyWidgetSubscriptions({ enabled: shouldFetch && !!userId });
+  const askCancel = useWidgetSubscriptionCancelStore(state => state.ask);
 
   const activeApps = useMemo(
     () => (apps ? groupActiveAppsByCategory(apps, installedKeys).flatMap(group => group.apps) : []),
@@ -88,6 +92,8 @@ export const FeedWidgetsSection = ({ widgetShell = false }: { widgetShell?: bool
                 isLast={index === activeApps.length - 1}
                 isFirst={index === 0}
                 widgetShell={widgetShell}
+                subscription={subscriptionOf(subscriptions, app.app_key)}
+                onCancelSubscription={askCancel}
               />
             ))
           )}
