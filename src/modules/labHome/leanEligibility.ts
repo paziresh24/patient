@@ -10,6 +10,8 @@
  *   only the client reads later (`oauth` → login modal, `shortcuts` only drawn when `homePageShortcuts` is on).
  *   Every partner host (partnerKey, own title/logo/background/menus…) → full page.
  * - `?partner:title=` in the URL → full page (it changes the <title>).
+ * - `?suggest=1` (the home-screen search widget) → full page: its box opens the suggestions ready to type and drops
+ *   the parameter (suggestion.tsx); the lean search island does not do that.
  * The client adds its own rule (leanHome.tsx): doctors, the app's web view and the new app shell hand over to the
  * full page right after load.
  */
@@ -44,5 +46,6 @@ export const isLeanHomeRequest = (input: {
   const locale = input.locale ?? input.defaultLocale ?? 'fa';
   if (locale !== 'fa') return false;
   if (input.query && input.query['partner:title'] !== undefined) return false;
+  if (input.query && input.query.suggest === '1') return false;
   return isLeanTheme(input.themeConfig);
 };

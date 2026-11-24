@@ -37,6 +37,8 @@ describe('lean home eligibility', () => {
     expect(isLeanHomeRequest({ defaultLocale: 'fa', themeConfig: MAIN_HOST })).toBe(true);
     expect(isLeanHomeRequest({ locale: 'en', themeConfig: MAIN_HOST, query: {} })).toBe(false);
     expect(isLeanHomeRequest({ locale: 'fa', themeConfig: MAIN_HOST, query: { 'partner:title': 'x' } })).toBe(false);
+    // the home-screen search widget: the full box opens the suggestions ready to type
+    expect(isLeanHomeRequest({ locale: 'fa', themeConfig: MAIN_HOST, query: { suggest: '1' } })).toBe(false);
     expect(isLeanHomeRequest({ locale: 'fa', themeConfig: PARTNER, query: {} })).toBe(false);
   });
 });
