@@ -17,7 +17,7 @@ import UserCard from '../../components/userCard';
 import { useRouter } from 'next/router';
 import { isSelfCardGuardEnabled } from '../../utils/selfCardGuard';
 import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
-import { setSelectedPatient, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
+import { searchForPersonId, setSelectedPatient, useVisitPriceOn } from '@/modules/visitPricePreview/visitPricePreview';
 
 interface SelectUserProps {
   onSelect: (user: any) => void;
@@ -116,7 +116,11 @@ export const SelectUser = (props: SelectUserProps) => {
   };
 
   // «دبّه» (its rollout doctor only): a held slot opens here on the person chosen when joining the queue
-  const presetPatientId = isDabbehRolloutSlug(router.query?.slug?.toString()) ? router.query?.patientId?.toString() : undefined;
+  const dabbehPreset = isDabbehRolloutSlug(router.query?.slug?.toString()) ? router.query?.patientId?.toString() : undefined;
+  // else the family member chosen in the search's «نوبت برای چه کسی؟» (redesigned filters only), shown in a note above the cards
+  const [searchPreset] = useState(() => (dabbehPreset ? undefined : searchForPersonId()));
+  const presetPatientId = dabbehPreset ?? searchPreset;
+  const searchPresetPerson = searchPreset ? data?.data?.result?.find((item: any) => String(item.id) === searchPreset) : undefined;
   // once: a later change of person (or a refresh of the list after an edit) is the patient's own
   const presetApplied = useRef(false);
   useEffect(() => {
@@ -143,6 +147,12 @@ export const SelectUser = (props: SelectUserProps) => {
 
   return (
     <div className={classNames('flex flex-col space-y-6', className)}>
+      {searchPresetPerson && String(userSelected) === searchPreset && (
+        <div data-testid="search-preset-note" className="rounded-xl bg-[#EEF2FF] px-4 py-3 text-sm leading-6 text-primary">
+          این نوبت برای <b>{[searchPresetPerson.name, searchPresetPerson.family].filter(Boolean).join(' ')}</b> است (از انتخاب شما در جست‌وجو). برای
+          تغییر، فرد دیگری را انتخاب کنید.
+        </div>
+      )}
       {/* cards pad 16px inside: on the visit-fee step they stand 20px apart, so each card reads as one group (proximity) */}
       <div data-testid="select-user-list" className={classNames('flex flex-col w-full', pricePreviewOn ? 'space-y-5' : 'space-y-3')}>
         {(isLoading || isIdle) && <SubUserLoading />}

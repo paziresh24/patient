@@ -46,3 +46,13 @@ export function useFilterSheetPreview() {
   useEffect(() => setOn(inNewArm || isFilterSheetPreviewOn()), [inNewArm]);
   return on;
 }
+
+/**
+ * Only the personal preview (`?filter_sheet_navid=1` in this browser), never the rollout's `new` arm: for parts of the new
+ * filters that are still being designed («نوبت برای چه کسی؟» and its insurance) and must not reach rollout visitors.
+ */
+export function useFilterSheetPersonal() {
+  const [on, setOn] = useState(false);
+  useEffect(() => setOn(isFilterSheetPreviewOn()), []);
+  return on;
+}

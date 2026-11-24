@@ -1,7 +1,7 @@
 import Button from '@/common/components/atom/button';
 import { useSearch } from '@/modules/search/hooks/useSearch';
-import { SearchInsurancePanel } from '@/modules/visitPricePreview/visitPricePreview';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { reportFilterReady } from '@/modules/search/hooks/filterRollout';
 import MobileCategories from '../mobileCategories';
 import {
@@ -24,8 +24,13 @@ import {
 
 export { singleFilterTitle } from './singleFilterTitle';
 
+// «نوبت برای چه کسی؟» (personal preview only): its own chunk, loaded when one of its pages is opened
+const SearchInsurancePanel = dynamic<{ onDone: () => void; onAdd?: () => void; onEdit: () => void }>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.SearchInsurancePanel));
+const PersonInsuranceEditPanel = dynamic<{ onDone: () => void }>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.PersonInsuranceEditPanel));
+const AddPersonPanel = dynamic<{ onDone: () => void }>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.AddPersonPanel));
+
 /** Pages of the one filter sheet: the list itself, and the two pickers that used to open as a second sheet on top of it. */
-export type FilterSheetView = 'main' | 'category' | 'insurance';
+export type FilterSheetView = 'main' | 'category' | 'insurance' | 'person' | 'insuranceEdit';
 
 interface MobileFilterSheetProps {
   onClose: () => void;
@@ -68,7 +73,23 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
     return (
       <div className="pb-4" data-testid="filter-sheet-insurance">
         <span ref={top} />
-        <SearchInsurancePanel onDone={() => onView('main')} />
+        <SearchInsurancePanel onDone={() => onView('main')} onAdd={() => onView('person')} onEdit={() => onView('insuranceEdit')} />
+      </div>
+    );
+  }
+  if (view === 'insuranceEdit') {
+    return (
+      <div className="pb-4" data-testid="filter-sheet-insurance-edit">
+        <span ref={top} />
+        <PersonInsuranceEditPanel onDone={() => onView('insurance')} />
+      </div>
+    );
+  }
+  if (view === 'person') {
+    return (
+      <div className="pb-4" data-testid="filter-sheet-person">
+        <span ref={top} />
+        <AddPersonPanel onDone={() => onView('insurance')} />
       </div>
     );
   }
@@ -88,6 +109,8 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
       <PreviousFilters />
       <SelectedSummary />
       <div>
+        {/* who the visit is for and their insurance, first (owner 2026-11-22) */}
+        <InsuranceSection onOpen={() => onView('insurance')} />
         {/* same order as the chips row: «تخصص‌ها» first, then «مرتب‌سازی» (owner 2026-11-16) */}
         <SpecialtyRow onOpen={() => onView('category')} />
         <SortRowSection />
@@ -95,7 +118,6 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
         {radios.map((item: any) => (
           <CollapsibleListSection key={item.name} filter={item} icon={item.name === 'area' ? 'area' : undefined} />
         ))}
-        <InsuranceSection onOpen={() => onView('insurance')} />
         <GenderSection />
         <TurnTypeSection />
         <DegreeSection />
