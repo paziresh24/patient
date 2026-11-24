@@ -34,7 +34,7 @@ export const StatsCard = ({ rating, count }: { rating?: number | null; count?: n
 export const QualityCard = () => (
   <section className="flex w-full flex-col gap-4 rounded-xl bg-white p-4 text-[#2b2f33] shadow-sm" aria-labelledby="rv2-quality-title">
     <div className="flex items-center justify-between gap-3">
-      <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-white text-[#008a8a]" aria-hidden>
+      <span className="grid h-10 w-10 flex-none place-items-center rounded-lg bg-white text-[#008a8a]" aria-hidden>
         <MessageIcon />
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start justify-center text-start">
@@ -78,7 +78,7 @@ export const WaitingCard = ({ waits }: { waits: CenterWait[] }) => {
       <ul className="m-0 flex list-none flex-col p-0" aria-label="مراکز">
         {rows.map(row => (
           <li key={row.centerId} className="flex min-h-[48px] items-center gap-3">
-            <span className="grid h-8 w-8 flex-none place-items-center rounded-lg bg-[#eff4ff] text-primary" aria-hidden>
+            <span className="grid h-8 w-8 flex-none place-items-center rounded-md bg-[#eff4ff] text-primary" aria-hidden>
               {row.centerId === ONLINE_CENTER_ID ? <VideoIcon /> : <BuildingIcon />}
             </span>
             <span className="min-w-0 flex-1 text-sm font-semibold leading-[1.7]">

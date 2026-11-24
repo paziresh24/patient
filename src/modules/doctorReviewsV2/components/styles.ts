@@ -6,4 +6,4 @@ export const TEXT = 'm-0 text-sm leading-[1.9] text-[#2b2f33]';
 export const TONAL = 'bg-[#e5edfe] text-primary hover:bg-[#dbe6fe]';
 export const ICON_BTN = 'grid h-11 w-11 place-items-center rounded-full bg-transparent text-[#6c757d]';
 export const MENU = 'absolute z-[60] flex flex-col rounded-xl bg-white p-2 shadow-xl';
-export const MENU_ITEM = 'flex min-h-[44px] items-center justify-between gap-4 rounded-[10px] px-3 text-start text-sm hover:bg-slate-100';
+export const MENU_ITEM = 'flex min-h-[44px] items-center justify-between gap-4 rounded-lg px-3 text-start text-sm hover:bg-[#f1f5f9]';
