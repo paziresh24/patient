@@ -275,12 +275,12 @@ describe('pre-paint script', () => {
     expect(CARD_ARM_CSS).not.toMatch(/display\s*:\s*none/);
   });
 
-  it('desktop page frame: the page box takes the header box, only on a real desktop in a design arm, never on today\'s card', () => {
+  it('desktop page frame: the page box takes the header box on a real desktop, for every visitor, from the first paint', () => {
     expect(CARD_ARM_CSS).toContain(CARD_DESK_FRAME_CSS);
-    expect(CARD_DESK_FRAME_CSS.startsWith(`@media ${DESKTOP_CARD_QUERY}{`)).toBe(true);
-    expect(CARD_DESK_FRAME_CSS).toContain(`html[${CARD_ARM_ATTR}=design2]:not([data-dcard-dual=d]) .container:has([class*="PlasmicSearchResults_resultCardsVerticalStack2"])`);
-    expect(CARD_DESK_FRAME_CSS).toContain('{width:calc(100% - 32px);max-width:1280px}');
-    expect(CARD_DESK_FRAME_CSS).not.toContain('control');
+    expect(CARD_DESK_FRAME_CSS).toBe(`@media ${DESKTOP_CARD_QUERY}{.container.md\\:space-y-3{width:calc(100% - 32px);max-width:1280px}}`);
+    // nothing that can arrive after the first paint (arm attribute, the list)
+    expect(CARD_DESK_FRAME_CSS).not.toContain('data-dcard');
+    expect(CARD_DESK_FRAME_CSS).not.toContain(':has(');
     // the hiding rule is unchanged: the frame rule is the only thing after it
     expect(CARD_ARM_CSS.indexOf('{visibility:hidden}')).toBeLessThan(CARD_ARM_CSS.indexOf('@media'));
   });
