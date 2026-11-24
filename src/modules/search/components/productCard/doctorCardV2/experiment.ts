@@ -465,9 +465,10 @@ export const CARD_IN_LIST = HIDDEN_LISTS.map(l => `[class*="${l}"] [data-doctor-
  * pre-paint script sets, so the frame is right in the first paint (no shift). The phone, today's card (`dual=d`) and
  * control are untouched; between 1312px and 1535px both boxes are already the same 1280px.
  */
-export const CARD_DESK_FRAME_CSS = `@media ${DESKTOP_CARD_QUERY}{${['design1', 'design2']
-  .map(arm => `html[${CARD_ARM_ATTR}=${arm}]:not([${CARD_DUAL_ATTR}=d]) .container:has([class*="${HIDDEN_LISTS[0]}"])`)
-  .join(',')}{width:calc(100% - 32px);max-width:1280px}}`;
+// Since 2026-11-24 for every desktop visitor of /s/* (both halves of the desktop split), keyed on nothing that arrives late:
+// real users' CLS showed the page box itself shifting in the design half when the arm attribute or the list came after the
+// first paint (a search reached inside the app). The page's own container is `.container.md:space-y-3` (the footer's is not).
+export const CARD_DESK_FRAME_CSS = `@media ${DESKTOP_CARD_QUERY}{.container.md\\:space-y-3{width:calc(100% - 32px);max-width:1280px}}`;
 export const CARD_ARM_CSS = `${['design1', 'design2']
   .flatMap(arm => HIDDEN_LISTS.map(list => `html[${CARD_ARM_ATTR}=${arm}]:not([${CARD_READY_ATTR}]) [class*="${list}"]`))
   .join(',')}{visibility:hidden}${CARD_DESK_FRAME_CSS}`;
