@@ -17,7 +17,8 @@ export const replyParentId = (raw: Raw) => str(raw?.reply_to_feedback_id ?? raw?
 
 export const mapReview = (raw: Raw): ReviewV2 => {
   const description = String(raw?.description ?? raw?.comment ?? '').trim();
-  const rating = computeCardRate(raw) ?? num(raw?.avg_rate_value) ?? null;
+  // the server's own average first; the sub-score mean only when it is missing
+  const rating = num(raw?.avg_rate_value) ?? computeCardRate(raw) ?? null;
   const low = isLowRating(raw);
   const centerId = str(raw?.center_id ?? raw?.centerId);
   const waiting = raw?.waiting_time;
