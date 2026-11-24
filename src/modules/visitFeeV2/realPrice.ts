@@ -385,6 +385,15 @@ export const getRealInquiry = (nationalCode: string | undefined, suppCatalog: [s
   return undefined;
 };
 
+/** استعلامِ ناموفقِ یک کدِ ملی را از کش برمی‌دارد تا دفعهٔ بعد دوباره پرسیده شود («دوباره» روی کارتِ فرد) */
+export const retryInquiry = (nationalCode?: string | null) => {
+  const nc = String(nationalCode ?? '').trim();
+  if (inquiries.get(nc) === 'failed') {
+    inquiries.delete(nc);
+    notify();
+  }
+};
+
 /** نتیجهٔ استعلامِ واقعیِ یک کدِ ملی که قبلاً آمده (بی درخواستِ تازه)؛ نبود ⇒ null. برای مبلغ نه: پیش‌فاکتور با بیمهٔ کارت (bookingInsurance) */
 export const verifiedIns = (nationalCode?: string | null): RealIns | null => {
   const v = inquiries.get(String(nationalCode ?? '').trim());

@@ -9,6 +9,7 @@ import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
 import { LONG_LIST_FROM } from './singleFilterTitle';
 import { useClientFlag, useSelfInsurance } from '@/modules/visitPricePreview/visitPricePreview';
+import { useFilterSheetPersonal } from '@/modules/search/hooks/useFilterSheetPreview';
 
 const RadioFilter = dynamic(() => import('../advancedSearch/sections/radio'));
 
@@ -253,14 +254,22 @@ const openRowChevron = (
 
 /** «بیمهٔ شما» inside the full sheet (visit-price preview only): a row that opens the insurance page of the SAME sheet (no sheet on top of a sheet). */
 export const InsuranceSection = ({ onOpen }: { onOpen: () => void }) => {
-  const { has, text } = useSelfInsurance();
-  // only inside the visit-price preview, where the insurance changes the prices; otherwise it does nothing, so it is not shown
+  const { has, text, forName } = useSelfInsurance();
+  // still being designed: only the owner's personal preview (?filter_sheet_navid=1) and the visit-price preview — never the
+  // rollout's `new` arm
+  const personal = useFilterSheetPersonal();
   const pricePreview = useClientFlag();
-  if (!pricePreview) return null;
+  if (!personal && !pricePreview) return null;
+  // first in the sheet (owner 2026-11-22): who the visit is for, and that person's insurance
   return (
-    <Section id="insurance" icon="insurance" title="بیمهٔ شما">
+    <Section id="insurance" icon="insurance" title="بیمه و فرد مراجعه‌کننده">
       <button type="button" data-testid="search-insurance-row" onClick={onOpen} className={openRowClass}>
-        <span className={classNames('text-sm line-clamp-1 text-right', has ? 'font-bold text-primary' : 'font-medium text-slate-500')}>{has ? text : 'انتخاب کنید'}</span>
+        <span className="flex flex-col items-start min-w-0">
+          <span className="text-xs text-slate-500">{forName ? `برای ${forName}` : 'برای خودم'}</span>
+          <span className={classNames('text-sm line-clamp-1 text-right', has ? 'font-bold text-primary' : 'font-medium text-slate-500')}>
+            {has ? text : 'بیمه را انتخاب کنید'}
+          </span>
+        </span>
         {openRowChevron}
       </button>
     </Section>

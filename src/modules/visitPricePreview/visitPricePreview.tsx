@@ -32,6 +32,7 @@ import Text from '@/common/components/atom/text/text';
 import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
 import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
+import { isFilterSheetPreviewOn, useFilterSheetPersonal } from '@/modules/search/hooks/useFilterSheetPreview';
 import { CENTERS } from '@/common/types/centers';
 import { getVisitFeeV2Price, subscribeVisitFeeV2Price } from '@/modules/visitFeeV2/visitFeeV2';
 import {
@@ -114,7 +115,7 @@ export type BaseIns = 'none' | 'tamin' | 'salamat' | 'mosalah';
  * Supplementary insurers: the catalog of the insurance service (Biko, src/modules/insurance/catalog.js, 2026-10-05)
  * — key, name, logo file type. Logos are that service's public files.
  */
-const SUPP_CATALOG: [string, string, 'svg' | 'jpg'][] = [
+export const SUPP_CATALOG: [string, string, 'svg' | 'jpg'][] = [
   ['atieh-sazan-hafez', 'بیمه آتیه سازان حافظ', 'svg'],
   ['arman', 'بیمه آرمان', 'svg'],
   ['asmari', 'بیمه آسماری', 'svg'],
@@ -341,10 +342,14 @@ export interface PersonIns {
   /** only on an entry that came from the automatic inquiry: the national code it was asked with (a changed code makes it stale) */
   nc?: string;
 }
-type Store = { selected?: string; slug?: string; ins: Record<string, PersonIns> };
+/** forWhom: who the search is for — the account holder (undefined) or one of their family members (`sub:<id>`), and that person's name */
+type Store = { selected?: string; slug?: string; ins: Record<string, PersonIns>; forWhom?: string; forName?: string };
 let store: Store = { ins: {} };
+/** the current state, for the «نوبت برای چه کسی؟» page (searchPerson.tsx) */
+export const getStore = () => store;
 const listeners = new Set<() => void>();
 const LS_INS = 'visit_price_preview_ins';
+const LS_FOR = 'search_for_person';
 function load() {
   if (typeof window === 'undefined') return;
   try {
@@ -356,6 +361,9 @@ function load() {
       if (i && OLD_SUPP[i.supp]) i.supp = OLD_SUPP[i.supp];
     });
     store = { ...store, ins };
+    const f = JSON.parse(window.localStorage.getItem(LS_FOR) || '{}');
+    if (f && typeof f.key === 'string')
+      store = { ...store, forWhom: f.key.replace(/^sub:/, ''), forName: typeof f.name === 'string' ? f.name : undefined };
   } catch {
     /* ignore */
   }
@@ -372,17 +380,18 @@ function load() {
 }
 const SS_BOOKING = 'visit_price_preview_booking';
 let loaded = false;
-function emit(next: Store) {
+export function emit(next: Store) {
   store = next;
   try {
     window.localStorage.setItem(LS_INS, JSON.stringify(store.ins));
+    window.localStorage.setItem(LS_FOR, JSON.stringify(store.forWhom ? { key: store.forWhom, name: store.forName } : {}));
     window.sessionStorage.setItem(SS_BOOKING, JSON.stringify({ selected: store.selected, slug: store.slug }));
   } catch {
     /* ignore */
   }
   listeners.forEach(l => l());
 }
-function usePreviewStore(): Store {
+export function usePreviewStore(): Store {
   return useSyncExternalStore(
     l => {
       if (!loaded) {
@@ -459,9 +468,22 @@ export function inquiredIns(personId: unknown): PersonIns {
 
 export function useViewerIns(): PersonIns | undefined {
   const st = usePreviewStore();
-  return st.ins[SELF];
+  return st.ins[st.forWhom ?? SELF];
 }
-const SELF = 'self';
+/** The family member chosen on search (its id), read once by the booking step's «انتخاب بیمار» — undefined for the account holder. */
+export function searchForPersonId(): string | undefined {
+  // only for the owner's personal preview of the new filters, where the person is chosen
+  if (typeof window === 'undefined' || !isFilterSheetPreviewOn()) return undefined;
+  try {
+    const f = JSON.parse(window.localStorage.getItem(LS_FOR) || '{}');
+    return typeof f.key === 'string' && f.key && f.key !== SELF ? f.key.replace(/^sub:/, '') : undefined;
+  } catch {
+    return undefined;
+  }
+}
+/** the key whose insurance search prices with: the chosen family member, else the account holder */
+export const activeKey = () => store.forWhom ?? SELF;
+export const SELF = 'self';
 
 /** A final price: the doctor's price struck through and the price for this person, or just the price. */
 export function PriceTag({ p, ins }: { p: VisitPrice; ins?: PersonIns }) {
@@ -1461,17 +1483,20 @@ function InsLogo({ src }: { src?: string }) {
  * Base insurer as four logo tiles; the supplementary one from the whole catalog — a search box over a short
  * scrolling list of logo rows, the chosen one on top (owner 2026-11-08: the full list, easy to pick).
  */
-function InsurancePicker({
+export function InsurancePicker({
   value,
   onChange,
   onDone,
   onClear,
+  top,
   page = false,
 }: {
   value: PersonIns;
   onChange: (v: PersonIns) => void;
   onDone: () => void;
   onClear?: () => void;
+  /** shown above the picker (the «for whom» row) */
+  top?: React.ReactNode;
   /** shown as a page of the filter sheet: the sheet's own type sizes, the list as long as the page, the buttons fixed at the bottom */
   page?: boolean;
 }) {
@@ -1490,26 +1515,35 @@ function InsurancePicker({
     const list = listRef.current;
     const sel = list?.querySelector<HTMLElement>('[aria-selected="true"]');
     // as a page: only when an insurer further down is chosen (the page must not jump for «ندارم», the first row)
-    if (page) value.supp !== 'none' && sel?.scrollIntoView?.({ block: 'center' });
-    else if (list && sel) list.scrollTop = sel.offsetTop - list.offsetTop - list.clientHeight / 2 + sel.clientHeight / 2;
+    // as a page it opens at its top (whose insurance, what it is now, the base tiles); the pick is highlighted in place
+    if (page) return;
+    if (list && sel) list.scrollTop = sel.offsetTop - list.offsetTop - list.clientHeight / 2 + sel.clientHeight / 2;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const tile = (active: boolean) =>
-    `flex flex-col items-center justify-center text-center border border-solid ${page ? 'gap-1.5 px-1 py-3 text-[13px] leading-5 rounded-xl' : 'gap-1 p-2 text-[11px] leading-4 rounded-lg'} ${
+    page
+      ? `flex flex-col items-center justify-center text-center gap-1.5 px-1 py-3 text-[13px] leading-5 rounded-[10px] transition-colors active:scale-[0.98] ${
+          active ? 'bg-[#EEF2FF] text-primary font-bold ring-1 ring-inset ring-primary' : 'bg-[#F2F2F2] text-[#222] font-medium'
+        }`
+      : `flex flex-col items-center justify-center text-center border border-solid ${page ? 'gap-1.5 px-1 py-3 text-[13px] leading-5 rounded-xl' : 'gap-1 p-2 text-[11px] leading-4 rounded-lg'} ${
       active ? 'border-primary bg-primary/10 text-primary font-bold' : 'border-slate-200 bg-white text-slate-700'
     }`;
   const row = (active: boolean) =>
     `flex items-center w-full text-start ${page ? 'gap-3 px-2 min-h-[52px] text-[15px] rounded-xl' : 'gap-2 px-2 py-2 text-sm rounded-lg'} ${active ? 'bg-primary/10 text-primary font-bold' : page ? 'text-[#222]' : ''}`;
   const heading = (text: string) =>
     page ? (
-      <h3 className="mb-3 text-[15px] font-semibold text-[#222]">{text}</h3>
+      <h3 className="mb-3 text-[15px] font-semibold text-[#222] inline-flex items-center gap-2.5">
+        <ShieldCheck size={20} strokeWidth={1.5} className="text-[#3d4651]" aria-hidden />
+        {text}
+      </h3>
     ) : (
       <Text fontSize="xs" fontWeight="bold" className="block mb-1">
         {text}
       </Text>
     );
   return (
-    <div className={page ? 'space-y-6 pb-24' : 'pt-1 space-y-3'} data-testid="insurance-picker">
+    <div className={page ? 'pb-24 [&>*]:py-5 [&>*]:border-t [&>*]:border-slate-100 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0' : 'pt-1 space-y-3'} data-testid="insurance-picker">
+      {top}
       <div>
         {heading('بیمهٔ پایه')}
         <div className={`grid grid-cols-4 ${page ? 'gap-2' : 'gap-1'}`}>
@@ -1594,11 +1628,17 @@ function InsurancePicker({
         <Button size={page ? undefined : 'sm'} block onClick={onDone}>
           تأیید
         </Button>
-        {onClear && (
-          <Button size={page ? undefined : 'sm'} variant="secondary" block onClick={onClear}>
-            حذف بیمه
-          </Button>
-        )}
+        {onClear &&
+          (page ? (
+            // quieter than «تأیید» so it is not tapped by mistake (Hallaj 2026-11-23)
+            <button type="button" data-testid="insurance-clear-link" onClick={onClear} className="shrink-0 px-3 text-sm font-medium text-slate-500 underline-offset-4 active:text-red-600">
+              حذف بیمه
+            </button>
+          ) : (
+            <Button size="sm" variant="secondary" block onClick={onClear}>
+              حذف بیمه
+            </Button>
+          ))}
       </div>
     </div>
   );
@@ -1636,46 +1676,42 @@ const ShieldIcon = () => (
 
 /** In the filter row itself (no row of its own): the viewer's insurance, which the in-person prices are computed with. */
 /** The viewer's own insurance as text, for the «بیمهٔ شما» row of the full filter sheet. */
+/**
+ * The person's insurance as the booking step knows it: a saved pick or inquiry for that person, else Luthuli's real inquiry with
+ * their national code (the same service and the same store key as «انتخاب بیمار», so one inquiry serves both). The result is
+ * kept on the person; a pick by hand always wins.
+ */
 export function useSelfInsurance() {
   const st = usePreviewStore();
-  const ins = st.ins[SELF];
+  const ins = st.ins[activeKey()];
   const has = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
-  return { has, text: has ? insText(ins) : '' };
+  return { has, text: has ? insText(ins) : '', forName: st.forWhom ? st.forName : undefined };
 }
 
-/** The same insurance picker the chip opens, without a sheet of its own: the full filter sheet shows it as one of its own pages. */
-export function SearchInsurancePanel({ onDone }: { onDone: () => void }) {
+/** the sheet header of the insurance edit page: whose insurance it is (the name kept with the choice) */
+export function InsuranceEditTitle() {
   const st = usePreviewStore();
-  const ins = st.ins[SELF];
-  return (
-    <InsurancePicker
-      value={ins ?? { base: 'none', supp: 'none' }}
-      onChange={next => emit({ ...store, ins: { ...store.ins, [SELF]: next } })}
-      page
-      onDone={onDone}
-      onClear={
-        ins
-          ? () => {
-              const { [SELF]: _drop, ...rest } = store.ins;
-              emit({ ...store, ins: rest });
-              onDone();
-            }
-          : undefined
-      }
-    />
-  );
+  return <>{st.forWhom && st.forName ? `بیمهٔ ${st.forName}` : 'بیمهٔ خودم'}</>;
 }
 
-export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
+export function SearchInsuranceChip({ modern = false, onOpen }: { modern?: boolean; onOpen?: () => void }) {
   const on = useClientFlag();
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
   // the insurance only changes something (the in-person prices) inside the visit-price preview; anywhere else — the redesigned
   // filters included (owner 2026-11-14: «چیزی که کار نمیکنه توی رول اوت نباشه») — the chip is not shown at all
-  if (!on) return null;
-  const ins = st.ins[SELF];
+  // the redesigned filter row always carries it (owner 2026-11-22: «بیمه را بیاور بالا»); the old row only in the preview
+  // the new look only in the owner's personal preview (?filter_sheet_navid=1), never for the rollout's `new` arm
+  const personal = useFilterSheetPersonal();
+  if (!on && !(modern && personal)) return null;
+  // «for whom» is the personal preview's; everyone else keeps the account holder's own insurance, as before
+  const key = personal ? activeKey() : SELF;
+  // first name only — short, it sits in the filter row (owner 2026-11-23)
+  const forName = personal && st.forWhom ? st.forName?.split(' ')[0] : undefined;
+  const openIt = () => (onOpen ? onOpen() : setOpen(true));
+  const ins = st.ins[key];
   const has = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
-  const set = (next: PersonIns) => emit({ ...store, ins: { ...store.ins, [SELF]: next } });
+  const set = (next: PersonIns) => emit({ ...store, ins: { ...store.ins, [key]: next } });
   return (
     <>
       {modern ? (
@@ -1686,8 +1722,8 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
           tabIndex={0}
           data-testid="search-insurance-chip"
           aria-label={`بیمهٔ شما: ${insText(ins)}`}
-          onClick={() => setOpen(true)}
-          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && setOpen(true)}
+          onClick={openIt}
+          onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && openIt()}
           className={`shrink-0 h-[30px] ps-2 pe-2 rounded-[9px] border inline-flex items-center gap-1 text-xs whitespace-nowrap cursor-pointer select-none transition-all active:scale-[0.97] ${
             has ? 'text-primary border-primary/30 bg-[#F4F6FF] font-medium active:bg-[#EAEEFF]' : 'text-[#222] border-slate-200 bg-white font-medium active:bg-slate-100'
           }`}
@@ -1697,7 +1733,13 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
           ) : (
             <ShieldPlus size={16} strokeWidth={1.5} className="text-[#3d4651]" aria-hidden />
           )}
-          <span className="max-w-[110px] truncate">{has ? shortIns(ins) : 'بیمه شما'}</span>
+          {forName && (
+            <span data-testid="search-for-person" className="max-w-[64px] truncate font-bold">
+              {forName}
+            </span>
+          )}
+          {forName && <span aria-hidden className="w-px h-3 bg-primary/25" />}
+          <span className="max-w-[64px] truncate">{has ? shortIns(ins) : forName ? 'بیمه؟' : 'بیمه شما'}</span>
           {has ? (
             <button
               type="button"
@@ -1705,7 +1747,7 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
               data-testid="search-insurance-clear"
               onClick={ev => {
                 ev.stopPropagation();
-                const { [SELF]: _drop, ...rest } = store.ins;
+                const { [key]: _drop, ...rest } = store.ins;
                 emit({ ...store, ins: rest });
               }}
               className="relative w-4 h-4 shrink-0 rounded-full bg-primary/10 text-primary/80 flex items-center justify-center active:bg-primary/20 after:content-[''] after:absolute after:-inset-3"
@@ -1735,10 +1777,12 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
           {!has && <span aria-hidden className="w-1.5 h-1.5 rounded-full bg-primary" />}
         </button>
       )}
-      <Modal name="vpp-insurance" title="بیمهٔ شما" isOpen={open} onClose={() => setOpen(false)}>
-        <Text fontSize="xs" className="block mb-2 text-slate-500">
-          {on ? 'مبلغ ویزیت حضوری با همین بیمه نشان داده می‌شود.' : 'بیمهٔ خود را انتخاب کنید.'}
-        </Text>
+      <Modal name="vpp-insurance" title={forName ? `بیمهٔ ${forName}` : 'بیمهٔ شما'} isOpen={open} onClose={() => setOpen(false)}>
+        {on && (
+          <Text fontSize="xs" className="block mb-2 text-slate-500">
+            مبلغ ویزیت حضوری با بیمهٔ همین فرد نشان داده می‌شود.
+          </Text>
+        )}
         <InsurancePicker
           value={ins ?? { base: 'none', supp: 'none' }}
           onChange={set}
@@ -1746,7 +1790,7 @@ export function SearchInsuranceChip({ modern = false }: { modern?: boolean }) {
           onClear={
             ins
               ? () => {
-                  const { [SELF]: _drop, ...rest } = store.ins;
+                  const { [key]: _drop, ...rest } = store.ins;
                   emit({ ...store, ins: rest });
                   setOpen(false);
                 }

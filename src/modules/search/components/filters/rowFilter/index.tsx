@@ -1,4 +1,4 @@
-import { SearchInsuranceChip } from '@/modules/visitPricePreview/visitPricePreview';
+import { InsuranceEditTitle, SearchInsuranceChip } from '@/modules/visitPricePreview/visitPricePreview';
 import Button from '@/common/components/atom/button';
 import Chips from '@/common/components/atom/chips';
 import Divider from '@/common/components/atom/divider';
@@ -413,7 +413,20 @@ export const MobileRowFilter = () => {
               }}
             />
             {/* visit-price preview only, in both looks (renders nothing otherwise): the viewer's insurance, right after «فیلترها» */}
-            {index === 0 && <SearchInsuranceChip modern={newFilterSheet} />}
+            {index === 0 && (
+              <SearchInsuranceChip
+                modern={newFilterSheet}
+                // the new look opens the insurance page of the SAME filter sheet (one design for every filter)
+                onOpen={
+                  newFilterSheet
+                    ? () => {
+                        setSheetView('insurance');
+                        handleOpenFiltersModal();
+                      }
+                    : undefined
+                }
+              />
+            )}
           </Fragment>
         ))}
       </div>
@@ -425,14 +438,15 @@ export const MobileRowFilter = () => {
             <span className="flex items-center gap-1">
               <button
                 type="button"
-                aria-label="بازگشت به فیلترها"
+                aria-label={sheetView === 'person' || sheetView === 'insuranceEdit' ? 'بازگشت به بیمه' : 'بازگشت به فیلترها'}
                 data-testid="filter-sheet-back"
-                onClick={() => setSheetView('main')}
+                // «فرد جدید» goes back to the insurance page it came from; every other page to the list
+                onClick={() => setSheetView(sheetView === 'person' || sheetView === 'insuranceEdit' ? 'insurance' : 'main')}
                 className="-ms-2 flex h-8 w-8 items-center justify-center rounded-full text-slate-700 active:bg-slate-100"
               >
                 <ChevronRight size={22} strokeWidth={2} aria-hidden />
               </button>
-              {sheetView === 'category' ? 'انتخاب تخصص' : 'بیمهٔ شما'}
+              {sheetView === 'category' ? 'انتخاب تخصص' : sheetView === 'person' ? 'افزودن فرد' : sheetView === 'insuranceEdit' ? <InsuranceEditTitle /> : 'بیمه و فرد مراجعه‌کننده'}
             </span>
           ) : (
             'فیلترها'
