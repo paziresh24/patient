@@ -99,36 +99,37 @@ export const ActiveSubscriptionsCard = () => {
 
   return (
     <section dir="rtl" aria-label="اشتراک‌های فعال" data-preview="doctor-home-widget-subscriptions">
-      <DsCard padding="none" className="overflow-hidden">
-        <div className={classNames('flex items-center', ds.layout.rowPaddingWide)}>
-          <button
-            type="button"
-            onClick={toggle}
-            aria-expanded={!collapsed}
-            aria-controls="widget-subscriptions-list"
-            className={classNames('flex min-w-0 flex-1 items-center gap-3 text-start', dsFocusRing)}
-          >
-            <span className="min-w-0 flex-1">
-              <p className={ds.type.cardTitle}>اشتراک‌های فعال</p>
-              <p className={classNames(ds.type.caption, 'mt-0.5')}>
-                {`${renewing.length.toLocaleString('fa-IR')} ابزارک با تمدید خودکار`}
-              </p>
+      <DsCard padding="none" className="relative overflow-hidden">
+        {/* × sits in the card's corner, the same place and size as on the widget promo card of this page */}
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={!collapsed}
+          aria-controls="widget-subscriptions-list"
+          className={classNames('flex w-full items-center text-start pe-11', ds.layout.rowPaddingWide, dsFocusRing)}
+        >
+          <span className="min-w-0">
+            <span className="flex items-center gap-1">
+              <span className={ds.type.cardTitle}>اشتراک‌های فعال</span>
+              <ChevronDown
+                size={16}
+                aria-hidden
+                className={classNames('shrink-0 text-slate-400 transition-transform duration-200', !collapsed && 'rotate-180')}
+              />
             </span>
-            <ChevronDown
-              size={18}
-              aria-hidden
-              className={classNames('shrink-0 text-slate-400 transition-transform duration-200', !collapsed && 'rotate-180')}
-            />
-          </button>
-          <button
-            type="button"
-            onClick={close}
-            aria-label="بستن"
-            className={classNames('-me-2 ms-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-400 active:bg-slate-100', dsFocusRing)}
-          >
-            <X size={16} aria-hidden />
-          </button>
-        </div>
+            <span className={classNames(ds.type.caption, 'mt-0.5 block')}>
+              {`${renewing.length.toLocaleString('fa-IR')} ابزارک با تمدید خودکار`}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={close}
+          aria-label="بستن"
+          className={classNames('absolute end-2 top-2 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 active:bg-slate-100', dsFocusRing)}
+        >
+          <X size={16} aria-hidden />
+        </button>
         <DsCollapsible open={!collapsed} id="widget-subscriptions-list">
           {renewing.map(sub => (
             <SubscriptionRow key={sub.app_key} sub={sub} onCancel={ask} />
