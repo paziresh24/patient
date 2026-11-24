@@ -160,6 +160,35 @@ describe.each(['stack', 'text'] as const)('the new card (%s): plain parts open t
   });
 });
 
+describe('the new card, promoted («پیشنهاد ویزیت آنلاین پذیرش۲۴»): its label row', () => {
+  const draw = () => {
+    const eventTrigger = jest.fn();
+    const view = render(<DoctorCardV2 {...(v2Props as any)} kind="online_only" topLabel="پیشنهاد ویزیت آنلاین پذیرش۲۴" variant="stack" eventTrigger={eventTrigger} />);
+    const nameHref = view.container.querySelector('h3')!.closest('a')!.getAttribute('href');
+    return { ...view, eventTrigger, nameHref };
+  };
+
+  it('a tap on the green label → the name link (same address, same analytics call)', () => {
+    const { container, eventTrigger, nameHref } = draw();
+    const label = within(container).getByText('پیشنهاد ویزیت آنلاین پذیرش۲۴');
+    fireEvent.click(label);
+    expect(followed).toEqual([nameHref]);
+    expect(eventTrigger).toHaveBeenCalledWith('title', 'ایوب صالحی');
+  });
+
+  it('a button in that row (bookmark / share, client-only here) keeps its own click', () => {
+    const { container } = draw();
+    const row = within(container).getByText('پیشنهاد ویزیت آنلاین پذیرش۲۴').closest('span')!.parentElement!;
+    const button = document.createElement('button');
+    button.innerHTML = '<svg><path d=""/></svg>';
+    row.appendChild(button);
+    fireEvent.click(button.querySelector('path')!);
+    fireEvent.click(button);
+    expect(followed).toEqual([]);
+    row.removeChild(button);
+  });
+});
+
 describe('the new card: a badge keeps its explanation', () => {
   it('a badge icon opens its tooltip, not the profile; the tap that closes it does not open the profile either', () => {
     const { container } = render(<DoctorCardV2 {...(v2Props as any)} variant="stack" />);
