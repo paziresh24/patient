@@ -347,23 +347,12 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
       </Button>
     </Modal>
   );
-  // new design: with a category too, straight to that category's online-visit list (has_category: true)
-  const handleClickBarToList = () => {
-    splunkInstance('search').sendEvent({
-      group: 'search_visit_online_doctor_recommendation',
-      type: 'search_visit_online_doctor_recommendation-click-bar',
-      event: { has_category: true, design: 'v2' },
-    });
-    handleClick();
-  };
-  const handleClickButtonToList = (e: { stopPropagation: () => void }) => {
+  // the new banner is only a new look (owner 2026-11-24, after round 1: «فقط ظاهر بنر عوض شده و پشتش نباید عوض بشه»):
+  // with a category its box and its button open the same modal as today's bar (one open-modal), without one the same
+  // online-visit list (click-bar / click-button) — exactly today's behaviour and events.
+  const handleButtonOpenModal = (e: { stopPropagation: () => void }) => {
     e.stopPropagation();
-    splunkInstance('search').sendEvent({
-      group: 'search_visit_online_doctor_recommendation',
-      type: 'search_visit_online_doctor_recommendation-click-button',
-      event: { has_category: true, design: 'v2' },
-    });
-    handleClick();
+    handleOpenSubstituteDoctorModal();
   };
 
   if (!visible) return null;
@@ -377,8 +366,8 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
           testId={paint ? 'consult-banner' : 'consult-banner-v2'}
           category={hasCategory ? selectedCategory?.title : undefined}
           result={result}
-          onBox={hasCategory ? handleClickBarToList : handleClickBar}
-          onButton={hasCategory ? handleClickButtonToList : handleClickButton}
+          onBox={hasCategory ? handleOpenSubstituteDoctorModal : handleClickBar}
+          onButton={hasCategory ? handleButtonOpenModal : handleClickButton}
         />
       </>
     );
@@ -476,8 +465,6 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
             </Button>
           </div>
         </div>
-
-        {modal}
       </>
     );
   };
@@ -493,7 +480,12 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
       </>
     );
   }
-  return paint.v2 ? v2Banner() : v1Banner();
+  return (
+    <>
+      {paint.v2 ? v2Banner() : v1Banner()}
+      {hasCategory && modal}
+    </>
+  );
 };
 
 export default ConsultBanner;
