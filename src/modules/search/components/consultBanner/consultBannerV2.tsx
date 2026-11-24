@@ -71,7 +71,7 @@ const ChipIcon = ({ d }: { d: React.ReactNode }) => (
     height="13"
     viewBox="0 0 24 24"
     fill="none"
-    stroke="#3861fb"
+    stroke="#94a3b8"
     strokeWidth="2"
     strokeLinecap="round"
     strokeLinejoin="round"
@@ -150,13 +150,14 @@ export const ConsultBannerV2 = ({
         </span>
       </div>
 
-      {/* owner 2026-11-24: no price on the banner — only how the visit happens, as two small chips */}
-      <div className="mt-1.5 flex items-center gap-1.5 whitespace-nowrap">
-        <span className="inline-flex h-5 items-center gap-1 rounded-full border border-slate-200 bg-white px-2 text-[11.5px] font-medium text-slate-600">
+      {/* owner 2026-11-24: no price on the banner — only how the visit happens, as plain gray text, not chips (must not look tappable) */}
+      <div className="mt-1.5 flex h-5 items-center gap-2 whitespace-nowrap text-xs text-slate-500">
+        <span className="inline-flex items-center gap-1">
           <ChipIcon d={<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />} />
           گفت‌وگوی متنی
         </span>
-        <span className="inline-flex h-5 items-center gap-1 rounded-full border border-slate-200 bg-white px-2 text-[11.5px] font-medium text-slate-600">
+        <span className="h-[3px] w-[3px] rounded-full bg-slate-300" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1">
           <ChipIcon
             d={
               <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
