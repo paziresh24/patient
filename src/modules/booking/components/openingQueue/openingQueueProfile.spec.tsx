@@ -10,6 +10,10 @@ let accountId: string | undefined;
 let queues: Record<string, any> = {};
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push }) }));
+const sendFeedback = jest.fn(async (_ticketId: string, score: number) => score);
+jest.mock('@/common/apis/services/booking/openingQueue', () => ({
+  sendOpeningQueueFeedback: (ticketId: string, score: number) => sendFeedback(ticketId, score),
+}));
 jest.mock('react-hot-toast', () => ({ toast: Object.assign(jest.fn(), { error: (...args: unknown[]) => toastError(...args) }) }));
 jest.mock('@/common/hooks/useWebView', () => ({ __esModule: true, default: () => false }));
 jest.mock('@/common/hooks/useApplication', () => ({ __esModule: true, default: () => false }));
@@ -314,6 +318,24 @@ describe('the opening of an in-person center on the doctor profile', () => {
     accountId = 'u2';
     view.rerender(draw());
     expect(screen.queryByText('برای علی رضایی')).toBeNull();
+  });
+
+  it('under the result, once: «how was it?» with three answers; the first answer is kept, then thanks', async () => {
+    const none = ticket('t-no', { state: 'not_booked', next_opening: WINDOW.next_opening });
+    queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: none }) };
+    const view = render(draw());
+    expect(screen.getByText('تجربه‌تان از این نوبت‌گیری چطور بود؟')).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'بد' }));
+    });
+    expect(sendFeedback).toHaveBeenCalledWith('t-no', 1);
+    expect(screen.getByText('ممنون که نظرتان را گفتید.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'خوب' })).toBeNull();
+    // already answered (another device, a reload): not asked again
+    view.unmount();
+    queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: { ...none, feedback: 3 } }) };
+    render(draw());
+    expect(screen.queryByText('تجربه‌تان از این نوبت‌گیری چطور بود؟')).toBeNull();
   });
 
   it('no turn because of our side: said plainly, first in line next time, no «register earlier»', () => {
