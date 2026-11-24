@@ -1,8 +1,8 @@
 type DoctorInfo = { doctor: any; center: any; service?: any };
 
 export const reformattedDoctorInfoForEvent = ({ doctor, center, service }: DoctorInfo) => {
-  const { id, display_name, group_expertises } = doctor;
-  const { server_id, server_name, center_type, tell, city, address } = center;
+  const { id, display_name, group_expertises } = doctor ?? {};
+  const { server_id, server_name, center_type, tell, city, address } = center ?? {};
   const { alias_title, id: service_id } = service ?? {};
 
   return {
