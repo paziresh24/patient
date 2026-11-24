@@ -116,7 +116,7 @@ export const DoctorReviewsV2 = ({ slug, doctorUserId }: Props) => {
       <QualityCard />
       <WaitingCard waits={waits.data ?? []} />
 
-      <section className="flex flex-col gap-3" aria-label="همهٔ نظرات">
+      <section className="mt-3 flex flex-col gap-3" aria-label="همهٔ نظرات">
         <FilterBar filters={filters} onChange={setFilters} unansweredCount={unanswered} />
 
         {list.isLoading && (

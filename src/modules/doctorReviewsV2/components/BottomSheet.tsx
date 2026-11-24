@@ -40,7 +40,7 @@ export const BottomSheet = ({ open, onClose, label, children }: { open: boolean;
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="relative flex max-h-[90%] w-full max-w-lg flex-col gap-4 rounded-t-2xl bg-white px-4 pb-5 pt-3 transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
+        className="relative flex max-h-[90%] w-full max-w-lg flex-col gap-4 rounded-t-[20px] bg-white px-4 pb-5 pt-3 transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none"
         style={{ transform: shown ? 'translateY(0)' : 'translateY(100%)' }}
       >
         <span className="h-1 w-10 self-center rounded-full bg-[#e2e8f0]" aria-hidden />
