@@ -72,6 +72,15 @@ export type OpeningQueueParams = {
 const noteDate = (headers: Record<string, unknown> | undefined, sentAt: number) =>
   noteServerDate(typeof headers?.['date'] === 'string' ? (headers['date'] as string) : undefined, sentAt);
 
+/**
+ * The doctors whose opening goes through the queue (the service's own list, switched on and off on the server
+ * side only). Same for every visitor: served from the edge cache, never per user.
+ */
+export const getOpeningQueueDoctors = async () => {
+  const { data } = await apiGatewayClient.get<{ slugs: string[] }>('/booking/v2/opening-queue/doctors');
+  return Array.isArray(data?.slugs) ? data.slugs.filter(item => typeof item === 'string') : [];
+};
+
 /** Same for every visitor of the center: served from the edge cache, never per user. */
 export const getOpeningQueueWindow = async (params: OpeningQueueParams) => {
   const sentAt = Date.now();

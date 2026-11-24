@@ -4,7 +4,7 @@ import { CENTERS } from '@/common/types/centers';
 import { tehranGregorianDateKey } from '@/modules/profile/utils/formatOnlineVisitApproxTime';
 
 /**
- * Opening queue (flag `booking-opening-queue`): what the time step shows for an in-person center while the
+ * Opening queue (the queue service's doctor list, GET /doctors): what the time step shows for an in-person center while the
  * queue service says its opening is on (see common/apis/services/booking/openingQueue.ts).
  *
  *   before      entry not open yet: the patient is picked, the button waits for the opening

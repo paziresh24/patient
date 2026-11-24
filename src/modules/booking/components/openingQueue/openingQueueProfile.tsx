@@ -85,7 +85,7 @@ const ENTRY_ERRORS: Record<string, string> = {
 };
 
 /**
- * /dr, flag `booking-opening-queue` on: the opening of an in-person center, on the profile itself, in the profile's
+ * /dr, the queue service lists the doctor: the opening of an in-person center, on the profile itself, in the profile's
  * own card (ServiceCard, the frame of «نوبت اینترنتی و مراجعه حضوری»). There is no page of its own.
  *
  *   before   when the new turns are announced, a countdown, the button grey (a visitor who is not signed in is

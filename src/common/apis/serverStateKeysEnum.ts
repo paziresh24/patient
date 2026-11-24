@@ -35,4 +35,5 @@ export enum ServerStateKeysEnum {
   PaymentMethods = 'paymentMethods',
   GhandonPreference = 'ghandonPreference',
   ChatLifecycleAutoCloseHours = 'chatLifecycleAutoCloseHours',
+  OpeningQueueDoctors = 'openingQueueDoctors',
 }
