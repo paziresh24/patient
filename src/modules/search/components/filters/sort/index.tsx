@@ -7,7 +7,8 @@ import { useFilterSheetPreview } from '../../../hooks/useFilterSheetPreview';
 import dynamic from 'next/dynamic';
 
 // opt-in (?filter_sheet_navid=1) only: nobody else downloads it
-const ModernSort = dynamic(() => import('./modernSort'));
+// the row keeps the height of the server's placeholder (Sort's own 3rem skeleton) while this loads and after: no jump of the list under it (owner 2026-11-24)
+const ModernSort = dynamic(() => import('./modernSort'), { loading: () => <div className="h-12" aria-hidden /> });
 
 export const freeturnItems = {
   all: 'هر زمان',
@@ -33,6 +34,7 @@ export const Sort = () => {
 
   if (modern) {
     return (
+      <div className="flex items-center h-12">
       <ModernSort
         sortOptions={orderItemsFormatted}
         sortValue={(filters['sortBy'] as string) ?? 'clinic'}
@@ -41,6 +43,7 @@ export const Sort = () => {
         freeturnValue={(filters['freeturn'] as string) ?? 'all'}
         onFreeturn={v => handleChange('freeturn', v)}
       />
+      </div>
     );
   }
 
