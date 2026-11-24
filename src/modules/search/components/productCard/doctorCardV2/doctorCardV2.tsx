@@ -60,15 +60,16 @@ const useIsoLayoutEffect = typeof window === 'undefined' ? useEffect : useLayout
 
 /**
  * Desktop designs (محمد 2026-11-11، از طرح‌های پیشنهادیِ جمنای: «دوس ستونه قبلی عدد 1»، «باکس های کنار هم پایین عدد 2»):
- * `stack` → `buttons` (design «و», 2026-11-22): the phone card's profile, an address line, then one row of two
- * 44px buttons (online in solid blue, in-person white). `bottom` (two big boxes side by side) is no longer picked by a variant.
+ * `stack` → `columns` (owner 2026-11-23, replaces design «و» of 2026-11-22): two columns split by a 1px line — the profile
+ * on the right (top-aligned, one address line), on the left a 340px column with the phone card's own boxes (online light
+ * blue, in-person white), vertically centred. `bottom` (two big boxes side by side) is no longer picked by a variant.
  * Only a real desktop (wide window AND a mouse): a phone held sideways is wider than 768px but has no hover, so the 2%
  * phone rollout of both designs never gets these layouts. Server and first render are always the phone card.
  */
 export const DESKTOP_LAYOUT_QUERY = DESKTOP_CARD_QUERY;
 // «کنار هم» (`icon` → `split`) removed 2026-11-22 (owner: «کنار هم بره»; screenshots of it kept before removal)
-export type DesktopLayout = 'bottom' | 'buttons';
-export const desktopLayoutFor = (variant: DoctorCardV2Variant): DesktopLayout | null => (variant === 'stack' ? 'buttons' : null);
+export type DesktopLayout = 'bottom' | 'columns';
+export const desktopLayoutFor = (variant: DoctorCardV2Variant): DesktopLayout | null => (variant === 'stack' ? 'columns' : null);
 const useDesktop = () => {
   const [desk, setDesk] = useState(false);
   useIsoLayoutEffect(() => {
@@ -270,6 +271,22 @@ export const displayAddress = (address?: string | null) =>
     .replace(/^([^,،]+?)\s*,\s*/, '$1، ');
 
 /**
+ * The one address line of the desktop `columns` layout (owner 2026-11-23): a centre search sends as «نام مرکز|آدرس» (a
+ * hospital or a clinic) shows only its name; otherwise the address with a repeated piece dropped («تهران، تهران، …» →
+ * «تهران، …»). Empty in ⇒ ''.
+ */
+export const deskAddress = (address?: string | null) => {
+  const raw = String(address ?? '').trim();
+  if (!raw) return '';
+  const bar = raw.indexOf('|');
+  if (bar > 0) return raw.slice(0, bar).trim();
+  const pieces = raw.split(/\s*[,،]\s*/).filter(Boolean);
+  return pieces.filter((piece, i) => i === 0 || piece !== pieces[i - 1]).join('، ');
+};
+/** The full address for the line's `title`: «نام مرکز|آدرس» reads «نام مرکز، آدرس». */
+export const deskAddressTitle = (address?: string | null) => displayAddress(String(address ?? '').replace(/\s*\|\s*/, '، '));
+
+/**
  * محمد 2026-11-09: «ادرس ها … هیچ کجا … نباید کامل باشن و یه تیکه این حتی دراز ها». یک تکه‌ی کوتاه تا مرزِ کلمه؛ کاملش در تولتیپ.
  */
 export const shortAddress = (address: string, max = 28) => {
@@ -451,6 +468,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const LIGHT_TITLE = "font-medium [font-variation-settings:'wght'_500]";
   const LIGHT_TIME = "font-normal [font-variation-settings:'wght'_400]";
   const desk = isDesktop && !onLanding ? desktopLayoutFor(variant) : null;
+  // desktop two-column layout (owner 2026-11-23): only after matchMedia in a layout effect, so the server HTML and the first
+  // render are the phone card, byte for byte
+  const cols = desk === 'columns';
   // measured rollout: the list a design arm hid before the first paint is shown once a new card is really drawn
   // desktop grid first, in the same frame, so a revealed list never paints one column and then two
   useIsoLayoutEffect(() => ensureDesktopGrid(), []);
@@ -630,8 +650,8 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // محمد 2026-11-11 (طرحِ عمودی): «یکم وزن فونت اسم رو کمتر کن … فقط یکم» — فونتِ متغیر: ۸۰۰ ← ۷۵۰.
   // like the site's own weight classes (globals.css), the variable font's axis is set too, so no inherited weight wins.
   const nameWeight =
-    desk === 'buttons'
-      ? "font-semibold [font-variation-settings:'wght'_600]"
+    cols
+      ? "font-bold [font-variation-settings:'wght'_700]"
       : isStack
       ? "font-[750] [font-variation-settings:'wght'_750]"
       : 'font-extrabold';
@@ -945,13 +965,12 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const gap =
     desk === 'bottom'
       ? 'grid grid-cols-2 gap-3 mt-3.5'
-      : desk === 'buttons'
-      ? 'grid grid-cols-2 gap-2.5 mt-3.5'
+      : cols
+      ? 'flex flex-col gap-2'
       : `grid grid-cols-2 gap-2 md:gap-3 mt-2.5${stacked ? ' md:grid-cols-1 md:gap-2' : ''}`;
   // one box alone: in the side column it fills it; under the profile it keeps the width of one of the two boxes
-  // `buttons`: a lone service is a full-width button (one column)
-  const single =
-    desk === 'bottom' ? 'mt-3.5 grid grid-cols-2 gap-3' : desk === 'buttons' ? 'mt-3.5 grid grid-cols-1' : 'mt-2.5';
+  // `columns`: the box column is the card's left column, so no top margin
+  const single = desk === 'bottom' ? 'mt-3.5 grid grid-cols-2 gap-3' : cols ? 'flex flex-col' : 'mt-2.5';
   // آقای قانع، پیش‌نمایشِ قیمت (`?visit_price_preview=1`): دکمه‌ی حضوریِ کارت پروفایل را رد می‌کند و مثلِ دکمه‌ی پروفایل
   // مستقیم به نوبت‌گیری (یا برگه‌ی «انتخاب مرکز درمانی») می‌رود — همان `BookingTapMark` روی باکسِ حضوریِ این کارت.
   // نسخه‌ی واقعی هم (محمد 2026-11-09: «کاری که اون کرده رو پیدا کنی … همونو بیاری»): همان کدِ آقای قانع، بی‌تغییر.
@@ -1038,73 +1057,19 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
           </div>
         </div>
       </div>
-      {(inPersonTime || address) && (
+      {(inPersonTime || (address && !cols)) && (
         <div className="flex items-center justify-between gap-3 mt-1.5 px-0.5">
           {inPersonTime ? (
-            <span className="text-[11px] md:text-[12px] text-[#62748e] truncate shrink-0 max-w-[55%]">
+            <span className={`text-[11px] md:text-[12px] text-[#62748e] truncate ${cols ? 'min-w-0' : 'shrink-0 max-w-[55%]'}`}>
               {inPersonTime.label && <span>{inPersonTime.label}</span>}
               <strong className={timeValueClass(inPersonTime.value, inPersonTimeKnown)}>{inPersonTime.value}</strong>
             </span>
           ) : (
             <span />
           )}
-          {renderInlineAddress('in-person-row', { end: true, inline: true })}
+          {!cols && renderInlineAddress('in-person-row', { end: true, inline: true })}
         </div>
       )}
-    </Link>
-  );
-
-  // Design «و» (desktop, stack): the two services as 44px buttons. Same <a> and href as the boxes; the status text and the price
-  // are the same data. A lone service fills the row.
-  const BTN = 'h-11 rounded-lg px-3.5 flex items-center justify-between gap-2.5 min-w-0 transition-colors cursor-pointer group';
-  const onlineButton = (
-    <Link href={cleanLink(online?.url)} onClick={go(online)} className={`${BTN} bg-[#2563EB] hover:bg-[#1D4ED8] text-white`}>
-      <span className="flex items-center gap-1.5 min-w-0">
-        <span className="text-[14px] font-bold whitespace-nowrap shrink-0">ویزیت آنلاین</span>
-        {onlineTime && (
-          <>
-            <span aria-hidden className="opacity-60 shrink-0">·</span>
-            <span className={`text-[11.5px] ${LIGHT_TIME} opacity-90 truncate min-w-0`}>
-              {onlineTime.label}
-              {onlineTime.value}
-            </span>
-          </>
-        )}
-      </span>
-      <span className="flex items-center gap-1.5 shrink-0">
-        {props.price &&
-          (amount ? (
-            <>
-              <span className="text-[14.5px] font-bold text-white tracking-tight">{amount}</span>
-              <Toman className="text-[12px] text-white" />
-            </>
-          ) : (
-            <span className="text-[14.5px] font-bold text-white tracking-tight">{props.price}</span>
-          ))}
-        <ChevronLeft className="w-4 h-4" strokeWidth={2.25} />
-      </span>
-    </Link>
-  );
-  const inPersonButton = (
-    <Link
-      href={cleanLink(inPerson?.url)}
-      {...inPersonClick}
-      className={`${BTN} bg-white border border-[#E2E8F0] hover:border-[#8ec5ff]${vppBox}`}
-    >
-      {inPersonTap}
-      <span className="flex items-center gap-1.5 min-w-0">
-        <span className="text-[14px] font-semibold [font-variation-settings:'wght'_600] text-[#1d293d] whitespace-nowrap shrink-0">نوبت حضوری</span>
-        {inPersonTime && (
-          <>
-            <span aria-hidden className="text-[#90a1b9] shrink-0">·</span>
-            <span className={`text-[11.5px] ${LIGHT_TIME} text-[#62748e] truncate min-w-0`}>{inPersonTime.value}</span>
-          </>
-        )}
-      </span>
-      <span className="flex items-center gap-1.5 shrink-0">
-        {inlineInPersonPrice}
-        <ChevronLeft className="w-4 h-4 text-[#45556c] group-hover:text-[#2563EB] transition-colors" strokeWidth={2.25} />
-      </span>
     </Link>
   );
 
@@ -1183,16 +1148,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
 
   if ((kind === 'both' || kind === 'expert_both') && noSlotInfo) {
     // محمد 2026-11-16: آنلاین + حضوریِ بی‌نوبت ⇒ فقط کادرِ آنلاین (باکسِ اطلاعات نه).
-    boxes = <div className={single}>{desk === 'buttons' ? onlineButton : onlineRow}</div>;
+    boxes = <div className={single}>{onlineRow}</div>;
   } else if ((kind === 'clinic' || kind === 'hospital') && noSlotInfo) {
     boxes = <div className={single}>{noSlotInfo}</div>;
-  } else if ((kind === 'both' || kind === 'expert_both') && desk === 'buttons') {
-    boxes = (
-      <div className={gap}>
-        {onlineButton}
-        {inPersonButton}
-      </div>
-    );
   } else if ((kind === 'both' || kind === 'expert_both') && desk) {
     // دسکتاپ (`bottom`): همان دو کادرِ افقیِ طرحِ دوم، کنارِ هم زیرِ مشخصات
     boxes = (
@@ -1253,7 +1211,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     );
   } else if (kind === 'online_only') {
-    boxes = <div className={single}>{desk === 'buttons' ? onlineButton : onlineRow}</div>;
+    boxes = <div className={single}>{onlineRow}</div>;
   } else if ((kind === 'clinic' || kind === 'hospital') && onLanding) {
     // DR-56 rows (owner 2026-11-13: «برای پزشکانی که ویزیت انلاین ندارند … کادر مشاهده صفحه رو میزاریم»): no online visit ⇒ the
     // profile box takes the online box's place, so the card is not half empty beside its neighbours.
@@ -1264,7 +1222,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       </div>
     );
   } else if (kind === 'clinic' || kind === 'hospital') {
-    boxes = <div className={single}>{desk === 'buttons' ? inPersonButton : inPersonRow}</div>;
+    boxes = <div className={single}>{inPersonRow}</div>;
   } else if (kind === 'external' && props.external) {
     // محمد 2026-11-09: «مشاهده صفحه» با آدرس زیرش، «نوبت‌دهی در دکترتو» با «اولین نوبت» زیرش؛ متن‌های دیگر حذف.
     const ext = props.external;
@@ -1318,15 +1276,19 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   }
 
   const traitRow = (hasRating || traits.length > 0) && (
-      <div data-trait-row="" className={desk === 'bottom' ? 'relative min-w-0 flex-1' : 'relative mt-1.5 md:mt-2'}>
+      <div data-trait-row="" className={desk === 'bottom' ? 'relative min-w-0 flex-1' : cols ? 'relative mt-1' : 'relative mt-1.5 md:mt-2'}>
         <ScrollRow className="flex items-center gap-1.5 text-[10.5px] leading-4">
           {hasRating && (
             <div className="inline-flex items-center gap-1 font-bold text-[#1d293d] shrink-0">
               {/* محمد: «اون ستاره … یکم پایینه» (دوباره 2026-11-09). مرکزِ جرمِ جوهرِ ستاره در برابرِ بدنه‌ی رقم‌ها (بی «٫»)،
                   سنجیده با پیکسل (`_cardcmp/starink.cjs`): با ۱٫۵px ستاره ۱٫۱px (موبایل) و ۰٫۵px (دسکتاپ) پایین‌تر بود. */}
               <Star className="w-3 h-3 text-[#EAB308] -translate-y-[2.5px] md:-translate-y-[2px]" fill="#EAB308" />
-              <span className="text-[#0f172b] font-extrabold text-[11px] md:text-[12px]">{ratingText(props.satisfactionPercent)}</span>
-              <span className="text-[#62748e] font-normal text-[10px] md:text-[11px]">({toFaDigits(String(props.rateCount))} نظر)</span>
+              <span className={cols ? 'text-[#1d293d] font-bold text-[12px]' : 'text-[#0f172b] font-extrabold text-[11px] md:text-[12px]'}>
+                {ratingText(props.satisfactionPercent)}
+              </span>
+              <span className={`text-[#62748e] font-normal ${cols ? 'text-[12px]' : 'text-[10px] md:text-[11px]'}`}>
+                ({toFaDigits(String(props.rateCount))} نظر)
+              </span>
             </div>
           )}
 
@@ -1408,7 +1370,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     </div>
   );
   const tags = keywords.length > 0 ? (
-    <div className="mt-2.5">
+    <div className={cols ? 'mt-2' : 'mt-2.5'}>
       <ScrollRow className="flex items-center gap-1">
         {keywords.map((keyword, index) => (
           <span
@@ -1423,15 +1385,15 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   ) : (
     noTags
   );
-  // `buttons`: one address line under the tags, only when an in-person box is on the card (search's own address; a hospital's name)
+  // `columns`: one address line under the tags, only when an in-person box is on the card (a centre's name alone; «تهران، تهران» once)
   const hasInPersonBox = (kind === 'both' || kind === 'expert_both' || kind === 'clinic' || kind === 'hospital') && !noSlotInfo;
-  const addressLine =
-    desk === 'buttons' && hasInPersonBox && address ? (
-      <div className="mt-2 flex items-center gap-1 min-w-0 text-[12px] text-[#62748e]" title={address} data-card-address-line="">
-        <MapPin className="w-3 h-3 shrink-0" strokeWidth={1.75} />
-        <span className="truncate min-w-0">{address}</span>
-      </div>
-    ) : null;
+  const deskAddr = cols && hasInPersonBox ? deskAddress(props.address) : '';
+  const addressLine = deskAddr ? (
+    <div className="mt-2 flex items-center gap-1 min-w-0 text-[12px] leading-5 text-[#62748e]" title={deskAddressTitle(props.address)} data-card-address-line="">
+      <MapPin className="w-3 h-3 shrink-0 text-[#90a1b9]" strokeWidth={1.75} />
+      <span className="truncate min-w-0">{deskAddr}</span>
+    </div>
+  ) : null;
   const profile = (
     // Mohammad 2026-11-23: a tap on the rating, tags, specialty, address … opens the profile, like the name
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
@@ -1450,7 +1412,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     >
       {/* ۱. هدر کارت: مشخصات کامل پزشک در راست و آیکون‌ها در چپ */}
       <div className="relative">
-        <div className="flex items-start gap-3 min-w-0">
+        <div className={`flex items-start ${cols ? 'gap-[14px]' : 'gap-3'} min-w-0`}>
           {/* آواتار پزشک */}
           <Link
             href={profileHref}
@@ -1461,11 +1423,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             className="relative shrink-0 block"
           >
             <div
-              className={`w-[72px] h-[72px] md:w-[76px] md:h-[76px] rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
+              className={`${cols ? 'w-[72px] h-[72px]' : 'w-[72px] h-[72px] md:w-[76px] md:h-[76px]'} rounded-full p-0.5 flex items-center justify-center overflow-hidden ${
                 isNurse && props.avatarVerifiedTick
                   ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
                   : props.avatarVerifiedTick
-                  ? onLanding || desk === 'buttons'
+                  ? onLanding || cols
                     ? `border-2 ${isStack ? 'border-[#4b92ff]' : 'border-[#2b7fff]'} bg-gradient-to-b from-[#eff6ff] to-[#f1f5f9]`
                     : props.ringTone === 'blue'
                     ? // نیمی از هر بازوی طرح (آزمایشِ رنگ، 2026-11-14): همان آبیِ پیش از 2026-11-14
@@ -1496,7 +1458,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 مرکزِ تیک روی حلقه در ۴۵ درجه (≈۱۰٫۵px از گوشه‌ی مربع)، نه خودِ گوشه. */}
             {isNurse && <NurseAvatarLabel size="sm" tick={!!props.avatarVerifiedTick} />}
             {props.avatarVerifiedTick && !isNurse && (
-              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${onLanding || desk === 'buttons' || props.ringTone === 'blue' ? (isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]') : 'bg-[#94a3b8]'} text-white flex items-center justify-center border-2 border-white`}>
+              <span className={`absolute bottom-[3px] left-[3px] w-4 h-4 rounded-full ${onLanding || cols || props.ringTone === 'blue' ? (isStack ? 'bg-[#4b92ff]' : 'bg-[#2b7fff]') : 'bg-[#94a3b8]'} text-white flex items-center justify-center border-2 border-white`}>
                 {/* تیکِ هندسی (نه نویسه‌ی «✓»)، هم‌رنگِ حلقه‌ی دورِ عکس، وسطِ دایره */}
                 <svg
                   viewBox="0 0 12 12"
@@ -1541,13 +1503,23 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 className="block"
               >
                 {/* محمد 2026-11-09: «اسم خیلی کلفت و بالا رفته یکم بیارش پایین‌تر … کلفتیش یکم کمتر» — ۹۰۰ ← ۸۰۰، کمی کوچک‌تر و پایین‌تر؛ هنوز تنها تیترِ کارت. */}
-                <h3 className={`${nameWeight} text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate ${onLanding ? '' : 'pl-14 '}mt-1`}>
+                <h3
+                  className={
+                    cols
+                      ? `${nameWeight} text-[#0f172b] text-[16px] leading-6 truncate pl-14`
+                      : `${nameWeight} text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate ${onLanding ? '' : 'pl-14 '}mt-1`
+                  }
+                >
                   {name}
                 </h3>
               </Link>
             )}
 
-            {specialties.length > 1 ? (
+            {cols && specialties.length > 0 ? (
+              <p className="text-[12.5px] leading-5 text-[#45556c] font-medium mt-0.5 truncate" title={specialties.join('، ')}>
+                {specialties.join(' • ')}
+              </p>
+            ) : specialties.length > 1 ? (
               <ScrollRow className="flex items-center gap-1.5 mt-1 text-[11.5px] md:text-[12.5px] text-[#45556c] font-medium">
                 <span>{specialties[0]}</span>
                 {specialties.slice(1).map((specialty, index) => (
@@ -1584,7 +1556,7 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
     <div
       className={
         // در کارتِ مربعیِ دسکتاپ کادرها پایینِ کارت می‌نشینند تا دو کارتِ یک ردیف هم‌تراز باشند.
-        'md:mt-auto'
+        cols ? undefined : 'md:mt-auto'
       }
     >
       {props.boxesLoading ? (
@@ -1594,10 +1566,11 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             <div className="h-[72px] rounded-lg bg-[#f1f5f9] animate-pulse" />
             <div className="h-[72px] rounded-lg bg-[#f1f5f9] animate-pulse" />
           </div>
-        ) : desk === 'buttons' ? (
-          <div className="grid grid-cols-2 gap-2.5 mt-3.5" aria-hidden>
-            <div className="h-11 rounded-lg bg-[#f1f5f9] animate-pulse" />
-            <div className="h-11 rounded-lg bg-[#f1f5f9] animate-pulse" />
+        ) : cols ? (
+          // the box column's place at a fixed height (two boxes): no jump when they arrive
+          <div className="flex flex-col gap-2" aria-hidden data-card-boxes-loading="">
+            <div className="h-[66px] rounded-lg bg-[#f1f5f9] animate-pulse" />
+            <div className="h-[66px] rounded-lg bg-[#f1f5f9] animate-pulse" />
           </div>
         ) : (
           <DoctorCardV2BoxesSkeleton />
@@ -1616,11 +1589,12 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
       data-doctor-card-v2={variant}
       data-dcard-pending={props.boxesLoading ? '' : undefined}
       data-doctor-card-v2-kind={kind}
-      data-doctor-card-v2-desk={desk === 'buttons' ? 'buttons' : undefined}
+      data-doctor-card-v2-desk={cols ? 'columns' : undefined}
       data-doctor-card-v2-promoted={props.topLabel ? '' : undefined}
-      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg p-3.5 md:h-full ${SHADOW_SM} border ${
+      // desktop columns: no transition on the frame, or the 14→16px padding of the layout switch animated after the reveal
+      className={`w-full -my-[3px] [@media(max-width:767px)]:-mx-1 [@media(max-width:767px)]:w-[calc(100%+8px)] bg-white rounded-lg ${cols ? 'p-4' : 'p-3.5'} md:h-full ${SHADOW_SM} border ${
         props.topLabel ? 'border-[#9fdcbc]' : 'border-[#e2e8f0e6]'
-      } relative transition-all text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
+      } relative${cols ? '' : ' transition-all'} text-right whitespace-normal text-base leading-normal text-[#1d293d]`}
     >
       {/* طرحِ سوم، دسکتاپ: ستونِ مشخصات (راست) + پنلِ نوبت‌گیری (چپ، عرضِ ثابت، با خطِ جداکننده) */}
       {/* محمد 2026-11-09: «دیزاین در دکستاپ داغونه» — کادرها در تمامِ ۸۹۲px کش می‌آمدند و وسطشان خالی بود. در دسکتاپ، در همه‌ی طرح‌ها:
@@ -1644,8 +1618,21 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
             <CardActionsV2 slug={slug} title={props.title} />
           </div>
         )}
-        {profile}
-        {boxesEl}
+        {cols ? (
+          // owner 2026-11-23: profile (right, top) | 1px line | the boxes' 340px column (left, centred)
+          <div className="flex items-stretch gap-4 min-w-0" data-card-columns="">
+            <div className="flex-1 min-w-0 self-start">{profile}</div>
+            <div aria-hidden className="w-px shrink-0 self-stretch bg-[#eef2f6]" />
+            <div className="w-[340px] max-w-[48%] shrink-0 self-center" data-card-box-column="">
+              {boxesEl}
+            </div>
+          </div>
+        ) : (
+          <>
+            {profile}
+            {boxesEl}
+          </>
+        )}
       </div>
     </div>
   );

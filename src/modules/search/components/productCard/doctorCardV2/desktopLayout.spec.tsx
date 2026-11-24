@@ -108,21 +108,22 @@ describe('desktop designs (Gemini 1 and 2, Mohammad 2026-11-11)', () => {
     expect(DESKTOP_LAYOUT_QUERY).toContain('(min-width: 768px)');
     expect(DESKTOP_LAYOUT_QUERY).toContain('(hover: hover)');
     expect(DESKTOP_LAYOUT_QUERY).toContain('(pointer: fine)');
-    expect(desktopLayoutFor('stack')).toBe('buttons');
+    expect(desktopLayoutFor('stack')).toBe('columns');
     expect(desktopLayoutFor('wide')).toBeNull();
     expect(desktopLayoutFor('text')).toBeNull();
   });
 
-  it('link 2 on desktop (design «و»): the profile keeps the phone order, then a row of two 44px buttons', () => {
+  it('stack on desktop (owner 2026-11-23): profile column, a 1px line, then the 340px box column', () => {
     setWidth(true);
     const { container } = render(<DoctorCardV2 {...(base as any)} variant="stack" kind="both" actionButtons={[ONLINE, OFFICE]} />);
-    const pair = Array.from(container.querySelectorAll('.grid-cols-2')).find(el => el.children.length === 2) as HTMLElement;
-    expect(pair).toBeDefined();
-    expect(pair.children[0].textContent).toContain('ویزیت آنلاین');
-    expect(pair.children[1].textContent).toContain('نوبت حضوری');
-    // name is no longer on one row with the rating
+    const cols = container.querySelector('[data-card-columns]') as HTMLElement;
+    expect(cols).not.toBeNull();
+    expect(cols.children).toHaveLength(3);
+    expect(cols.children[0].querySelector('h3')).not.toBeNull();
+    expect(cols.children[2].textContent).toContain('ویزیت آنلاین');
+    expect(cols.children[2].textContent).toContain('ویزیت حضوری');
+    // name is not on one row with the rating (that was `bottom`)
     expect(container.querySelector('.pl-14.flex')).toBeNull();
-    expect(container.querySelector('.max-w-\\[340px\\]')).toBeNull();
   });
 
   it('desktop changes layout only: same links and texts as the phone card of the same design', () => {
