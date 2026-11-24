@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useCenterName } from '@/modules/doctorReviews/hooks';
-import { AnswerQualityPage } from '@/modules/doctorReviews/answerQuality/AnswerQualityPage';
 import { BottomSheet } from './BottomSheet';
 import { BuildingIcon, ChevronDownIcon, MessageIcon, StarIcon, VideoIcon } from './icons';
 import { CAPTION, CARD, TITLE, TONAL } from './styles';
@@ -51,7 +50,7 @@ export const QualityCard = () => {
       مشاهده تحلیل
     </button>
     <BottomSheet open={open} onClose={() => setOpen(false)} label="کیفیت پاسخ‌گویی در ویزیت آنلاین" tall>
-      <AnswerQualityPage embedded />
+      <iframe src={ANSWER_QUALITY_URL} title="کیفیت پاسخ‌گویی در ویزیت آنلاین" className="block h-[calc(90vh-3rem)] w-full border-0" />
     </BottomSheet>
   </section>
   );
