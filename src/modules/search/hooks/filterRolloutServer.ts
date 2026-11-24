@@ -1,6 +1,6 @@
 import { CARD_ARM_COOKIE, CARD_EXP_HOSTS, CARD_GB_COOKIE, isPhoneUserAgent, parseArmCookie } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { ME_WAIT_MS, isAppWebViewUserAgent, meGet, whoIs, type MeGet } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
-import { FILTER_ROLLOUT_FEATURE, isFilterArm, type FilterArmInfo } from './filterRollout';
+import { ALL_PHONES_ARM, FILTER_ROLLOUT_FEATURE, isFilterArm, isFilterRolloutForAll, type FilterArmInfo } from './filterRollout';
 import { FILTER_SHEET_PARAM } from './useFilterSheetPreview';
 
 type MinimalGrowthBook = {
@@ -49,11 +49,16 @@ export const gbFilterArm = async ({
     // phones only (owner 2026-11-14: «فقط موبایل را رول اوت کنیم … دسکتاپ تکمیل نیست، بیشتر کاربرها با گوشی میان»): a desktop or
     // tablet visitor is in no arm — no lookup, no events, today's filters — and both arms (new and control) are phones, so they compare
     if (!isPhoneUserAgent(userAgent)) return null;
+    // on for EVERY phone (one «force new» rule): the page is drawn with the new filters on the server for a visitor without a
+    // login too — before, only a logged-in visitor got them here and everybody else saw today's filters first, then the swap in
+    // the browser (the list jumped; owner 2026-11-24). Only a known doctor is left out, as the browser fallback does.
+    const forAll = isFilterRolloutForAll(growthbook.getFeatures?.());
     const token = cookies?.token;
-    if (!token) return null;
+    if (!token) return forAll ? { ...ALL_PHONES_ARM } : null;
 
     const { user } = await whoIs(token, me, waitMs);
-    if (!user || user.doctor) return null;
+    if (user?.doctor) return null;
+    if (!user) return forAll ? { ...ALL_PHONES_ARM } : null;
 
     const device = 'mobile' as const;
     // evaluated with this visitor's attributes, then the request's own attributes are put back (the card rollout reads them too)

@@ -45,6 +45,8 @@ const patient: MeUser = { id: 123456, provider: { job_title: null, centers: [] }
 const doctor: MeUser = { id: 777, provider: { job_title: 'doctor', centers: [{ id: 1 }] } } as unknown as MeUser;
 const meOf = (user: MeUser | null) => jest.fn(async () => user);
 type Args = Parameters<typeof gbFilterArm>[0];
+// a split rollout (a share of users, not everyone): only a logged-in, non-doctor phone is decided on the server
+const SPLIT = fakeGb('new', [{ force: 'new', coverage: 0.5 }]);
 const base = (over: Record<string, unknown> = {}): Args =>
   ({ growthbook: fakeGb('new'), host: 'www.paziresh24.com', userAgent: PHONE, cookies: { token: 'tok-1' }, query: {}, me: meOf(patient), ...over } as unknown as Args);
 
@@ -86,7 +88,8 @@ describe('gbFilterArm: who is in the filter rollout (decided on the server)', ()
   });
 
   it('never: logged out, a doctor, another host, the app’s old web view, a personal preview', async () => {
-    expect(await gbFilterArm(base({ cookies: {} }))).toBeNull();
+    // a split rollout (not «on for everyone»): a visitor without a login stays out
+    expect(await gbFilterArm(base({ growthbook: SPLIT, cookies: {} }))).toBeNull();
     expect(await gbFilterArm(base({ me: meOf(doctor) }))).toBeNull();
     __resetMeBreaker();
     expect(await gbFilterArm(base({ host: 'p24-patient.darkube.app' }))).toBeNull();
@@ -98,10 +101,21 @@ describe('gbFilterArm: who is in the filter rollout (decided on the server)', ()
   it('a slow or failing login lookup leaves the visitor out (never waits past the deadline)', async () => {
     const slow = jest.fn(() => new Promise<MeUser | null>(r => setTimeout(() => r(patient), 2000)));
     const t = Date.now();
-    expect(await gbFilterArm(base({ me: slow, waitMs: 50 }))).toBeNull();
+    expect(await gbFilterArm(base({ growthbook: SPLIT, me: slow, waitMs: 50 }))).toBeNull();
     expect(Date.now() - t).toBeLessThan(1000);
     __resetMeBreaker();
-    expect(await gbFilterArm(base({ me: jest.fn(async () => Promise.reject(new Error('500'))) }))).toBeNull();
+    expect(await gbFilterArm(base({ growthbook: SPLIT, me: jest.fn(async () => Promise.reject(new Error('500'))) }))).toBeNull();
+  });
+
+  it('on for every phone: the server draws the new filters for a visitor without a login, or whose login lookup fails — never a known doctor or a desktop', async () => {
+    expect(await gbFilterArm(base({ cookies: {} }))).toEqual({ arm: 'new', device: 'mobile' });
+    __resetMeBreaker();
+    expect(await gbFilterArm(base({ me: jest.fn(async () => Promise.reject(new Error('500'))) }))).toEqual({ arm: 'new', device: 'mobile' });
+    __resetMeBreaker();
+    expect(await gbFilterArm(base({ me: meOf(doctor) }))).toBeNull();
+    __resetMeBreaker();
+    expect(await gbFilterArm(base({ cookies: {}, userAgent: DESKTOP }))).toBeNull();
+    expect(await gbFilterArm(base({ cookies: {}, query: { filter_sheet_navid: '1' } }))).toBeNull();
   });
 
   it('with the planned GrowthBook rules: about 2% new and 2% control, disjoint, stable per user, independent of the card rollout', async () => {
