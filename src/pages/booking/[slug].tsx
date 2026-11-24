@@ -1,7 +1,6 @@
 import Loading from '@/common/components/atom/loading/loading';
 import Skeleton from '@/common/components/atom/skeleton/skeleton';
 import Text from '@/common/components/atom/text/text';
-import Transition from '@/common/components/atom/transition/transition';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import Seo from '@/common/components/layouts/seo';
 import { withCSR } from '@/common/hoc/withCsr';
@@ -9,6 +8,7 @@ import { withServerUtils } from '@/common/hoc/withServerUtils';
 import { CENTERS } from '@/common/types/centers';
 import { picUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { useBookingProfileData } from '@/modules/booking/hooks/useBookingProfileData';
+import BookingStepsTransition from '@/modules/booking/components/stepsTransition';
 import BookingSteps from '@/modules/booking/views';
 import { BOOKING_PAGE_FOOTER_ID } from '@/modules/samanBooking/localPrivateSpecialists/BookingPageFooter';
 import { getLocalPrivateSpecialistsConfig } from '@/modules/samanBooking/localPrivateSpecialists/config';
@@ -230,9 +230,9 @@ const Booking = () => {
               <Loading className="self-center" />
             </div>
           )}
-          <Transition match={!!queryHandler(router.query) && !isLoading} animation="bottom">
+          <BookingStepsTransition show={!!queryHandler(router.query) && !isLoading}>
             {<BookingSteps defaultStep={queryHandler(router.query) as any} slug={router.query?.slug?.toString() ?? '/'} />}
-          </Transition>
+          </BookingStepsTransition>
         </div>
         {showNewTopCard ? (
           <div className="w-full mb-2 md:mb-0 md:basis-2/6">
