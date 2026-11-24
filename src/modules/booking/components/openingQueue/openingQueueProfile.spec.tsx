@@ -324,18 +324,18 @@ describe('the opening of an in-person center on the doctor profile', () => {
     const none = ticket('t-no', { state: 'not_booked', next_opening: WINDOW.next_opening });
     queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: none }) };
     const view = render(draw());
-    expect(screen.getByText('تجربه‌تان از این نوبت‌گیری چطور بود؟')).toBeTruthy();
+    expect(screen.getByText('این روش نوبت‌دهی چطور بود؟')).toBeTruthy();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'بد' }));
     });
     expect(sendFeedback).toHaveBeenCalledWith('t-no', 1);
-    expect(screen.getByText('ممنون که نظرتان را گفتید.')).toBeTruthy();
+    expect(screen.getByText('نظر شما ثبت شد.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'خوب' })).toBeNull();
     // already answered (another device, a reload): not asked again
     view.unmount();
     queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: { ...none, feedback: 3 } }) };
     render(draw());
-    expect(screen.queryByText('تجربه‌تان از این نوبت‌گیری چطور بود؟')).toBeNull();
+    expect(screen.queryByText('این روش نوبت‌دهی چطور بود؟')).toBeNull();
   });
 
   it('no turn because of our side: said plainly, first in line next time, no «register earlier»', () => {

@@ -3,7 +3,9 @@ import classNames from '@/common/utils/classNames';
 import { useState } from 'react';
 
 /**
- * One line after the result (owner 2026-11-24, from Mr. Ghane's evaluation of the queue: «آیا کسی ناراحت شد؟»).
+ * One line after the result (owner 2026-11-24, from Mr. Ghane's evaluation of the queue: «آیا کسی ناراحت شد؟»). It asks
+ * about the way the turns were given (registering, then the result), not about «the booking»: it must make sense to a
+ * patient who got no turn too (owner: «وقتی نوبت گیرش نیومده این سوال بی معنی نیست؟»).
  * Shown once per ticket, to its own account, under the result whether a turn came or not; the first answer counts
  * (the service keeps it on the ticket, so it is not asked again after a reload or on another device).
  */
@@ -21,7 +23,7 @@ export const ResultFeedback = ({ ticket, onAnswer }: { ticket: OpeningQueueTicke
   if (done !== null) {
     return (
       <p className="pt-3 text-xs text-center text-slate-500" data-testid="opening-queue-feedback-thanks">
-        ممنون که نظرتان را گفتید.
+        نظر شما ثبت شد.
       </p>
     );
   }
@@ -40,7 +42,7 @@ export const ResultFeedback = ({ ticket, onAnswer }: { ticket: OpeningQueueTicke
 
   return (
     <div className="flex flex-col items-center gap-2 pt-3" data-testid="opening-queue-feedback">
-      <p className="text-xs text-slate-600">تجربه‌تان از این نوبت‌گیری چطور بود؟</p>
+      <p className="text-xs text-slate-600">این روش نوبت‌دهی چطور بود؟</p>
       <div className="flex gap-2">
         {CHOICES.map(choice => (
           <button
