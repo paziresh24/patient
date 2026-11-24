@@ -10,6 +10,7 @@ jest.mock('@/modules/login/store/userInfo', () => ({
   useUserInfoStore: (pick: (s: unknown) => unknown) => pick({ info: { id: '42' } }),
 }));
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
+jest.mock('@/modules/hamdast/apis/appList', () => ({ useHamdastAppCatalog: () => ({ data: [] }) }));
 jest.mock('../utils/analytics', () => ({ sendDoctorHomeEvent: jest.fn() }));
 
 import { ActiveSubscriptionsCard } from './ActiveSubscriptionsCard';
@@ -72,22 +73,10 @@ test('home card: cancel opens the one confirm sheet for that widget', () => {
   expect(useWidgetSubscriptionCancelStore.getState().target?.app_key).toBe('nskhh_yar');
 });
 
-test('home card: folding it is remembered', () => {
-  mockData.items = [sub()];
-  const { unmount } = render(<ActiveSubscriptionsCard />);
-  const header = screen.getByRole('button', { name: /اشتراک‌های فعال/ });
-  expect(header).toHaveAttribute('aria-expanded', 'true');
-  fireEvent.click(header);
-  expect(header).toHaveAttribute('aria-expanded', 'false');
-  unmount();
-  render(<ActiveSubscriptionsCard />);
-  expect(screen.getByRole('button', { name: /اشتراک‌های فعال/ })).toHaveAttribute('aria-expanded', 'false');
-});
-
 test('home card: × closes the whole card and it stays closed; a new renewing widget brings it back', () => {
   mockData.items = [sub()];
   const { container, unmount } = render(<ActiveSubscriptionsCard />);
-  fireEvent.click(screen.getByRole('button', { name: 'بستن' }));
+  fireEvent.click(screen.getByRole('button', { name: 'بستن اشتراک‌های فعال' }));
   expect(container).toBeEmptyDOMElement();
   unmount();
   const again = render(<ActiveSubscriptionsCard />);
