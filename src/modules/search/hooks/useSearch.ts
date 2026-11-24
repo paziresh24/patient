@@ -87,6 +87,18 @@ export type Badge = {
 // DR-07 (ghane docs/dev-requests/dr-07-online-visit-suggestion-to-backend.md §13): backend-computed
 // sibling key next to `search` — absent entirely when there is no suggestion (Q-1/Q-3/M-5). `banner`
 // and `card` are shaped exactly like `search.result[]` items (SearchV1Resource::shapePromotedOnlineVisit).
+/**
+ * One list: the search's own query (its route and parameters) without `page`, the open-sheet marker and empty values.
+ * Page 2 of a search («نمایش نتایج بیشتر») is the same list as its page 1. Built from the query, not the address: the app
+ * home's embedded search has no `?` in its address, and «نمایش نتایج بیشتر» drops a parameter that was empty on page 1.
+ */
+export const searchListKey = (query: Record<string, unknown>): string =>
+  Object.entries(query)
+    .filter(([key, value]) => key !== 'page' && key !== 'sheets' && value !== undefined && value !== null && value !== '' && !(Array.isArray(value) && value.length === 0))
+    .map(([key, value]) => `${key}=${Array.isArray(value) ? value.join('/') : String(value)}`)
+    .sort()
+    .join('&');
+
 export type PromotedOnlineVisit = {
   banner: Result;
   card?: Result;
@@ -181,17 +193,31 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   // button; the front-end only clears the price line it builds itself (functions/inPersonView.ts).
   const inPersonView = isInPersonView(query.turn_type);
 
+  // The promoted online visit (the card on top of the list and its banner) comes with page 1 only. «نمایش نتایج بیشتر»
+  // appends page 2 to the same list, and dropping the card then pulled the whole list and the SEO box under it ~250px up
+  // under the visitor (RUM `shift_node` 2026-11-24: the largest layout-shift source on /s/*, 1–5s after the tap). The same
+  // search at a later page keeps page 1's card.
+  const listKey = searchListKey({ params, ...query });
+  const pageOne = useRef<{ key: string; promoted: PromotedOnlineVisit | undefined } | null>(null);
+  const shownPage = Number(search?.pagination?.page ?? 1);
+  if (shownPage <= 1 && searchRequest.data && !searchRequest.isPreviousData) {
+    // page 1 of this search, its own data (not the previous search's, kept while loading)
+    if (pageOne.current?.key !== listKey || pageOne.current.promoted !== promotedOnlineVisit) pageOne.current = { key: listKey, promoted: promotedOnlineVisit };
+  }
+  const shownPromoted =
+    shownPage > 1 && !promotedOnlineVisit && pageOne.current?.key === listKey ? pageOne.current.promoted : promotedOnlineVisit;
+
   const searchConsultResponseData = useMemo(() => {
-    if (!promotedOnlineVisit) return {};
+    if (!shownPromoted) return {};
     const items = [
-      promotedOnlineVisit.banner,
-      promotedOnlineVisit.card ? { ...promotedOnlineVisit.card, is_promoted: promotedOnlineVisit.is_promoted } : undefined,
+      shownPromoted.banner,
+      shownPromoted.card ? { ...shownPromoted.card, is_promoted: shownPromoted.is_promoted } : undefined,
     ].filter(Boolean);
     return {
       search: { result: items },
-      display_index: promotedOnlineVisit.display_index,
+      display_index: shownPromoted.display_index,
     };
-  }, [promotedOnlineVisit]);
+  }, [shownPromoted]);
 
   const [result, setResult] = useState(search?.result ?? []);
   const [isLoading, setIsLoading] = useState(searchRequest.isLoading);

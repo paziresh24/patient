@@ -1,5 +1,5 @@
 import { renderHook } from '@testing-library/react';
-import { useSearch } from './useSearch';
+import { searchListKey, useSearch } from './useSearch';
 import { buildTopSuggestedCardViewEvent, shouldSendTopSuggestedCardView } from '@/common/services/topSuggestedCardView';
 
 let mockRouter: { query: Record<string, unknown>; asPath: string };
@@ -92,6 +92,83 @@ describe('useSearch — promoted card reshaped online-only by the backend', () =
     expect(banner.display_address).toBe('');
     expect(banner.centers).toEqual([]);
     expect(banner.actions).toHaveLength(1);
+  });
+});
+
+describe('«نمایش نتایج بیشتر»: the promoted card stays on top of the same list', () => {
+  // search-service sends `promoted_online_visit` with page 1 only. Dropping it when page 2 arrived pulled the whole list
+  // and the SEO box under it ~250px up under the visitor (RUM `shift_node` 2026-11-24, the largest layout-shift source).
+  const page = (n: number, promoted: boolean) => ({
+    search: { result: organic.map(o => ({ ...o, _id: `${o._id}-p${n}` })), is_landing: false, pagination: { limit: 20, page: n }, total: 40, query_id: 'q' },
+    ...(promoted ? { promoted_online_visit: { banner: onlineOnlyBanner, display_index: 3, is_promoted: true } } : {}),
+  });
+  const shown = (r: any) => (r.current.searchConsultResponseData as any).search?.result?.[0]?._id;
+
+  it('page 2 of the same search keeps page 1\'s promoted card (it is not sent with page 2)', () => {
+    mockRouter = { query: { params: ['isfahan', 'orthopedics'] }, asPath: '/s/isfahan/orthopedics/' };
+    mockRequest = { data: page(1, true), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    const { result, rerender } = renderHook(() => useSearch());
+    expect(shown(result)).toBe(onlineOnlyBanner._id);
+    // the tap: the URL goes to ?page=2 while page 1's data is kept (keepPreviousData)
+    mockRouter = { query: { params: ['isfahan', 'orthopedics'], page: '2' }, asPath: '/s/isfahan/orthopedics/?page=2' };
+    mockRequest = { ...mockRequest, isPreviousData: true } as any;
+    rerender();
+    expect(shown(result)).toBe(onlineOnlyBanner._id);
+    // page 2 arrives, without the promoted card
+    mockRequest = { data: page(2, false), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    rerender();
+    expect(shown(result)).toBe(onlineOnlyBanner._id);
+    expect(result.current.result.map((r: any) => r._id)).toEqual(['o1-p1', 'o1-p2']);
+  });
+
+  it('another search (a filter, another page of the site) does not carry it over', () => {
+    mockRouter = { query: { params: ['isfahan', 'orthopedics'] }, asPath: '/s/isfahan/orthopedics/' };
+    mockRequest = { data: page(1, true), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    const { result, rerender } = renderHook(() => useSearch());
+    expect(shown(result)).toBe(onlineOnlyBanner._id);
+    mockRouter = { query: { params: ['isfahan', 'orthopedics'], gender: 'female', page: '2' }, asPath: '/s/isfahan/orthopedics/?gender=female&page=2' };
+    mockRequest = { data: page(2, false), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    rerender();
+    expect(shown(result)).toBeUndefined();
+  });
+
+  it('a visit that starts on page 2 (no page 1 seen) shows no promoted card, as before', () => {
+    mockRouter = { query: { params: ['isfahan', 'orthopedics'], page: '2' }, asPath: '/s/isfahan/orthopedics/?page=2' };
+    mockRequest = { data: page(2, false), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    const { result } = renderHook(() => useSearch());
+    expect(shown(result)).toBeUndefined();
+  });
+
+  it('the app home\'s embedded search (an address with no `?`) and an empty parameter dropped by «بیشتر» keep it too', () => {
+    mockRouter = { query: { city: 'isfahan', category: 'orthopedics', text: '' }, asPath: '/apphome|category=orthopedics&city=isfahan&text=' };
+    mockRequest = { data: page(1, true), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    const { result, rerender } = renderHook(() => useSearch());
+    mockRouter = { query: { city: 'isfahan', category: 'orthopedics', page: '2' }, asPath: '/apphome|category=orthopedics&city=isfahan&page=2' };
+    mockRequest = { data: page(2, false), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    rerender();
+    expect(shown(result)).toBe(onlineOnlyBanner._id);
+  });
+
+  it('page 1 refetched without a promoted card: page 2 shows none either', () => {
+    mockRouter = { query: { params: ['isfahan', 'orthopedics'] }, asPath: '/s/isfahan/orthopedics/' };
+    mockRequest = { data: page(1, true), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    const { result, rerender } = renderHook(() => useSearch());
+    mockRequest = { data: page(1, false), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    rerender();
+    expect(shown(result)).toBeUndefined();
+    mockRouter = { query: { params: ['isfahan', 'orthopedics'], page: '2' }, asPath: '/s/isfahan/orthopedics/?page=2' };
+    mockRequest = { data: page(2, false), isLoading: false, isSuccess: true, isError: false, error: null, refetch: jest.fn() };
+    rerender();
+    expect(shown(result)).toBeUndefined();
+  });
+
+  it('searchListKey: the same list with or without its page, its open sheet or an empty parameter', () => {
+    const key = searchListKey({ params: ['isfahan', 'orthopedics'], gender: 'female' });
+    expect(searchListKey({ params: ['isfahan', 'orthopedics'], gender: 'female', page: '3', sheets: 'filter-1' })).toBe(key);
+    expect(searchListKey({ params: ['isfahan', 'orthopedics'], gender: 'female', text: '' })).toBe(key);
+    expect(searchListKey({ gender: 'female', params: ['isfahan', 'orthopedics'] })).toBe(key);
+    expect(searchListKey({ params: ['isfahan', 'orthopedics'], gender: 'male' })).not.toBe(key);
+    expect(searchListKey({ params: ['isfahan'], gender: 'female' })).not.toBe(key);
   });
 });
 
