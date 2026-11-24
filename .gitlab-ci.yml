@@ -260,6 +260,10 @@ ci-app-image:
         - src/firebase/**/*
         - src/common/components/layouts/**/*
         - scripts/check-initial-chunks.js
+        # per-page JS budgets (scripts/check-initial-chunks.js PAGE_BUDGET_KB): what / and /apphome load
+        - src/modules/home/**/*
+        - src/common/growthbook/**/*
+        - src/common/hooks/useResponsive.ts
         # — search-e2e —
         - src/modules/search/**/*
         - .plasmic/plasmic/paziresh_24_search/**/*
@@ -323,14 +327,10 @@ initial-chunks:
   script:
     - node scripts/check-initial-chunks.js --dir /app/.next
   rules:
+    # Whenever the CI image is built, so the per-page JS budgets see every change that can grow a page
+    # (docs/performance.md §۳.۲۳), not only _app/layout edits.
     - if: $CI_MERGE_REQUEST_IID
-      changes:
-        - next.config.js
-        - package.json
-        - src/pages/_app.tsx
-        - src/firebase/**/*
-        - src/common/components/layouts/**/*
-        - scripts/check-initial-chunks.js
+      changes: *ci-app-image-changes
 
 # DR-43 product gate — neighbourhood (area) listing pages.
 # Product card: ghane docs/dev-requests/dr-43-tehran-district-listing-pages.md
