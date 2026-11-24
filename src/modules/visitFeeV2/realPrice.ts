@@ -16,17 +16,46 @@ import { VISIT_FEE_V2_BASES, visitFeeV2Book } from './visitFeeV2';
 export { isVisitFeeV2Book, rememberVisitFeeV2Book, visitFeeV2Book } from './visitFeeV2';
 export type { VisitFeeV2Book } from './visitFeeV2';
 
-export type RealIns = { base: string; supp: string }; // کلیدهای پیش‌نمایش؛ 'none' یعنی ندارد
+// کلیدهای پیش‌نمایش؛ 'none' یعنی ندارد. birth: تاریخ تولد (YYYY-MM-DD) از استعلام یا ورود خود بیمار — سن برای قاعده‌های سنی لوتولی
+export type RealIns = { base: string; supp: string; birth?: string };
+
+/**
+ * سن فقط در پیش‌نمایش شخصیِ فیلترهای جدید (?filter_sheet_navid=1 در همین مرورگر) به لوتولی می‌رود؛ برای بقیه — رزرو و قیمتِ
+ * رول‌اوت هم — مثل قبل، بی patient_age. (همان کلید و کوکیِ useFilterSheetPreview، این‌جا سبک خوانده می‌شود تا این فایل
+ * ماژول‌های جست‌وجو را نکشد.)
+ */
+const agePreviewOn = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.localStorage.getItem('filter_sheet_navid') === 'on') return true;
+  } catch {
+    /* ignore */
+  }
+  return /(?:^|;\s*)filter_sheet_navid=on/.test(document.cookie);
+};
+
+/** سنِ کامل (سال) از تاریخ تولد؛ نامعتبر ⇒ undefined */
+const ageOf = (birth?: string, today = new Date()): number | undefined => {
+  const m = String(birth ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return undefined;
+  let age = today.getUTCFullYear() - Number(m[1]);
+  const mo = today.getUTCMonth() + 1;
+  if (mo < Number(m[2]) || (mo === Number(m[2]) && today.getUTCDate() < Number(m[3]))) age -= 1;
+  return age >= 0 && age <= 150 ? age : undefined;
+};
 
 /** کلیدِ بیمهٔ پایهٔ پیش‌نمایش ⇒ payerِ لوتولی (کاتالوگِ Biko). تکمیلی‌ها همان کلیدند. */
 const BASE_TO_PAYER: Record<string, string> = { tamin: 'tamin', salamat: 'salamat', mosalah: 'niruhaye-mosalah' };
 const PAYER_TO_BASE: Record<string, string> = Object.fromEntries(Object.entries(BASE_TO_PAYER).map(([k, v]) => [v, k]));
 
 export const insToCoverage = (ins?: RealIns | null) => {
-  const out: Record<string, { payer: string }> = {};
+  const out: { primary_coverage?: { payer: string }; secondary_coverage?: { payer: string }; patient_age?: number } = {};
   const base = ins && ins.base !== 'none' ? BASE_TO_PAYER[ins.base] : undefined;
   if (base) out.primary_coverage = { payer: base };
   if (ins && ins.supp && ins.supp !== 'none') out.secondary_coverage = { payer: ins.supp };
+  // سنِ مراجعه‌کننده (ویژگیِ patient_age لوتولی): پزشکِ پرو با قاعدهٔ سنی (مثلاً «زیر ۱۵ سال · تامین») با آن قیمت می‌دهد؛ بقیه بی‌اثر
+  const age = agePreviewOn() ? ageOf(ins?.birth) : undefined;
+  if (age !== undefined) out.patient_age = age;
   return out;
 };
 
@@ -307,7 +336,7 @@ const realOfficeId = (slug: string) => realOffice(slug)?.office.user_center_id;
 /** همان مطب، بیرون از این فایل: کارتِ جستجو قیمت را فقط وقتی نشان می‌دهد که این مطب یکی از مطب‌های همان کارت باشد. */
 export const getRealOfficeId = (slug: string): string | undefined => realOfficeId(slug);
 
-const insKey = (ins?: RealIns | null) => `${ins?.base ?? 'none'}|${ins?.supp ?? 'none'}`;
+const insKey = (ins?: RealIns | null) => `${ins?.base ?? 'none'}|${ins?.supp ?? 'none'}|${insToCoverage(ins).patient_age ?? ''}`;
 
 /** سهمِ این بیمار (ریال) برای این خدمت با بیمه‌اش، از برآوردِ لوتولی؛ تا نیامده undefined. */
 export const getRealShare = (slug: string, serviceId: string, ins?: RealIns | null): number | undefined => {
@@ -324,6 +353,7 @@ export const getRealShare = (slug: string, serviceId: string, ins?: RealIns | nu
     const q = new URLSearchParams({ user_center_id: userCenterId });
     if (cov.primary_coverage) q.set('patient.primary_coverage.payer', cov.primary_coverage.payer);
     if (cov.secondary_coverage) q.set('patient.secondary_coverage.payer', cov.secondary_coverage.payer);
+    if (cov.patient_age !== undefined) q.set('patient.patient_age', String(cov.patient_age));
     getJson(`${VISIT_FEE_V2_BASES.luthuli}/providers/p24-owner-server/${ownerServer}/price-estimates?${q}`)
       .then(d => {
         const center = (d?.centers ?? []).find((c: any) => c?.user_center_id === userCenterId);
@@ -356,7 +386,9 @@ export const inquiryToIns = (res: any, suppCatalog: [string, string][]): RealIns
     : suppCatalog
         .filter(([, label]) => norm(insurer).includes(norm(label).replace(/^بیمه/, '')))
         .sort((a, b) => b[1].length - a[1].length)[0]; // طولانی‌ترین تطابق: «ایران معین» نه «ایران»
-  return { base, supp: supp ? supp[0] : 'none' };
+  // تاریخِ تولد هم در پاسخ استعلام هست (birthDate، YYYY-MM-DD)
+  const birth = String(res?.birthDate ?? '').match(/^(19|20)\d\d-\d\d-\d\d/)?.[0];
+  return { base, supp: supp ? supp[0] : 'none', ...(birth ? { birth } : {}) };
 };
 
 const INQUIRY_TIMEOUT_MS = 8000;

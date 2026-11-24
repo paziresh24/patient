@@ -17,6 +17,7 @@ import { getRealInquiry, retryInquiry } from '@/modules/visitFeeV2/realPrice';
 import orderBy from 'lodash/orderBy';
 import { toast } from 'react-hot-toast';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
+import { ageFrom, isoToPersianText, normaliseBirth, persianToIso } from './birthDate';
 import { DEMO_SELF, INS_DEMO, demoAddPerson, demoInquiry, demoRetry, demoSetNationalCode, subscribeDemo, useDemoPeople } from './insDemo';
 import {
   BASE_LABEL,
@@ -30,6 +31,76 @@ import {
   getStore,
   usePreviewStore,
 } from './visitPricePreview';
+
+/** dates of birth the patient typed (the inquiry had none), per person key — kept in this browser, like the insurances */
+const LS_BIRTH = 'search_person_birth';
+let births: Record<string, string> | null = null;
+const birthListeners = new Set<() => void>();
+const loadBirths = (): Record<string, string> => {
+  if (births) return births;
+  try {
+    const v = JSON.parse(window.localStorage.getItem(LS_BIRTH) || '{}');
+    births = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  } catch {
+    births = {};
+  }
+  return births as Record<string, string>;
+};
+const EMPTY: Record<string, string> = {};
+function useBirths(): Record<string, string> {
+  return useSyncExternalStore(
+    l => {
+      birthListeners.add(l);
+      return () => birthListeners.delete(l);
+    },
+    () => (typeof window === 'undefined' ? EMPTY : loadBirths()),
+    () => EMPTY,
+  );
+}
+/** a typed date of birth: kept for the person and put on their insurance entry, so the prices use its age at once */
+function saveBirth(key: string, iso: string) {
+  births = { ...loadBirths(), [key]: iso };
+  try {
+    window.localStorage.setItem(LS_BIRTH, JSON.stringify(births));
+  } catch {
+    /* ignore */
+  }
+  birthListeners.forEach(l => l());
+  const have = getStore().ins[key];
+  if (have) emit({ ...getStore(), ins: { ...getStore().ins, [key]: { ...have, birth: iso } } });
+}
+
+/** «تاریخ تولد» when no source had it — the booking step's own field (Persian date, ____/__/__) */
+function BirthInput({ p }: { p: PersonRow }) {
+  const [v, setV] = useState('');
+  const iso = persianToIso(v);
+  const complete = /^\d{4}\/\d{1,2}\/\d{1,2}$/.test(v.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
+  return (
+    <div className="flex flex-wrap gap-2" onClick={e => e.stopPropagation()} data-testid="person-birth-input">
+      <span className="text-xs basis-full text-slate-500">تاریخ تولد {p.isSelf ? 'خودتان' : 'این فرد'} را وارد کنید (قیمت بعضی پزشکان به سن بستگی دارد).</span>
+      <input
+        inputMode="numeric"
+        dir="ltr"
+        maxLength={10}
+        value={v}
+        onChange={e => setV(e.target.value.replace(/[^\d۰-۹/]/g, ''))}
+        placeholder="____/__/__"
+        aria-label={`تاریخ تولد ${p.name}`}
+        style={{ outline: 'none', boxShadow: 'none' }}
+        className="flex-1 min-w-0 h-9 px-3 text-sm text-center bg-white border border-solid rounded-[10px] border-slate-200 focus:border-primary"
+      />
+      <button
+        type="button"
+        disabled={!iso}
+        onClick={() => iso && saveBirth(p.key, iso)}
+        className="shrink-0 h-9 px-3 rounded-[10px] text-[13px] font-medium bg-primary text-white disabled:opacity-40"
+      >
+        ثبت
+      </button>
+      {complete && !iso && <span className="basis-full text-[12px] text-red-600">این تاریخ درست نیست؛ مثال: ۱۳۷۲/۱۲/۰۳</span>}
+    </div>
+  );
+}
 
 /** re-render on the local test build's made-up inquiry (a no-op elsewhere) */
 function useDemoTick() {
@@ -52,7 +123,9 @@ function usePersonInsurance(key: string, nationalCode?: string): { ins?: PersonI
   const found = q && q !== 'failed' ? (q as PersonIns) : undefined;
   useEffect(() => {
     if (!found || fresh) return;
-    emit({ ...getStore(), ins: { ...getStore().ins, [key]: { ...found, nc } } });
+    // a date of birth typed earlier (the inquiry had none) stays with the person
+    const typed = typeof window === 'undefined' ? undefined : loadBirths()[key];
+    emit({ ...getStore(), ins: { ...getStore().ins, [key]: { ...found, nc, ...(!found.birth && typed ? { birth: typed } : {}) } } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [found?.base, found?.supp, key, nc]);
   if (fresh) return { ins: saved, pending: false, failed: false };
@@ -205,6 +278,10 @@ function PersonCard({ p, chosen, onPick, onEdit, onRefresh }: { p: PersonRow; ch
   const [tries, setTries] = useState(() => retries.get(String(p.nc)) ?? 0);
   const empty = !pending && !ins;
   const cell = p.raw?.cell;
+  // date of birth: the inquiry's, else typed here, else the account's own (booking asks for it the same way)
+  const typedBirths = useBirths();
+  const birth = ins?.birth ?? typedBirths[p.key] ?? normaliseBirth(p.raw?.birth_date);
+  const age = ageFrom(birth);
   const ncShown = String(p.nc ?? '').trim();
   return (
     // the booking step's own card («انتخاب بیمار»): name, mobile under it; our rows (national code, insurance) in its footer
@@ -221,6 +298,19 @@ function PersonCard({ p, chosen, onPick, onEdit, onRefresh }: { p: PersonRow; ch
                 کد ملی: <span dir="ltr">{ncShown}</span>
               </div>
             )}
+            {birth && (
+              <div className="text-xs text-slate-500" data-testid="person-birth">
+                {/* the slashed date is isolated, or the right-to-left line flips it with the age */}
+                تاریخ تولد: <bdi dir="ltr">{isoToPersianText(birth)}</bdi>
+                {age !== undefined && (
+                  <>
+                    {' · '}
+                    <bdi className={age < 15 ? 'font-bold text-slate-700' : ''}>{age.toLocaleString('fa-IR')} ساله</bdi>
+                  </>
+                )}
+              </div>
+            )}
+            {chosen && asked && !pending && !birth && <BirthInput p={p} />}
             {asked && (
               <div className="flex flex-wrap items-center gap-1 text-xs text-slate-700" data-testid="person-ins">
                 <ShieldCheck size={16} strokeWidth={1.5} className="shrink-0 text-slate-500" aria-hidden />
@@ -402,7 +492,9 @@ export function PersonInsuranceEditPanel({ onDone }: { onDone: () => void }) {
     <InsurancePicker
       value={ins ?? { base: 'none', supp: 'none' }}
       // a pick by hand: no `nc`, so no later inquiry replaces it
-      onChange={next => emit({ ...getStore(), ins: { ...getStore().ins, [key]: { base: next.base, supp: next.supp } } })}
+      onChange={next =>
+        emit({ ...getStore(), ins: { ...getStore().ins, [key]: { base: next.base, supp: next.supp, ...(ins?.birth ? { birth: ins.birth } : {}) } } })
+      }
       onDone={onDone}
     />
     </div>

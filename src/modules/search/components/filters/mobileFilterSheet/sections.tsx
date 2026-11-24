@@ -8,8 +8,9 @@ import { History, Search, X } from 'lucide-react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
 import { LONG_LIST_FROM } from './singleFilterTitle';
-import { useClientFlag, useSelfInsurance } from '@/modules/visitPricePreview/visitPricePreview';
+import { useClientFlag, useIsLoginLazy, useSelfInsurance } from '@/modules/visitPricePreview/visitPricePreview';
 import { useFilterSheetPersonal } from '@/modules/search/hooks/useFilterSheetPreview';
+import { INS_DEMO } from '@/modules/visitPricePreview/insDemo';
 
 const RadioFilter = dynamic(() => import('../advancedSearch/sections/radio'));
 
@@ -259,7 +260,9 @@ export const InsuranceSection = ({ onOpen }: { onOpen: () => void }) => {
   // rollout's `new` arm
   const personal = useFilterSheetPersonal();
   const pricePreview = useClientFlag();
-  if (!personal && !pricePreview) return null;
+  // not logged in: no people, no inquiry — the section is not shown (owner 2026-11-24)
+  const isLogin = useIsLoginLazy(personal) || INS_DEMO;
+  if (!pricePreview && !(personal && isLogin)) return null;
   // first in the sheet (owner 2026-11-22): who the visit is for, and that person's insurance
   return (
     <Section id="insurance" icon="insurance" title="بیمه و فرد مراجعه‌کننده">
