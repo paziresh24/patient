@@ -65,7 +65,8 @@ export const WidgetSubscriptionCancelSheet = () => {
     >
       {target ? (
         <div dir="rtl" data-preview="widget-subscription-cancel" className="px-4 pb-4">
-          <p className="text-sm leading-6 text-slate-600">{cancelCopy(target)}</p>
+          <h3 aria-hidden className="text-base font-bold text-slate-800">{`اشتراک ${target.app_name} لغو شود؟`}</h3>
+          <p className="mt-2 text-sm leading-6 text-slate-600">{cancelCopy(target)}</p>
           <div className="mt-4 flex gap-2">
             <DsButton
               variant="primary"
