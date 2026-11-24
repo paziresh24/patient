@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nextjs';
 import Error from 'next/error';
 import { LayoutWithHeaderAndFooter } from '@/common/components/layouts/layoutWithHeaderAndFooter';
 import NotFoundContent from '@/common/components/notFound/NotFoundContent';
@@ -20,6 +21,8 @@ const CustomErrorComponent = (props: any) => {
 };
 
 CustomErrorComponent.getInitialProps = async (contextData: any) => {
+  // Reports SSR and render errors (Sentry's official pages-router setup); awaited so the event is sent.
+  await Sentry.captureUnderscoreErrorException(contextData);
   const props = await Error.getInitialProps(contextData);
   return { ...props, bare: isAssetPath(contextData?.req?.url ?? contextData?.asPath) };
 };

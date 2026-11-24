@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 
 const nextTranslate = require('next-translate');
+const { withSentryConfig } = require('@sentry/nextjs/config');
 const { consultLegacyRedirects, consultRetiredRedirects } = require('./src/common/constants/consultLegacyRedirects');
 
 const isProduction = process.env.NODE_ENV === 'production';
@@ -76,7 +77,7 @@ const nextConfig = {
   transpilePackages: ['@plasmicpkgs/plasmic-rich-components'],
   compress: true,
   poweredByHeader: false,
-  webpack: (config, { isServer, dev }) => {
+  webpack: (config, { isServer, dev, nextRuntime }) => {
     // Hami messenger stylesheets: injected only while the messenger is mounted (see the loader).
     const cssRule = config.module.rules.find(rule => Array.isArray(rule.oneOf));
     if (cssRule) {
@@ -107,6 +108,13 @@ const nextConfig = {
 
     // splitChunks فقط در production — در dev کامپایل را خیلی کند می‌کند
     if (dev) {
+      return config;
+    }
+
+    // Not for the edge runtime (Sentry's edge instrumentation): its named chunks (lib-next.js …) land in
+    // .next/server next to the Node ones with the same names, and the edge copy (uses `self`) overwrote the
+    // Node chunk → "self is not defined" at build.
+    if (nextRuntime === 'edge') {
       return config;
     }
 
@@ -509,4 +517,29 @@ const nextConfig = {
 
 const moduleExports = () => plugins.reduce((acc, next) => next(acc), nextConfig);
 
-module.exports = moduleExports();
+// Sentry (official setup, self-hosted https://sentry.p24cloud.ir). Source maps are uploaded only when
+// SENTRY_AUTH_TOKEN exists at build time (the production image build in CI); other builds skip it.
+module.exports = withSentryConfig(moduleExports(), {
+  sentryUrl: 'https://sentry.p24cloud.ir/',
+  org: 'paziresh24',
+  project: 'patient',
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  release: { name: process.env.SENTRY_RELEASE || undefined },
+  // Only print upload logs in CI.
+  silent: !process.env.CI,
+  // Upload a larger set of source maps for more readable stack traces.
+  widenClientFileUpload: true,
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN,
+    // productionBrowserSourceMaps above keeps the maps public on purpose (owner, 2025-12-11);
+    // Sentry would otherwise delete the browser maps after upload.
+    deleteSourcemapsAfterUpload: false,
+  },
+  webpack: {
+    autoInstrumentServerFunctions: true,
+    autoInstrumentMiddleware: true,
+    treeshake: {
+      removeDebugLogging: true,
+    },
+  },
+});

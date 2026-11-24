@@ -43,7 +43,13 @@ ARG PUBLIC_BUILD_CONFIG_FILE
 ENV NODE_ENV=production
 # Refresh external configuration on every production job; keep dependency caches.
 ARG PUBLIC_BUILD_CONFIG_REVISION
-RUN NODE_OPTIONS=--max-old-space-size=6144 npm run build \
+# Sentry release = commit; source maps are uploaded only when CI mounts the sentry_auth_token secret
+# (BuildKit secret: never stored in a layer or the image history).
+ARG SENTRY_RELEASE
+ENV SENTRY_RELEASE=$SENTRY_RELEASE
+RUN --mount=type=secret,id=sentry_auth_token,required=false \
+    if [ -s /run/secrets/sentry_auth_token ]; then export SENTRY_AUTH_TOKEN="$(cat /run/secrets/sentry_auth_token)"; fi \
+ && NODE_OPTIONS=--max-old-space-size=6144 npm run build \
  && npm cache clean --force \
  && rm -rf /tmp/* /root/.npm
 

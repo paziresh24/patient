@@ -605,7 +605,12 @@ build-docker-image:
       DEPS_IMAGE="${PUSH_IMAGE}:deps-$(sha256sum package-lock.json | cut -c1-16)"
       echo "$DEPS_IMAGE" > /tmp/deps_image
       echo "Building (node+npm ci, cache: $MAIN_CACHE, ${PUSH_IMAGE}:ci-cache)"
+      # Sentry source maps: SENTRY_AUTH_TOKEN (masked CI/CD variable, org:ci scope) goes in as a BuildKit
+      # secret file, never a build arg. Missing variable = build without upload.
+      printf '%s' "${SENTRY_AUTH_TOKEN:-}" > /tmp/sentry_auth_token
       DOCKER_BUILDKIT=1 docker build --provenance=false \
+        --secret id=sentry_auth_token,src=/tmp/sentry_auth_token \
+        --build-arg SENTRY_RELEASE="$CI_COMMIT_SHA" \
         --build-arg BUILDKIT_INLINE_CACHE=1 \
         --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" \
         --cache-from "$DEPS_IMAGE" \
@@ -687,7 +692,7 @@ build-docker-image-next:
       fi
     - echo "$MOBIN_ZOT_REGISTRY_PASSWORD" | docker login -u "$MOBIN_ZOT_REGISTRY_USER" --password-stdin "$ZOT_REGISTRY"
   script:
-    - docker build --provenance=false --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" -t "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA" .
+    - docker build --provenance=false --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" --build-arg SENTRY_RELEASE="$CI_COMMIT_SHA" -t "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA" .
     - |
       push_with_retry() {
         local image="$1" attempt=1 max=3

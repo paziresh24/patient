@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/nextjs';
 import React from 'react';
 
 interface Props {
@@ -22,6 +23,7 @@ class ErrorBoundary extends React.Component<Props, State> {
   }
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
+    Sentry.captureReactException(error, errorInfo);
     try {
       this.props.onError?.(error, errorInfo);
     } catch {
