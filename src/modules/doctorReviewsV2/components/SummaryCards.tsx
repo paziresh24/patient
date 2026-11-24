@@ -73,7 +73,6 @@ export const WaitingCard = ({ waits }: { waits: CenterWait[] }) => {
         <h3 className={TITLE} id="rv2-wait-title">
           میانگین زمان انتظار
         </h3>
-        <span className={CAPTION}>۳۰ روز اخیر</span>
       </div>
       <ul className="m-0 flex list-none flex-col p-0" aria-label="مراکز">
         {rows.map(row => (
