@@ -158,10 +158,15 @@ describe('استعلامِ بیمه', () => {
     });
     expect(insToCoverage({ base: 'none', supp: 'none' })).toEqual({});
     expect(insToCoverage(null)).toEqual({});
-    // سنِ مراجعه‌کننده از تاریخ تولد ⇒ patient_age (قاعدهٔ سنیِ لوتولی)، با بیمه یا بی آن
+    // بی پیش‌نمایش شخصی: سن هرگز فرستاده نمی‌شود (رزرو و رول‌اوت مثل قبل)
+    window.localStorage.removeItem('filter_sheet_navid');
+    expect(insToCoverage({ base: 'tamin', supp: 'none', birth: '2010-12-31' })).toEqual({ primary_coverage: { payer: 'tamin' } });
+    // پیش‌نمایش شخصی (?filter_sheet_navid=1): سنِ مراجعه‌کننده از تاریخ تولد ⇒ patient_age (قاعدهٔ سنیِ لوتولی)، با بیمه یا بی آن
+    window.localStorage.setItem('filter_sheet_navid', 'on');
     const age = new Date().getUTCFullYear() - 2010 - 1;
     expect(insToCoverage({ base: 'tamin', supp: 'none', birth: '2010-12-31' })).toEqual({ primary_coverage: { payer: 'tamin' }, patient_age: age });
     expect(insToCoverage({ base: 'none', supp: 'none', birth: '2010-12-31' })).toEqual({ patient_age: age });
     expect(insToCoverage({ base: 'none', supp: 'none', birth: 'نامعتبر' })).toEqual({});
+    window.localStorage.removeItem('filter_sheet_navid');
   });
 });

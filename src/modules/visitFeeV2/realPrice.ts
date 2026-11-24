@@ -19,6 +19,21 @@ export type { VisitFeeV2Book } from './visitFeeV2';
 // کلیدهای پیش‌نمایش؛ 'none' یعنی ندارد. birth: تاریخ تولد (YYYY-MM-DD) از استعلام یا ورود خود بیمار — سن برای قاعده‌های سنی لوتولی
 export type RealIns = { base: string; supp: string; birth?: string };
 
+/**
+ * سن فقط در پیش‌نمایش شخصیِ فیلترهای جدید (?filter_sheet_navid=1 در همین مرورگر) به لوتولی می‌رود؛ برای بقیه — رزرو و قیمتِ
+ * رول‌اوت هم — مثل قبل، بی patient_age. (همان کلید و کوکیِ useFilterSheetPreview، این‌جا سبک خوانده می‌شود تا این فایل
+ * ماژول‌های جست‌وجو را نکشد.)
+ */
+const agePreviewOn = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.localStorage.getItem('filter_sheet_navid') === 'on') return true;
+  } catch {
+    /* ignore */
+  }
+  return /(?:^|;\s*)filter_sheet_navid=on/.test(document.cookie);
+};
+
 /** سنِ کامل (سال) از تاریخ تولد؛ نامعتبر ⇒ undefined */
 const ageOf = (birth?: string, today = new Date()): number | undefined => {
   const m = String(birth ?? '').match(/^(\d{4})-(\d{2})-(\d{2})/);
@@ -39,7 +54,7 @@ export const insToCoverage = (ins?: RealIns | null) => {
   if (base) out.primary_coverage = { payer: base };
   if (ins && ins.supp && ins.supp !== 'none') out.secondary_coverage = { payer: ins.supp };
   // سنِ مراجعه‌کننده (ویژگیِ patient_age لوتولی): پزشکِ پرو با قاعدهٔ سنی (مثلاً «زیر ۱۵ سال · تامین») با آن قیمت می‌دهد؛ بقیه بی‌اثر
-  const age = ageOf(ins?.birth);
+  const age = agePreviewOn() ? ageOf(ins?.birth) : undefined;
   if (age !== undefined) out.patient_age = age;
   return out;
 };
@@ -321,7 +336,7 @@ const realOfficeId = (slug: string) => realOffice(slug)?.office.user_center_id;
 /** همان مطب، بیرون از این فایل: کارتِ جستجو قیمت را فقط وقتی نشان می‌دهد که این مطب یکی از مطب‌های همان کارت باشد. */
 export const getRealOfficeId = (slug: string): string | undefined => realOfficeId(slug);
 
-const insKey = (ins?: RealIns | null) => `${ins?.base ?? 'none'}|${ins?.supp ?? 'none'}|${ageOf(ins?.birth) ?? ''}`;
+const insKey = (ins?: RealIns | null) => `${ins?.base ?? 'none'}|${ins?.supp ?? 'none'}|${insToCoverage(ins).patient_age ?? ''}`;
 
 /** سهمِ این بیمار (ریال) برای این خدمت با بیمه‌اش، از برآوردِ لوتولی؛ تا نیامده undefined. */
 export const getRealShare = (slug: string, serviceId: string, ins?: RealIns | null): number | undefined => {
