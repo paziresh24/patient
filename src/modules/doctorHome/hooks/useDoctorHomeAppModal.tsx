@@ -6,6 +6,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/router';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { DsDrawer } from '../components/DsDrawer';
+import { WidgetSubscriptionBar } from '../widgetSubscriptions/WidgetSubscriptionBar';
+import { WidgetSubscriptionCancelSheet } from '../widgetSubscriptions/WidgetSubscriptionCancelSheet';
 import { sheetDrawerProps, useSheetRoute } from './useSheetRoute';
 
 const APP_SHEET_KEY = 'hamdast-app';
@@ -86,6 +88,7 @@ export const DoctorHomeAppModalProvider = ({ children }: { children: ReactNode }
       >
         {appSheet.open && appKey ? (
           <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+            {!runFullscreen ? <WidgetSubscriptionBar appKey={appKey} /> : null}
             <AppFrame
               key={appKey}
               appKey={appKey}
@@ -99,6 +102,7 @@ export const DoctorHomeAppModalProvider = ({ children }: { children: ReactNode }
           </div>
         ) : null}
       </DsDrawer>
+      <WidgetSubscriptionCancelSheet />
     </DoctorHomeAppModalContext.Provider>
   );
 };

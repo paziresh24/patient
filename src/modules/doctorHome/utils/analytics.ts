@@ -23,6 +23,8 @@ type DoctorHomeFeature =
   | 'tools_see_all'
   | 'tools_browse'
   | 'widget_open'
+  | 'widget_subscription_cancel'
+  | 'widget_subscriptions_toggle'
   | 'view_mode_switch'
   | 'shortcut_workhours'
   | 'shortcut_vacation'
