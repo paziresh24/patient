@@ -34,7 +34,7 @@ export const StatsCard = ({ rating, count }: { rating?: number | null; count?: n
 export const QualityCard = () => (
   <section className="flex w-full flex-col gap-4 rounded-xl bg-white p-4 text-[#2b2f33] shadow-sm" aria-labelledby="rv2-quality-title">
     <div className="flex items-center justify-between gap-3">
-      <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-[#f8f9fa] text-[#008a8a]" aria-hidden>
+      <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-white text-[#008a8a]" aria-hidden>
         <MessageIcon />
       </span>
       <div className="flex min-w-0 flex-1 flex-col items-start justify-center text-start">
@@ -45,7 +45,7 @@ export const QualityCard = () => (
     </div>
     <a
       href={ANSWER_QUALITY_URL}
-      className={`inline-flex min-h-[44px] items-center justify-center self-start rounded-xl px-4 text-sm font-bold no-underline ${TONAL}`}
+      className={`flex min-h-[44px] w-full items-center justify-center rounded-xl px-4 text-sm font-bold no-underline ${TONAL}`}
     >
       مشاهده تحلیل
     </a>
