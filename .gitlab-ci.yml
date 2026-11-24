@@ -94,6 +94,9 @@ auto-merge-safe:
     # DR-43 area-page unit specs: same scoped pattern — if it ran, it must be green.
     - job: dr43-area-unit
       optional: true
+    # Search box parity (the plain-React box vs the generated PlasmicSearch): if it ran, it must be green.
+    - job: search-box-unit
+      optional: true
   rules:
     # same condition as ai-review (it `needs:` it): no review, so nothing to auto-merge either
     - if: $CI_MERGE_REQUEST_IID && $CI_COMMIT_MESSAGE !~ /\[skip ai-review\]/
@@ -442,6 +445,53 @@ promoted-card-unit:
       changes:
         - src/modules/search/**/*
         - src/common/services/topSuggestedCardView*
+        - jest.config.js
+        - jest.setup.js
+        - package.json
+# Search box (docs/performance.md §۳.۲۷): the box on /, /apphome, /s, the doctor-home patient tab and the
+# header search button is plain React reproducing PlasmicSearch (markup, classes, ids, handlers, events,
+# requests, URLs). The parity spec runs every gesture on both and compares; a Plasmic regenerate that changes
+# the box must turn this red. The other suites pin the Suggestion wrapper and the instant-results gate.
+# Same pattern as dr43-area-unit above. Local equivalent: npx jest --ci <the spec files below>
+search-box-unit:
+  stage: perf
+  interruptible: true
+  needs:
+    - job: ci-app-image
+  variables:
+    PATIENT_CI_IMAGE: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:ci-$CI_COMMIT_SHORT_SHA"
+    NODE_ENV: "test"
+  image:
+    name: "$PATIENT_CI_IMAGE"
+    pull_policy: if-not-present
+  timeout: 15m
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - runner_configuration_error
+      - stuck_or_timeout_failure
+      - api_failure
+      - unknown_failure
+  script:
+    - ln -sfn /app/node_modules node_modules
+    - >-
+      npx jest --ci --maxWorkers=2 --json --outputFile=jest-search-box.json
+      src/modules/search/view/suggestion/searchBox/searchBox.parity.spec.tsx
+      src/modules/search/view/suggestion/suggestion.spec.tsx
+      src/modules/search/view/suggestion/suggestion.hint.spec.tsx
+      src/modules/search/view/suggestion/suggestion.cityChange.spec.tsx
+      .plasmic/SearchInstantResultsGate.spec.tsx
+    # Paths are OR-ed patterns: a renamed/deleted spec would silently drop out. Fail unless all 5 ran.
+    - node -e "const r=require('./jest-search-box.json'); if (r.numTotalTestSuites !== 5) { console.error('search-box-unit expected 5 suites, ran ' + r.numTotalTestSuites); process.exit(1); } console.log('suites=' + r.numTotalTestSuites + ' tests=' + r.numTotalTests)"
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+      changes:
+        - src/modules/search/**/*
+        - .plasmic/plasmic/paziresh_24_search/**/*
+        - .plasmic/plasmic/paziresh_24_factor/PlasmicTextInput*
+        - .plasmic/plasmic/fragment_design_system/PlasmicButton*
+        - .plasmic/SearchInstantResultsGate.spec.tsx
         - jest.config.js
         - jest.setup.js
         - package.json

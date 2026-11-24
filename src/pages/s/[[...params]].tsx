@@ -60,7 +60,6 @@ import { areaRobots, listingPageJsonLds } from '@/modules/search/functions/areaP
 import { areaNotFoundFor } from '@/modules/search/functions/areaNotFound';
 import { listingCanonicalUrl } from '@/modules/search/functions/listingCanonical';
 import Suggestion from '@/modules/search/view/suggestion';
-import { preloadSearchBox } from '@/modules/search/view/suggestion/suggestion';
 import { loadResultsCode } from '@/modules/search/functions/resultsCode';
 import { useShowPlasmicSuggestion } from '@/modules/search/hooks/useShowPlasmicSuggestion';
 import buildListingSeoExperiment from '@/modules/search/functions/buildListingSeoExperiment';
@@ -116,11 +115,10 @@ import Button from '@/common/components/atom/button';
 import { getHost, HeaderBag } from '@/common/utils/getHost';
 
 // Start loading the lazy parts of the first render as soon as this page's code runs (on a client
-// navigation: before its first render), so the search box and the results list render in their
-// first commit instead of a painted frame later. Same chunks this page renders anyway.
-// docs/performance.md §۳.۲۱
+// navigation: before its first render), so the results list renders in its first commit instead of a
+// painted frame later. Same chunks this page renders anyway. (The search box is plain React now, part
+// of this page's own code: §۳.۲۷.) docs/performance.md §۳.۲۱
 if (typeof window !== 'undefined') {
-  preloadSearchBox().catch(() => {});
   loadResultsCode();
 }
 

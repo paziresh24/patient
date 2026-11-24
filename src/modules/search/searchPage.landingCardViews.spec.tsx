@@ -37,7 +37,7 @@ jest.mock('next/router', () => ({
   useRouter: () => ({ ...route, events: { on() {}, off() {} }, push() {}, replace() {}, prefetch: async () => undefined }),
 }));
 jest.mock('@/modules/search/view/suggestion', () => ({ __esModule: true, default: () => null }));
-jest.mock('@/modules/search/view/suggestion/suggestion', () => ({ preloadSearchBox: async () => undefined }));
+jest.mock('@/modules/search/view/suggestion/suggestion', () => ({ __esModule: true, default: () => null, Suggestion: () => null }));
 jest.mock('@/modules/search/components/filters/mobileToolbar', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/modules/search/components/filters/rowFilter', () => ({ __esModule: true, default: () => null }));
 jest.mock('@/modules/search/view/filter', () => ({ __esModule: true, default: () => null }));
