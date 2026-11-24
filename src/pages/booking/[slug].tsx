@@ -17,6 +17,7 @@ import { splunkInstance } from '@/common/services/splunk';
 import Link from 'next/link';
 import DoctorInfo from '@/modules/myTurn/components/doctorInfo';
 import FactorTopCard, { friendlyDay } from '@/modules/visitFeeV2/factorTopCard';
+import { useDoctorCenterServices } from '@/common/apis/services/doctor/getDoctorCenterServices';
 import { RoleAvatarFrame } from '@/modules/profile/components/roleAvatarFrame';
 import { isClaimedByCenters } from '@/modules/profile/utils/providerRolePreview';
 import { useVerifiedProviderRole } from '@/modules/profile/hooks/useVerifiedProviderRole';
@@ -161,10 +162,15 @@ const Booking = () => {
     router.query.centerId !== CENTERS.CONSULT &&
     !wrapAvatar &&
     !(slug && getLocalPrivateSpecialistsConfig(slug)?.inlineOnBookingError);
+  // Same list (and the same cached request) the booking steps pick the service from.
+  const centerServicesQuery = useDoctorCenterServices(slug ?? '', showNewTopCard ? (router.query.centerId as string) : undefined);
   const selectedServiceTitle = useMemo(() => {
-    const service = (selectedCenter as any)?.services?.find((item: any) => item.id === router.query.serviceId);
-    return typeof service?.alias_title === 'string' ? service.alias_title.trim() || undefined : undefined;
-  }, [selectedCenter, router.query.serviceId]);
+    const serviceId = router.query.serviceId?.toString();
+    const fromApi = centerServicesQuery.data?.find(item => item.service?.id === serviceId)?.service?.title;
+    const fromProfile = (selectedCenter as any)?.services?.find((item: any) => item.id === serviceId)?.alias_title;
+    const title = fromApi ?? fromProfile;
+    return typeof title === 'string' ? title.trim() || undefined : undefined;
+  }, [centerServicesQuery.data, selectedCenter, router.query.serviceId]);
   const bookingTime = useMemo(() => {
     if (!router.query?.time) return null;
     const m = moment(router.query.time as string);

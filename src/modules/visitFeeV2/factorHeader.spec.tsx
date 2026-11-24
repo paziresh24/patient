@@ -22,6 +22,10 @@ jest.mock('@/common/apis/services/booking/getBookDetails', () => ({
   // نوبتِ نگه‌داشته: سرویسِ جزئیاتِ نوبت هیچ ردیفی ندارد
   useBookDetailsQuery: () => ({ isSuccess: true, status: 'success', data: { data: { result: mockRows } } }),
 }));
+var mockCenterServices: any[] = [];
+jest.mock('@/common/apis/services/doctor/getDoctorCenterServices', () => ({
+  useDoctorCenterServices: (_slug: string, centerId?: string) => ({ data: centerId ? mockCenterServices : undefined }),
+}));
 jest.mock('@/common/apis/services/doctor/validateDoctorSlug', () => ({ validateDoctorSlug: (slug: string) => mockValidate(slug) }));
 jest.mock('@/modules/login/store/userInfo', () => ({ useUserInfoStore: (selector: any) => selector({ isLogin: true, pending: false, info: {} }) }));
 jest.mock('@/modules/login/context/loginModal', () => ({ useLoginModalContext: () => ({ handleOpenLoginModal: jest.fn() }) }));
@@ -58,6 +62,7 @@ beforeEach(() => {
   localStorage.clear();
   mockRows = [];
   mockCenterId = 'center-1';
+  mockCenterServices = [];
   mockValidate.mockReset();
   mockValidate.mockResolvedValue({ owner_id: 'o', slug: SLUG, user_id: USER_ID });
 });
@@ -157,5 +162,15 @@ describe('مقاومت و اولویت', () => {
     mount();
     await screen.findByText('ویزیت آنلاین');
     expect(screen.queryByTestId('factor-top-card')).toBeNull();
+  });
+
+  it('ردیفِ نوبت نامِ خدمت ندارد ⇒ نامِ همان خدمت از فهرستِ خدمت‌های مرکز (مثلِ مراحلِ نوبت)', async () => {
+    mockCenterServices = [{ id: 'cs', service: { id: 'svc-1', title: 'سونوگرافی' } }, { id: 'cs2', service: { id: 'svc-2', title: 'ویزیت' } }];
+    mockRows = [
+      { doctor_name: 'الف', doctor_family: 'ب', doctor_slug: 'dr-x', center_name: 'مطب', center_type: '1', book_time_string: '1405/09/02 13:00', services: [{ id: 'svc-1' }], expertises: [] },
+    ];
+    mount();
+    await screen.findByText('سونوگرافی');
+    expect(screen.queryByText('ویزیت درمانی')).toBeNull();
   });
 });
