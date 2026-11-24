@@ -25,6 +25,7 @@ type DoctorHomeFeature =
   | 'widget_open'
   | 'widget_subscription_cancel'
   | 'widget_subscriptions_toggle'
+  | 'widget_subscriptions_close'
   | 'view_mode_switch'
   | 'shortcut_workhours'
   | 'shortcut_vacation'

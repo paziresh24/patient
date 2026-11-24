@@ -83,3 +83,17 @@ test('home card: folding it is remembered', () => {
   render(<ActiveSubscriptionsCard />);
   expect(screen.getByRole('button', { name: /اشتراک‌های فعال/ })).toHaveAttribute('aria-expanded', 'false');
 });
+
+test('home card: × closes the whole card and it stays closed; a new renewing widget brings it back', () => {
+  mockData.items = [sub()];
+  const { container, unmount } = render(<ActiveSubscriptionsCard />);
+  fireEvent.click(screen.getByRole('button', { name: 'بستن' }));
+  expect(container).toBeEmptyDOMElement();
+  unmount();
+  const again = render(<ActiveSubscriptionsCard />);
+  expect(again.container).toBeEmptyDOMElement();
+  again.unmount();
+  mockData.items = [sub(), sub({ app_key: 'secretary', app_name: 'منشی' })];
+  render(<ActiveSubscriptionsCard />);
+  expect(screen.getByText('منشی')).toBeInTheDocument();
+});
