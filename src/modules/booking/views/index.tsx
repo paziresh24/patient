@@ -124,7 +124,7 @@ import { isDabbehRolloutSlug } from '@/modules/dabbeh/rollout';
 import { isPsychologistProfile } from '@/modules/profile/utils/psychologistWording';
 import { serverNow } from '@/modules/dabbeh/functions/serverClock';
 import dynamic from 'next/dynamic';
-import { useBookingOpeningFlag, useBookingOpeningQueueFlag } from '../functions/bookingOpeningFlag';
+import { useBookingOpeningFlag, useBookingOpeningQueueFlag, useOpeningQueueDoctorsPending } from '../functions/bookingOpeningFlag';
 import { letOpeningCentersInEarly } from '../functions/openingQueue';
 import { useOpeningQueue } from '../hooks/useOpeningQueue';
 import { useBookingOpeningFlow } from '../hooks/useBookingOpeningFlow';
@@ -197,7 +197,8 @@ const BookingSteps = (props: BookingStepsProps) => {
     return () => clearTimeout(timer);
   }, []);
   const growthbookConfigured = !!getConfig()?.publicRuntimeConfig?.GROWTHBOOK_CLIENT_KEY;
-  const flagsPending = growthbookConfigured && !growthbook?.ready && !flagsWaitOver;
+  const queueDoctorsPending = useOpeningQueueDoctorsPending();
+  const flagsPending = ((growthbookConfigured && !growthbook?.ready) || queueDoctorsPending) && !flagsWaitOver;
   // «شمارش معکوس باز شدن نوبت‌ها» (functions/bookingOpeningFlag): off = this page behaves exactly as before.
   // The queue replaces it where both are on.
   const countdownFlagOn = useBookingOpeningFlag(slug);

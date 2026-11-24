@@ -75,7 +75,7 @@ import { useDabbehOnProfile } from '@/modules/dabbeh/rollout';
 import { useQueueEnabled } from '@/modules/dabbeh/useQueueEnabled';
 import { registerVisitFeeV2Doctor } from '@/modules/visitFeeV2/realPrice';
 
-// Opening queue (flag `booking-opening-queue`): only flagged doctors render it, so nobody else downloads it.
+// Opening queue (the queue service's doctor list, GET /doctors): only listed doctors render it, so nobody else downloads it.
 // Client-only: the /dr HTML is cached at the CDN for hours, so the server never renders a time of an opening.
 const OpeningQueueProfile = dynamic<OpeningQueueProfileProps>(
   () => import('@/modules/booking/components/openingQueue/openingQueueProfile'),
@@ -199,7 +199,7 @@ export const Services = ({
     openingFlagOn && !preview && !dabbehOn && samanQuery.data
       ? { slug, samanData: samanQuery.data, onFire: () => void samanQuery.refetch() }
       : undefined;
-  // Opening queue (flag `booking-opening-queue`, off = as before): while an in-person center's queue is on, its box
+  // Opening queue (the queue service's doctor list, off = as before): while an in-person center's queue is on, its box
   // stands in for the in-person card, on this page from the countdown to the result (there is no queue page).
   const queueFlagOn = useBookingOpeningQueueFlag(slug);
   const queueCenters = useMemo(

@@ -2,6 +2,8 @@ import { getFeatureValueForSlug } from '@/common/growthbook/isOnForSlug';
 import type { GrowthBook } from '@growthbook/growthbook-react';
 import { useGrowthBook } from '@growthbook/growthbook-react';
 import { useMemo } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { ServerStateKeysEnum } from '@/common/apis/serverStateKeysEnum';
 
 /**
  * GrowthBook flag of the opening countdown (see ./bookingOpening.ts). Off unless its value for this doctor is
@@ -30,15 +32,6 @@ const isSlugFlagOn = (growthbook: GrowthBook | undefined | null, flag: string, s
 export const isBookingOpeningCountdownOn = (growthbook: GrowthBook | undefined | null, slug?: string | null): boolean =>
   isSlugFlagOn(growthbook, BOOKING_OPENING_COUNTDOWN_FLAG, slug);
 
-/**
- * GrowthBook flag of the opening queue (see ./openingQueue.ts), same value rules as the countdown's. When both are
- * on for a doctor the queue wins and the countdown stays off.
- */
-export const BOOKING_OPENING_QUEUE_FLAG = 'booking-opening-queue';
-
-export const isBookingOpeningQueueOn = (growthbook: GrowthBook | undefined | null, slug?: string | null): boolean =>
-  isSlugFlagOn(growthbook, BOOKING_OPENING_QUEUE_FLAG, slug);
-
 /** Re-evaluated when GrowthBook's features (re)load: the provider re-renders every consumer then. */
 export const useBookingOpeningFlag = (slug?: string | null): boolean => {
   const growthbook = useGrowthBook();
@@ -46,8 +39,31 @@ export const useBookingOpeningFlag = (slug?: string | null): boolean => {
   return useMemo(() => isBookingOpeningCountdownOn(growthbook, slug), [growthbook, features, slug]);
 };
 
+/**
+ * The opening queue (see ./openingQueue.ts) is on for a doctor when the queue service lists them
+ * (GET /booking/v2/opening-queue/doctors). Not a GrowthBook flag: who is in the queue is decided on the server side
+ * only, the same list the clinic locks by (owner 2026-11-24: GrowthBook «قابل دور زدنه»). Not loaded yet / failed =
+ * off, and the pages behave exactly as before. When both are on for a doctor the queue wins and the countdown stays off.
+ */
+export const isOpeningQueueDoctor = (slugs: string[] | undefined | null, slug?: string | null): boolean =>
+  !!slug && Array.isArray(slugs) && slugs.some(item => decode(item) === decode(slug));
+
+const useOpeningQueueDoctors = () =>
+  useQuery(
+    [ServerStateKeysEnum.OpeningQueueDoctors],
+    // loaded on use: this module stays free of the API client (its pure helpers are tested without Next's config)
+    () => import('@/common/apis/services/booking/openingQueue').then(api => api.getOpeningQueueDoctors()),
+    {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+      retry: 2,
+    },
+  );
+
 export const useBookingOpeningQueueFlag = (slug?: string | null): boolean => {
-  const growthbook = useGrowthBook();
-  const features = growthbook?.getFeatures?.();
-  return useMemo(() => isBookingOpeningQueueOn(growthbook, slug), [growthbook, features, slug]);
+  const { data } = useOpeningQueueDoctors();
+  return useMemo(() => isOpeningQueueDoctor(data, slug), [data, slug]);
 };
+
+/** true until the queue's doctor list has its first answer (or gave up): a page may wait for it, as for GrowthBook. */
+export const useOpeningQueueDoctorsPending = (): boolean => useOpeningQueueDoctors().isLoading;
