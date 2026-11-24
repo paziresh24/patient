@@ -3,6 +3,7 @@ import ChevronIcon from '@/common/components/icons/chevron';
 import dynamic from 'next/dynamic';
 import { preloadDynamic } from '@/common/utils/preloadDynamic';
 import { useEffect } from 'react';
+import { sendMenuEvent } from '../menuEvents';
 import BackDrop from './backdrop';
 import { MenuItem } from './menuItem';
 import SidebarNav from './sidebarNav';
@@ -32,7 +33,9 @@ const Sidebar = ({ menus, closeSidebar, isOpen }: SidebarProps) => {
     const closeOnLinkClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target?.closest?.('[data-mobile-sidebar]')) return;
-      if (!target.closest('a')) return;
+      const link = target.closest('a');
+      if (!link) return;
+      sendMenuEvent('link_click', { href: link.getAttribute('href') ?? undefined, title: link.textContent?.trim() });
       closeSidebar();
     };
     document.addEventListener('click', closeOnLinkClick, true);
