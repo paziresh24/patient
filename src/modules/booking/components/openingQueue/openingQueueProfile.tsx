@@ -31,6 +31,7 @@ import {
 import useOpeningQueue, { QUEUE_ANY_SERVICE } from '../../hooks/useOpeningQueue';
 import SelectUser from '../../views/selectUser/selectUser';
 import CountdownDigits from './countdownDigits';
+import ResultFeedback from './resultFeedback';
 
 /** an in-person center of the doctor, as the profile holds it */
 export interface OpeningQueueCenter {
@@ -542,6 +543,7 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
               },
             },
           ],
+          component: <ResultFeedback ticket={ticket} onAnswer={score => track('feedback', { score, state: 'booked' })} />,
         },
       });
     }
@@ -573,15 +575,20 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
             kind === 'full' ? 'هرچه درخواست زودتر ثبت شود، احتمال دریافت نوبت بیشتر است.' : undefined,
           ].filter(Boolean),
         },
-        footer: substitute
-          ? {
-              component: (
+        footer: {
+          component: (
+            <>
+              {substitute && (
                 <div onClickCapture={() => track('substitute_click')} data-testid="opening-queue-substitute">
                   {substitute}
                 </div>
-              ),
-            }
-          : undefined,
+              )}
+              {ticket && (
+                <ResultFeedback ticket={ticket} onAnswer={score => track('feedback', { score, state: 'not_booked', reason_kind: kind })} />
+              )}
+            </>
+          ),
+        },
       });
     }
 

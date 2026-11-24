@@ -60,6 +60,8 @@ export type OpeningQueueTicket = {
    * (first in line next time); patient: the clinic refused this person for their own reason. Older services send none.
    */
   reason_kind?: 'full' | 'ours' | 'patient' | null;
+  /** the answer to «how was it?» after the result: 1 bad, 2 so-so, 3 good; null until answered. Older services send none. */
+  feedback?: 1 | 2 | 3 | null;
 };
 
 export type OpeningQueueParams = {
@@ -114,4 +116,13 @@ export const enterOpeningQueue = async (
 ) => {
   const { data } = await apiGatewayClient.post<OpeningQueueTicket>('/booking/v2/opening-queue/tickets', body);
   return data;
+};
+
+/** «تجربه‌تان چطور بود؟» after the result: one answer per ticket (the first one counts). */
+export const sendOpeningQueueFeedback = async (ticketId: string, score: 1 | 2 | 3) => {
+  const { data } = await apiGatewayClient.post<{ feedback: number }>(
+    `/booking/v2/opening-queue/tickets/${encodeURIComponent(ticketId)}/feedback`,
+    { score },
+  );
+  return data?.feedback ?? score;
 };
