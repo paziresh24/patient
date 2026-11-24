@@ -91,7 +91,10 @@ test('with a category: no «متخصص», count + fee, the button and the box op
   expect(bar.textContent).toContain('۵ پزشک آنلاین');
   expect(bar.textContent).toContain('+۲');
   expect(bar.textContent).not.toContain('بدون نوبت');
-  expect(bar.textContent).toContain('از ۴۰٬۰۰۰ تومان');
+  // owner 2026-11-24: no price on the banner
+  expect(bar.textContent).not.toContain('تومان');
+  expect(bar.textContent).toContain('گفت‌وگوی متنی');
+  expect(bar.textContent).toContain('تماس تلفنی');
   expect(bar.querySelectorAll('img')).toHaveLength(3);
   expect(sent('bar-view')[0].event.design).toBe('v2');
   fireEvent.click(screen.getByText('شروع گفت‌وگو'));

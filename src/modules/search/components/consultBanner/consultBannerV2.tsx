@@ -1,4 +1,4 @@
-import { useOnlineVisitPriceWithVat, withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
+import { withOnlineVisitVat } from '@/common/utils/onlineVisitPriceWithVat';
 import { getImageUrl } from '@/common/utils/getImageUrl';
 import { isDefaultDoctorProfileImage } from '@/modules/profile/utils/doctorProfileImageUrl';
 import getConfig from 'next/config';
@@ -65,10 +65,10 @@ const Chevron = () => (
     <path d="M15 5l-7 7 7 7" />
   </svg>
 );
-const Icon = ({ d }: { d: React.ReactNode }) => (
+const ChipIcon = ({ d }: { d: React.ReactNode }) => (
   <svg
-    width="14"
-    height="14"
+    width="13"
+    height="13"
     viewBox="0 0 24 24"
     fill="none"
     stroke="#94a3b8"
@@ -81,7 +81,6 @@ const Icon = ({ d }: { d: React.ReactNode }) => (
     {d}
   </svg>
 );
-const Sep = () => <span className="h-[3px] w-[3px] shrink-0 rounded-full bg-slate-300" aria-hidden="true" />;
 
 const faNum = (n: number) => n.toLocaleString('fa-IR');
 
@@ -91,7 +90,7 @@ const MIN_COUNT_SHOWN = 3;
 /**
  * بنر ویزیت آنلاین، طرح سوم (۲۳ نوامبر ۲۰۲۶؛ ترکیب طرح مرجع مهدی و نسخهٔ خلوت):
  * عنوان + برچسب سبز «N پزشک آماده» (همان قاعدهٔ «آماده شروع ویزیت» کارت‌ها: نوبت آنلاین تا ۱۵ دقیقهٔ دیگر)،
- * «متنی و تلفنی · از X تومان»، سه عکس هم‌اندازهٔ پزشکان واقعی با نقطهٔ سبز + «+N»، دکمهٔ گرد «شروع گفت‌وگو».
+ * «گفت‌وگوی متنی» و «تماس تلفنی» (بدون قیمت، مهدی ۲۴ نوامبر)، سه عکس هم‌اندازهٔ پزشکان واقعی با نقطهٔ سبز + «+N»، دکمهٔ گرد «شروع گفت‌وگو».
  * هیچ‌جا «متخصص» نمی‌گوید (زیر یک تخصص، کارشناس و دانشجوی تخصص هم هست). لمس به فهرست ویزیت آنلاین همان تخصص می‌رود.
  * «آماده» به ساعت وابسته است: بعد از mount حساب می‌شود تا HTML سرور و مرورگر یکی بماند.
  */
@@ -111,9 +110,10 @@ export const ConsultBannerV2 = ({
   onBox: () => void;
   onButton: (e: { stopPropagation: () => void }) => void;
 }) => {
-  const includeVat = useOnlineVisitPriceWithVat('search');
+  // no price on the banner any more: no need to join the VAT price experiment here
+  const includeVat = false;
   const all = onlineSummary(result, includeVat);
-  const { count, minPriceToman } = all;
+  const { count } = all;
   // «آماده» depends on the clock: computed after mount so server and browser HTML stay the same
   const [readyDocs, setReadyDocs] = useState<unknown[] | null>(null);
   useEffect(() => {
@@ -137,7 +137,7 @@ export const ConsultBannerV2 = ({
       data-testid={testId}
       data-design="v2"
       onClick={onBox}
-      className="relative mb-3 cursor-pointer rounded-2xl border border-indigo-100 bg-gradient-to-b from-[#f5f8ff] to-white to-70% px-4 py-5 md:hidden"
+      className="relative mb-3 cursor-pointer rounded-2xl border border-[#dbe4ff] bg-gradient-to-br from-[#eef3ff] via-[#f7f9ff] to-white px-4 py-[18px] shadow-[0_1px_2px_rgba(15,23,42,0.04),0_4px_14px_-6px_rgba(56,97,251,0.18)] md:hidden"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[15px] font-extrabold leading-6 text-slate-900">{title}</span>
@@ -150,19 +150,21 @@ export const ConsultBannerV2 = ({
         </span>
       </div>
 
-      <div className="mt-1.5 flex items-center gap-2 whitespace-nowrap text-xs text-slate-500">
+      {/* owner 2026-11-24: no price on the banner — only how the visit happens, as plain gray text, not chips (must not look tappable) */}
+      <div className="mt-1.5 flex h-5 items-center gap-2 whitespace-nowrap text-xs text-slate-500">
         <span className="inline-flex items-center gap-1">
-          <Icon d={<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />} />
-          متنی و تلفنی
+          <ChipIcon d={<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z" />} />
+          گفت‌وگوی متنی
         </span>
-        {minPriceToman !== null && (
-          <>
-            <Sep />
-            <span>
-              از <b className="font-bold text-slate-900">{faNum(minPriceToman)}</b> تومان
-            </span>
-          </>
-        )}
+        <span className="h-[3px] w-[3px] rounded-full bg-slate-300" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1">
+          <ChipIcon
+            d={
+              <path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z" />
+            }
+          />
+          تماس تلفنی
+        </span>
       </div>
 
       <div className="mt-3 flex items-center justify-between">
