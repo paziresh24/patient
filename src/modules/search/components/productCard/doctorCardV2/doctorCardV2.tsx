@@ -1538,7 +1538,13 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
         {/* محمد 2026-11-10: «تو چشم نیست و خیلی کوچیکه … رنگش یکم تغییر کنه» و «ایکون شیر و بوکمارک میاد پایین … جاش همیشه اون بالاس».
             برچسبِ سبزِ توپُر (همان رنگِ «پیشنهاد»ِ کارتِ امروز) در ردیفِ اول؛ ذخیره و اشتراک در همان ردیف، همان گوشه. */}
         {props.topLabel && (
-          <div className="flex items-center justify-between gap-2 mb-2.5 -mt-0.5 min-h-6">
+          // the label row sits above the profile part: a tap on the label (or its row) opens the profile too, the share /
+          // bookmark buttons in it keep their own click (profileClickThrough)
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
+          <div
+            className="flex items-center justify-between gap-2 mb-2.5 -mt-0.5 min-h-6"
+            onClick={event => openProfileOnPlainClick(event, nameLink.current)}
+          >
             <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0EA35A] text-white px-2.5 py-1 text-[12px] md:text-[12.5px] font-bold leading-4 shadow-[0_1px_2px_rgba(14,163,90,0.25)]">
               <svg viewBox="0 0 24 24" className="block w-3.5 h-3.5" aria-hidden fill="currentColor">
                 <path d="M12 2.5l1.9 5.3 5.3 1.9-5.3 1.9L12 16.9l-1.9-5.3-5.3-1.9 5.3-1.9zM18.5 14.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" />
