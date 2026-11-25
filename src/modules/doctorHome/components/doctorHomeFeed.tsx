@@ -11,7 +11,6 @@ import { FeedQuickActionsSection } from './feedQuickActionsSection';
 import { FeedReviewsSection } from './feedReviewsSection';
 import { FeedWidgetsSection } from './feedWidgetsSection';
 import { FeedWidgetPromo } from './feedWidgetPromo';
-import { ActiveSubscriptionsCard } from '../widgetSubscriptions/ActiveSubscriptionsCard';
 
 interface DoctorHomeFeedProps {
   className?: string;
@@ -29,9 +28,6 @@ export const DoctorHomeFeed = ({ className }: DoctorHomeFeedProps) => {
             <FeedAlertsSection />
           </FeedMotion>
           <FeedWidgetPromo />
-          <FeedMotion index={1}>
-            <ActiveSubscriptionsCard />
-          </FeedMotion>
           <FeedMotion index={2}>
             <FeedQuickActionsSection />
           </FeedMotion>

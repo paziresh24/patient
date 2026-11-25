@@ -11,7 +11,6 @@ import { FeedGrowthPathSection } from './feedGrowthPathSection';
 import { FeedInsightSection } from './feedInsightSection';
 import { FeedMotion } from './feedMotion';
 import { FeedWidgetsSection } from './feedWidgetsSection';
-import { ActiveSubscriptionsCard } from '../widgetSubscriptions/ActiveSubscriptionsCard';
 
 export const DoctorHomeDesktopWorkstation = () => {
   const user = useUserInfoStore(state => state.info);
@@ -34,7 +33,6 @@ export const DoctorHomeDesktopWorkstation = () => {
         <main aria-label="مراجعین" className="flex min-w-0 flex-col gap-4">
           <FeedGreeting hideDateStrip hideStats workstationLayout />
           <FeedAlertsSection />
-          <ActiveSubscriptionsCard />
           <FeedQuickActionsSection />
           <FeedAppointmentsSection scheduleExpanded embedCenterStrip />
         </main>
