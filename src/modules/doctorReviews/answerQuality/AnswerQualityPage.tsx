@@ -5,7 +5,7 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import { useQuery } from '@tanstack/react-query';
 import Router from 'next/router';
 import { useState } from 'react';
-import { AnswerQualityError, fetchAnswerQuality, sendAnswerQualityFeedback } from './api';
+import { AnswerQualityError, fetchAnswerQuality, fetchAnswerQualityAvailable, sendAnswerQualityFeedback } from './api';
 import {
   FILE_ONLY_CONCERN,
   displayName,
@@ -88,7 +88,17 @@ const Card = ({ children, className }: { children: React.ReactNode; className?: 
  */
 export const AnswerQualityPage = ({ embedded = false }: { embedded?: boolean }) => {
   const me = useUserInfoStore(state => state.info);
-  const query = useQuery(['doctorReviews', 'answerQuality'], fetchAnswerQuality, { retry: 0, refetchOnWindowFocus: false });
+  // Only doctors inside the ravi-docside-pasokhgoei flag see the report (owner decision 2026-11-25);
+  // the report endpoint itself does not check the flag, so gate it client-side like the box does.
+  const available = useQuery(['doctorReviews', 'answerQualityAvailable'], fetchAnswerQualityAvailable, {
+    retry: 0,
+    refetchOnWindowFocus: false,
+  });
+  const query = useQuery(['doctorReviews', 'answerQuality'], fetchAnswerQuality, {
+    retry: 0,
+    refetchOnWindowFocus: false,
+    enabled: available.isSuccess,
+  });
 
   const close = () => {
     // the singleton, not useRouter: the embedded report also renders where no router is mounted (tests)
@@ -116,6 +126,16 @@ export const AnswerQualityPage = ({ embedded = false }: { embedded?: boolean }) 
         {body}
       </div>
     );
+
+  if (available.isLoading || (available.isFetching && !available.data)) return shell(<div className="flex justify-center py-16" role="status"><Loading /></div>);
+
+  if (available.data === false) {
+    return shell(
+      <Card className="space-y-3 text-center">
+        <p className="text-sm leading-7 text-slate-600">این گزارش هنوز برای شما فعال نشده است.</p>
+      </Card>,
+    );
+  }
 
   if (query.isLoading) return shell(<div className="flex justify-center py-16" role="status"><Loading /></div>);
 
