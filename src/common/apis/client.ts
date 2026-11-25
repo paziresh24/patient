@@ -12,6 +12,21 @@ import https from 'https';
 
 const isServer = typeof window === 'undefined';
 
+/**
+ * localStorage access throws SecurityError in browsers/webviews where storage is denied
+ * (e.g. Chrome with blocked cookies in certain webviews). `window.localStorage?.…` does not
+ * protect against that: reading the property itself throws. Guarded read for best-effort
+ * values (preview token) — never let it break a whole request.
+ */
+function safeLocalStorageGet(key: string): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.localStorage?.getItem(key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export const httpAgent = new http.Agent({ keepAlive: true, timeout: 15_000 });
 export const httpsAgent = new https.Agent({ keepAlive: true, timeout: 15_000 });
 
@@ -129,8 +144,9 @@ raviApisClient.interceptors.request.use(
     if (getCookie('token')) {
       (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
     }
-    if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
+    const previewToken = safeLocalStorageGet('fragment::previewToken');
+    if (previewToken) {
+      (config as any).headers['Authorization'] = 'Bearer ' + previewToken;
     }
     if (typeof Intl?.DateTimeFormat?.()?.resolvedOptions()?.timeZone == 'string') {
       (config as any).headers['accept-timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -249,8 +265,9 @@ clinicClient.interceptors.request.use(
     if (getCookie('token')) {
       (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
     }
-    if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
+    const previewToken = safeLocalStorageGet('fragment::previewToken');
+    if (previewToken) {
+      (config as any).headers['Authorization'] = 'Bearer ' + previewToken;
     }
     if (typeof Intl?.DateTimeFormat?.()?.resolvedOptions()?.timeZone == 'string') {
       (config as any).headers['accept-timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -283,8 +300,9 @@ samanClient.interceptors.request.use(
     if (getCookie('token')) {
       (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
     }
-    if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
+    const previewToken = safeLocalStorageGet('fragment::previewToken');
+    if (previewToken) {
+      (config as any).headers['Authorization'] = 'Bearer ' + previewToken;
     }
     if (typeof Intl?.DateTimeFormat?.()?.resolvedOptions()?.timeZone == 'string') {
       (config as any).headers['accept-timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -299,8 +317,9 @@ apiGatewayClient.interceptors.request.use(
     if (getCookie('token')) {
       (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
     }
-    if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
+    const previewToken = safeLocalStorageGet('fragment::previewToken');
+    if (previewToken) {
+      (config as any).headers['Authorization'] = 'Bearer ' + previewToken;
     }
     if (isPWA()) {
       (config as any).headers['isApplication'] = true;
@@ -329,8 +348,9 @@ paziresh24AppClient.interceptors.request.use(
     if (getCookie('token')) {
       (config as any).headers['Authorization'] = 'Bearer ' + getCookie('token');
     }
-    if (typeof window !== 'undefined' && window.localStorage?.getItem('fragment::previewToken')) {
-      (config as any).headers['Authorization'] = 'Bearer ' + window.localStorage.getItem('fragment::previewToken');
+    const previewToken = safeLocalStorageGet('fragment::previewToken');
+    if (previewToken) {
+      (config as any).headers['Authorization'] = 'Bearer ' + previewToken;
     }
     if (typeof Intl?.DateTimeFormat?.()?.resolvedOptions()?.timeZone == 'string') {
       (config as any).headers['accept-timezone'] = Intl.DateTimeFormat().resolvedOptions().timeZone;
