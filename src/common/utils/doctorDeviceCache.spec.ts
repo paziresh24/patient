@@ -1,4 +1,4 @@
-import { CENTERS_USER_NOT_FOUND } from '@/common/apis/services/doctor/centeredByUserId';
+import { CENTERS_USER_NOT_FOUND } from '@/common/apis/services/doctor/centersByUserId';
 import { isDoctorDeviceCached, shouldClearStaleDoctorDevice } from './doctorDeviceCache';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
