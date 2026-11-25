@@ -31,7 +31,7 @@ export const pageViewEvent = async ({
   enabledWidgets?: string[];
   slug: string;
 }) => {
-  await setTerminal();
+  await setTerminal().catch(() => undefined); // network failures (bots/offline) must not break the page-view flow
   if (centers.every((center: any) => !center.is_active)) {
     sendGaEvent({ action: 'activation-Doc', category: 'profile-notactive', label: 'activation' });
   }

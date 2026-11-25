@@ -53,7 +53,7 @@ export async function captureFirstTouchAttribution(): Promise<void> {
   trackNavigation();
   if (readCookie(FIRST_TOUCH_COOKIE)) return;
 
-  const terminalId = (await setTerminal()) as string | undefined;
+  const terminalId = (await setTerminal().catch(() => undefined)) as string | undefined; // a failed terminal call (bot crawl, offline) skips the id, the snapshot still saves
   const snapshot: FirstTouchAttribution = {
     referrer: document.referrer || '',
     landing_page: window.location.pathname,
