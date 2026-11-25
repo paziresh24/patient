@@ -8,6 +8,7 @@ const raw = (over: Record<string, unknown> = {}) => ({
   doctor_encounter: 5,
   explanation_of_issue: 4,
   center_id: '5532',
+  review_visibility: 'public',
   user_id: 7,
   waiting_time: 0,
   ...over,
@@ -32,10 +33,19 @@ describe('mapReview', () => {
     expect(review.isLowRating).toBe(false);
   });
 
-  it('a low score is private even with text', () => {
-    const review = mapReview(raw({ quality_of_treatment: 2, doctor_encounter: 3, explanation_of_issue: 3 }));
-    expect(review.isLowRating).toBe(true);
-    expect(review.isPrivate).toBe(true);
+  it('before Aban a low rating is private even with text', () => {
+    const legacy = { created_at: '2026-10-20 08:20:00+00:00', quality_of_treatment: 2, doctor_encounter: 3, explanation_of_issue: 3 };
+    expect(mapReview(raw(legacy)).isLowRating).toBe(true);
+    expect(mapReview(raw(legacy)).isPrivate).toBe(true);
+    expect(mapReview(raw({ ...legacy, avg_rate_value: 4 })).isPrivate).toBe(false);
+  });
+
+  it('after Aban only the public tag decides, not the rating', () => {
+    const lowScores = { quality_of_treatment: 2, doctor_encounter: 3, explanation_of_issue: 3 };
+    expect(mapReview(raw({ review_visibility: 'public', ...lowScores })).isPrivate).toBe(false);
+    expect(mapReview(raw({ review_visibility: 'doctor_only' })).isPrivate).toBe(true);
+    expect(mapReview(raw({ review_visibility: 'rejected' })).isPrivate).toBe(true);
+    expect(mapReview(raw({ review_visibility: null })).isPrivate).toBe(true);
   });
 
   it('falls back to avg_rate_value when sub-scores are missing', () => {

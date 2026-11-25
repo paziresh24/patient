@@ -1,4 +1,4 @@
-import { computeCardRate, isLowRating } from '@/modules/doctorReviews/utils/rating';
+import { computeCardRate, LOW_RATING_THRESHOLD } from '@/modules/doctorReviews/utils/rating';
 import type { ReviewV2 } from '../types';
 
 export const ONLINE_CENTER_ID = '5532';
@@ -12,6 +12,22 @@ const num = (value: unknown) => {
 
 const str = (value: unknown) => (value != null && value !== '' ? String(value) : undefined);
 
+/** 8 Aban 1405 00:00 Tehran = 2026-10-29 20:30 UTC (same gate as the public profile in ravi-webservices). */
+const PUBLIC_TAG_GATE_MS = Date.parse('2026-10-29T20:30:00Z');
+
+const createdAtMs = (value: unknown) => {
+  const parsed = Date.parse(String(value ?? '').trim().replace(' ', 'T'));
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+/** Under 3.5 by the card score: avg_rate_value first, the sub-score mean as fallback. */
+const isLowRated = (raw: Raw) => {
+  const avg = num(raw?.avg_rate_value);
+  if (avg != null) return avg < LOW_RATING_THRESHOLD;
+  const rate = computeCardRate(raw);
+  return rate != null && rate < LOW_RATING_THRESHOLD;
+};
+
 /** A row that answers another review (the doctor dashboard list returns replies mixed in). */
 export const replyParentId = (raw: Raw) => str(raw?.reply_to_feedback_id ?? raw?.replyToFeedbackId ?? raw?.parent_id);
 
@@ -19,7 +35,10 @@ export const mapReview = (raw: Raw): ReviewV2 => {
   const description = String(raw?.description ?? raw?.comment ?? '').trim();
   // the server's own average first; the sub-score mean only when it is missing
   const rating = num(raw?.avg_rate_value) ?? computeCardRate(raw) ?? null;
-  const low = isLowRating(raw);
+  // تا پیش از ۸ آبان ۱۴۰۵ امتیاز زیر ۳٫۵ خصوصی است؛ از ۸ آبان به بعد فقط تگ پابلیک عمومی‌اش می‌کند (بدون تگ هم خصوصی).
+  const visibility = str(raw?.review_visibility);
+  const createdMs = createdAtMs(raw?.created_at ?? raw?.createdAt);
+  const low = createdMs != null && createdMs >= PUBLIC_TAG_GATE_MS ? visibility !== 'public' : isLowRated(raw);
   const centerId = str(raw?.center_id ?? raw?.centerId);
   const waiting = raw?.waiting_time;
   return {
@@ -32,7 +51,7 @@ export const mapReview = (raw: Raw): ReviewV2 => {
     centerId,
     centerName: str(raw?.center_name ?? raw?.centerName),
     isOnline: centerId === ONLINE_CENTER_ID,
-    isLowRating: low,
+    isLowRating: isLowRated(raw),
     isPrivate: low || description === '',
     waitingTime: waiting != null && waiting !== '' && Number.isFinite(Number(waiting)) ? Math.round(Number(waiting)) : undefined,
     scores: { quality: num(raw?.quality_of_treatment), encounter: num(raw?.doctor_encounter), explanation: num(raw?.explanation_of_issue) },
