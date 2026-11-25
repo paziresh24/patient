@@ -17,9 +17,9 @@ const isDev = process.env.NODE_ENV === 'development';
  */
 export const TRACES_SAMPLE_RATE = isDev ? 1.0 : 0.01;
 
-/** Replay: all sessions with an error (official), plus 1% of the rest (docs 10%; lowered for the same volume). */
-export const REPLAYS_SESSION_SAMPLE_RATE = isDev ? 0 : 0.01;
-export const REPLAYS_ON_ERROR_SAMPLE_RATE = 1.0;
+/** Replay: 2% of sessions with an error and 0.1% of the rest (lowered from 100%/1% after filling Sentry S3 on 2026-11-25). */
+export const REPLAYS_SESSION_SAMPLE_RATE = isDev ? 0 : 0.001;
+export const REPLAYS_ON_ERROR_SAMPLE_RATE = 0.02;
 
 /**
  * Medical site: no cookies (session tokens) and no request/response bodies (patient data) leave
