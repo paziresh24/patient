@@ -12,8 +12,8 @@ const num = (value: unknown) => {
 
 const str = (value: unknown) => (value != null && value !== '' ? String(value) : undefined);
 
-/** 8 Aban 1405 00:00 Tehran = 2026-10-29 20:30 UTC: reviews before it stay on the rating gate. */
-const PUBLIC_TAG_GATE_MS = Date.parse('2026-10-29T20:30:00Z');
+/** 1 Aban 1405 00:00 Tehran = 2026-10-22 20:30 UTC: reviews before it stay on the rating gate. */
+const PUBLIC_TAG_GATE_MS = Date.parse('2026-10-22T20:30:00Z');
 
 const createdAtMs = (value: unknown) => {
   const parsed = Date.parse(String(value ?? '').trim().replace(' ', 'T'));
@@ -35,7 +35,7 @@ export const mapReview = (raw: Raw): ReviewV2 => {
   const description = String(raw?.description ?? raw?.comment ?? '').trim();
   // the server's own average first; the sub-score mean only when it is missing
   const rating = num(raw?.avg_rate_value) ?? computeCardRate(raw) ?? null;
-  // تا ۸ آبان ۱۴۰۵ امتیاز زیر ۳٫۵ خصوصی است؛ از آبان به بعد فقط تگ پابلیک عمومی‌اش می‌کند (بدون تگ هم خصوصی).
+  // تا پیش از ۱ آبان ۱۴۰۵ امتیاز زیر ۳٫۵ خصوصی است؛ از آبان به بعد فقط تگ پابلیک عمومی‌اش می‌کند (بدون تگ هم خصوصی).
   const visibility = str(raw?.review_visibility);
   const createdMs = createdAtMs(raw?.created_at ?? raw?.createdAt);
   const low = createdMs != null && createdMs >= PUBLIC_TAG_GATE_MS ? visibility !== 'public' : isLowRated(raw);
