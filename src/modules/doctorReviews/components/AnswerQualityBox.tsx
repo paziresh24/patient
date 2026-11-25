@@ -52,7 +52,6 @@ export const AnswerQualityBox = ({ inSheet, complaint }: AnswerQualityBoxProps) 
     return () => window.removeEventListener(REVIEWED_EVENT, sync);
   }, [insightId]);
 
-  // بیرون از فلگ هیچ‌چیز رندر نمی‌شود؛ داخل فلگ هم تا لود گزارش چیزی نشان داده نمی‌شود.
   if (available !== true || !data) return null;
   const { month, perfect } = summarize(data);
   if (!month || month.n_books < 1) return null;
