@@ -8,7 +8,7 @@
 export const SUPPORT_SITE_URL = 'https://support.paziresh24.com/';
 
 /** Support inside the native messenger: the list of the user's requests. */
-export const NATIVE_SUPPORT_PATH = '/_/support/chats/';
+export const NATIVE_SUPPORT_PATH = 'https://support.paziresh24.com/';
 
 /**
  * «درخواست جدید». `department` picks the role the form opens with (3 patient, 4 doctor / secretary, 5 centre), `category`
@@ -28,5 +28,5 @@ export const supportChatPath = (id: string | number) => `${NATIVE_SUPPORT_PATH}$
 
 /** The support link of the menus; a hook so the menus need not change if it ever depends on the user again. */
 export function useSupportLink() {
-  return NATIVE_SUPPORT_PATH;
+  return SUPPORT_SITE_URL;
 }
