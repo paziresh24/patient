@@ -22,7 +22,7 @@ const tehranClock = (ms: number) => {
 
 /**
  * The online box's «اولین نوبت: …» from the earliest free online visit (Mohammad 2026-11-15: «اولین نوبت : تا نیم ساعت دیگر
- * … تا 1 ساعت دیگر … تا 2 ساعت دیگر … بعدشم که ساعت میزنیم … فردا ساعت 15»). `'now'` = bookable within 15 minutes (the green «آماده شروع ویزیت»);
+ * … تا 1 ساعت دیگر … تا 2 ساعت دیگر … بعدشم که ساعت میزنیم … فردا ساعت 15»). `'now'` = bookable within 10 minutes (the green «آماده شروع ویزیت»);
  * null = no time. The time is the one search already builds «پاسخ: …» from (`consult_freeturn`, real slots in production).
  */
 export const onlineFirstTurn = (freeturn: unknown, nowMs: number): string | null => {
@@ -31,7 +31,7 @@ export const onlineFirstTurn = (freeturn: unknown, nowMs: number): string | null
   const minutes = (at - nowMs) / 60000;
   // older than search's own «ready now» window (90 minutes): no time of ours, search's own text decides
   if (minutes < -90) return null;
-  if (minutes <= 15) return 'now';
+  if (minutes <= 10) return 'now';
   if (minutes <= 30) return 'تا نیم ساعت دیگر';
   if (minutes <= 60) return 'تا ۱ ساعت دیگر';
   if (minutes <= 120) return 'تا ۲ ساعت دیگر';
@@ -42,4 +42,3 @@ export const onlineFirstTurn = (freeturn: unknown, nowMs: number): string | null
   const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long', timeZone: 'Asia/Tehran' }).format(at);
   return `${date} ساعت ${clock}`;
 };
-
