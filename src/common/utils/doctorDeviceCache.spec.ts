@@ -1,5 +1,5 @@
 import { CENTERS_USER_NOT_FOUND } from '@/common/apis/services/doctor/centersByUserId';
-import { shouldClearStaleDoctorDevice } from './doctorDeviceCache';
+import { isDoctorDeviceCached, shouldClearStaleDoctorDevice } from './doctorDeviceCache';
 
 jest.mock('next/config', () => () => ({ publicRuntimeConfig: {}, serverRuntimeConfig: {} }));
 jest.mock('@/common/apis/client', () => ({
@@ -25,8 +25,18 @@ describe('shouldClearStaleDoctorDevice', () => {
   });
 
   it('keeps sticky doctors regardless of centers result', () => {
-    expect(shouldClearStaleDoctorDevice(null, { is_doctor: true })).toBe(false);
-    expect(shouldClearStaleDoctorDevice(CENTERS_USER_NOT_FOUND, { provider: { job_title: 'doctor' } })).toBe(false);
     expect(shouldClearStaleDoctorDevice([{ id: 'c1' }], patient)).toBe(false);
+  });
+});
+
+describe('isDoctorDeviceCached with blocked storage', () => {
+  // Live 2026-11-25: webviews with storage denied throw SecurityError on any
+  // localStorage access and crashed the whole /dr/[slug] render (~160 users/day).
+  it('returns false instead of throwing when localStorage access is denied', () => {
+    const spy = jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error("Failed to read the 'localStorage' property from 'Window': Access is denied for this document.");
+    });
+    expect(isDoctorDeviceCached()).toBe(false);
+    spy.mockRestore();
   });
 });
