@@ -539,7 +539,13 @@ const Receipt = () => {
           showPromoteApp: !!customize.showPromoteApp,
           isBookRequest: !!getReceiptDetails?.data?.data?.data?.is_book_request,
           // Read here, not from usePwa: its value is false until its own effect runs, and a cached receipt is already 'success' on mount.
-          downloadSource: localStorage.getItem(APP_DOWNLOAD_SOURCE_KEY),
+          downloadSource: (() => {
+            try {
+              return localStorage.getItem(APP_DOWNLOAD_SOURCE_KEY);
+            } catch {
+              return null;
+            }
+          })(),
         })
       ) {
         handleOpenRateAppModal();
