@@ -2,6 +2,9 @@
   "name": "patient",
   "version": "0.1.0",
   "private": true,
+  "browserslist": [
+    "chrome >= 64"
+  ],
   "scripts": {
     "dev": "cross-env node server.js",
     "dev:turbo": "cross-env TURBO=1 node server.js",
