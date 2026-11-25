@@ -29,6 +29,7 @@ import PlasmicHomePageShortcuts from '../../../../.plasmic/plasmic/paziresh_24_s
 // (off in production today), so nobody pays for its chunk while the flag is off. RecentSearch, HomePageShortcuts
 // and LocationSelectionScript render unconditionally on the full home — they stay static so the first paint
 // doesn't wait on a chunk (review feedback on !1163).
+const PlasmicOnlineVisit = dynamic(() => import('../../../../.plasmic/plasmic/paziresh_24_search/PlasmicOnlineVisit'));
 
 const { publicRuntimeConfig } = getConfig();
 const CentersList = dynamic(() => import('@/modules/home/components/centersList/centersList'));
