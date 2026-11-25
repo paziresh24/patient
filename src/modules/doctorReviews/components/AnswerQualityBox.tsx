@@ -52,7 +52,7 @@ export const AnswerQualityBox = ({ inSheet, complaint }: AnswerQualityBoxProps) 
     return () => window.removeEventListener(REVIEWED_EVENT, sync);
   }, [insightId]);
 
-  if (available !== true || !data) return null;
+  if (available !== true) return null;
   const { month, perfect } = summarize(data);
   if (!month || month.n_books < 1) return null;
 
