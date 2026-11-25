@@ -28,7 +28,11 @@ const syncDoctorDeviceDomAttr = (enabled: boolean) => {
 
 export const setDoctorDeviceCache = () => {
   if (typeof window === 'undefined') return;
-  localStorage.setItem(DOCTOR_DEVICE_CACHE_KEY, '1');
+  try {
+    localStorage.setItem(DOCTOR_DEVICE_CACHE_KEY, '1');
+  } catch {
+    // storage can be blocked (private mode / webview) — the DOM flag still applies
+  }
   syncDoctorDeviceDomAttr(true);
   ensureDoctorShellCache();
   // older app builds: the doctor worker replaces the launch one; the new app keeps its single worker
@@ -39,14 +43,25 @@ export const setDoctorDeviceCache = () => {
 
 export const clearDoctorDeviceCache = () => {
   if (typeof window === 'undefined') return;
-  localStorage.removeItem(DOCTOR_DEVICE_CACHE_KEY);
+  try {
+    localStorage.removeItem(DOCTOR_DEVICE_CACHE_KEY);
+  } catch {
+    // storage can be blocked (private mode / webview)
+  }
   syncDoctorDeviceDomAttr(false);
   void clearDoctorShellCache();
   notifyDoctorDeviceCache();
 };
 
-export const isDoctorDeviceCached = () =>
-  typeof window !== 'undefined' && localStorage.getItem(DOCTOR_DEVICE_CACHE_KEY) === '1';
+export const isDoctorDeviceCached = () => {
+  if (typeof window === 'undefined') return false;
+  try {
+    return localStorage.getItem(DOCTOR_DEVICE_CACHE_KEY) === '1';
+  } catch {
+    // storage blocked (private mode / webview) throws SecurityError — treat as not cached
+    return false;
+  }
+};
 
 export const isDoctorDeviceMarkedInDom = () =>
   typeof document !== 'undefined' && document.documentElement.getAttribute(DOCTOR_DEVICE_DOM_ATTR) === '1';

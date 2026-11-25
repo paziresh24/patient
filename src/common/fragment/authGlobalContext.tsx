@@ -32,7 +32,11 @@ export const AuthGlobalContext = ({ children, previewToken }: React.PropsWithChi
 
   useEffect(() => {
     if (previewToken) {
-      localStorage.setItem('fragment::previewToken', previewToken);
+      try {
+        localStorage.setItem('fragment::previewToken', previewToken);
+      } catch {
+        // storage blocked (private mode / webview) — preview token is best-effort
+      }
     }
   }, [previewToken]);
 
