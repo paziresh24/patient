@@ -24,8 +24,12 @@ import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
 import PlasmicLocationSelectionScript from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicLocationSelectionScript';
 import PlasmicRecentSearch from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicRecentSearch';
-import PlasmicOnlineVisit from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicOnlineVisit';
 import PlasmicHomePageShortcuts from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicHomePageShortcuts';
+// Only the flag-gated plasmic leaf is lazy: PlasmicOnlineVisit renders when search_plasmic_online_visit is on
+// (off in production today), so nobody pays for its chunk while the flag is off. RecentSearch, HomePageShortcuts
+// and LocationSelectionScript render unconditionally on the full home — they stay static so the first paint
+// doesn't wait on a chunk (review feedback on !1163).
+const PlasmicOnlineVisit = dynamic(() => import('../../../../.plasmic/plasmic/paziresh_24_search/PlasmicOnlineVisit'));
 
 const { publicRuntimeConfig } = getConfig();
 const CentersList = dynamic(() => import('@/modules/home/components/centersList/centersList'));
