@@ -22,14 +22,13 @@ import getConfig from 'next/config';
 import { splunkInstance } from '@/common/services/splunk';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import SearchGlobalContextsProvider from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicGlobalContextsProvider';
-// Plasmic leaves are code-split: their chunk and module CSS load only when one actually renders
-// (each is behind a GrowthBook flag; all three search_plasmic_* flags are off in production today).
-// SearchGlobalContextsProvider stays static on purpose: the native search box renders inside it,
-// and making the wrapper lazy would delay the box's first paint. Pattern: suggestion.tsx (preloadable).
-const PlasmicLocationSelectionScript = dynamic(() => import('../../../../.plasmic/plasmic/paziresh_24_search/PlasmicLocationSelectionScript'));
-const PlasmicRecentSearch = dynamic(() => import('../../../../.plasmic/plasmic/paziresh_24_search/PlasmicRecentSearch'));
-const PlasmicOnlineVisit = dynamic(() => import('../../../../.plasmic/plasmic/paziresh_24_search/PlasmicOnlineVisit'));
-const PlasmicHomePageShortcuts = dynamic(() => import('../../../../.plasmic/plasmic/paziresh_24_search/PlasmicHomePageShortcuts'));
+import PlasmicLocationSelectionScript from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicLocationSelectionScript';
+import PlasmicRecentSearch from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicRecentSearch';
+import PlasmicHomePageShortcuts from '../../../../.plasmic/plasmic/paziresh_24_search/PlasmicHomePageShortcuts';
+// Only the flag-gated plasmic leaf is lazy: PlasmicOnlineVisit renders when search_plasmic_online_visit is on
+// (off in production today), so nobody pays for its chunk while the flag is off. RecentSearch, HomePageShortcuts
+// and LocationSelectionScript render unconditionally on the full home — they stay static so the first paint
+// doesn't wait on a chunk (review feedback on !1163).
 
 const { publicRuntimeConfig } = getConfig();
 const CentersList = dynamic(() => import('@/modules/home/components/centersList/centersList'));
