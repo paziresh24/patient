@@ -84,7 +84,7 @@ const nextConfig = {
   // left external, Node loads those ESM files with extensionless imports and fails (ERR_MODULE_NOT_FOUND,
   // "Failed to collect page data for /factor/v3"). Bundling them too is antd's own advice for the pages router.
   // docs/performance.md §۳.۲۹
-  transpilePackages: ['@plasmicpkgs/plasmic-rich-components', 'rc-util', 'rc-picker', 'rc-pagination', '@ant-design/icons-svg'],
+  transpilePackages: ['@plasmicpkgs/plasmic-rich-components', 'rc-util', 'rc-picker', 'rc-pagination', '@ant-design/icons-svg', '@react-aria/*', '@react-stately/*', '@react-types/*'],
   compress: true,
   poweredByHeader: false,
   webpack: (config, { isServer, dev, nextRuntime }) => {
