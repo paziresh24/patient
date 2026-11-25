@@ -207,7 +207,13 @@ async function migrateLegacyLocalStorage() {
     return;
   }
   if (migrationDone || typeof localStorage === "undefined") return;
-  if (localStorage.getItem(MIGRATION_FLAG) === "1") {
+  try {
+    if (localStorage.getItem(MIGRATION_FLAG) === "1") {
+      migrationDone = true;
+      return;
+    }
+  } catch {
+    // storage blocked (webview / private mode): nothing to migrate from
     migrationDone = true;
     return;
   }

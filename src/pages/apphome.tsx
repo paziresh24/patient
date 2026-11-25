@@ -69,10 +69,14 @@ const Home = () => {
 
   useEffect(() => {
     if (isReady && isApplication) {
-      if (query.platform) localStorage.setItem('app:platform', query.platform as string);
-      if (query.version_code) localStorage.setItem('app:version_code', query.version_code as string);
-      if (query.version_name) localStorage.setItem('app:version_name', query.version_name as string);
-      if (query.download_source) localStorage.setItem('app:download_source', query.download_source as string);
+      try {
+        if (query.platform) localStorage.setItem('app:platform', query.platform as string);
+        if (query.version_code) localStorage.setItem('app:version_code', query.version_code as string);
+        if (query.version_name) localStorage.setItem('app:version_name', query.version_name as string);
+        if (query.download_source) localStorage.setItem('app:download_source', query.download_source as string);
+      } catch {
+        // storage blocked (webview/private mode): platform hints are best-effort only
+      }
     }
   }, [isReady, query, isApplication]);
 
