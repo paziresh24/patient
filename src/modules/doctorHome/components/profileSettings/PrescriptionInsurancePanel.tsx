@@ -4,6 +4,7 @@ import Skeleton from '@/common/components/atom/skeleton';
 import { SettingsButton, SettingsInput, SettingsRow, SettingsSection } from '@/common/components/settings/settingsList';
 import { normalizeDigitInput } from '@/common/utils/normalizeDigitInput';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { DsDrawer } from '../DsDrawer';
 import { Building2, HeartPulse, RotateCw, ShieldCheck } from 'lucide-react';
 import { ComponentProps, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -494,13 +495,10 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
 
   const taminReady = evaluated.hasTamin;
   const taminOpen = openKey === TAMIN_KEY;
-  const taminOtp = taminOpen && otp?.rowKey === TAMIN_KEY;
 
   const sakhadOpen = openKey === SAKHAD_KEY;
-  const sakhadOtp = sakhadOpen && otp?.rowKey === SAKHAD_KEY;
 
   const openSalamatRow = salamatRows.find(row => row.key === openKey);
-  const salamatOtp = !!openSalamatRow && otp?.rowKey === openSalamatRow.key;
   const salamatStatusOf = (row: SalamatAuthRow) => salamatStatusForIdentifiers(salamatRecords, row.identifiers);
   const salamatFormOf = (row: SalamatAuthRow): SalamatForm => {
     const stored = salamatForms[row.key];
@@ -541,7 +539,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
       <SettingsSection
         title="تأمین اجتماعی"
         footer={
-          taminOpen && !taminOtp ? (
+          taminOpen ? (
             errors[TAMIN_KEY] ? (
               <ErrorText>{errors[TAMIN_KEY]}</ErrorText>
             ) : (
@@ -557,7 +555,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
           value={statusValue(taminReady)}
           onClick={() => toggle(TAMIN_KEY, () => hydrateTamin(evaluated.taminRecord, defaults))}
         />
-        {taminOpen && !taminOtp && (
+        {taminOpen && (
           <>
             <Field
               label="کد نظام پزشکی"
@@ -604,16 +602,14 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
         )}
       </SettingsSection>
       {taminOpen &&
-        (taminOtp && otp ? (
-          renderOtp(otp)
-        ) : (
+        (
           <>
             <SavedPasswordGuide highlight="tamin" />
             <SettingsButton loading={pendingKey === TAMIN_KEY} onClick={() => void onSubmitTamin()}>
               {taminReady ? 'ذخیره تغییرات' : 'احراز و تأیید'}
             </SettingsButton>
           </>
-        ))}
+        )}
 
       {!centers.length ? (
         <SettingsSection title="بیمه سلامت">
@@ -626,7 +622,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
           <SettingsSection
             title="بیمه سلامت"
             footer={
-              openSalamatRow && !salamatOtp ? (
+              openSalamatRow ? (
                 errors[openSalamatRow.key] ? (
                   <ErrorText>{errors[openSalamatRow.key]}</ErrorText>
                 ) : (
@@ -650,7 +646,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
                   onClick={() => toggle(row.key, () => hydrateSalamat(row, salamatRecords, defaults))}
                 />
               );
-              if (openKey !== row.key || salamatOtp) return [header];
+              if (openKey !== row.key) return [header];
               // Fields are direct section children so the inset dividers keep working.
               return [
                 header,
@@ -680,9 +676,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
             })}
           </SettingsSection>
           {openSalamatRow &&
-            (salamatOtp && otp ? (
-              renderOtp(otp)
-            ) : (
+            (
               <>
                 <SavedPasswordGuide highlight="salamat" />
                 <SettingsButton
@@ -692,13 +686,13 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
                   {salamatStatusOf(openSalamatRow) === 'ready' ? 'ذخیره تغییرات' : 'احراز و تأیید'}
                 </SettingsButton>
               </>
-            ))}
+            )}
         </>
       )}
       <SettingsSection
         title="نیروهای مسلح"
         footer={
-          sakhadOpen && !sakhadOtp ? (
+          sakhadOpen ? (
             errors[SAKHAD_KEY] ? (
               <ErrorText>{errors[SAKHAD_KEY]}</ErrorText>
             ) : (
@@ -716,7 +710,7 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
           value={statusValue(sakhadReady)}
           onClick={() => toggle(SAKHAD_KEY, () => hydrateSakhad(pickSakhadRecord(payload), defaults))}
         />
-        {sakhadOpen && !sakhadOtp && (
+        {sakhadOpen && (
           <>
             <Field
               label="کدملی / نام کاربری"
@@ -741,13 +735,23 @@ export const PrescriptionInsurancePanel = ({ onClose }: Props) => {
         )}
       </SettingsSection>
       {sakhadOpen &&
-        (sakhadOtp && otp ? (
-          renderOtp(otp)
-        ) : (
+        (
           <SettingsButton loading={pendingKey === SAKHAD_KEY} onClick={() => void onSubmitSakhad()}>
             {sakhadReady ? 'ذخیره تغییرات' : 'احراز و تأیید'}
           </SettingsButton>
-        ))}
+        )}
+      <DsDrawer
+        open={!!otp}
+        onOpenChange={next => {
+          if (!next && !otpPending) closeOtp();
+        }}
+        title={otp ? OTP_TITLES[otp.insurer] : undefined}
+        description="کد پیامک را وارد کنید"
+        nested
+        level={2}
+      >
+        <div className="flex flex-col gap-3 px-3 pb-4 pt-3">{otp ? renderOtp(otp) : null}</div>
+      </DsDrawer>
     </div>
   );
 };
