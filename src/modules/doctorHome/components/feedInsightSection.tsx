@@ -1,7 +1,7 @@
-import { DoctorReviewsPage, useNativeReviews } from '@/modules/doctorReviews';
 import { convertLongToCompactNumber } from '@/common/utils/convertLongToCompactNumber';
 import classNames from '@/common/utils/classNames';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { useRouter } from 'next/router';
 import { useEffect } from 'react';
 import { DsInsightCarousel, ds } from '../designSystem';
 import { useDoctorWalletBalance } from '../apis/walletBalance';
@@ -9,7 +9,7 @@ import { useDoctorHomeStats } from '../hooks/useDoctorHomeStats';
 import { useReviewWeekDelta } from '../hooks/useReviewWeekDelta';
 import { sendDoctorHomeEvent } from '../utils/analytics';
 import { buildDoctorPanelUrl } from '../utils/iframeUrl';
-import { DOCTOR_PANEL_URLS, RAVI_DOCSIDE_URL } from '../utils/doctorPanelUrls';
+import { DOCTOR_PANEL_URLS } from '../utils/doctorPanelUrls';
 import { useWalletBalanceVisibilityStore } from '../store/walletBalanceVisibility';
 import { useSelectedCenterStore } from '../store/selectedCenter';
 import { DsDrawer } from './DsDrawer';
@@ -48,11 +48,11 @@ export const FeedInsightSection = ({
   className?: string;
   variant?: 'responsive' | 'grid' | 'stack' | 'carousel';
 }) => {
+  const router = useRouter();
   const user = useUserInfoStore(state => state.info);
   const { stats, isDoctor, slug } = useDoctorHomeStats(user);
   const { percent: reviewWeekDelta } = useReviewWeekDelta(slug, isDoctor);
   const userId = user?.id;
-  const { native: nativeReviews } = useNativeReviews();
   const selectedCenterId = useSelectedCenterStore(s => s.selectedCenterId);
   const { data: walletBalance, isLoading: isWalletQueryLoading } = useDoctorWalletBalance(
     user,
@@ -69,10 +69,8 @@ export const FeedInsightSection = ({
     hydrateWalletVisibility();
   }, [hydrateWalletVisibility]);
 
-  const reviewsSheet = useSheetRoute('stat-reviews');
   const walletSheet = useSheetRoute('stat-wallet');
   const pageViewSheet = useSheetRoute('stat-pageview');
-  const reviewsDrawerProps = useSheetDrawerProps(reviewsSheet);
   const walletDrawerProps = useSheetDrawerProps(walletSheet);
   const pageViewDrawerProps = useSheetDrawerProps(pageViewSheet);
   // the card used to "fly" into the sheet as a white box; the box ended near the top of the screen while the sheet
@@ -94,12 +92,12 @@ export const FeedInsightSection = ({
       hideBar: true,
       trendPercent: reviewWeekDelta,
       isLoading: stats.isSatisfactionLoading,
-      onPress: origin => {
+      onPress: () => {
         sendDoctorHomeEvent(userId, 'stat_satisfaction', {
           rating: stats.satisfactionRating,
           review_count: stats.satisfactionReviewCount,
         });
-        openWithOrigin(origin, reviewsSheet.openSheet);
+        void router.push('/dashboard/ravi/docside/');
       },
     },
     {
@@ -151,30 +149,6 @@ export const FeedInsightSection = ({
           className={className}
         />
       </FeedContentSwap>
-
-      <DsDrawer
-        {...reviewsDrawerProps}
-        title="نظرات بیماران"
-        description="راوی"
-        fullHeight
-        surface={nativeReviews ? 'grey' : 'white'}
-        growOnScroll={nativeReviews}
-        className="!p-0"
-      >
-        {reviewsSheet.open && (
-          nativeReviews ? (
-            <div data-sheet-scroll className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
-              <DoctorReviewsPage mode="sheet" />
-            </div>
-          ) : (
-            <iframe
-              src={RAVI_DOCSIDE_URL}
-              title="راوی؛ نظرات بیماران"
-              className={classNames('min-h-0 w-full flex-1 border-0', ds.motion.contentFade)}
-            />
-          )
-        )}
-      </DsDrawer>
 
       <DsDrawer
         {...walletDrawerProps}
