@@ -138,14 +138,18 @@ describe('DoctorReviewsV2', () => {
     expect(within(cards()[0]).getByText('انتظار کمتر از نیم‌ساعت')).toBeInTheDocument();
   });
 
-  it('draws the doctor reply inside the card and counts unanswered', async () => {
+  it('draws the doctor reply inside the card and filters unanswered', async () => {
     renderPage();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'بدون پاسخ (۷)' })).toBeInTheDocument());
+    await waitFor(() => {
+      expect(cards().length).toBeGreaterThan(0);
+      expect(within(cards()[0]).getByTestId('reply-box')).toHaveTextContent('پاسخ 100');
+    });
     const first = cards()[0];
-    expect(within(first).getByTestId('reply-box')).toHaveTextContent('پاسخ 100');
     expect(within(first).queryByRole('button', { name: 'پاسخ' })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'بدون پاسخ (۷)' }));
+    const unansweredBtn = screen.getByRole('button', { name: 'بدون پاسخ' });
+    expect(unansweredBtn).toHaveTextContent(/^بدون پاسخ$/);
+    fireEvent.click(unansweredBtn);
     await waitFor(() => expect(cards()).toHaveLength(7));
     cards().forEach(card => expect(within(card).queryByTestId('reply-box')).not.toBeInTheDocument());
   });
