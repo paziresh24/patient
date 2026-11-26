@@ -88,7 +88,7 @@ export const DoctorReviewsV2 = ({ slug, doctorUserId }: Props) => {
     if (!reportTarget) return;
     try {
       const message = await report.mutateAsync({ feedbackId: reportTarget.review.id, text });
-      toast.success(message || 'گزارش شما ثبت شد.');
+      toast.success(message || 'گزارش شما ثبت شد و بررسی آن در صف پشتیبانی قرار گرفت.');
       setReportOpen(false);
     } catch (error: any) {
       toast.error(error?.response?.data?.error?.message || 'ثبت گزارش ناموفق بود.');
