@@ -452,35 +452,6 @@ export const FeedQuickActionsSection = () => {
       });
     }
 
-    // ۶) گلایه در متن/فرم نظرها — فقط وقتی سنجه حرفی درباره‌ی نبودن و معطلی ندارد
-    const sanjeCoversComplaints = officeSignals.some(
-      signal => signal.kind === 'inperson_absence' || signal.kind === 'in_person_waiting',
-    );
-    const complaints = summarizeComplaintReviews(officeReviews, { days: 60 });
-    if (!sanjeCoversComplaints && complaints.active && complaints.topCategory) {
-      const lastText =
-        complaints.daysSinceLast === 0 ? 'آخرین گزارش همین امروز بوده' : `آخرین گزارش ${PERSIAN_DIGITS(complaints.daysSinceLast ?? 0)} روز پیش بوده`;
-      const afterText = complaints.cleanSinceLast
-        ? ` و بعد از آن ${PERSIAN_DIGITS(complaints.cleanSinceLast)} بیمار گلایه‌ای نداشته‌اند`
-        : '';
-      const parts = Object.entries(complaints.byCategory).map(
-        ([key, count]) => `${PERSIAN_DIGITS(count ?? 0)} نفر «${complaintCategoryLabel(key as never)}»`,
-      );
-      list.push({
-        id: 'complaints',
-        dismissKey: `complaints:${complaints.total}`,
-        tone: 'warn',
-        icon: <ReviewsIcon size="sm" />,
-        title: 'چند بیمار از نبودن یا معطلی گلایه کرده‌اند',
-        body: `در ${PERSIAN_DIGITS(complaints.days)} روز گذشته ${parts.join(' و ')} گزارش داده‌اند؛ ${lastText}${afterText}. بیشتر این گلایه‌ها وقتی پیش می‌آید که ساعت کاری ثبت‌شده با حضور واقعی شما فرق دارد یا روزی که نیستید مرخصی ثبت نشده.`,
-        reason: complaints.sample ? `از نظر یک بیمار: «${complaints.sample}»` : 'بر اساس فرم نظر بیماران (زمان انتظار و دلیل ویزیت‌نشدن).',
-        actions: [
-          { label: 'تنظیم ساعت کاری', onClick: () => openWorkhours('complaints') },
-          { label: 'ثبت مرخصی', onClick: () => openVacationPanel('complaints'), variant: 'secondary' },
-        ],
-      });
-    }
-
     const daysAhead = moment(selectedDate, 'YYYY-MM-DD').diff(moment().startOf('day'), 'days');
     return list
       .filter(item => !isDismissed(item.dismissKey))
