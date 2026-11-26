@@ -1,4 +1,3 @@
-import { DoctorReviewsPage, useNativeReviews } from '@/modules/doctorReviews';
 import { useRouter } from 'next/router';
 import { OfflineState } from '@/modules/offline/OfflineState';
 import { useAppOffline } from '@/modules/offline/useAppOffline';
@@ -15,7 +14,7 @@ import { useSheetRoute } from '../hooks/useSheetRoute';
 import { useSelectedCenterStore } from '../store/selectedCenter';
 import { useSelectedDateStore } from '../store/selectedDate';
 import { useAppointmentsScheduleExpandedStore } from '../store/appointmentsScheduleExpanded';
-import { DOCTOR_PANEL_URLS, RAVI_DOCSIDE_URL } from '../utils/doctorPanelUrls';
+import { DOCTOR_PANEL_URLS } from '../utils/doctorPanelUrls';
 import { mapFeedReviewToRaviReview } from '../utils/mapFeedReviewToRavi';
 import { formatSelectedDateLabel } from '../utils/normalizeNotification';
 import {
@@ -298,14 +297,11 @@ export const ReviewsFeedItem = ({
 }: {
   data: { items: DoctorHomeFeedReview[]; slug?: string; doctorUserId?: string };
 }) => {
+  const router = useRouter();
   const user = useUserInfoStore(state => state.info);
   const userId = user?.id;
   const selectedDate = useSelectedDateStore(state => state.selectedDate);
   const selectedDateLabel = formatSelectedDateLabel(selectedDate);
-
-  const { native: nativeReviews } = useNativeReviews();
-  const allSheet = useSheetRoute('reviews-all');
-  const reviewsDrawerProps = useSheetDrawerProps(allSheet);
 
   if (data.items.length === 0) return null;
 
@@ -317,29 +313,9 @@ export const ReviewsFeedItem = ({
         linkAriaLabel="مشاهده همه بازخورد بیماران"
         onPress={() => {
           sendDoctorHomeEvent(userId, 'reviews_see_all');
-          allSheet.openSheet();
+          void router.push('/dashboard/ravi/docside/');
         }}
       />
-
-      <DsDrawer
-        {...reviewsDrawerProps}
-        title="بازخورد بیماران"
-        description="نظرات بیماران"
-        fullHeight
-        surface={nativeReviews ? 'grey' : 'white'}
-        growOnScroll={nativeReviews}
-        className="!p-0"
-      >
-        {allSheet.open && (
-          nativeReviews ? (
-            <div data-sheet-scroll className="min-h-0 w-full flex-1 overflow-y-auto bg-slate-100">
-              <DoctorReviewsPage mode="sheet" />
-            </div>
-          ) : (
-            <iframe src={RAVI_DOCSIDE_URL} title="راوی؛ نظرات بیماران" className="min-h-0 w-full flex-1 border-0" />
-          )
-        )}
-      </DsDrawer>
 
       <DsCard padding="none" className="overflow-hidden">
         {data.items.map((review, index) => (
