@@ -21,7 +21,7 @@ const Doctor = ({ slug, doctorUserId }: { slug?: string; doctorUserId?: string }
   return <DoctorReviewsV2 slug={finalSlug} doctorUserId={me.doctorUserId ?? doctorUserId} />;
 };
 
-export const DoctorReviewsV2Page = () => {
+export const DoctorReviewsV2Page = ({ loginRedirectPath = REVIEWS_V2_PATH }: { loginRedirectPath?: string } = {}) => {
   const router = useRouter();
   const user = useUserInfoStore(state => state.info);
   const isLogin = useUserInfoStore(state => state.isLogin);
@@ -29,8 +29,8 @@ export const DoctorReviewsV2Page = () => {
   const { isDoctor, slug } = useDoctorHomeContext(user);
 
   useEffect(() => {
-    if (!pending && !isLogin) void router.replace(loginUrlFor(REVIEWS_V2_PATH));
-  }, [pending, isLogin, router]);
+    if (!pending && !isLogin) void router.replace(loginUrlFor(loginRedirectPath));
+  }, [pending, isLogin, router, loginRedirectPath]);
 
   if (pending || !isLogin) return <Centered><LoadingApps /></Centered>;
   if (!isDoctor) {

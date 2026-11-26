@@ -29,7 +29,11 @@ import { ReactNode, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useApps } from '../apis/apps';
 import { MenuItem } from '../components/menuItem';
-import { isRaviPatientMyReviewsMenu, raviAppParentLink } from '../constants/raviPatientMyReviewsRoute';
+import {
+  isRaviDoctorProfileReviewsMenu,
+  isRaviPatientMyReviewsMenu,
+  raviAppParentLink,
+} from '../constants/raviPatientMyReviewsRoute';
 import axios from 'axios';
 import HeadphoneIcon from '@/common/components/icons/headphone';
 
@@ -291,10 +295,12 @@ export const SideBar = ({ children, className, fullWidth }: { children: ReactNod
                         .filter((item: any, _: number, items: any[]) => (items.length === 1 ? false : true))
                         .map((item: any) => ({
                           name: item.name?.fa,
-                          // «نظرات من» → ravi-front; «نظرات پروفایل من» → same-origin docside handoff
+                          // «نظرات من» → ravi-front; «نظرات پروفایل من» → بومی داشبورد (/dashboard/ravi/docside/)
                           link: isRaviPatientMyReviewsMenu(app.key, item.key)
                             ? '/dashboard/my-reviews/'
-                            : `/dashboard/apps/${app.key}/${item.key}/`,
+                            : isRaviDoctorProfileReviewsMenu(app.key, item.key)
+                              ? '/dashboard/ravi/docside/'
+                              : `/dashboard/apps/${app.key}/${item.key}/`,
                         }));
                       // Ravi home is my_feedbacks (hard-redirect). Parent must only expand so both children stay selectable.
                       const parentLink = raviAppParentLink(app.key, homeKey, subMenu.length > 0);
