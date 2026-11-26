@@ -16,7 +16,7 @@ import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { CardSsrContext, type CardSsr } from './cardExperimentClient';
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from './config';
-import { CARD_ARM_ATTR, CARD_READY_ATTR, CARD_RING_ATTR, CARD_SSR_ATTR, __resetCardArm, __setCardExpStart } from './experiment';
+import { CARD_ARM_ATTR, CARD_READY_ATTR, CARD_RING_ATTR, CARD_SSR_ATTR, __resetCardArm } from './experiment';
 import { DoctorCardV2 } from './doctorCardV2';
 import { __resetRismanCache } from './gate';
 
@@ -42,7 +42,6 @@ jest.mock('next/dynamic', () => (loader: () => unknown, opts?: { ssr?: boolean; 
   return Loading;
 });
 
-__setCardExpStart('2026-11-10T10:00:00+03:30');
 const IN = Date.parse('2026-11-10T10:00:00+03:30') + 30 * 60 * 1000;
 
 const BOTH = [

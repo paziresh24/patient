@@ -11,7 +11,7 @@ import { __resetDoctorPresenceCache } from '@/modules/search/hooks/useDoctorPres
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from './config';
 import { CARD_ARM_ATTR, CENTER_CARD_ROLLOUT_ON, __resetCardArm, centerCardChoice, idPrint } from './experiment';
 import { globalArmInBrowser } from './cardExperimentClient';
-import { codeCardGrowthBook, gbCardArm, __resetMeBreaker } from './gbArm';
+import { __resetMeBreaker } from './gbArm';
 import { DESKTOP, PHONE, clearHtml, drawList, leftBySearch, runPrePaint, setPhoneLayout } from './centerAndHostsKeepTodaysCard.shared';
 
 jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/center/[slug]', asPath: '/center/x/' }) }));
@@ -50,9 +50,6 @@ describe('www clinic page: today\'s card, whatever the rule in the code says', (
     expect(choice({ userId: 5, userDoctor: false, gbCookie: `design2.${idPrint(5)}`, gbArm: () => 'design2', gbRing: () => 'blue' })).toBeNull();
   });
 
-  it('the clinic page draws no server card: a desktop login gets no arm either', async () => {
-    expect(await gbCardArm({ growthbook: codeCardGrowthBook(), host: 'www.paziresh24.com', userAgent: DESKTOP, cookies: { token: 't' }, query: {} })).toBeNull();
-  });
 
   it('pre-paint script on a clinic page load (no marker): no arm, nothing hidden, no cookie — phone and desktop', () => {
     for (const ua of [PHONE, DESKTOP]) {

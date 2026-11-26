@@ -1,6 +1,5 @@
 import axios from 'axios';
-import { CARD_QA_RING_PARAM, idPrint, isCardRing, ssrCardArm, type GlobalCard } from './experiment';
-import type { GbArm } from './gbArm';
+import { FIXED_CARD_RING, ssrCardArm } from './experiment';
 import { mayBeExternal, type DoctorCardV2Action, type RismanDoctor } from './gate';
 import type { CardSsr } from './cardExperimentClient';
 import type { DoctorPresence } from '@/modules/search/hooks/useDoctorPresence';
@@ -202,19 +201,16 @@ export const readPresence = async (slugs: string[], get: PresenceGet = presenceG
 };
 
 /**
- * What /s/* getServerSideProps adds for a page drawn in a rollout arm (see `ssrCardArm`), or null — the page exactly as
- * for everyone (also when GrowthBook did not load on the server: never drawn on a guess, the page is then an entry).
- * Control does the very same reads (and draws today's card), so every arm's page takes the same time to arrive.
- * Never throws: any failure ⇒ null (today's page).
+ * What /s/* getServerSideProps adds to a www search page: the fixed card («زیرِ هم», `ssrCardArm`) with the answers the
+ * card would otherwise wait for in the browser (risman, «تلفنی», presence), so the browser draws the very same cards
+ * and nothing on the page moves after it appears. Null for another host or a preview link (today's card). Decided
+ * from the host and the URL only (the CDN keeps one copy of the page for everyone). Never throws: any failure ⇒ null.
  */
 export const cardSsrFor = async ({
   host,
   query,
-  cookies,
   searchData,
   factorModalSlugs,
-  gb,
-  anon,
   now = Date.now(),
   get,
   channels,
@@ -222,29 +218,16 @@ export const cardSsrFor = async ({
 }: {
   host?: string | null;
   query: Record<string, unknown>;
-  cookies?: Record<string, string | undefined>;
   searchData: unknown;
-  /** the factor-modal list from the server's GrowthBook; null/undefined when GrowthBook did not load */
+  /** the factor-modal list (in the code: `FACTOR_MODAL_SLUGS`) */
   factorModalSlugs: unknown;
-  /** the arm GrowthBook gave this logged-in phone visitor (`gbCardArm`), or null */
-  gb?: GbArm | null;
-  /** whole-platform mode with no known user (`cardAnonFor`: logged out, or a logged-in phone not looked up in time): both cards */
-  anon?: GlobalCard | null;
   now?: number;
   get?: RismanGet;
   channels?: ChannelsGet;
   presence?: PresenceGet;
 }): Promise<CardSsr | null> => {
   try {
-    const decided = ssrCardArm({
-      host,
-      qaParam: query?.dcard_qa,
-      cookie: cookies?.dcard_arm,
-      now,
-      query,
-      gbArm: gb?.arm ?? null,
-      anonGlobalArm: gb ? null : anon?.arm ?? null,
-    });
+    const decided = ssrCardArm({ host, query });
     if (!decided) return null;
     if (!Array.isArray(factorModalSlugs)) return null;
     const slugs = factorModalSlugs.filter((s): s is string => typeof s === 'string');
@@ -253,48 +236,15 @@ export const cardSsrFor = async ({
       readPhoneCalls(onlineCardSlugs(searchData), channels),
       readPresence(cardSlugs(searchData), presence),
     ]);
-    // control draws today's card: the answers are read (the same wait as the design arms) and not sent
-    // a GrowthBook arm carries its user id (the page is this user's own: the CDN keys it on the login cookie)
-    const viaGb =
-      decided.gb && gb
-        ? {
-            gb: true as const,
-            uid: gb.userId,
-            // the browser keeps this arm for the visit (dcard_gb), bound to this user without ever seeing the login cookie
-            gbPrint: idPrint(gb.userId),
-            gbInfo: { experiment: gb.experiment, variation: gb.variation, hash: gb.hash, meMs: gb.meMs, drawnAt: now },
-          }
-        : {};
-    // the ring colour (design arms only): GrowthBook's for a GrowthBook arm, `?dcard_qa_ring=` on a QA look; none = today's card
-    const qaRing = query?.[CARD_QA_RING_PARAM];
-    const ring =
-      decided.arm === 'control'
-        ? undefined
-        : decided.gb
-        ? gb?.ring
-        : decided.dual && !decided.qa
-        ? anon?.ring ?? undefined
-        : decided.qa && isCardRing(qaRing)
-        ? qaRing
-        : undefined;
-    // whole-platform mode: a logged-out copy holds both cards (the browser shows one); a logged-in page is marked only
-    const mode = {
-      ...(decided.dual && { dual: true as const }),
-      ...(((decided.dual && !decided.qa) || gb?.global) && { global: true as const }),
-    };
-    if (decided.arm === 'control')
-      return { arm: decided.arm, qa: decided.qa, risman: {}, factorModalSlugs: slugs, phoneCall: {}, presence: {}, ...viaGb, ...mode };
     return {
       arm: decided.arm,
-      qa: decided.qa,
+      qa: false,
       risman,
       factorModalSlugs: slugs,
       phoneCall,
       presence: presenceBySlug,
       drawnAt: now,
-      ...viaGb,
-      ...mode,
-      ...(ring && { ring }),
+      ring: FIXED_CARD_RING,
     };
   } catch {
     return null;

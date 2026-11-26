@@ -15,7 +15,7 @@ import React from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { CardSsrContext, type CardSsr } from './cardExperimentClient';
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from './config';
-import { CARD_ARM_ATTR, CARD_READY_ATTR, CARD_SSR_ATTR, __resetCardArm, __setCardExpStart } from './experiment';
+import { CARD_ARM_ATTR, CARD_READY_ATTR, CARD_SSR_ATTR, __resetCardArm } from './experiment';
 import { __resetRismanCache } from './gate';
 
 // react-dom/server needs TextEncoder, which jsdom does not give
@@ -40,7 +40,6 @@ jest.mock('next/dynamic', () => (loader: () => unknown, opts?: { ssr?: boolean; 
   return Loading;
 });
 
-__setCardExpStart('2026-11-10T10:00:00+03:30');
 const IN = Date.parse('2026-11-10T10:00:00+03:30') + 30 * 60 * 1000;
 
 const BOTH = [
@@ -162,15 +161,4 @@ describe('everyone else', () => {
     await r.unmount();
   });
 
-  it('an entry page load (in an arm, but the server did not draw it): today’s card, never switched', async () => {
-    const html = renderToString(page(null));
-    document.documentElement.setAttribute(CARD_ARM_ATTR, 'design2');
-    document.documentElement.setAttribute('data-dcard-entry', '');
-    document.documentElement.setAttribute(CARD_READY_ATTR, '');
-    const r = await hydrate(html, null);
-    await act(() => new Promise(res => setTimeout(res, 300)));
-    expect(r.host.querySelector('[data-doctor-card-v2]')).toBeNull();
-    expect(r.host.querySelector('[data-card-placeholder]')).toBeNull();
-    await r.unmount();
-  });
 });

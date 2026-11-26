@@ -120,7 +120,7 @@ describe('desktop designs (Gemini 1 and 2, Mohammad 2026-11-11)', () => {
       const { container, unmount } = render(<DoctorCardV2 {...(base as any)} variant="stack" kind="both" actionButtons={[ONLINE, OFFICE]} />);
       const cols = container.querySelector('[data-card-columns]') as HTMLElement;
       expect(cols.children).toHaveLength(3);
-      expect(cols.children[0].querySelector('h3')).not.toBeNull();
+      expect(cols.children[0].querySelector('h2')).not.toBeNull();
       expect(cols.children[2].textContent).toContain('ویزیت آنلاین');
       expect(cols.children[2].textContent).toContain('ویزیت حضوری');
       // name is not on one row with the rating (that was `bottom`)

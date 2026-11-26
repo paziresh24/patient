@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import React from 'react';
 import { CardSsrContext, CenterCardContext } from './cardExperimentClient';
-import { CARD_ARM_ATTR, CARD_GLOBAL_ATTR, CARD_READY_ATTR, CARD_RING_ATTR, CARD_SSR_ATTR, CARD_DUAL_ATTR, cardArmScript } from './experiment';
+import { CARD_ARM_ATTR, CARD_READY_ATTR, CARD_RING_ATTR, CARD_SSR_ATTR, cardArmScript } from './experiment';
 
 export const PHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
 export const DESKTOP = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
@@ -36,13 +36,11 @@ export const leftBySearch = () => {
   const d = document.documentElement;
   d.setAttribute(CARD_ARM_ATTR, 'design2');
   d.setAttribute(CARD_SSR_ATTR, 'design2');
-  d.setAttribute(CARD_GLOBAL_ATTR, '');
   d.setAttribute(CARD_RING_ATTR, 'blue');
-  d.setAttribute(CARD_DUAL_ATTR, 'm');
   d.setAttribute(CARD_READY_ATTR, '');
 };
 export const clearHtml = () =>
-  [CARD_ARM_ATTR, CARD_SSR_ATTR, CARD_GLOBAL_ATTR, CARD_RING_ATTR, CARD_DUAL_ATTR, CARD_READY_ATTR, 'data-dcard-entry', 'data-dcard-qa'].forEach(a =>
+  [CARD_ARM_ATTR, CARD_SSR_ATTR, 'data-dcard-global', CARD_RING_ATTR, 'data-dcard-dual', CARD_READY_ATTR, 'data-dcard-entry', 'data-dcard-qa'].forEach(a =>
     document.documentElement.removeAttribute(a),
   );
 

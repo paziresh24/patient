@@ -1,8 +1,7 @@
-import { __setCardExpStart, idPrint } from './experiment';
+import { idPrint } from './experiment';
 import { __resetSsrBreaker, cardSsrFor, onlineCardSlugs, readPhoneCalls, readPresence, readRisman, rismanCardIds, runPooled } from './ssr';
 import { phoneCallOf } from './ssrShared';
 
-__setCardExpStart('2026-11-10T10:00:00+03:30');
 const IN = Date.parse('2026-11-10T10:00:00+03:30') + 30 * 60 * 1000;
 
 const outlined = { title: 'نوبت‌دهی', top_title: '', outline: true, url: '/dr/x/' };
@@ -97,17 +96,7 @@ describe('cardSsrFor', () => {
   const get = jest.fn(async () => null);
   const noNet = { channels: async () => [], presence: async () => [] };
   beforeEach(() => __resetSsrBreaker());
-  it('everyone else: null, nothing asked', async () => {
-    expect(await cardSsrFor({ host: 'www.paziresh24.com', query: {}, cookies: {}, searchData, factorModalSlugs: [], now: IN, get })).toBeNull();
-    // the cookie is not read until the CDN keys /s/* on it (shipped false)
-    expect(await cardSsrFor({ host: 'www.paziresh24.com', query: {}, cookies: { dcard_arm: 'design1' }, searchData, factorModalSlugs: [], now: IN, get })).toBeNull();
-    expect(get).not.toHaveBeenCalled();
-  });
 
-  it('a QA page: the arm, the risman answers and the GrowthBook list the browser will draw with', async () => {
-    const r = await cardSsrFor({ host: 'www.paziresh24.com', query: { dcard_qa: '2' }, searchData, factorModalSlugs: ['dr-z', 3], now: IN, get, ...noNet });
-    expect(r).toMatchObject({ arm: 'design2', qa: true, risman: { a: null, p: null }, factorModalSlugs: ['dr-z'], phoneCall: {} });
-  });
 
   it('GrowthBook not loaded on the server: never drawn on a guess (null ⇒ an entry)', async () => {
     expect(await cardSsrFor({ host: 'www.paziresh24.com', query: { dcard_qa: '1' }, searchData, factorModalSlugs: null, now: IN, get, ...noNet })).toBeNull();
@@ -117,37 +106,7 @@ describe('cardSsrFor', () => {
     expect(await cardSsrFor({ host: 'www.paziresh24.com', query: { dcard_qa: '1', doctor_card_live: '1' }, searchData, factorModalSlugs: [], now: IN, get, ...noNet })).toBeNull();
   });
 
-  it('control does the very same reads (same wait as the design arms) and sends none of them', async () => {
-    get.mockClear();
-    const r = await cardSsrFor({ host: 'www.paziresh24.com', query: { dcard_qa: 'c' }, searchData, factorModalSlugs: [], now: IN, get, ...noNet });
-    expect(r).toEqual({ arm: 'control', qa: true, risman: {}, factorModalSlugs: [], phoneCall: {}, presence: {} });
-    expect(get).toHaveBeenCalledTimes(2); // a and p, as for design 1 and 2
-  });
 
-  it('a GrowthBook arm: drawn with the same reads, marked gb with the user id; control sends none of the answers', async () => {
-    const d = await cardSsrFor({ host: 'www.paziresh24.com', query: {}, searchData, factorModalSlugs: [], gb: { ...gbOf('design1') }, now: IN, get, ...noNet });
-    expect(d).toMatchObject({ arm: 'design1', qa: false, gb: true, uid: '42', risman: { a: null, p: null } });
-    const c = await cardSsrFor({ host: 'www.paziresh24.com', query: {}, searchData, factorModalSlugs: [], gb: { ...gbOf('control') }, now: IN, get, ...noNet });
-    expect(c).toEqual({
-      arm: 'control',
-      qa: false,
-      risman: {},
-      factorModalSlugs: [],
-      phoneCall: {},
-      presence: {},
-      gb: true,
-      uid: '42',
-      // the browser keeps the arm for the visit bound to this user (gbSticky.spec.ts)
-      gbPrint: idPrint('42'),
-      gbInfo: { experiment: 'doctor-card-rollout', variation: 0, hash: 0.004, meMs: 80, drawnAt: IN },
-    });
-    // GrowthBook did not load on the server: never drawn
-    expect(await cardSsrFor({ host: 'www.paziresh24.com', query: {}, searchData, factorModalSlugs: null, gb: { ...gbOf('design1') }, now: IN, get })).toBeNull();
-    // the QA link wins over GrowthBook and is not marked gb
-    const q = await cardSsrFor({ host: 'www.paziresh24.com', query: { dcard_qa: '2' }, searchData, factorModalSlugs: [], gb: { ...gbOf('design1') }, now: IN, get, ...noNet });
-    expect(q).toMatchObject({ arm: 'design2', qa: true });
-    expect(q && 'gb' in q).toBe(false);
-  });
 
   it('never throws: anything wrong ⇒ today’s page', async () => {
     const bad = { get search() { throw new Error('x'); } };

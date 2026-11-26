@@ -283,6 +283,35 @@ export const shortAddress = (address: string, max = 28) => {
   return { text: (lastSpace > max * 0.6 ? head.slice(0, lastSpace) : head).replace(/[\s،,.-]+$/, ''), cut: true };
 };
 
+/** محمد ۲۰۲۵-۱۱-۲۵: یک متنِ تخصص زیرِ نام — لینک به پروفایلِ خودِ پزشک مثلِ کارتِ فعلی، با همان کلاسی که پیش‌تر روی
+ *  `<span>` بود (پس عرض، رنگ، فاصله و اسکرولِ افقی ردیف عوض نمی‌شود). کلاس‌ها را صداکننده می‌دهد (`dk` آنجاست).
+ *  بدونِ پروفایل همان `<span>` قبلی. */
+/** محمد ۲۰۲۵-۱۱-۲۵: یک متنِ تخصص زیرِ نام — لینک به پروفایلِ خودِ پزشک مثلِ کارتِ فعلی (`linkSubtitle`): همان آدرسی که لینکِ
+ *  نام دارد (با هر پارامتری مثل `?ref=…`) و همان رویداد `subTitle`. کلاس‌ها را صداکننده می‌دهد (`dk` آنجاست)، پس عرض، رنگ،
+ *  فاصله و اسکرولِ افقی ردیف عوض نمی‌شود. بدونِ پروفایل همان `<span>` قبلی. */
+const SpecialtyText = ({
+  specialty,
+  className,
+  href,
+  onClick,
+}: {
+  specialty: string;
+  className: string;
+  /** the profile address; falsy = no profile → plain text */
+  href?: string;
+  onClick?: (elementName: string, elementContent: string) => void;
+}) =>
+  // `className` is the class the old <span> / <p> child carried; empty = it had none (the first specialty)
+  href ? (
+    <Link href={href} className={className || undefined} onClick={() => onClick?.('subTitle', specialty)}>
+      {specialty}
+    </Link>
+  ) : className ? (
+    <span className={className}>{specialty}</span>
+  ) : (
+    <span>{specialty}</span>
+  );
+
 const cleanLink = (url?: string) => (url?.startsWith('/center/https') ? url.slice(8, -1) : url) ?? '#';
 
 /** عکسِ پیش‌فرضِ جستجو («noimage») یعنی پزشک عکس ندارد: آواتارِ خاکستریِ طرح. */
@@ -622,6 +651,12 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   );
   const amount = priceAmount(props.price);
   const profileHref = cleanLink(props.url?.destination);
+  // محمد ۲۰۲۵-۱۱-۲۵: لینک‌های متنیِ تخصص فقط وقتی پروفایلی هست (cleanLink بدونِ url «#» می‌دهد)
+  // محمد ۲۰۲۵-۱۱-۲۵: آدرسِ خامِ پروفایل برای لینک‌های متنیِ تخصص — همانِ لینکِ نام (با پارامترهایی مثل `?ref=…`).
+  const specialtyHref = props.url?.destination?.startsWith('/center/https')
+    ? props.url.destination.slice(8, -1)
+    : props.url?.destination;
+  const specialtyLinkHref = specialtyHref ? specialtyHref : undefined;
   // DR-56 cards (live 2026-11-12): a photo that fails to load showed its alt text (the doctor's name) inside the circle;
   // there the placeholder is drawn instead.
   const [avatarBroken, setAvatarBroken] = useState(false);
@@ -1342,14 +1377,26 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   const tags = keywords.length > 0 ? (
     <div className={`mt-2.5${dk('desk:mt-2')}`}>
       <ScrollRow className="flex items-center gap-1">
-        {keywords.map((keyword, index) => (
-          <span
-            key={`${keyword}-${index}`}
-            className="px-2.5 py-0.5 rounded-md bg-[#f1f5f9] text-[10px] md:text-[11px] text-[#314158] font-medium shrink-0"
-          >
-            {keyword}
-          </span>
-        ))}
+        {keywords.map((keyword, index) => {
+          const chipClass =
+            'px-2.5 py-0.5 rounded-md bg-[#f1f5f9] text-[10px] md:text-[11px] text-[#314158] font-medium shrink-0';
+          // محمد ۲۰۲۵-۱۱-۲۵: کارتِ فعلی این تگ‌ها را (`linkTagsOfExpertise`) به پروفایلِ خودِ پزشک لینک می‌کرد و کلیکشان رویدادِ
+          // `subTitle` می‌فرستاد — همان مقصد، همان رویداد. بدونِ پروفایل (بدون `url`) متن ساده می‌ماند؛ لینکِ خالی ساخته نمی‌شود.
+          return specialtyLinkHref ? (
+            <Link
+              key={`${keyword}-${index}`}
+              href={specialtyLinkHref}
+              className={chipClass}
+              onClick={() => props.eventTrigger?.('subTitle', keyword)}
+            >
+              {keyword}
+            </Link>
+          ) : (
+            <span key={`${keyword}-${index}`} className={chipClass}>
+              {keyword}
+            </span>
+          );
+        })}
       </ScrollRow>
     </div>
   ) : (
@@ -1459,27 +1506,32 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
                 className="block"
               >
                 {/* محمد 2026-11-09: «اسم خیلی کلفت و بالا رفته یکم بیارش پایین‌تر … کلفتیش یکم کمتر» — ۹۰۰ ← ۸۰۰، کمی کوچک‌تر و پایین‌تر؛ هنوز تنها تیترِ کارت. */}
-                <h3
+                <h2
                   className={`${nameWeight} text-[#0f172b] text-[14.5px] md:text-[16px] leading-tight truncate ${onLanding ? '' : 'pl-14 '}mt-1${dk(
                     "desk:leading-6 desk:mt-0 desk:font-bold desk:[font-variation-settings:'wght'_700]",
                   )}`}
                 >
                   {name}
-                </h3>
+                </h2>
               </Link>
 
+            {/* محمد ۲۰۲۵-۱۱-۲۵: «این دوتا … خیلی مهمه؛ قبلاً آدرسش چی بوده الانم به نظرم همون باید باشه» — کارتِ فعلی
+                هر متنِ تخصص (`subTitle`) را به پروفایلِ خودِ پزشک لینک می‌کرد؛ اینجا هم لینک است، با همان آدرسِ لینکِ نام و همان رویداد. متن، کلاس‌ها، جداکنندهٔ «•» و ردیفِ اسکرولِ افقی عیناً همان است؛ فقط `<span>`/`<p>` لینک شد.
+                بدونِ پروفایل (بدون `url`) متن ساده می‌ماند. */}
             {specialties.length > 1 ? (
               <ScrollRow className={`flex items-center gap-1.5 mt-1 text-[11.5px] md:text-[12.5px] text-[#45556c] font-medium${dk('desk:mt-0.5')}`}>
-                <span>{specialties[0]}</span>
+                <SpecialtyText specialty={specialties[0]} className="" href={specialtyLinkHref} onClick={props.eventTrigger} />
                 {specialties.slice(1).map((specialty, index) => (
                   <React.Fragment key={`${specialty}-${index}`}>
                     <span className="text-[#cad5e2] shrink-0">•</span>
-                    <span className={`text-[#62748e] shrink-0${dk('desk:text-[#45556c]')}`}>{specialty}</span>
+                    <SpecialtyText specialty={specialty} className={`text-[#62748e] shrink-0${dk('desk:text-[#45556c]')}`} href={specialtyLinkHref} onClick={props.eventTrigger} />
                   </React.Fragment>
                 ))}
               </ScrollRow>
             ) : specialties.length === 1 ? (
-              <p className={`text-[11.5px] md:text-[12.5px] text-[#45556c] font-medium mt-1 truncate${dk('desk:mt-0.5')}`}>{specialties[0]}</p>
+              <p className={`text-[11.5px] md:text-[12.5px] text-[#45556c] font-medium mt-1 truncate${dk('desk:mt-0.5')}`}>
+                <SpecialtyText specialty={specialties[0]} className="" href={specialtyLinkHref} onClick={props.eventTrigger} />
+              </p>
             ) : null}
 
             {/* سطر امتیاز و ویژگی‌ها */}

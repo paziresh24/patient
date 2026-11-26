@@ -118,15 +118,13 @@ describe.each(['stack', 'text'] as const)('the new card (%s): plain parts open t
   const draw = () => {
     const eventTrigger = jest.fn();
     const view = render(<DoctorCardV2 {...(v2Props as any)} variant={variant} eventTrigger={eventTrigger} />);
-    const nameHref = view.container.querySelector('h3')!.closest('a')!.getAttribute('href');
+    const nameHref = view.container.querySelector('h2')!.closest('a')!.getAttribute('href');
     return { ...view, eventTrigger, nameHref };
   };
 
   it.each([
     ['the rating', ratingText(95)],
     ['the review count', 'نظر)'],
-    ['the specialty', 'متخصص قلب و عروق'],
-    ['a tag', 'درد قلب'],
   ])('%s → the name link (same address, same analytics call)', (_part, text) => {
     const { container, eventTrigger, nameHref } = draw();
     expect(nameHref).toMatch(/^\/dr\/dr-a\/?\?ref=search$/);
@@ -136,10 +134,30 @@ describe.each(['stack', 'text'] as const)('the new card (%s): plain parts open t
     expect(eventTrigger).toHaveBeenCalledWith('title', 'ایوب صالحی');
   });
 
+  /** محمد ۲۰۲۵-۱۱-۲۵: «این دوتا … خیلی مهمه؛ قبلاً آدرسش چی بوده الانم به نظرم همون باید باشه» — on today's card the specialty
+   *  and its tags are links to the doctor's own profile (`linkSubtitle` / `linkTagsOfExpertise`, event `subTitle`). In the new card they
+   *  used to be plain text that borrowed the name link. They are links again: the SAME address as the name link (so a `?ref=` on the
+   *  profile address is kept — the click still counts as «from search») and the SAME event as the current card; one click, one event. */
+  it.each([
+    ['the specialty', 'متخصص قلب و عروق'],
+    ['a tag', 'درد قلب'],
+  ])('%s is its own link: the name link’s address, the current card’s event, exactly once', (_part, text) => {
+    const { container, eventTrigger, nameHref } = draw();
+    expect(nameHref).toMatch(/^\/dr\/dr-a\/?\?ref=search$/);
+    const el = within(container).getAllByText((_c, node) => !!node && node.children.length === 0 && (node.textContent ?? '').includes(text))[0];
+    expect(el.tagName).toBe('A');
+    expect(el.getAttribute('href')).toMatch(/^\/dr\/dr-a\/?\?ref=search$/);
+    fireEvent.click(el);
+    // it does not borrow the name link any more: nothing is re-dispatched, the event goes out once under the old name
+    expect(followed).toEqual([]);
+    expect(eventTrigger.mock.calls).toEqual([['subTitle', text]]);
+    expect(eventTrigger).not.toHaveBeenCalledWith('title', 'ایوب صالحی');
+  });
+
   it('the empty space of the profile part too', () => {
     const { container, nameHref } = draw();
     // the column of name, specialty and rating: a plain part of the profile area
-    const area = container.querySelector('h3')!.closest('.min-w-0') as HTMLElement;
+    const area = container.querySelector('h2')!.closest('.min-w-0') as HTMLElement;
     fireEvent.click(area);
     expect(followed).toEqual([nameHref]);
   });
@@ -164,7 +182,7 @@ describe('the new card, promoted («پیشنهاد ویزیت آنلاین پذ�
   const draw = () => {
     const eventTrigger = jest.fn();
     const view = render(<DoctorCardV2 {...(v2Props as any)} kind="online_only" topLabel="پیشنهاد ویزیت آنلاین پذیرش۲۴" variant="stack" eventTrigger={eventTrigger} />);
-    const nameHref = view.container.querySelector('h3')!.closest('a')!.getAttribute('href');
+    const nameHref = view.container.querySelector('h2')!.closest('a')!.getAttribute('href');
     return { ...view, eventTrigger, nameHref };
   };
 
@@ -204,7 +222,7 @@ describe('the new card: a badge keeps its explanation', () => {
     // the next tap does
     fireEvent.pointerDown(rating);
     fireEvent.click(rating);
-    expect(followed).toEqual([container.querySelector('h3')!.closest('a')!.getAttribute('href')]);
+    expect(followed).toEqual([container.querySelector('h2')!.closest('a')!.getAttribute('href')]);
   });
 });
 
@@ -256,10 +274,12 @@ describe("today's card (desktop, centre pages): plain parts open the profile", (
 });
 
 describe('one tap, one event for a wrapper that counts clicks (DR-56 rows cardClick)', () => {
-  it('the forwarded name-link click is marked, so the wrapper counts the tap once', () => {
+  // the wrapper is `landingRows.tsx` `cardClick`: an `onClickCapture` that counts every tap on a card, and skips the click a
+  // plain part re-dispatches through the name link (`isForwardedProfileClick`), so that a tap is never counted twice.
+  const countingWrapper = () => {
     const counted: string[] = [];
     const seenForwarded: boolean[] = [];
-    const { container } = render(
+    const view = render(
       <div
         onClickCapture={event => {
           seenForwarded.push(isForwardedProfileClick());
@@ -270,11 +290,32 @@ describe('one tap, one event for a wrapper that counts clicks (DR-56 rows cardCl
         <DoctorCardV2 {...(v2Props as any)} variant="stack" />
       </div>,
     );
-    const tag = within(container).getAllByText((_c, n) => !!n && n.children.length === 0 && (n.textContent ?? '').includes('درد قلب'))[0];
-    fireEvent.click(tag);
+    return { ...view, counted, seenForwarded };
+  };
+
+  it('a tap on the rating is re-dispatched through the name link and counted once', () => {
+    const { container, counted, seenForwarded } = countingWrapper();
+    const rating = within(container).getAllByText((_c, n) => !!n && n.children.length === 0 && (n.textContent ?? '').includes(ratingText(95)))[0];
+    fireEvent.click(rating);
     expect(followed).toHaveLength(1);
     expect(seenForwarded).toEqual([false, true]);
     expect(counted).toHaveLength(1);
+    expect(isForwardedProfileClick()).toBe(false);
+  });
+
+  /** محمد ۲۰۲۵-۱۱-۲۵: the specialty and its tags are real links again (like the current card). A real link is not re-dispatched,
+   *  so the wrapper sees ONE click that is not a forwarded one — and counts it once. Exactly the number the current card's own
+   *  links give the same wrapper. */
+  it.each([
+    ['the specialty', 'متخصص قلب و عروق'],
+    ['a tag', 'درد قلب'],
+  ])('a tap on %s is its own link: the wrapper sees one plain click and counts it once', (_part, text) => {
+    const { container, counted, seenForwarded } = countingWrapper();
+    const el = within(container).getAllByText((_c, n) => !!n && n.children.length === 0 && (n.textContent ?? '').includes(text))[0];
+    fireEvent.click(el);
+    expect(seenForwarded).toEqual([false]);
+    expect(counted).toEqual(['A']);
+    expect(followed).toEqual([]);
     expect(isForwardedProfileClick()).toBe(false);
   });
 });
