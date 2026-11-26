@@ -2,7 +2,7 @@ import ProductCard from '.plasmic/ProductCard';
 import { __resetDoctorPresenceCache } from '@/modules/search/hooks/useDoctorPresence';
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from './config';
 import { __resetRismanCache } from './gate';
-import { CARD_ARM_ATTR, CARD_READY_ATTR, __holdCurrentSearch, __resetCardArm, __setCardExpStart } from './experiment';
+import { CARD_ARM_ATTR, CARD_READY_ATTR, __holdCurrentSearch, __resetCardArm } from './experiment';
 import { act, render, waitFor } from '@testing-library/react';
 import React from 'react';
 
@@ -24,7 +24,6 @@ const BOTH = [
   { title: 'نوبت‌دهی', top_title: 'اولین نوبت: فردا', url: '/dr/x/' },
 ];
 
-__setCardExpStart('2026-11-10T10:00:00+03:30');
 const IN = Date.parse('2026-11-10T10:00:00+03:30') + 30 * 60 * 1000;
 
 beforeEach(() => {
@@ -148,10 +147,10 @@ describe('ProductCard in the measured rollout (the arm the pre-paint script set)
     expect(document.documentElement.getAttribute(CARD_ARM_ATTR)).toBe('');
   });
 
-  it("a design arm does not switch on Mr. Ghane's visit-price preview for the card", async () => {
+  it("a browser with Mr. Ghane's visit-price preview keeps today's card with the price preview, whatever the page was drawn in (full rollout 2026-11-24)", async () => {
     window.localStorage.setItem('visit_price_preview', 'on');
-    const c = await cardOf('design1');
-    await waitFor(() => expect(c.querySelector('[data-doctor-card-v2]')).not.toBeNull());
-    expect(c.querySelector('s')).toBeNull(); // no sample struck-through price
+    const c = await cardOf('design2');
+    await waitFor(() => expect(c.querySelector('[data-doctor-slug]')).not.toBeNull());
+    expect(c.querySelector('[data-doctor-card-v2]')).toBeNull();
   });
 });

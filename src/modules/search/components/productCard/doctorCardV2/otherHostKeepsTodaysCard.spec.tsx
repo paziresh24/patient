@@ -10,7 +10,7 @@
 import { __resetDoctorPresenceCache } from '@/modules/search/hooks/useDoctorPresence';
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from './config';
 import { CARD_ARM_ATTR, CARD_EXP_HOSTS, __resetCardArm } from './experiment';
-import { cardAnonFor, codeCardGrowthBook, gbCardArm, __resetMeBreaker, type MeUser } from './gbArm';
+import { __resetMeBreaker } from './gbArm';
 import { cardSsrFor } from './ssr';
 import { DESKTOP, PHONE, clearHtml, drawList, runPrePaint, setPhoneLayout } from './centerAndHostsKeepTodaysCard.shared';
 
@@ -25,7 +25,6 @@ jest.mock('next/dynamic', () => (loader: () => unknown, opts?: { ssr?: boolean; 
 });
 
 const HOSTS = ['nobat.tums.ac.ir', 'hkc.paziresh24.com', 'reservation.bahar.clinic', 'p24-patient.darkube.app'];
-const patient: MeUser = { id: 42, provider: { job_title: null, centers: [] } };
 
 beforeEach(() => {
   __resetDoctorCardV2Flag();
@@ -41,19 +40,8 @@ describe('another host: today\'s card on every page', () => {
   it('the rollout is www only', () => {
     expect(CARD_EXP_HOSTS).toEqual(['www.paziresh24.com']);
   });
-  it.each(HOSTS)('%s: the server draws no arm — logged out, logged in, phone, desktop, slow lookup', async host => {
-    const me = jest.fn(async () => patient);
-    for (const userAgent of [PHONE, DESKTOP]) {
-      for (const cookies of [{}, { token: 'tok' }]) {
-        const common = { growthbook: codeCardGrowthBook(), host, userAgent, cookies, query: {} };
-        const gb = await gbCardArm({ ...common, me });
-        const anon = cardAnonFor(common);
-        expect(gb).toBeNull();
-        expect(anon).toBeNull();
-        expect(await cardSsrFor({ host, query: {}, cookies, searchData: { search: { result: [] } }, factorModalSlugs: [], gb, anon, get: async () => null, channels: async () => [], presence: async () => [] })).toBeNull();
-      }
-    }
-    expect(me).not.toHaveBeenCalled(); // not even a user lookup
+  it.each(HOSTS)('%s: the server draws no arm (the host alone decides: no user, no device, no cookie)', async host => {
+    expect(await cardSsrFor({ host, query: {}, searchData: { search: { result: [] } }, factorModalSlugs: [], get: async () => null, channels: async () => [], presence: async () => [] })).toBeNull();
   });
   it.each(HOSTS)('%s: the pre-paint script sets no arm, phone and desktop', host => {
     for (const ua of [PHONE, DESKTOP]) expect(runPrePaint({ hostname: host, ua }).attrs[CARD_ARM_ATTR] ?? '').toBe('');

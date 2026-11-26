@@ -11,7 +11,7 @@ import ProductCard from '.plasmic/ProductCard';
 import { __resetDoctorPresenceCache } from '@/modules/search/hooks/useDoctorPresence';
 import { __resetDoctorCardLiveFlag, __resetDoctorCardV2Flag } from './config';
 import { __resetRismanCache } from './gate';
-import { CARD_ARM_ATTR, CARD_READY_ATTR, CARD_PENDING_ATTR, __resetCardArm, __setCardExpStart } from './experiment';
+import { CARD_ARM_ATTR, CARD_READY_ATTR, CARD_PENDING_ATTR, __resetCardArm } from './experiment';
 import { act, render as rtlRender } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
@@ -32,7 +32,6 @@ const BOTH_RISMAN = [
   { title: 'نوبت‌دهی', top_title: '', url: '/dr/x/' },
 ];
 
-__setCardExpStart('2026-11-10T10:00:00+03:30');
 const IN = Date.parse('2026-11-10T10:00:00+03:30') + 30 * 60 * 1000;
 
 let answerRisman: (body: unknown) => void = () => undefined;

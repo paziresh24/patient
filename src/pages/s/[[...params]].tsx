@@ -3,16 +3,15 @@ import {
   CardExperimentPrePaint,
   CardSsrContext,
   cardArmTag,
+  tagCardSession,
   cardRingTag,
   currentCardArm,
-  currentCardView,
   trackCardArmError,
-  trackCardArmView,
 } from '@/modules/search/components/productCard/doctorCardV2/cardExperimentClient';
-import { CARD_EXP_HOSTS, isPhoneUserAgent, noteCardUser, searchKeyOf } from '@/modules/search/components/productCard/doctorCardV2/experiment';
+import { CARD_EXP_HOSTS, isPhoneUserAgent } from '@/modules/search/components/productCard/doctorCardV2/experiment';
 import { cardSsrFor } from '@/modules/search/components/productCard/doctorCardV2/ssr';
 import { FACTOR_MODAL_SLUGS } from '@/modules/search/components/productCard/doctorCardV2/experiment';
-import { cardAnonFor, codeCardGrowthBook, gbAnonGlobal, gbCardArm, isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
+import { isAppWebViewUserAgent } from '@/modules/search/components/productCard/doctorCardV2/gbArm';
 import {
   FILTER_ROLLOUT_FEATURE,
   ALL_PHONES_ARM,
@@ -185,8 +184,6 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   const { isMobile } = useResponsive();
   const userInfo = useUserInfoStore(state => state.info);
   const userPending = useUserInfoStore(state => state.pending);
-  // the card rollout keeps a GrowthBook arm for the visit bound to this user (doctorCardV2/experiment.ts, dcard_gb)
-  noteCardUser(userInfo?.id, userInfo?.id ? hasDoctorIdentity(userInfo) : undefined);
   const shouldUseSearchViewEventRoutesList = useFeatureValue<{ routes: Array<string | null> }>('search:use-front-end-search-view-event', {
     routes: [],
   });
@@ -230,30 +227,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
   const { changeRoute } = useSearchRouting();
   // A pause on a doctor's card starts that profile's booking card requests (docs/performance.md §۳.۱۸).
   const resultsRowRef = useRef<HTMLDivElement>(null);
-  // Measured card rollout (doctorCardV2/experiment.ts): one `card_exp_view` per search shown to a visitor in an arm,
-  // and that visitor's script errors on this page, so a broken page in one arm shows up in the numbers.
-  const lastCardArmView = useRef('');
-  useEffect(() => {
-    if (isLoading) return;
-    const { arm, held } = currentCardView();
-    if (!arm) return;
-    // one per search: more results (`?page=N`) and an opened sheet (`?sheets=`) are the same view
-    // keyed on the search, not query_id: «more results» (?page=N) gets a new query_id but is the same view
-    const key = searchKeyOf(window.location.pathname, window.location.search);
-    if (lastCardArmView.current === key) return;
-    lastCardArmView.current = key;
-    trackCardArmView(arm, {
-      held,
-      query_id: search?.query_id ?? null,
-      result_count: result?.length ?? 0,
-      pathname: window.location.pathname,
-      turn_type: typeof queries?.turn_type === 'string' ? queries.turn_type : null,
-      user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
-      user_id: userInfo?.id ?? null,
-      landing_hides_list: listHiddenByLanding(resultsRowRef.current, isNationalTemplate(landingTemplate)),
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoading, search?.query_id, asPath]);
+  // the search card's script errors on this page (`card_exp_error`), so a broken card shows up in the numbers
   useEffect(() => {
     const arm = currentCardArm();
     if (!arm) return;
@@ -267,6 +241,10 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
       window.removeEventListener('unhandledrejection', onRejection);
     };
   }, []);
+  // Clarity: tag and keep the recording of every search page view drawn with the card (was part of `card_exp_view`)
+  useEffect(() => {
+    if (search?.query_id) tagCardSession(`${search.query_id}:${asPath}`);
+  }, [search?.query_id, asPath]);
   useBookingDwellPrefetch(resultsRowRef, isMobile && !error, asPath);
   const stat = useStat();
   const customize = useCustomize(state => state.customize);
@@ -693,10 +671,6 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     // the card's factor-modal list and rollout rule are in the code (doctorCardV2: FACTOR_MODAL_SLUGS, CARD_ROLLOUT_IN_CODE):
     // the page is drawn the same whether or not GrowthBook loaded, and whatever its rules say
     const factorModalSlugs: unknown = [...FACTOR_MODAL_SLUGS];
-    // started alongside the search request below (never awaited before it): adds nothing unless slower than the search
-    let cardGbArm: ReturnType<typeof gbCardArm> = Promise.resolve(null);
-    // whole-platform mode with no known user (doctorCardV2/gbArm.ts `cardAnonFor`), from the rule in the code
-    let cardAnon: ReturnType<typeof gbAnonGlobal> = null;
     // filter rollout (hooks/filterRolloutServer.ts): same idea — started alongside the search, null unless GrowthBook has a rule
     let filterGbArm: ReturnType<typeof gbFilterArm> = Promise.resolve(null);
 
@@ -727,28 +701,6 @@ export const getServerSideProps: GetServerSideProps = withCSR(
     } catch (error) {
       console.error(error);
     }
-    // card rollout (doctorCardV2/gbArm.ts): the rule in the code (`codeCardGrowthBook`), not the request's GrowthBook
-    try {
-      // logged out, or a logged-in phone the user lookup below does not answer for in time: the two-card copy
-      // (cardSsrFor uses it only when that lookup gave no arm)
-      cardAnon = cardAnonFor({
-        growthbook: codeCardGrowthBook(),
-        host,
-        userAgent: context.req.headers['user-agent'],
-        cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
-        query: rawQuery,
-      });
-      cardGbArm = gbCardArm({
-        growthbook: codeCardGrowthBook(),
-        host,
-        userAgent: context.req.headers['user-agent'],
-        cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
-        query: rawQuery,
-      });
-    } catch (error) {
-      console.error(error);
-    }
-
     try {
       const queryClient = new QueryClient();
 
@@ -801,18 +753,9 @@ export const getServerSideProps: GetServerSideProps = withCSR(
       // to live here are now made entirely server-side (search-service) and arrive as the
       // `promoted_online_visit` sibling key inside `searchData` itself — no second SSR fetch needed.
 
-      // Card rollout (doctorCardV2/ssr.ts): only for a page drawn in an arm (`?dcard_qa=`, or the arm cookie once the CDN
-      // keys on it); everyone else's props stay exactly as before (no key added).
-      const cardGb = await cardGbArm;
-      const cardSsr = await cardSsrFor({
-        host,
-        query: rawQuery,
-        cookies: (context.req as { cookies?: Record<string, string | undefined> }).cookies,
-        searchData,
-        factorModalSlugs,
-        gb: cardGb,
-        anon: cardAnon,
-      });
+      // The search card (doctorCardV2/ssr.ts, owner 2026-11-24 full rollout): «زیرِ هم» for every www page, from the host and
+      // the URL only (one CDN copy for everyone, no user lookup); another host or a preview link: today's card (no key added).
+      const cardSsr = await cardSsrFor({ host, query: rawQuery, searchData, factorModalSlugs });
 
       // The filter rollout runs next to the card rollout (owner 2026-11-16): the card rollout now holds ~every logged-in phone
       // visitor, so «never both on one visitor» left the filter rollout with nobody. The two splits are independent (each hashes

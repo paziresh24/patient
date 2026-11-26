@@ -55,28 +55,4 @@ describe('armInBrowser', () => {
     expect(armInBrowser(42, { ready: true, getFeatures: () => { throw new Error('x'); } })).toBeNull();
   });
   // independent review 2026-11-16: prove parity with the server's own path on the same payload and ids
-  it('the very same arm as the server (gbCardArm) for 1000 users on the same rules', async () => {
-    const { GrowthBook } = jest.requireActual('@growthbook/growthbook-react');
-    const { gbCardArm, __resetMeBreaker } = jest.requireActual('./gbArm');
-    const PHONE = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Mobile Safari/537.36';
-    const mixed = { defaultValue: 'off', rules: [...feature.rules.slice(0, 1),
-      { force: 'control', condition: { logged_in: true, device: 'mobile', is_doctor: false }, coverage: 0.1, hashAttribute: 'user_id' },
-      { force: 'off', condition: { logged_in: true, device: 'mobile', is_doctor: false }, coverage: 0.2, hashAttribute: 'user_id' },
-      { force: 'design1', condition: { logged_in: true, device: 'mobile', is_doctor: false }, coverage: 0.6, hashAttribute: 'user_id' },
-      { force: 'design2', condition: { logged_in: true, device: 'mobile', is_doctor: false }, hashAttribute: 'user_id' }] };
-    __resetMeBreaker();
-    const seen = new Set<string>();
-    for (let i = 0; i < 1000; i++) {
-      const id = 1_000_000 + i * 7919;
-      const server = new GrowthBook({ features: { 'search:doctor-card-rollout': mixed } });
-      // the server's own GrowthBook is "ready" once loadFeatures resolved; here the features are given up front
-      Object.defineProperty(server, 'ready', { get: () => true });
-      server.setAttributes({ url: 'https://www.paziresh24.com/s/tehran/' });
-      const s = await gbCardArm({ growthbook: server, host: 'www.paziresh24.com', userAgent: PHONE, cookies: { token: `tok-${id}` }, me: async () => ({ id }) });
-      const b = armInBrowser(id, live(mixed));
-      expect([id, b]).toEqual([id, s ? s.arm : 'out']);
-      seen.add(String(b));
-    }
-    expect(seen).toEqual(new Set(['control', 'design1', 'design2', 'out']));
-  });
 });

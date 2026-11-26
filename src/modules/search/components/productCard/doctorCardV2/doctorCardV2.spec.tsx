@@ -375,6 +375,104 @@ describe('DoctorCardV2', () => {
       ['title', 'ایوب صالحی'],
     ]);
   });
+
+  /** محمد ۲۰۲۵-۱۱-۲۵: «این دوتا که می‌گی خیلی مهمه؛ قبلاً آدرسش چی بوده الانم به نظرم همون باید باشه» — the two
+   *  specialty texts of today's card were links to the doctor's own profile (`subTitle`, `linkTagsOfExpertise`). The new
+   *  card drew them as plain text, so the full rollout would have taken those links off the page. They are links again:
+   *  the same address the name link carries and the same event (`subTitle`); the text, the chips row and its scroll do not change. */
+  describe('Mohammad 2026-11-25: the specialty texts link to the profile again, like the current card', () => {
+    // next/link renders the href without the trailing slash (/dr/dr-a/ → /dr/dr-a)
+    const PROFILE_HREF = '/dr/dr-a/';
+    const profileLinks = (container: HTMLElement) =>
+      ([...container.querySelectorAll('a[href]')] as HTMLAnchorElement[]).filter(
+        (a) => (a.getAttribute('href') ?? '').replace(/\/+$/, '') === PROFILE_HREF.replace(/\/+$/, ''),
+      );
+    const linkOf = (container: HTMLElement, text: string) =>
+      profileLinks(container).find((a) => (a.textContent ?? '').trim() === text);
+
+    it('every specialty under the name is a link to the doctor profile (no rel, no new tab)', () => {
+      const { container } = render(<DoctorCardV2 {...baseProps} />);
+      const first = linkOf(container, 'فلوشیپ اقدامات مداخله‌ای قلب بزرگسال');
+      const second = linkOf(container, 'متخصص قلب و عروق');
+      expect(first).toBeDefined();
+      expect(second).toBeDefined();
+      for (const a of [first!, second!]) {
+        expect(a.getAttribute('href')?.replace(/\/+$/, '')).toBe('/dr/dr-a');
+        expect(a.getAttribute('rel')).toBeNull();
+        expect(a.getAttribute('target')).toBeNull();
+      }
+      // the same two texts, once each
+      expect(screen.getAllByText('فلوشیپ اقدامات مداخله‌ای قلب بزرگسال')).toHaveLength(1);
+      expect(screen.getAllByText('متخصص قلب و عروق')).toHaveLength(1);
+    });
+
+    it('a single specialty is a link too', () => {
+      const { container } = render(<DoctorCardV2 {...baseProps} subTitle="متخصص قلب و عروق" />);
+      const a = linkOf(container, 'متخصص قلب و عروق');
+      expect(a).toBeDefined();
+      expect(a!.getAttribute('href')?.replace(/\/+$/, '')).toBe('/dr/dr-a');
+    });
+
+    it('every keyword chip is a link to the doctor profile, and keeps its chip class', () => {
+      const { container } = render(<DoctorCardV2 {...baseProps} />);
+      for (const keyword of baseProps.keywordTags.user_priority_1) {
+        const a = linkOf(container, keyword);
+        expect(a).toBeDefined();
+        expect(a!.getAttribute('href')?.replace(/\/+$/, '')).toBe('/dr/dr-a');
+        expect(a!.className).toContain('rounded-md');
+        expect(a!.className).toContain('shrink-0');
+      }
+    });
+
+    it('a tap on a specialty or a tag sends ONE click event, named as the current card did', () => {
+      const eventTrigger = jest.fn();
+      const { container } = render(<DoctorCardV2 {...baseProps} eventTrigger={eventTrigger} />);
+      fireEvent.click(linkOf(container, 'متخصص قلب و عروق')!);
+      expect(eventTrigger.mock.calls).toEqual([['subTitle', 'متخصص قلب و عروق']]);
+      eventTrigger.mockClear();
+      fireEvent.click(linkOf(container, 'آنژیوگرافی')!);
+      // the current card's tags (`linkTagsOfExpertise`) sent `subTitle` too — same name, so the series does not split
+      expect(eventTrigger.mock.calls).toEqual([['subTitle', 'آنژیوگرافی']]);
+    });
+
+    it('the specialty row and the chips row keep the same markup (scroll row, separator dot, chip classes)', () => {
+      const { container } = render(<DoctorCardV2 {...baseProps} />);
+      // the two specialty links sit in the same horizontally scrolling row, in order, with the «•» between them
+      const first = linkOf(container, 'فلوشیپ اقدامات مداخله‌ای قلب بزرگسال')!;
+      const second = linkOf(container, 'متخصص قلب و عروق')!;
+      const row = first.parentElement!;
+      expect(row).toBe(second.parentElement);
+      expect(row.className).toContain('overflow-x-auto');
+      expect([...row.children].map((c) => c.textContent?.trim())).toEqual([
+        'فلوشیپ اقدامات مداخله‌ای قلب بزرگسال',
+        '•',
+        'متخصص قلب و عروق',
+      ]);
+      // the separator is still a plain span, the row's text size/colour classes are the old ones
+      expect(row.children[1].tagName).toBe('SPAN');
+      expect(row.className).toContain('text-[11.5px]');
+      expect(row.className).toContain('text-[#45556c]');
+      // the chips are still separate, non-wrapping chips of the same size
+      const chips = baseProps.keywordTags.user_priority_1.map((k) => linkOf(container, k)!);
+      expect(new Set(chips.map((c) => c.parentElement)).size).toBe(1);
+      for (const c of chips) {
+        expect(c.className).toContain('shrink-0');
+        expect(c.className).toContain('rounded-md');
+        expect(c.className).toContain('text-[10px]');
+      }
+      // a specialty link inherits nothing that would restyle it (no underline class)
+      expect(first.getAttribute('class')).toBeNull(); // the first specialty had no class before either
+      expect(second.className).toBe('text-[#62748e] shrink-0');
+    });
+
+    it('without a profile the specialty texts and chips stay plain text (no empty link)', () => {
+      const { container } = render(<DoctorCardV2 {...baseProps} url={undefined} slug={undefined} />);
+      for (const text of ['فلوشیپ اقدامات مداخله‌ای قلب بزرگسال', 'متخصص قلب و عروق', ...baseProps.keywordTags.user_priority_1]) {
+        const el = screen.getByText(text);
+        expect(el.closest('a')).toBeNull();
+      }
+    });
+  });
 });
 
 describe('DoctorCardV2 states', () => {
@@ -540,7 +638,7 @@ describe('DoctorCardV2 states', () => {
         actionButtons={[BOTH[0], { ...BOTH[1], outline: false }]}
       />,
     );
-    expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('ایوب صالحی');
+    expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('ایوب صالحی');
     expect(screen.queryByText(/\(کارشناس\)/)).toBeNull();
     expect(screen.getByText('ویزیت حضوری')).toBeInTheDocument();
   });
@@ -645,7 +743,7 @@ describe('round 7 (2026-11-09)', () => {
   it('the doctor name is the one headline: heavier than every price, and no longer black (900)', () => {
     const { container } = render(<DoctorCardV2 {...baseProps} />);
     expect(container.querySelectorAll('.font-black')).toHaveLength(0);
-    expect(container.querySelector('h3')?.className).toContain('font-extrabold');
+    expect(container.querySelector('h2')?.className).toContain('font-extrabold');
     const prices = Array.from(container.querySelectorAll('span')).filter(el => /^[۰-۹٬,]+$/.test(el.textContent ?? ''));
     expect(prices.length).toBeGreaterThan(0);
     prices.forEach(el => expect(el.className).not.toMatch(/font-(extrabold|black)/));

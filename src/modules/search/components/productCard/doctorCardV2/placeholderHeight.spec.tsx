@@ -71,6 +71,9 @@ beforeEach(() => {
   __resetDoctorPresenceCache();
   __resetCardArm();
   [CARD_ARM_ATTR, CARD_READY_ATTR, CARD_SSR_ATTR].forEach(a => document.documentElement.removeAttribute(a));
+  // today's card on this page load (empty mark: another host, a preview): the placeholder of today's card
+  document.documentElement.setAttribute(CARD_ARM_ATTR, '');
+  document.documentElement.setAttribute(CARD_READY_ATTR, '');
   (global as unknown as { fetch: unknown }).fetch = jest.fn(() => Promise.resolve({ ok: true, json: async () => [] }));
   Object.defineProperty(window, 'matchMedia', {
     writable: true,
