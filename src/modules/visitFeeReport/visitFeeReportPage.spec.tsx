@@ -216,4 +216,5 @@ describe('VisitFeeReportPage', () => {
     expect(screen.getByText('بررسی گزارش شروع شده و دیگر قابل ویرایش نیست.')).toBeInTheDocument();
     expect(screen.queryByText('ویرایش گزارش')).toBeNull();
   });
-});
+
+  it('مبلغ بزرگ بدون کرش به حروف درمی‌آید (تبدیل محلی، مستقل از locale)', async () => {

@@ -1,5 +1,5 @@
 import { apiGatewayClient } from '@/common/apis/client';
-import { digitsFaToEn, numberToWords } from '@persian-tools/persian-tools';
+import { digitsFaToEn } from '@persian-tools/persian-tools';
 
 /**
  * «گزارش مبلغ پرداختی در مطب» — سرویس لوتولی (aida.ardani/luthuli، ماژول visit-fee-reports؛ داک: luthuli.paziresh24.com/document#visit-fee-reports).
@@ -72,7 +72,49 @@ export const parseAmount = (raw: string): number => {
 
 export const formatAmount = (n: number): string => (n ? n.toLocaleString('fa-IR') : '');
 
-export const amountInWords = (n: number): string => (n >= 1 ? `${numberToWords(n)} تومان` : '');
+const ONES = ['', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه'];
+const TEENS = ['ده', 'یازده', 'دوازده', 'سیزده', 'سیزده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده'];
+const TENS = ['', '', 'بیست', 'سی', 'چهل', 'پنجاه', 'شصت', 'هفتاد', 'هشتاد', 'نود'];
+const HUNDREDS = ['', 'صد', 'دویست', 'سیصد', 'چهارصد', 'پانصد', 'ششصد', 'هفتصد', 'هشتصد', 'نهصد'];
+
+const threeDigitWords = (n: number): string => {
+  const parts: string[] = [];
+  const h = Math.floor(n / 100);
+  const rest = n % 100;
+  if (h) parts.push(HUNDREDS[h]);
+  if (rest >= 10 && rest < 20) {
+    parts.push(TEENS[rest - 10]);
+  } else {
+    const t = Math.floor(rest / 10);
+    const o = rest % 10;
+    if (t) parts.push(TENS[t]);
+    if (o) parts.push(ONES[o]);
+  }
+  return parts.join(' و ');
+};
+
+/**
+ * محمد (2026-11-26): numberToWordsِ persian-tools روی مرورگرهای با locale فارسی با ارقامِ ۴ رقمی به بالا
+ * وارد حلقهٔ بی‌پایان می‌شد و صفحه کرش می‌کرد. تبدیلِ محلی (تا سقفِ فرم ۹۹۹٬۹۹۹٬۹۹۹) بدون وابستگی به locale.
+ * خروجی مثل قبل: amountInWords(500000) === 'پانصد هزار تومان'.
+ */
+export const amountInWords = (n: number): string => {
+  if (n < 1) return '';
+  const parts: string[] = [];
+  let rest = n;
+  for (const [scale, name] of [
+    [1_000_000, 'میلیون'],
+    [1000, 'هزار'],
+  ] as [number, string][]) {
+    const count = Math.floor(rest / scale);
+    if (count > 0) {
+      parts.push(`${threeDigitWords(count)} ${name}`); 
+      rest %= scale;
+    }
+  }
+  if (rest > 0) parts.push(threeDigitWords(rest));
+  return `${parts.join(' و ')} تومان`;
+};
 
 export const validateAmount = (n: number): string | null => {
   if (!n) return 'مبلغ پرداختی را به تومان وارد کنید.';
