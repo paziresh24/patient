@@ -18,7 +18,13 @@ export const parseFeedbackCreatedAt = (value: string | number | null | undefined
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
+const DAY_MS = 86_400_000;
 const TEHRAN_DATE_FORMATTER = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran' });
+
+const tehranDayNumber = (date: Date): number => {
+  const [y, m, d] = TEHRAN_DATE_FORMATTER.format(date).split('-').map(Number);
+  return Math.floor(Date.UTC(y, m - 1, d) / DAY_MS);
+};
 const TEHRAN_TIME_FORMATTER = new Intl.DateTimeFormat('fa-IR', {
   timeZone: 'Asia/Tehran',
   hour: '2-digit',
@@ -89,8 +95,7 @@ export const formatRelativeFeedbackTime = (
   if (!createdDate) return undefined;
 
   const currentDate = new Date();
-  const timeDiff = Math.abs(currentDate.getTime() - createdDate.getTime());
-  const daysDiff = Math.ceil(timeDiff / (1000 * 60 * 60 * 24));
+  const daysDiff = Math.max(0, tehranDayNumber(currentDate) - tehranDayNumber(createdDate));
 
   const numbers = ['صفر', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه', 'ده'];
 
