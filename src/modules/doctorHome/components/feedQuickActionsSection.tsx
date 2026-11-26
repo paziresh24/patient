@@ -133,7 +133,7 @@ const sanjeCopy = (signal: SanjeSignal): { key: string; title: string; reason: s
       return {
         key: `inperson_absence:${signal.reports ?? 'x'}`,
         title: `${signal.reports ? `${PERSIAN_DIGITS(signal.reports)} بیمار` : 'چند بیمار'} گزارش «ویزیت حضوری انجام نشد» داده‌اند`,
-        reason: `در ۳۰ روز گذشته.${signal.affectsRanking ? ' روی رتبه‌ی جستجو اثر دارد.' : ''} روزهایی که نیستید مرخصی ثبت کنید.`,
+        reason: `روزهایی که نیستید مرخصی ثبت کنید.${signal.affectsRanking ? ' روی رتبه‌ی جستجو اثر دارد.' : ''}`,
       };
     case 'online_absence':
       return {
@@ -419,7 +419,7 @@ export const FeedQuickActionsSection = () => {
         tone: 'info',
         icon: <ClockIcon size="sm" />,
         title: 'خوش برگشتید؛ برنامه‌تان هنوز درست است؟',
-        reason: `آخرین بار ${PERSIAN_DIGITS(daysAway)} روز پیش این صفحه را باز کرده بودید (با هر دستگاهی).`,
+        reason: `${PERSIAN_DIGITS(daysAway)} روز است اینجا را باز نکرده بودید.`,
         actions: [
           { label: 'بررسی ساعت کاری', onClick: () => openWorkhours('long-absence') },
           { label: 'مرخصی‌ها', onClick: () => openVacationPanel('long-absence'), variant: 'secondary' },
