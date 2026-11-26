@@ -73,7 +73,7 @@ export const parseAmount = (raw: string): number => {
 export const formatAmount = (n: number): string => (n ? n.toLocaleString('fa-IR') : '');
 
 const ONES = ['', 'یک', 'دو', 'سه', 'چهار', 'پنج', 'شش', 'هفت', 'هشت', 'نه'];
-const TEENS = ['ده', 'یازده', 'دوازده', 'سیزده', 'سیزده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده'];
+const TEENS = ['ده', 'یازده', 'دوازده', 'سیزده', 'چهارده', 'پانزده', 'شانزده', 'هفده', 'هجده', 'نوزده'];
 const TENS = ['', '', 'بیست', 'سی', 'چهل', 'پنجاه', 'شصت', 'هفتاد', 'هشتاد', 'نود'];
 const HUNDREDS = ['', 'صد', 'دویست', 'سیصد', 'چهارصد', 'پانصد', 'ششصد', 'هفتصد', 'هشتصد', 'نهصد'];
 
@@ -108,7 +108,7 @@ export const amountInWords = (n: number): string => {
   ] as [number, string][]) {
     const count = Math.floor(rest / scale);
     if (count > 0) {
-      parts.push(`${threeDigitWords(count)} ${name}`); 
+      parts.push(`${threeDigitWords(count)} ${name}`);
       rest %= scale;
     }
   }
