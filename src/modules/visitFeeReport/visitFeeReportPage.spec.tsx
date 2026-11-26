@@ -218,3 +218,22 @@ describe('VisitFeeReportPage', () => {
   });
 
   it('مبلغ بزرگ بدون کرش به حروف درمی‌آید (تبدیل محلی، مستقل از locale)', async () => {
+    api.list.mockResolvedValue([bk('NEW2', '2026-11-10T10:00:00Z')]);
+    render(<VisitFeeReportPage />);
+    await screen.findByRole('button', { name: 'ثبت گزارش' });
+    fireEvent.change(screen.getByLabelText(/چقدر در مطب پرداخت/), { target: { value: '999999999' } });
+    expect(screen.getByText('نهصد و نود و نه میلیون و نهصد و نود و نه هزار و نهصد و نود و نه تومان')).toBeInTheDocument();
+  });
+
+  it('«تغییر نوبت» مودال باز می‌کند؛ انتخاب ردیف مودال را می‌بندد', async () => {
+    api.list.mockResolvedValue([bk('OLD1', '2026-11-01T10:00:00Z'), bk('NEW2', '2026-11-10T10:00:00Z')]);
+    render(<VisitFeeReportPage />);
+    await screen.findByRole('button', { name: 'ثبت گزارش' });
+    fireEvent.click(screen.getByText('تغییر نوبت'));
+    const radio = screen.getByRole('radio', { name: /OLD1/ });
+    expect(radio).toHaveAttribute('aria-checked', 'false');
+    fireEvent.click(radio);
+    expect(screen.queryByRole('radio', { name: /OLD1/ })).toBeNull();
+    expect(screen.getByText('دکتر نمونه')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'ثبت گزارش' })).toBeInTheDocument();
+  });

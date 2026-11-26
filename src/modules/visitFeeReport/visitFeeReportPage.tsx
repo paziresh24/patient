@@ -110,6 +110,48 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
+/**
+ * محمد (2026-11-26): «تغییر نوبت» به‌جای بازشدنِ لیست وسطِ کارت، مودال باز می‌کند:
+ * موبایل باتم‌شیت با دستگیره، دسکتاپ مودالِ مرکزی؛ اسکرولِ داخلی سقف‌دار (82dvh) و قفلِ پس‌زمینه.
+ */
+const BookingPicker = ({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) => {
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    }; 
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" aria-label="بستن" onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
+      <div
+        className="relative w-full sm:max-w-[440px] bg-white rounded-t-2xl sm:rounded-xl shadow-[0_-8px_40px_rgba(15,23,42,0.18)] max-h-[82vh] flex flex-col"
+        style={{ maxHeight: '82dvh' }}
+      >
+        <div aria-hidden className="sm:hidden pt-2 pb-1 flex justify-center shrink-0">
+          <span className="w-10 h-1 rounded-full bg-slate-200" />
+        </div>
+        <div className="shrink-0 flex items-start justify-between gap-2 px-4 pt-2 sm:pt-4 pb-3 border-b border-slate-100">
+          <div className="text-[13.5px] font-bold text-slate-900 pt-1">{title}</div>
+          <button
+            type="button"
+            aria-label="بستن"
+            onClick={onClose}
+            className="shrink-0 -ml-1 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="overflow-y-auto overscroll-contain px-4 py-3">{children}</div>
+      </div>
+    </div>
+  );
+};
+
 export const VisitFeeReportPage = () => {
   const router = useRouter();
   const isLogin = useUserInfoStore(s => s.isLogin);
