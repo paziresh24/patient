@@ -430,6 +430,11 @@ const nextConfig = {
         destination: '/app/',
         permanent: true,
       },
+      {
+        source: '/dashboard/apps/ravi/my_prifile_feedbacks/',
+        destination: '/dashboard/ravi/docside/',
+        permanent: false,
+      },
       // `/consult` (no slash) is redirected by the CDN, but trailingSlash:true turns every
       // `/consult/…` request into the slashed form, which has no page and 404s. Same target
       // the CDN uses. Permanent: the old origin answered this path with a 301 for years, and a

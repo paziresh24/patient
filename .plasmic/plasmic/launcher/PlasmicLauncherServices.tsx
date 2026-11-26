@@ -416,7 +416,7 @@ function PlasmicLauncherServices__RenderFunc(props: {
                     {
                       name: "نظرات",
                       icon: "https://launcher.s3.ir-thr-at1.arvanstorage.ir/services%2Freviews.svg?versionId=",
-                      url: "/dashboard/apps/ravi/my_prifile_feedbacks/"
+                      url: "/dashboard/ravi/docside/"
                     }
                   ];
                 } catch (e) {
