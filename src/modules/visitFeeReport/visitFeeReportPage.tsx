@@ -698,7 +698,7 @@ export const VisitFeeReportPage = () => {
         </div>
       )}
 
-      {showList && (
+      {showList && !expanded && (
         <div className="pb-5 mb-5 space-y-2 border-b border-slate-100">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[12.5px] font-semibold text-slate-700">انتخاب نوبت</span>
@@ -712,7 +712,7 @@ export const VisitFeeReportPage = () => {
               </button>
             )}
           </div>
-          <div role="radiogroup" aria-label="نوبت" className="space-y-2">
+          <div role="radiogroup" aria-label="نوبت" className="space-y-2 max-h-[46vh] overflow-y-auto overscroll-contain pl-1">
             {all.map(row)}
           </div>
           {bookingError && (
