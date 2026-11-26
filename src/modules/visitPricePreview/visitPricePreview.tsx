@@ -1705,14 +1705,17 @@ export function useIsLoginLazy(enabled: boolean): boolean {
   const [login, setLogin] = useState(false);
   useEffect(() => {
     if (!enabled) return;
+    const hasTokenCookie = typeof document !== 'undefined' && /(?:^|;\s*)token=/.test(document.cookie);
+    if (hasTokenCookie) setLogin(true);
     let off: (() => void) | undefined;
     let alive = true;
     import('@/modules/login/store/userInfo')
       .then(m => {
         if (!alive) return;
         const store = m.useUserInfoStore as any;
-        setLogin(!!store.getState().isLogin);
-        off = store.subscribe((st: any) => setLogin(!!st.isLogin));
+        const stateLogin = !!store.getState().isLogin;
+        if (stateLogin || hasTokenCookie) setLogin(true);
+        off = store.subscribe((st: any) => setLogin(!!st.isLogin || hasTokenCookie));
       })
       .catch(() => undefined);
     return () => {
