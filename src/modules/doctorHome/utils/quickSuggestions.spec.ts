@@ -1,12 +1,10 @@
 import {
-  classifyComplaint,
   daysSince,
   detectAbroadTimezone,
   formatScheduleRanges,
   isDayOutsideWorkhours,
   isMinuteInSchedules,
   schedulesOnDate,
-  summarizeComplaintReviews,
 } from './quickSuggestions';
 
 const slot = (day: string, from_hour: string, to_hour: string, extra: Record<string, string | null> = {}) => ({
@@ -68,60 +66,6 @@ describe('quickSuggestions — خارج از ایران و غیبت', () => {
   });
 });
 
-describe('quickSuggestions — گلایه‌ی بیماران', () => {
-  it('عبارت‌های مشخص را می‌شناسد و «مشکلی نبود» را نه', () => {
-    expect(classifyComplaint('رفتیم مطب ولی دکتر نبود')).toBe('absent');
-    expect(classifyComplaint('مطب تعطیل بود و کسی خبر نداد')).toBe('absent');
-    expect(classifyComplaint('دو ساعت منتظر ماندیم')).toBe('waiting');
-    expect(classifyComplaint('خیلی معطل شدیم')).toBe('waiting');
-    expect(classifyComplaint('مشکلی نبود، دکتر عالی بود')).toBeNull();
-    expect(classifyComplaint('اصلا معطل نشدیم، بدون تأخیر')).toBeNull();
-    expect(classifyComplaint('تأخیر زیاد داشت')).toBe('waiting');
-  });
-
-  it('فقط نظرهای بازه‌ی اخیر را می‌شمارد', () => {
-    const now = new Date('2026-10-22T10:00:00Z');
-    const summary = summarizeComplaintReviews(
-      [
-        { created_at: '2026-10-20 10:00:00', description: 'دکتر نیومد' },
-        { created_at: '2026-10-10 10:00:00', description: 'سه ساعت معطل شدیم' },
-        { created_at: '2026-10-09 10:00:00', description: 'خیلی معطل شدیم' },
-        { created_at: '2026-10-11 10:00:00', description: 'عالی بود' },
-        { created_at: '2026-05-01 10:00:00', description: 'دکتر نبود' },
-      ],
-      { days: 60, now },
-    );
-    expect(summary.total).toBe(3);
-    expect(summary.byCategory).toEqual({ absent: 1, waiting: 2 });
-    expect(summary.sample).toBe('دکتر نیومد');
-  });
-
-  it('فیلدهای فرم نظر (زمان انتظار و دلیل ویزیت‌نشدن) را بدون متن هم می‌شمارد', () => {
-    const now = new Date('2026-10-22T10:00:00Z');
-    const summary = summarizeComplaintReviews(
-      [
-        { created_at: '2026-10-20 10:00:00', waiting_time: 2, description: '' },
-        { created_at: '2026-10-20 11:00:00', waiting_time: 3, description: 'بسیار خوش اخلاق و با حوصله' },
-        { created_at: '2026-10-19 10:00:00', waiting_time: 1, description: 'خوب بود' },
-        { created_at: '2026-10-18 10:00:00', visit_status: 'not_visited', not_visited_reasons: 'عدم حضو پزشک' },
-        { created_at: '2026-10-17 10:00:00', visit_status: 'not_visited', not_visited_reasons: 'بسته بودن مطب' },
-        { created_at: '2026-10-16 10:00:00', visit_status: 'not_visited', not_visited_reasons: 'پشیمان شدم' },
-      ],
-      { days: 60, now },
-    );
-    expect(summary.byCategory).toEqual({ waiting: 2, absent: 2 });
-    // نظرِ مثبت با فیلد انتظار نمونه‌ی گلایه نمی‌شود
-    expect(summary.sample).toBeUndefined();
-  });
-
-  it('یک گزارش معطلی تنها پیشنهاد نمی‌سازد', () => {
-    const now = new Date('2026-10-22T10:00:00Z');
-    const one = summarizeComplaintReviews([{ created_at: '2026-10-20 10:00:00', waiting_time: 2, description: 'خوب بود' }], { now });
-    expect(one.total).toBe(0);
-    expect(one.topCategory).toBeNull();
-  });
-});
-
 import { buildVacationPresets, dayWorkhourState, mergedDayRanges } from './quickSuggestions';
 
 describe('quickSuggestions — روز کوتاه و گزینه‌های تعطیلی', () => {
@@ -154,40 +98,9 @@ describe('quickSuggestions — روز کوتاه و گزینه‌های تعطی
   });
 });
 
-import { recentWaitingImproved, summarizeComplaintReviews as summarize2 } from './quickSuggestions';
+import { recentWaitingImproved } from './quickSuggestions';
 
 describe('quickSuggestions — روند و اصلاح', () => {
-  const now = new Date('2026-10-22T10:00:00Z');
-
-  it('گلایه‌ی تازه بدون نشانه‌ی اصلاح فعال است', () => {
-    const s = summarize2(
-      [
-        { created_at: '2026-10-18 10:00:00', description: 'دکتر نیومد' },
-        { created_at: '2026-10-19 10:00:00', description: 'عالی بود' },
-      ],
-      { now },
-    );
-    expect(s).toMatchObject({ active: true, daysSinceLast: 4, cleanSinceLast: 1 });
-  });
-
-  it('بعد از آخرین گلایه سه نظر سالم = اصلاح کرده', () => {
-    const s = summarize2(
-      [
-        { created_at: '2026-10-10 10:00:00', description: 'دکتر نیومد' },
-        { created_at: '2026-10-12 10:00:00', description: 'عالی', waiting_time: 0 },
-        { created_at: '2026-10-14 10:00:00', description: 'خوب', waiting_time: 0 },
-        { created_at: '2026-10-16 10:00:00', description: 'ممنون', waiting_time: 1 },
-      ],
-      { now },
-    );
-    expect(s).toMatchObject({ total: 1, active: false, cleanSinceLast: 3 });
-  });
-
-  it('آخرین گلایه قدیمی‌تر از ۳۰ روز = فعال نیست', () => {
-    const s = summarize2([{ created_at: '2026-09-10 10:00:00', description: 'مطب تعطیل بود' }], { now });
-    expect(s).toMatchObject({ total: 1, active: false });
-  });
-
   it('پنج نظر اخیر همه کمتر از نیم ساعت = معطلی اصلاح شده', () => {
     const recent = [1, 2, 3, 4, 5].map(i => ({ created_at: `2026-10-1${i} 10:00:00`, waiting_time: 0 }));
     expect(recentWaitingImproved([...recent, { created_at: '2026-09-01 10:00:00', waiting_time: 3 }])).toBe(true);
@@ -200,9 +113,9 @@ import { suggestionPriority } from './quickSuggestions';
 
 describe('quickSuggestions — اولویت', () => {
   it('آسیب مستقیم به بیمار بالاتر از یادآوری‌ها', () => {
-    const keys = ['long-absence', 'short-day:x', 'day-off:x', 'sanje:in_person_waiting:60', 'abroad:Asia/Kabul', 'sanje:inperson_absence:3', 'complaints:2'];
+    const keys = ['long-absence', 'short-day:x', 'day-off:x', 'sanje:in_person_waiting:60', 'abroad:Asia/Kabul', 'sanje:inperson_absence:3'];
     const sorted = [...keys].sort((a, b) => suggestionPriority(a, { daysAhead: 0 }) - suggestionPriority(b, { daysAhead: 0 }));
-    expect(sorted).toEqual(['sanje:inperson_absence:3', 'abroad:Asia/Kabul', 'complaints:2', 'day-off:x', 'sanje:in_person_waiting:60', 'short-day:x', 'long-absence']);
+    expect(sorted).toEqual(['sanje:inperson_absence:3', 'abroad:Asia/Kabul', 'day-off:x', 'sanje:in_person_waiting:60', 'short-day:x', 'long-absence']);
     expect(suggestionPriority('day-off:x', { daysAhead: 5 })).toBeGreaterThan(suggestionPriority('short-day:x', { daysAhead: 5 }));
   });
 });

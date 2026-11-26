@@ -75,127 +75,6 @@ export const daysSince = (previousIso: string | null | undefined, now = new Date
   return Math.floor((now.getTime() - previous.getTime()) / 86_400_000);
 };
 
-/**
- * دسته‌های گلایه‌ای که با ساعت کاری/مرخصی درست می‌شوند. فقط عبارت‌های مشخص — «نبود» تنها
- * («مشکلی نبود») عمداً نیست تا پزشک بی‌دلیل پیشنهاد نگیرد.
- */
-export const COMPLAINT_CATEGORIES = [
-  {
-    key: 'absent',
-    label: 'در مطب نبودید',
-    patterns: [
-      /(در|تو|توی)\s*مطب\s*(ن?بودن|نبود|حضور\s*نداشت|تشریف\s*نداشت)/,
-      /دکتر\s*(نبود|نیومد|نیامد|نیامدند|نیومدن|حضور\s*نداشت|تشریف\s*نداشت)/,
-      /پزشک\s*(نبود|نیومد|نیامد|حضور\s*نداشت|تشریف\s*نداشت)/,
-      /مطب\s*(تعطیل|بسته)\s*(بود|بودن)/,
-    ],
-  },
-  {
-    key: 'waiting',
-    label: 'معطل شدند',
-    patterns: [/معطل(?!\s*ن)/, /(\d+|[۰-۹]+|یک|دو|سه|چند)\s*ساعت\s*(منتظر|انتظار|معطل)/, /انتظار\s*(طولانی|زیاد)/, /دیر\s*(اومد|آمد|اومدن|آمدند)/, /ت[اأ]خیر\s*(زیاد|داشت|طولانی)/],
-  },
-] as const;
-
-export type ComplaintCategoryKey = (typeof COMPLAINT_CATEGORIES)[number]['key'];
-
-export interface ComplaintSummary {
-  total: number;
-  days: number;
-  byCategory: Partial<Record<ComplaintCategoryKey, number>>;
-  topCategory: ComplaintCategoryKey | null;
-  sample?: string;
-  /** چند روز پیش آخرین گلایه ثبت شد */
-  daysSinceLast: number | null;
-  /** چند نظرِ بی‌گلایه بعد از آخرین گلایه آمده — نشانه‌ی اصلاح */
-  cleanSinceLast: number;
-  /** هنوز ارزش گفتن دارد: آخرین گلایه تازه است و هنوز نشانه‌ی اصلاح نیامده */
-  active: boolean;
-}
-
-/** آخرین گلایه باید در این بازه باشد تا پیشنهاد بیاید. */
-export const COMPLAINT_RECENT_DAYS = 30;
-/** این تعداد نظرِ بی‌گلایه پس از آخرین گلایه = پزشک اصلاح کرده؛ پیشنهاد نمی‌آید. */
-export const CLEAN_REVIEWS_TO_RESOLVE = 3;
-
-const reviewText = (item: Record<string, unknown>) =>
-  String(item.description ?? item.comment ?? item.text ?? '').replace(/\s+/g, ' ').trim();
-
-export const classifyComplaint = (text: string): ComplaintCategoryKey | null => {
-  for (const category of COMPLAINT_CATEGORIES) {
-    if (category.patterns.some(pattern => pattern.test(text))) return category.key;
-  }
-  return null;
-};
-
-/**
- * فیلدهای ساختاریافته‌ی فرم نظر راوی بر متن مقدم‌اند:
- * - visit_status=not_visited با دلیل «بسته بودن مطب» / «عدم حضو(ر) پزشک»
- * - waiting_time: ۰ کمتر از نیم ساعت، ۱ کمتر از ۱ ساعت، ۲ بیشتر از ۱ ساعت، ۳ بیشتر
- */
-export const LONG_WAIT_CODE = 2;
-
-const structuredComplaint = (item: Record<string, unknown>): ComplaintCategoryKey | null => {
-  const reasons = String(item.not_visited_reasons ?? '');
-  if (item.visit_status === 'not_visited' && /بسته\s*بودن\s*مطب|عدم\s*حضور?\s*پزشک/.test(reasons)) return 'absent';
-  const wait = item.waiting_time;
-  if (wait != null && wait !== '' && Number(wait) >= LONG_WAIT_CODE) return 'waiting';
-  return null;
-};
-
-export const MIN_WAITING_REPORTS = 2;
-
-export const summarizeComplaintReviews = (
-  items: Array<Record<string, unknown>>,
-  options: { days?: number; now?: Date } = {},
-): ComplaintSummary => {
-  const days = options.days ?? 60;
-  const since = (options.now ?? new Date()).getTime() - days * 86_400_000;
-  const byCategory: Partial<Record<ComplaintCategoryKey, number>> = {};
-  let total = 0;
-  let sample: string | undefined;
-  const timeline: { at: number; complaint: ComplaintCategoryKey | null }[] = [];
-
-  for (const item of items) {
-    const createdMs = parseFeedbackCreatedAt(getFeedbackCreatedAtValue(item))?.getTime() ?? NaN;
-    if (!Number.isFinite(createdMs) || createdMs < since) continue;
-    const text = reviewText(item);
-    const fromText = text ? classifyComplaint(text) : null;
-    const category = structuredComplaint(item) ?? fromText;
-    timeline.push({ at: createdMs, complaint: category });
-    if (!category) continue;
-    total += 1;
-    byCategory[category] = (byCategory[category] ?? 0) + 1;
-    // نمونه فقط از متنی که خودش گلایه است — نظرِ مثبتی که فقط فیلد «انتظار» دارد شاهد نیست
-    if (!sample && fromText) sample = text.length > 90 ? `${text.slice(0, 90)}…` : text;
-  }
-
-  // یک گزارش معطلی تنها کافی نیست (نمونه‌ی تک، نویز است)؛ یک گزارش «نبودن پزشک» کافی است
-  if ((byCategory.waiting ?? 0) < MIN_WAITING_REPORTS) {
-    total -= byCategory.waiting ?? 0;
-    delete byCategory.waiting;
-  }
-  if (!total) sample = undefined;
-
-  const topCategory =
-    (Object.entries(byCategory).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))[0]?.[0] as ComplaintCategoryKey | undefined) ?? null;
-
-  // روند: آخرین گلایه‌ی شمرده‌شده کی بود و بعدش چند نظرِ سالم آمد
-  const counted = new Set(Object.keys(byCategory));
-  const ordered = timeline.sort((a, b) => a.at - b.at);
-  const lastIndex = ordered.map(entry => !!entry.complaint && counted.has(entry.complaint)).lastIndexOf(true);
-  const nowMs = (options.now ?? new Date()).getTime();
-  const daysSinceLast = lastIndex >= 0 ? Math.floor((nowMs - ordered[lastIndex].at) / 86_400_000) : null;
-  const cleanSinceLast = lastIndex >= 0 ? ordered.slice(lastIndex + 1).filter(entry => !entry.complaint).length : 0;
-  const active =
-    total > 0 && daysSinceLast !== null && daysSinceLast <= COMPLAINT_RECENT_DAYS && cleanSinceLast < CLEAN_REVIEWS_TO_RESOLVE;
-
-  return { total, days, byCategory, topCategory, sample, daysSinceLast, cleanSinceLast, active };
-};
-
-export const complaintCategoryLabel = (key: ComplaintCategoryKey) =>
-  COMPLAINT_CATEGORIES.find(category => category.key === key)?.label ?? '';
-
 /** کمتر از این، روز عملاً «بی‌ساعت کاری» است (مثلاً یک بازه‌ی ۵ دقیقه‌ای جامانده). */
 export const SHORT_DAY_MINUTES = 30;
 
@@ -299,12 +178,11 @@ export const recentWaitingImproved = (items: Array<Record<string, unknown>>): bo
  * ترتیب کارت‌ها: هرچه زودتر به بیمار آسیب بزند بالاتر (عدد کمتر).
  * ۱) بیمارانی که واقعاً پشت در مطب مانده‌اند (گزارش ویزیت ناموفق)
  * ۲) پزشکِ احتمالاً خارج از کشور بدون مرخصی — بیمارانِ بعدی هم پشت در می‌مانند
- * ۳) گلایه‌ی تازه‌ی بیماران از نبودن/معطلی
- * ۴) تقویمِ ناهماهنگ با حضور
- * ۵) همین الان / امروز و فردا خارج از ساعت کاری
- * ۶) معطلیِ میانگین
- * ۷) روزِ کوتاهِ جامانده، روزِ دورتر بی‌ساعت
- * ۸) «مدتی است سر نزده‌اید» — یادآوریِ نرم
+ * ۳) تقویمِ ناهماهنگ با حضور
+ * ۴) همین الان / امروز و فردا خارج از ساعت کاری
+ * ۵) معطلیِ میانگین
+ * ۶) روزِ کوتاهِ جامانده، روزِ دورتر بی‌ساعت
+ * ۷) «مدتی است سر نزده‌اید» — یادآوریِ نرم
  */
 export const suggestionPriority = (dismissKey: string, options: { daysAhead: number }): number => {
   const [kind, detail = ''] = dismissKey.split(':');
@@ -314,7 +192,6 @@ export const suggestionPriority = (dismissKey: string, options: { daysAhead: num
     return 60;
   }
   if (kind === 'abroad') return 20;
-  if (kind === 'complaints') return 30;
   if (kind === 'now-outside') return 50;
   if (kind === 'day-off') return options.daysAhead <= 1 ? 55 : 80;
   if (kind === 'short-day') return 70;
