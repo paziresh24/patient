@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { BuildingIcon, FilterIcon, TickIcon, VideoIcon } from './icons';
 import { MENU, MENU_ITEM } from './styles';
 import { hasActiveMenuFilter } from '../utils/filters';
-import { toFaDigits } from '../utils/format';
 import type { ReviewFilters } from '../types';
 
 const CHIP = 'flex-none min-h-[40px] rounded-full px-4 text-sm';
@@ -11,11 +10,9 @@ const chipClass = (on: boolean) => `${CHIP} ${on ? 'bg-[#e5edfe] font-bold text-
 interface FilterBarProps {
   filters: ReviewFilters;
   onChange: (next: ReviewFilters) => void;
-  /** null while the reply lookups are still running. */
-  unansweredCount: number | null;
 }
 
-export const FilterBar = ({ filters, onChange, unansweredCount }: FilterBarProps) => {
+export const FilterBar = ({ filters, onChange }: FilterBarProps) => {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const active = hasActiveMenuFilter(filters);
@@ -51,7 +48,7 @@ export const FilterBar = ({ filters, onChange, unansweredCount }: FilterBarProps
           همه
         </button>
         <button type="button" aria-pressed={filters.answer === 'unanswered'} onClick={() => set({ answer: 'unanswered' })} className={chipClass(filters.answer === 'unanswered')}>
-          بدون پاسخ{unansweredCount != null ? ` (${toFaDigits(unansweredCount)})` : ''}
+          بدون پاسخ
         </button>
       </div>
       <button

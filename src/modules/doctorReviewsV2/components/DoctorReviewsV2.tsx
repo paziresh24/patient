@@ -11,7 +11,7 @@ import { TextSheet } from './TextSheet';
 import { useCenterWaits, useReplies, useReplyActions, useReportReview, useReviewsList } from '../hooks/useReviewsV2';
 import { useBatchedList } from '../hooks/useBatchedList';
 import { DEFAULT_FILTERS, type ReviewFilters, type ReviewReply, type ReviewV2 } from '../types';
-import { applyFilters, countUnanswered } from '../utils/filters';
+import { applyFilters } from '../utils/filters';
 import { TONAL } from './styles';
 
 interface Props {
@@ -56,7 +56,6 @@ export const DoctorReviewsV2 = ({ slug, doctorUserId }: Props) => {
   const report = useReportReview();
 
   const filtered = useMemo(() => applyFilters(list.reviews, filters, answered, resolved), [list.reviews, filters, answered, resolved]);
-  const unanswered = resolved.size > 0 ? countUnanswered(list.reviews, answered, resolved) : null;
   const { shown, triggerRef, hasMore } = useBatchedList({
     items: filtered,
     resetKey: JSON.stringify(filters),
@@ -117,7 +116,7 @@ export const DoctorReviewsV2 = ({ slug, doctorUserId }: Props) => {
       <WaitingCard waits={waits.data ?? []} />
 
       <section className="mt-3 flex flex-col gap-3" aria-label="همهٔ نظرات">
-        <FilterBar filters={filters} onChange={setFilters} unansweredCount={unanswered} />
+        <FilterBar filters={filters} onChange={setFilters} />
 
         {list.isLoading && (
           <>
