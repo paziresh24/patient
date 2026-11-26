@@ -21,6 +21,7 @@ import SearchCard from '../card/card';
 // مسیر /images/* روی www به اپ Next نمی‌رسد (به یک origin قدیمی می‌رود و 404 می‌دهد) — DR-08.
 import doctorGroupImage from './doctor-group.webp';
 import ConsultBannerV2 from './consultBannerV2';
+import ConsultBannerV3 from './consultBannerV3';
 import { useRouter } from 'next/compat/router';
 import { useFeatureValue, useGrowthBook } from '@growthbook/growthbook-react';
 
@@ -480,6 +481,27 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
       </>
     );
   }
+  const isV3Preview =
+    router?.query?.consult_banner_v3 === '1' ||
+    (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('consult_banner_v3') === '1');
+
+  if (isV3Preview) {
+    const result = shown.current?.result ?? shown.current?.search?.result;
+    return (
+      <>
+        <ConsultBannerV3
+          barRef={barRef}
+          testId="consult-banner"
+          category={hasCategory ? selectedCategory?.title : undefined}
+          result={result}
+          onBox={hasCategory ? handleOpenSubstituteDoctorModal : handleClickBar}
+          onButton={hasCategory ? handleButtonOpenModal : handleClickButton}
+        />
+        {hasCategory && modal}
+      </>
+    );
+  }
+
   return (
     <>
       {paint.v2 ? v2Banner() : v1Banner()}
