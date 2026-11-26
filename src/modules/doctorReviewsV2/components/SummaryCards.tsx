@@ -1,5 +1,7 @@
 import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
+import { fetchAnswerQualityAvailable } from '@/modules/doctorReviews/answerQuality/api';
 import { useCenterName } from '@/modules/doctorReviews/hooks';
 import { BottomSheet } from './BottomSheet';
 import { BuildingIcon, ChevronDownIcon, MessageIcon, StarIcon, VideoIcon } from './icons';
@@ -31,9 +33,17 @@ export const StatsCard = ({ rating, count }: { rating?: number | null; count?: n
   </section>
 );
 
-/** White card with a single link to the answer-quality analysis. */
+/** White card with a single link to the answer-quality analysis.
+ * Only for doctors inside the ravi-docside-pasokhgoei flag — the backend `/answer-quality/available`
+ * checks the flag; anything but `true` hides the card (owner decision 2026-11-25). */
 export const QualityCard = () => {
   const [open, setOpen] = useState(false);
+  const available = useQuery(['doctorReviews', 'qualityCardAvailable'], fetchAnswerQualityAvailable, {
+    retry: 0,
+    refetchOnWindowFocus: false,
+    staleTime: 0,
+  });
+  if (!available.isSuccess || available.data !== true) return null;
   return (
   <section className="flex w-full flex-col gap-4 rounded-xl bg-white p-4 text-[#2b2f33] shadow-sm" aria-labelledby="rv2-quality-title">
     <div className="flex items-center justify-between gap-3">
