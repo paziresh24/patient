@@ -779,7 +779,7 @@ export const VisitFeeReportPage = () => {
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[13px] font-semibold text-slate-800">در مطب دربارهٔ این تفاوت قیمت چه توضیحی دادند؟</span>
+              <span className="text-[13px] font-semibold text-slate-800">بابتِ مبلغ بیشتر، در مطب چه توضیحی به شما داده شد؟</span>
               <span className="text-[11px] text-slate-400">اختیاری</span>
             </div>
             <div role="radiogroup" aria-label="توضیح مطب" className="flex flex-col gap-2">
