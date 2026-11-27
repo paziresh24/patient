@@ -237,3 +237,4 @@ describe('VisitFeeReportPage', () => {
     expect(screen.getByText('دکتر نمونه')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'ثبت گزارش' })).toBeInTheDocument();
   });
+});
