@@ -65,6 +65,10 @@ const shortId = (id: string) => {
 const reasonLabel = (r: DoctorReason | null, text: string | null) =>
   r === 'other' && text ? text : REASON_OPTIONS.find(o => o.value === r)?.label ?? null;
 
+/** محمد (2026-11-26): برای کلینیک‌ها doctor_name گاهی خالی می‌آید؛ «پزشکِ» بی‌نام بد است — نامِ مرکز را نشان بده. */
+const bookingTitle = (b: { doctor_name: string | null; center_name: string | null }): string =>
+  b.doctor_name?.trim() || b.center_name?.trim() || 'پزشک';
+
 const CARD = 'bg-white rounded-lg border border-slate-200 shadow-[0_2px_14px_rgba(15,23,42,0.035)] overflow-hidden';
 const BTN_PRIMARY =
   'h-11 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 disabled:opacity-60 text-white font-semibold text-[13px] rounded-lg transition-colors flex items-center justify-center gap-1.5';
@@ -105,6 +109,48 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
     {children}
   </div>
 );
+
+/**
+ * محمد (2026-11-26): «تغییر نوبت» به‌جای بازشدنِ لیست وسطِ کارت، مودال باز می‌کند:
+ * موبایل باتم‌شیت با دستگیره، دسکتاپ مودالِ مرکزی؛ اسکرولِ داخلی سقف‌دار (82dvh) و قفلِ پس‌زمینه.
+ */
+const BookingPicker = ({ open, onClose, title, children }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode }) => {
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prev;
+    }; 
+  }, [open]);
+
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" aria-label="بستن" onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
+      <div
+        className="relative w-full sm:max-w-[440px] bg-white rounded-t-2xl sm:rounded-xl shadow-[0_-8px_40px_rgba(15,23,42,0.18)] max-h-[82vh] flex flex-col"
+        style={{ maxHeight: '82dvh' }}
+      >
+        <div aria-hidden className="sm:hidden pt-2 pb-1 flex justify-center shrink-0">
+          <span className="w-10 h-1 rounded-full bg-slate-200" />
+        </div>
+        <div className="shrink-0 flex items-start justify-between gap-2 px-4 pt-2 sm:pt-4 pb-3 border-b border-slate-100">
+          <div className="text-[13.5px] font-bold text-slate-900 pt-1">{title}</div>
+          <button
+            type="button"
+            aria-label="بستن"
+            onClick={onClose}
+            className="shrink-0 -ml-1 w-8 h-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="overflow-y-auto overscroll-contain px-4 py-3">{children}</div>
+      </div>
+    </div>
+  );
+};
 
 export const VisitFeeReportPage = () => {
   const router = useRouter();
@@ -442,7 +488,7 @@ export const VisitFeeReportPage = () => {
           <div className="flex items-center gap-3 p-3.5 border-b border-slate-100">
             <DoctorAvatar name={reportBooking?.doctor_name ?? null} userId={reportBooking?.doctor_user_id} />
             <div className="min-w-0">
-              <div className="text-[14px] font-bold text-slate-900 truncate">{reportBooking?.doctor_name || 'پزشک'}</div>
+              <div className="text-[14px] font-bold text-slate-900 truncate">{reportBooking ? bookingTitle(reportBooking) : 'پزشک'}</div>
               {reportBooking && (
                 <div className="text-[12px] text-slate-500 mt-0.5 whitespace-nowrap">{visitWhen(reportBooking.visit_at)}</div>
               )}
@@ -577,7 +623,7 @@ export const VisitFeeReportPage = () => {
           <div className="flex items-center gap-2.5 min-w-0 opacity-75">
             <DoctorAvatar name={b.doctor_name} userId={b.doctor_user_id} size="sm" />
             <div className="min-w-0">
-              <div className="text-[13px] font-semibold text-slate-700 truncate">{b.doctor_name || 'پزشک'}</div>
+              <div className="text-[13px] font-semibold text-slate-700 truncate">{bookingTitle(b)}</div>
               <div className="text-[11.5px] text-slate-500 mt-0.5 whitespace-nowrap">{visitWhen(b.visit_at)}</div>
             </div>
           </div>
@@ -595,7 +641,7 @@ export const VisitFeeReportPage = () => {
         type="button"
         role="radio"
         aria-checked={on}
-        aria-label={`${b.doctor_name || 'پزشک'} ${visitWhen(b.visit_at)} کد پیگیری ${b.tracking_code}`}
+        aria-label={`${bookingTitle(b)} ${visitWhen(b.visit_at)} کد پیگیری ${b.tracking_code}`}
         onClick={() => {
           setSelected(b.tracking_code);
           setBookingError(null);
@@ -610,7 +656,7 @@ export const VisitFeeReportPage = () => {
         <div className="flex items-center gap-2.5 min-w-0">
           <DoctorAvatar name={b.doctor_name} userId={b.doctor_user_id} size="sm" />
           <div className="min-w-0">
-            <div className="text-[13px] font-semibold text-slate-900 truncate">{b.doctor_name || 'پزشک'}</div>
+            <div className="text-[13px] font-semibold text-slate-900 truncate">{bookingTitle(b)}</div>
             <div className="text-[11.5px] text-slate-500 mt-0.5 whitespace-nowrap">{visitWhen(b.visit_at)}</div>
           </div>
         </div>
@@ -633,7 +679,7 @@ export const VisitFeeReportPage = () => {
           <DoctorAvatar name={headBooking.doctor_name} userId={headBooking.doctor_user_id} />
           <div className="min-w-0">
             {editing && <div className="text-[11px] font-medium text-blue-600 mb-0.5">در حال ویرایش گزارش</div>}
-            <div className="text-[14px] font-bold text-slate-900 truncate">{headBooking.doctor_name || 'پزشک'}</div>
+            <div className="text-[14px] font-bold text-slate-900 truncate">{bookingTitle(headBooking)}</div>
             <div className="text-[12px] text-slate-500 mt-0.5">{visitWhen(headBooking.visit_at)}</div>
           </div>
         </div>
@@ -652,7 +698,7 @@ export const VisitFeeReportPage = () => {
         </div>
       )}
 
-      {showList && (
+      {showList && !expanded && (
         <div className="pb-5 mb-5 space-y-2 border-b border-slate-100">
           <div className="flex items-center justify-between mb-2">
             <span className="text-[12.5px] font-semibold text-slate-700">انتخاب نوبت</span>
@@ -666,7 +712,7 @@ export const VisitFeeReportPage = () => {
               </button>
             )}
           </div>
-          <div role="radiogroup" aria-label="نوبت" className="space-y-2">
+          <div role="radiogroup" aria-label="نوبت" className="space-y-2 max-h-[46vh] overflow-y-auto overscroll-contain pl-1">
             {all.map(row)}
           </div>
           {bookingError && (
@@ -707,7 +753,7 @@ export const VisitFeeReportPage = () => {
                   setAmountRaw(formatAmount(parseAmount(e.target.value)));
                   setAmountError(null);
                 }}
-                className="w-full h-full bg-transparent text-right text-[15px] font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal placeholder:text-[13px] outline-none"
+                className="w-full h-full bg-transparent text-right text-[15px] font-bold text-slate-900 placeholder:text-slate-400 placeholder:font-normal placeholder:text-[13px] !outline-none"
               />
               {amountRaw && (
                 <button
@@ -733,7 +779,7 @@ export const VisitFeeReportPage = () => {
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[13px] font-semibold text-slate-800">در مطب دربارهٔ مبلغ چه توضیحی دادند؟</span>
+              <span className="text-[13px] font-semibold text-slate-800">در مطب دربارهٔ این تفاوت قیمت چه توضیحی دادند؟</span>
               <span className="text-[11px] text-slate-400">اختیاری</span>
             </div>
             <div role="radiogroup" aria-label="توضیح مطب" className="flex flex-col gap-2">
@@ -775,8 +821,8 @@ export const VisitFeeReportPage = () => {
                   maxLength={MAX_NOTE_LENGTH}
                   value={reasonText}
                   onChange={e => setReasonText(e.target.value.slice(0, MAX_NOTE_LENGTH))}
-                  placeholder="مثلاً نوار قلب یا سونوگرافی هم انجام شد"
-                  className="w-full bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 outline-none resize-none leading-5"
+                  placeholder="مثلاً گفتند خدمت اضافه است یا بیمه شامل نمی‌شود"
+                  className="w-full bg-transparent text-[13px] text-slate-800 placeholder:text-slate-400 !outline-none resize-none leading-5"
                 />
                 <div className="text-left text-[11px] text-slate-400 mt-0.5">
                   {reasonText.length.toLocaleString('fa-IR')} / {MAX_NOTE_LENGTH.toLocaleString('fa-IR')}
@@ -816,6 +862,17 @@ export const VisitFeeReportPage = () => {
           </div>
         </form>
       )}
+
+      <BookingPicker open={showList && expanded} onClose={() => setExpanded(false)} title="انتخاب نوبت">
+        <div role="radiogroup" aria-label="نوبت" className="space-y-2">
+          {all.map(row)}
+        </div>
+        {bookingError && (
+          <p role="alert" className="text-[11.5px] font-medium text-red-600 pt-1 px-0.5">
+            {bookingError}
+          </p>
+        )}
+      </BookingPicker>
     </div>,
   );
 };
