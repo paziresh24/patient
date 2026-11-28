@@ -124,8 +124,6 @@ const useSanjeSignals = (enabled: boolean) =>
 
 const OFFICE_SIGNAL_KINDS = new Set<SanjeSignal['kind']>(['inperson_absence', 'booking_calendar', 'in_person_waiting']);
 
-const SANJE_REASON = 'از شاخص‌های صفحه‌ی «عملکرد من» شما.';
-
 /** متن هر سیگنال سنجه؛ همه به ساعت کاری/مرخصی ختم می‌شوند. */
 const sanjeCopy = (signal: SanjeSignal): { key: string; title: string; reason: string } => {
   switch (signal.kind) {
