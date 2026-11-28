@@ -151,7 +151,7 @@ const sanjeCopy = (signal: SanjeSignal): { key: string; title: string; reason: s
       return {
         key: `in_person_waiting:${signal.minutes}`,
         title: `بیماران حضوری به‌طور میانگین ${PERSIAN_DIGITS(signal.minutes)} دقیقه منتظر می‌مانند`,
-        reason: 'در ۳۰ روز گذشته؛ روی رتبه‌ی جستجو اثر دارد.',
+        reason: `بالای ${PERSIAN_DIGITS(30)} دقیقه «نیاز به توجه» است؛ روی رتبه‌ی جستجو اثر دارد.`,
       };
     case 'online_waiting':
       return {
