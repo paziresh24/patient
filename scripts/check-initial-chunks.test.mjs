@@ -7,7 +7,7 @@ import { createRequire } from 'node:module';
 
 // The script is CommonJS and runs its main() only when started directly, so requiring it exposes the guards.
 const require = createRequire(import.meta.url);
-const { findLogicalAssignment, scanClientChunkSyntax } = require('./check-initial-chunks.js');
+const { findLogicalAssignment, loadAcorn, scanClientChunkSyntax } = require('./check-initial-chunks.js');
 
 /**
  * A client chunk the way webpack emits it (array-push format), with `body` as the module code. The module is
@@ -135,6 +135,24 @@ test('an ineffective guard is a problem, never a pass', () => {
     const noChunks = scanClientChunkSyntax(join(dir, 'nowhere'), { acorn: {} });
     assert.deepEqual(noChunks.violations, []);
     assert.match(noChunks.problems[0], /not found/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('finds the parser next to the build directory when the script runs from a checkout without node_modules', () => {
+  // The initial-chunks job is the image: the app (and its node_modules) under /app, while the script itself is
+  // the GitLab checkout, which has no node_modules. Without this lookup the guard reported itself ineffective.
+  const dir = mkdtempSync(join(tmpdir(), 'acorn-lookup-'));
+  try {
+    const pkg = join(dir, 'app', 'node_modules', 'next', 'dist', 'compiled', 'acorn');
+    mkdirSync(pkg, { recursive: true });
+    writeFileSync(join(pkg, 'package.json'), '{"main":"index.js"}');
+    writeFileSync(join(pkg, 'index.js'), 'module.exports = { parse: () => ({ type: "Program" }) };');
+
+    const found = loadAcorn([join(dir, 'app')]);
+    assert.equal(found.parse().type, 'Program');
+    assert.equal(loadAcorn([join(dir, 'nowhere')]), null);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

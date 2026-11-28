@@ -89,13 +89,19 @@ function initialFilesFor(manifest, page) {
 const LOGICAL_ASSIGNMENT = /^\|\|=$|^&&=$|^\?\?=$/;
 const OPERATOR_TEXT = /\|\|=|&&=|\?\?=/;
 
-/** Next ships its own acorn copy, so the guard has no dependency of its own to keep in sync. */
-function loadAcorn() {
+/**
+ * Next ships its own acorn copy, so the guard has no dependency of its own to keep in sync. It is looked up
+ * from each of `roots`: in CI this script is the GitLab checkout, which has no node_modules, while the app
+ * and its node_modules are inside the image under /app, next to the /app/.next that is being checked.
+ */
+function loadAcorn(roots = [__dirname, process.cwd()]) {
   for (const id of ['next/dist/compiled/acorn', 'acorn']) {
-    try {
-      return require(id);
-    } catch {
-      // try the next location
+    for (const root of roots) {
+      try {
+        return require(require.resolve(id, { paths: [root] }));
+      } catch {
+        // try the next location
+      }
     }
   }
   return null;
@@ -286,8 +292,9 @@ function main() {
     );
   }
 
-  // Syntax guard — every client chunk, lazy ones included (scanClientChunkSyntax).
-  const syntax = scanClientChunkSyntax(dir);
+  // Syntax guard — every client chunk, lazy ones included (scanClientChunkSyntax). The parser is also looked
+  // up next to the build directory: that is where the CI image keeps node_modules (see loadAcorn).
+  const syntax = scanClientChunkSyntax(dir, { acorn: loadAcorn([__dirname, process.cwd(), path.dirname(path.resolve(dir))]) });
   for (const warning of syntax.warnings) console.warn(`⚠ ${warning}`);
 
   if (syntax.violations.length) {
@@ -318,5 +325,5 @@ function main() {
 // Started directly it is the CI gate; required, it exposes the guards to the test.
 if (require.main === module) main();
 
-module.exports = { findLogicalAssignment, scanClientChunkSyntax };
+module.exports = { findLogicalAssignment, loadAcorn, scanClientChunkSyntax };
 
