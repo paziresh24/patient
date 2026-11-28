@@ -18,6 +18,11 @@
  *
  * مرزِ اعتبار: این گارد فقط «آیا این پکیج در گرافِ initial هست؟» را جواب می‌دهد. اندازه‌ی کلِ
  * bundle و متریک‌های کاربر (LCP/TBT) کارِ گیتِ Lighthouse در `lighthouserc.js` است — این دو مکمل‌اند.
+ *
+ * ۲۰۲۶-۱۱-۲۸ — گاردِ دوم، سینتکس: `||=`، `&&=` و `??=` (ES2021) در **همهٔ** chunkهای client (lazy هم)
+ * جست‌وجو می‌شوند. کروم ۸۰ تا ۸۴ هنگامِ parse به این عملگرها SyntaxError می‌دهد و صفحه بالا نمی‌آید
+ * (PATIENT-C3، ۲۴ تا ۲۸ نوامبر: حدود ۴٫۶ هزار رویداد در روز) در حالی که همهٔ بودجه‌های بالا سبز بودند —
+ * این باگ در code review و در حجم دیده نمی‌شود. tests: scripts/check-initial-chunks.test.mjs
  */
 
 const fs = require('fs');
@@ -72,6 +77,161 @@ function initialFilesFor(manifest, page) {
   const app = manifest.pages['/_app'] || [];
   const own = manifest.pages[page] || [];
   return [...new Set([...root, ...app, ...own])].filter(file => file.endsWith('.js'));
+}
+
+/**
+ * `browserslist` in package.json promises `chrome >= 64`. `||=`, `&&=` and `??=` are ES2021: Chromium 80-84
+ * throw `SyntaxError: Unexpected token '='` while *parsing* the chunk, so React never starts and the page
+ * stays half-rendered (PATIENT-C3, 2026-11-24..28). SWC lowers only what goes through next-swc-loader — our
+ * code and `transpilePackages`. A dependency that is not listed there ships its own syntax as-is, whatever
+ * `browserslist` says (react-aria / react-stately did), and nothing in code review shows it.
+ */
+const LOGICAL_ASSIGNMENT = /^\|\|=$|^&&=$|^\?\?=$/;
+const OPERATOR_TEXT = /\|\|=|&&=|\?\?=/;
+
+/**
+ * Next ships its own acorn copy, so the guard has no dependency of its own to keep in sync. It is looked up
+ * from each of `roots`: in CI this script is the GitLab checkout, which has no node_modules, while the app
+ * and its node_modules are inside the image under /app, next to the /app/.next that is being checked.
+ */
+function loadAcorn(roots = [__dirname, process.cwd()]) {
+  for (const id of ['next/dist/compiled/acorn', 'acorn']) {
+    for (const root of roots) {
+      try {
+        return require(require.resolve(id, { paths: [root] }));
+      } catch {
+        // try the next location
+      }
+    }
+  }
+  return null;
+}
+
+function listJsFiles(dir) {
+  const out = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) out.push(...listJsFiles(full));
+    else if (entry.name.endsWith('.js')) out.push(full);
+  }
+  return out;
+}
+
+/** Depth-first over every object of the tree, without recursion: minified trees are far deeper than a call stack. */
+function findNode(root, matches) {
+  const stack = [root];
+  while (stack.length) {
+    const node = stack.pop();
+    if (!node || typeof node !== 'object') continue;
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i -= 1) stack.push(node[i]);
+      continue;
+    }
+    if (typeof node.type === 'string' && matches(node)) return node;
+    for (const key of Object.keys(node)) {
+      if (key === 'type') continue;
+      const child = node[key];
+      if (child && typeof child === 'object') stack.push(child);
+    }
+  }
+  return null;
+}
+
+function positionOf(code, index) {
+  const before = code.slice(0, index);
+  return {
+    index,
+    line: before.split('\n').length,
+    column: index - before.lastIndexOf('\n') - 1,
+    snippet: code.slice(Math.max(0, index - 40), index + 43).replace(/\s+/g, ' '),
+  };
+}
+
+/**
+ * Where a parser pinned to ES2020 gives up: right at the operator, as Chromium 80-84 does. Null when it fails
+ * somewhere else.
+ */
+function operatorAtParseError(acorn, code) {
+  for (const sourceType of ['script', 'module']) {
+    try {
+      acorn.parse(code, { ecmaVersion: 2020, sourceType, allowHashBang: true });
+    } catch (error) {
+      const index = Number(error.pos) - 2;
+      const operator = code.slice(index, index + 3);
+      if (LOGICAL_ASSIGNMENT.test(operator)) return { operator, index };
+    }
+  }
+  return null;
+}
+
+/**
+ * The first logical-assignment operator in a client chunk: `{ operator, index, line, column, snippet }`, or
+ * null when there is none. When the chunk cannot be parsed, `unparsable: true` and the operator as far as it
+ * could be confirmed — null when the text was only text.
+ */
+function findLogicalAssignment(code, acorn = loadAcorn()) {
+  const textIndex = code.search(OPERATOR_TEXT);
+  if (textIndex === -1) return null;
+
+  let reason = 'no JavaScript parser';
+  if (acorn) {
+    for (const sourceType of ['script', 'module']) {
+      let ast;
+      try {
+        ast = acorn.parse(code, { ecmaVersion: 'latest', sourceType, allowHashBang: true });
+      } catch (error) {
+        reason = error.message;
+        continue;
+      }
+      // The newest grammar, so an unrelated ES2021 construct ahead of the operator does not hide it.
+      const node = findNode(ast, n => n.type === 'AssignmentExpression' && LOGICAL_ASSIGNMENT.test(n.operator));
+      if (!node) return null;
+      return { operator: node.operator, ...positionOf(code, code.indexOf(node.operator, node.left.end)) };
+    }
+  }
+
+  const pinned = acorn ? operatorAtParseError(acorn, code) : null;
+  return {
+    unparsable: true,
+    reason,
+    // Without a parser at all the raw text is all there is; with one, text it did not confirm stays unconfirmed.
+    operator: pinned ? pinned.operator : acorn ? null : code.slice(textIndex, textIndex + 3),
+    ...positionOf(code, pinned ? pinned.index : textIndex),
+  };
+}
+
+/**
+ * Every client chunk under `<dir>/static/chunks`, lazy ones included: a lazy chunk with the operator breaks
+ * the page it is loaded on exactly like an initial one. `violations` fail the gate; `problems` mean the guard
+ * could not run (also a failure — never a pass); `warnings` are chunks it could not fully parse.
+ */
+function scanClientChunkSyntax(dir, { acorn = loadAcorn() } = {}) {
+  const chunksDir = path.join(dir, 'static', 'chunks');
+  const result = { files: 0, violations: [], warnings: [], problems: [] };
+  if (!acorn) result.problems.push('no JavaScript parser (next/dist/compiled/acorn, then acorn)');
+  if (!fs.existsSync(chunksDir)) {
+    result.problems.push(`${chunksDir}: not found`);
+    return result;
+  }
+
+  const files = listJsFiles(chunksDir);
+  result.files = files.length;
+  for (const file of files) {
+    const code = fs.readFileSync(file, 'utf8');
+    // A chunk without the characters cannot hold the operator; the rest is read with a real parser.
+    if (!OPERATOR_TEXT.test(code)) continue;
+    const hit = findLogicalAssignment(code, acorn);
+    if (!hit) continue;
+    const entry = { file: path.relative(dir, file), ...hit };
+    // Unparsable: a confirmed operator still fails, operator-like text alone is only reported.
+    if (!entry.unparsable || entry.operator) result.violations.push(entry);
+    else {
+      result.warnings.push(
+        `${entry.file}:${entry.line}:${entry.column} parse نشد (${entry.reason}) — متنی شبیه عملگر، عملگر شمرده نشد.`
+      );
+    }
+  }
+  return result;
 }
 
 function main() {
@@ -132,8 +292,38 @@ function main() {
     );
   }
 
+  // Syntax guard — every client chunk, lazy ones included (scanClientChunkSyntax). The parser is also looked
+  // up next to the build directory: that is where the CI image keeps node_modules (see loadAcorn).
+  const syntax = scanClientChunkSyntax(dir, { acorn: loadAcorn([__dirname, process.cwd(), path.dirname(path.resolve(dir))]) });
+  for (const warning of syntax.warnings) console.warn(`⚠ ${warning}`);
+
+  if (syntax.violations.length) {
+    failed = true;
+    console.error('\n✗ عملگرِ انتسابِ منطقی (ES2021) در chunkهای client پیدا شد:\n');
+    for (const v of syntax.violations) {
+      console.error(`  • ${v.file}:${v.line}:${v.column}${v.unparsable ? '  (parse کامل نشد؛ متنِ خام)' : ''}`);
+      console.error(`    ${v.snippet}`);
+    }
+    console.error(
+      '\n  چرا مهم است: کروم ۸۰ تا ۸۴ هنگامِ parse به `||=`، `&&=` و `??=` SyntaxError می‌دهد و صفحه بالا نمی‌آید.\n' +
+        '  رفع: SWC فقط کدی را پایین می‌آورد که از next-swc-loader رد شود. پکیجِ node_modules را با نامِ دقیق به\n' +
+        '  `transpilePackages` در next.config.js اضافه کن — `browserslist` به‌تنهایی به پکیج‌ها نمی‌رسد.\n'
+    );
+  }
+
   if (failed) process.exit(1);
-  console.log('\n✓ همه‌ی صفحاتِ پایش‌شده در بودجه‌اند و هیچ پکیجِ denylist در گرافِ initialشان نیست.');
+  if (syntax.problems.length) {
+    for (const problem of syntax.problems) console.error(`✗ گاردِ سینتکس بی‌اثر ماند: ${problem}`);
+    process.exit(2);
+  }
+  console.log(
+    `\n✓ همه‌ی صفحاتِ پایش‌شده در بودجه‌اند، هیچ پکیجِ denylist در گرافِ initialشان نیست ` +
+      `و هیچ‌کدام از ${syntax.files} chunkِ client عملگرِ انتسابِ منطقی (ES2021) ندارد.`
+  );
 }
 
-main();
+// Started directly it is the CI gate; required, it exposes the guards to the test.
+if (require.main === module) main();
+
+module.exports = { findLogicalAssignment, loadAcorn, scanClientChunkSyntax };
+
