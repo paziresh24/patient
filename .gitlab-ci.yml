@@ -288,6 +288,9 @@ ci-app-image:
         - jest.config.js
         - jest.setup.js
         - src/pages/api/sitemap-areas*
+        # — search-box-unit: viewMode spec (runs jest inside this image; must never need a skipped producer) —
+        - src/modules/doctorHome/store/viewMode*
+        - src/common/hooks/useDoctorHomeRedirect*
 
 # DR-08 §۱۲ — گاردِ «کدِ سنگین در chunkِ initial».
 #
@@ -451,7 +454,8 @@ promoted-card-unit:
 # Search box (docs/performance.md §۳.۲۷): the box on /, /apphome, /s, the doctor-home patient tab and the
 # header search button is plain React reproducing PlasmicSearch (markup, classes, ids, handlers, events,
 # requests, URLs). The parity spec runs every gesture on both and compares; a Plasmic regenerate that changes
-# the box must turn this red. The other suites pin the Suggestion wrapper and the instant-results gate.
+# the box must turn this red. The other suites pin the Suggestion wrapper and the instant-results gate, and
+# (2026-11-28) that the app-wide doctor/patient view-mode switch survives a browser that denies storage.
 # Same pattern as dr43-area-unit above. Local equivalent: npx jest --ci <the spec files below>
 search-box-unit:
   stage: perf
@@ -482,12 +486,17 @@ search-box-unit:
       src/modules/search/view/suggestion/suggestion.hint.spec.tsx
       src/modules/search/view/suggestion/suggestion.cityChange.spec.tsx
       .plasmic/SearchInstantResultsGate.spec.tsx
-    # Paths are OR-ed patterns: a renamed/deleted spec would silently drop out. Fail unless all 5 ran.
-    - node -e "const r=require('./jest-search-box.json'); if (r.numTotalTestSuites !== 5) { console.error('search-box-unit expected 5 suites, ran ' + r.numTotalTestSuites); process.exit(1); } console.log('suites=' + r.numTotalTestSuites + ' tests=' + r.numTotalTests)"
+      src/modules/doctorHome/store/viewMode.spec.ts
+    # Paths are OR-ed patterns: a renamed/deleted spec would silently drop out. Fail unless all 6 ran.
+    - node -e "const r=require('./jest-search-box.json'); if (r.numTotalTestSuites !== 6) { console.error('search-box-unit expected 6 suites, ran ' + r.numTotalTestSuites); process.exit(1); } console.log('suites=' + r.numTotalTestSuites + ' tests=' + r.numTotalTests)"
   rules:
     - if: $CI_MERGE_REQUEST_IID
       changes:
         - src/modules/search/**/*
+        # viewMode spec (added 2026-11-28). Both paths are also in the ci-app-image list: this job needs
+        # that image and must never need a skipped producer.
+        - src/modules/doctorHome/store/viewMode*
+        - src/common/hooks/useDoctorHomeRedirect*
         - .plasmic/plasmic/paziresh_24_search/**/*
         - .plasmic/plasmic/paziresh_24_factor/PlasmicTextInput*
         - .plasmic/plasmic/fragment_design_system/PlasmicButton*
