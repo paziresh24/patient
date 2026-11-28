@@ -157,7 +157,7 @@ const sanjeCopy = (signal: SanjeSignal): { key: string; title: string; reason: s
       return {
         key: `online_waiting:${signal.minutes}`,
         title: `بیماران ویزیت آنلاین ${PERSIAN_DIGITS(signal.minutes)} دقیقه منتظر جواب می‌مانند`,
-        reason: 'در ۳۰ روز گذشته. جواب پیگیری‌ها را سریع‌تر بدهید.',
+        reason: 'جواب پیگیری‌ها را سریع‌تر بدهید.',
       };
     case 'delay_followups':
       return {
