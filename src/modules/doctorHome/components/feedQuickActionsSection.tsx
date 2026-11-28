@@ -207,7 +207,7 @@ const SuggestionCard = ({ suggestion, onDismiss }: { suggestion: Suggestion; onD
       </span>
       <div className="min-w-0 flex-1">
         <p className={ds.type.cardTitleSemibold}>{suggestion.title}</p>
-        <p className={classNames(ds.type.captionMuted, 'leading-4')}>{suggestion.reason}</p>
+        <p className="text-xs leading-5 text-slate-600">{suggestion.reason}</p>
       </div>
       <button
         type="button"
