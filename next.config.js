@@ -84,7 +84,13 @@ const nextConfig = {
   // left external, Node loads those ESM files with extensionless imports and fails (ERR_MODULE_NOT_FOUND,
   // "Failed to collect page data for /factor/v3"). Bundling them too is antd's own advice for the pages router.
   // docs/performance.md §۳.۲۹
-  transpilePackages: ['@plasmicpkgs/plasmic-rich-components', 'rc-util', 'rc-picker', 'rc-pagination', '@ant-design/icons-svg'],
+  // react-aria / react-stately ship `||=` and `&&=` in their ESM build (dist/private/**.mjs). A package that is
+  // not listed here never goes through next-swc-loader, so the `browserslist` target in package.json does not
+  // reach it and the operators were shipped raw on every page: SyntaxError "Unexpected token '='" on
+  // Chromium 80-84 (Chrome 81/83, Huawei Browser 11, Samsung Internet 13; PATIENT-C3, from 2026-11-24).
+  // In the initial chunks of /, /s, /dr, /login, /dashboard, /faq, /apphome, /ravi only these two packages
+  // carried them. Verified with Next 14.2: browserslist alone leaves them, this line removes them.
+  transpilePackages: ['@plasmicpkgs/plasmic-rich-components', 'rc-util', 'rc-picker', 'rc-pagination', '@ant-design/icons-svg', 'react-aria', 'react-stately'],
   compress: true,
   poweredByHeader: false,
   webpack: (config, { isServer, dev, nextRuntime }) => {
