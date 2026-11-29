@@ -256,6 +256,10 @@ describe('the opening of an in-person center on the doctor profile', () => {
     queues = { '200': queue({ phase: 'waiting', now: at(70), ticket: ticket('t-wait') }) };
     view.rerender(draw());
     expect(screen.getByText('نتیجهٔ درخواست شما ساعت ۸:۰۲ در همین صفحه اعلام می‌شود.')).toBeTruthy();
+    // past the result time, waiting only because the doctor's turns have not come: said so, not a bare spinner
+    queues = { '200': queue({ phase: 'waiting', now: at(200), ticket: { ...ticket('t-wait'), awaiting_release: true }, window: { ...WINDOW, result_sms: true } }) };
+    view.rerender(draw());
+    expect(screen.getByText('نوبت‌های پزشک هنوز در سامانهٔ مرکز باز نشده است. تا ۱۰ دقیقه منتظر می‌مانیم و نتیجه را همین‌جا اعلام و پیامک می‌کنیم.')).toBeTruthy();
   });
 
   it('a turn that comes while the patient waits goes straight to its receipt', () => {
@@ -326,8 +330,11 @@ describe('the opening of an in-person center on the doctor profile', () => {
     queues = { '200': queue({ phase: 'not_booked', now: at(125), ticket: none }) };
     const view = render(draw());
     expect(screen.getByText('این روش نوبت‌دهی چطور بود؟')).toBeTruthy();
+    // «بد» first asks what was wrong (optional), then sends
+    fireEvent.click(screen.getByRole('button', { name: 'بد' }));
+    expect(sendFeedback).not.toHaveBeenCalled();
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'بد' }));
+      fireEvent.click(screen.getByRole('button', { name: 'ثبت نظر' }));
     });
     expect(sendFeedback).toHaveBeenCalledWith('t-no', 1);
     expect(screen.getByText('نظر شما ثبت شد.')).toBeTruthy();

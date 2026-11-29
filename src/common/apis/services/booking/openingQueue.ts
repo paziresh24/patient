@@ -62,6 +62,11 @@ export type OpeningQueueTicket = {
   reason_kind?: 'full' | 'ours' | 'patient' | null;
   /** the answer to «how was it?» after the result: 1 bad, 2 so-so, 3 good; null until answered. Older services send none. */
   feedback?: 1 | 2 | 3 | null;
+  /**
+   * still waiting, only because the doctor's turns (or the center's server) have not come yet: the service keeps
+   * trying for up to ten minutes and the page says so instead of a bare spinner. Older services send none.
+   */
+  awaiting_release?: boolean;
 };
 
 export type OpeningQueueParams = {
@@ -119,10 +124,14 @@ export const enterOpeningQueue = async (
 };
 
 /** «تجربه‌تان چطور بود؟» after the result: one answer per ticket (the first one counts). */
-export const sendOpeningQueueFeedback = async (ticketId: string, score: 1 | 2 | 3) => {
+export const sendOpeningQueueFeedback = async (
+  ticketId: string,
+  score: 1 | 2 | 3,
+  extra: { text?: string; session?: { user: string; session: string } | null } = {},
+) => {
   const { data } = await apiGatewayClient.post<{ feedback: number }>(
     `/booking/v2/opening-queue/tickets/${encodeURIComponent(ticketId)}/feedback`,
-    { score },
+    { score, ...(extra.text ? { text: extra.text } : {}), ...(extra.session ? { session: extra.session } : {}) },
   );
   return data?.feedback ?? score;
 };
