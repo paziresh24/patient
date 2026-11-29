@@ -12,7 +12,7 @@
 // Component: x0UykBoeZWyL
 
 import { TomanPrice, tomanSign } from '@/common/components/atom/toman/toman';
-import { getFactorPaymentRoutes } from '@/modules/booking/utils/katibePanelPayment';
+import { getFactorPaymentRoutes, isPanelDirectPayment, isRapidRepeatClick, KATIBE_GATEWAY_LINK_FAILED } from '@/modules/booking/utils/katibePanelPayment';
 import * as React from "react";
 
 import Head from "next/head";
@@ -1180,6 +1180,17 @@ function PlasmicFactor__RenderFunc(props: {
                     onClick={async event => {
                       const $steps = {};
 
+                      // panel-direct (Katibe) payment only: ignore a second click while the first one is still working
+                      if (
+                        isPanelDirectPayment($ctx.query) &&
+                        isRapidRepeatClick(Date.now(), (globalThis as any).__katibePayClickAt)
+                      ) {
+                        return;
+                      }
+                      if (isPanelDirectPayment($ctx.query)) {
+                        (globalThis as any).__katibePayClickAt = Date.now();
+                      }
+
                       $steps["updatePaymentLoading"] = true
                         ? (() => {
                             const actionArgs = {
@@ -1331,9 +1342,16 @@ function PlasmicFactor__RenderFunc(props: {
                         typeof $steps["createPaymentGatewayLink"].then ===
                           "function"
                       ) {
-                        $steps["createPaymentGatewayLink"] = await $steps[
-                          "createPaymentGatewayLink"
-                        ];
+                        try {
+                          $steps["createPaymentGatewayLink"] = await $steps[
+                            "createPaymentGatewayLink"
+                          ];
+                        } catch (e) {
+                          if (!isPanelDirectPayment($ctx.query)) {
+                            throw e;
+                          }
+                          $steps["createPaymentGatewayLink"] = undefined;
+                        }
                       }
 
                       $steps["goToPage"] = (() => {
@@ -1381,6 +1399,22 @@ function PlasmicFactor__RenderFunc(props: {
                       ) {
                         $steps["goToPage"] = await $steps["goToPage"];
                       }
+
+                      // panel-direct payment: the wallet is short and the gateway link could not be created, so nothing was charged
+                      $steps["gatewayLinkFailed"] =
+                        isPanelDirectPayment($ctx.query) &&
+                        $state.getWallet?.data?.data?.balance <
+                          $state.priceCalculator?.data?.result?.payable_cost &&
+                        $steps.createPaymentGatewayLink?.data?.status !== true
+                          ? (() => {
+                              (globalThis as any).__katibePayClickAt = 0;
+                              return $globalActions["Fragment.showToast"]?.apply(null, [
+                                "error",
+                                KATIBE_GATEWAY_LINK_FAILED,
+                                "top-left"
+                              ]);
+                            })()
+                          : undefined;
                     }}
                   />
 
