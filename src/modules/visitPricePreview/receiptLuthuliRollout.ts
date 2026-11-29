@@ -54,6 +54,36 @@ export const lockedRefundHours = (turnData: any): number | null => {
   return hours;
 };
 
+/** The snapshot out of a «نوبت‌های من» item's `params` (JSON string or object). */
+export const turnCommerceV2 = (params: unknown): CommerceV2Snapshot | null => {
+  let p: any = params;
+  if (typeof p === 'string') {
+    try {
+      p = JSON.parse(p);
+    } catch {
+      return null;
+    }
+  }
+  return p && typeof p === 'object' ? bookCommerceV2({ commerce_v2: p.commerce_v2 }) : null;
+};
+
+/**
+ * A prepaid new-payment booking still inside its locked full-refund window. The old cancellation policy says
+ * refundable:false for these, so the refund-destination choice cannot lean on it. Seconds or milliseconds both fine.
+ */
+export const newPaymentRefundableNow = (snap: CommerceV2Snapshot | null, visitAt: unknown, now: unknown): boolean => {
+  if (!snap?.prepay) return false;
+  const hours = lockedRefundHours({ commerce_v2: snap });
+  const sec = (v: unknown) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n > 0 ? (n > 1e12 ? n / 1000 : n) : null;
+  };
+  const v = sec(visitAt);
+  const n = sec(now);
+  if (!hours || v == null || n == null) return false;
+  return n < v - hours * 3600;
+};
+
 /** true only for a booking made through the new payment: its reference code, or this browser's own mark. */
 export const isNewPaymentBooking = (turnData: any, urlBookId?: unknown): boolean => {
   const t = turnData && typeof turnData === 'object' ? turnData : undefined;

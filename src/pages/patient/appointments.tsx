@@ -219,6 +219,8 @@ export const Appointments = () => {
                 description: turn.comment ?? '',
                 respiteDeleteTurn: turn.respite_to_refund_after_delete ?? '',
                 notRefundable: turn.payment_status === 'paid' && turn.refundable === 0,
+                bookParams: turn.params,
+                bookTimestamp: turn.from,
                 possibilityBeingVisited:
                   turn.current_time != null &&
                   !isAfterPastDaysFromTimestamp({ numberDay: 3, currentTime: turn.current_time, timestamp: turn.from }),

@@ -134,6 +134,9 @@ export const Turn: React.FC<TurnProps> = props => {
         activePaymentStatus={centerInfo.activePaymentStatus}
         respiteDeleteTurn={turnDetails.respiteDeleteTurn}
         notRefundable={turnDetails.notRefundable}
+        bookParams={turnDetails.bookParams}
+        bookStartTimestamp={turnDetails.bookTimestamp}
+        serverNow={currentTime}
         possibilityBeingVisited={turnDetails.possibilityBeingVisited}
         serverId={serverId}
       />

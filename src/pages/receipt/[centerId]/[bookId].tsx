@@ -1197,11 +1197,17 @@ const Receipt = () => {
     isOpen: removeModalProps.isOpen,
     // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
     // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود و لغوش همیشه مسترد می‌شود؛ فقط is_paid.
+    // دیزاین جدید: نوبت پیش‌پرداخت در مهلت قفل‌شدهٔ ۱۰۰٪ (سیاست لغوِ قدیمی برایش refundable:false می‌گوید)
     eligible:
-      !turnStatus.requestedTurn &&
-      getCancellationPolicyStatus.isSuccess &&
-      !!cancellationPolicy?.is_paid &&
-      (centerType === CenterType.consult || !!cancellationPolicy?.refundable),
+      (!turnStatus.requestedTurn &&
+        centerType !== CenterType.consult &&
+        !!bookDetailsData?.reference_code &&
+        receiptLive &&
+        newPaymentRefundableNow(bookCommerceV2(bookDetailsData), bookDetailsData?.book_time, Date.now())) ||
+      (!turnStatus.requestedTurn &&
+        getCancellationPolicyStatus.isSuccess &&
+        !!cancellationPolicy?.is_paid &&
+        (centerType === CenterType.consult || !!cancellationPolicy?.refundable)),
     context: {
       page: 'receipt',
       request_visit: !!turnStatus.requestedTurn,

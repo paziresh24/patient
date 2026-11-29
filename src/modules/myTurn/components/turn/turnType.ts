@@ -41,6 +41,7 @@ export interface TurnProps {
     description: string;
     respiteDeleteTurn?: string;
     notRefundable?: boolean;
+    bookParams?: unknown;
     possibilityBeingVisited?: boolean;
   };
   location: {
