@@ -113,6 +113,7 @@ COPY --from=built /app/next.config.js ./next.config.js
 COPY --from=built /app/i18n.json ./i18n.json
 COPY --from=built /app/log-bootstrap.cjs ./log-bootstrap.cjs
 COPY --from=built /app/src/common/constants/consultLegacyRedirects.js ./src/common/constants/consultLegacyRedirects.js
+COPY --from=built /app/src/pages ./src/pages
 
 # Production runs as non-root UID 1000 and mounts emptyDir at /app/.next/cache;
 # keep it writable so local docker run / search-e2e works without an emptyDir too.
