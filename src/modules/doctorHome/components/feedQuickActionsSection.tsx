@@ -37,13 +37,11 @@ import {
   formatRanges,
   mergedDayRanges,
   PERSIAN_DIGITS,
-  complaintCategoryLabel,
   daysSince,
   detectAbroadTimezone,
   formatScheduleRanges,
   isMinuteInSchedules,
   schedulesOnDate,
-  summarizeComplaintReviews,
   timezoneCity,
 } from '../utils/quickSuggestions';
 import { extractFeedbackList } from '../utils/reviewWeekDelta';
@@ -58,7 +56,7 @@ const DISMISS_KEY = 'p24-doctor-home-quick-dismissed';
 /** پیشنهادهای مربوط به یک روز فقط همان روز پنهان می‌مانند؛ بقیه یک هفته. */
 const DISMISS_WEEK_MS = 7 * 86_400_000;
 
-type SuggestionId = 'day-off' | 'now-outside' | 'abroad' | 'long-absence' | 'complaints' | 'sanje';
+type SuggestionId = 'day-off' | 'now-outside' | 'abroad' | 'long-absence' | 'sanje';
 
 interface Suggestion {
   id: SuggestionId;
@@ -67,7 +65,6 @@ interface Suggestion {
   tone: 'info' | 'warn';
   icon: ReactNode;
   title: string;
-  body: string;
   reason: string;
   actions: { label: string; onClick: () => void; variant?: 'primary' | 'secondary' }[];
 }
@@ -127,52 +124,44 @@ const useSanjeSignals = (enabled: boolean) =>
 
 const OFFICE_SIGNAL_KINDS = new Set<SanjeSignal['kind']>(['inperson_absence', 'booking_calendar', 'in_person_waiting']);
 
-const SANJE_REASON = 'از شاخص‌های صفحه‌ی «عملکرد من» شما.';
-
 /** متن هر سیگنال سنجه؛ همه به ساعت کاری/مرخصی ختم می‌شوند. */
-const sanjeCopy = (signal: SanjeSignal): { key: string; title: string; body: string; reason: string } => {
+const sanjeCopy = (signal: SanjeSignal): { key: string; title: string; reason: string } => {
   switch (signal.kind) {
     case 'inperson_absence':
       return {
         key: `inperson_absence:${signal.reports ?? 'x'}`,
-        title: 'بیماران گزارش داده‌اند ویزیت حضوری‌شان انجام نشد',
-        body: `${signal.reports ? `در ۳۰ روز گذشته ${PERSIAN_DIGITS(signal.reports)} بیمار` : 'در ۳۰ روز گذشته چند بیمار'} گزارش داده‌اند به مطب آمده‌اند و ویزیت نشده‌اند (معمولاً چون در آن ساعت در مطب نبوده‌اید).${signal.affectsRanking ? ' این گزارش‌ها رتبه‌ی شما در جستجو را پایین می‌آورد.' : ''} روزهایی که نیستید مرخصی ثبت کنید و ساعت کاری را با حضور واقعی‌تان یکی کنید.`,
-        reason: SANJE_REASON,
+        title: `${signal.reports ? `${PERSIAN_DIGITS(signal.reports)} بیمار` : 'چند بیمار'} گزارش «ویزیت حضوری انجام نشد» داده‌اند`,
+        reason: `روزهایی که نیستید مرخصی ثبت کنید.${signal.affectsRanking ? ' روی رتبه‌ی جستجو اثر دارد.' : ''}`,
       };
     case 'online_absence':
       return {
         key: `online_absence:${signal.reports ?? 'x'}`,
-        title: 'چند ویزیت آنلاین «ناموفق» گزارش شده',
-        body: `${signal.reports ? `در ۳۰ روز گذشته ${PERSIAN_DIGITS(signal.reports)} بیمار` : 'چند بیمار'} ویزیت آنلاین را ناموفق علامت زده‌اند، معمولاً چون به‌موقع جواب نگرفته‌اند. ویزیت آنلاین را فقط در ساعت‌هایی فعال بگذارید که پاسخ‌گو هستید.`,
-        reason: SANJE_REASON,
+        title: `${signal.reports ? `${PERSIAN_DIGITS(signal.reports)} ویزیت` : 'چند ویزیت'} آنلاین «ناموفق» گزارش شده`,
+        reason: 'ویزیت آنلاین را فقط در ساعت‌هایی فعال بگذارید که پاسخ‌گو هستید.',
       };
     case 'booking_calendar':
       return {
         key: 'booking_calendar',
-        title: 'تقویم نوبت‌دهی‌تان با حضورتان در مطب نمی‌خواند',
-        body: 'سامانه تشخیص داده تنظیمات تقویم نوبت‌دهی شما با حضور و فعالیت واقعی‌تان در مطب هماهنگ نیست. ساعت کاری را اصلاح کنید تا بیماران فقط برای وقتی نوبت بگیرند که هستید.',
-        reason: SANJE_REASON,
+        title: 'تقویم نوبت‌دهی با حضورتان در مطب نمی‌خواند',
+        reason: 'سامانه تشخیص داده تنظیمات تقویم با فعالیت واقعی‌تان هماهنگ نیست.',
       };
     case 'in_person_waiting':
       return {
         key: `in_person_waiting:${signal.minutes}`,
         title: `بیماران حضوری به‌طور میانگین ${PERSIAN_DIGITS(signal.minutes)} دقیقه منتظر می‌مانند`,
-        body: 'معطلی معمولاً یعنی ساعت کاری یا مدت هر نوبت با زمان واقعی حضور و ویزیت شما فرق دارد. ساعت شروع و مدت نوبت را با برنامه‌ی واقعی‌تان تنظیم کنید.',
-        reason: `میانگین زمان انتظاری که بیماران در نظرهایشان ثبت کرده‌اند؛ بالای ۳۰ دقیقه «نیاز به توجه» است.`,
+        reason: `بالای ${PERSIAN_DIGITS(30)} دقیقه «نیاز به توجه» است؛ ساعت شروع و مدت نوبت را بررسی کنید.`,
       };
     case 'online_waiting':
       return {
         key: `online_waiting:${signal.minutes}`,
         title: `بیماران ویزیت آنلاین ${PERSIAN_DIGITS(signal.minutes)} دقیقه منتظر جواب می‌مانند`,
-        body: 'ویزیت آنلاین را فقط در ساعت‌هایی روشن بگذارید که آماده‌ی گفتگو هستید و ساعت کاری آنلاین را با آن یکی کنید.',
-        reason: 'میانگین زمان انتظار از گزارش بیماران (با حداقل ۱۰ گزارش).',
+        reason: 'ویزیت آنلاین را فقط در ساعت‌هایی روشن بگذارید که آماده‌ی پاسخ‌گویی هستید.',
       };
     case 'delay_followups':
       return {
         key: `delay:${signal.title}`,
-        title: 'بیماران برای تأخیر در پاسخ پیگیری ثبت کرده‌اند',
-        body: `${signal.title} ساعت کاری ویزیت آنلاین را به ساعت‌هایی محدود کنید که پاسخ‌گو هستید.`,
-        reason: SANJE_REASON,
+        title: 'تأخیر در پاسخ پیگیری ویزیت آنلاین',
+        reason: 'بیماران برای پاسخ دیرهنگام پیگیری ثبت کرده‌اند.',
       };
   }
 };
@@ -205,35 +194,34 @@ const QuickChip = ({ icon, label, onClick }: { icon: ReactNode; label: string; o
 const SuggestionCard = ({ suggestion, onDismiss }: { suggestion: Suggestion; onDismiss: () => void }) => (
   <div
     className={classNames(
-      'relative rounded-xl border px-3 py-3',
+      'relative rounded-xl border px-3 py-2.5',
       suggestion.tone === 'warn' ? 'border-amber-200 bg-amber-50/70' : 'border-slate-200 bg-slate-50/70',
     )}
     data-suggestion={suggestion.id}
   >
-    <button
-      type="button"
-      aria-label="بستن پیشنهاد"
-      onClick={onDismiss}
-      className={classNames('absolute left-2 top-2 rounded-full p-1 text-slate-400 hover:bg-slate-200/60', dsFocusRing)}
-    >
-      <X size={14} />
-    </button>
-    <div className="flex items-start gap-2.5 pl-6">
+    <div className="flex items-start gap-2.5">
       <span className={classNames('mt-0.5 shrink-0', suggestion.tone === 'warn' ? 'text-amber-600' : 'text-primary')}>
         {suggestion.icon}
       </span>
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1">
         <p className={ds.type.cardTitleSemibold}>{suggestion.title}</p>
-        <p className="text-xs leading-5 text-slate-600">{suggestion.body}</p>
-        <p className={classNames(ds.type.captionMuted, 'leading-5')}>چرا این را می‌بینید؟ {suggestion.reason}</p>
+        <p className="text-xs leading-5 text-slate-600">{suggestion.reason}</p>
       </div>
+      <button
+        type="button"
+        aria-label="بستن پیشنهاد"
+        onClick={onDismiss}
+        className={classNames('-ml-1 -mt-1 shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-200/60', dsFocusRing)}
+      >
+        <X size={14} />
+      </button>
     </div>
-    <div className="mt-2.5 flex flex-wrap gap-2 pr-7">
+    <div className="mt-2 flex flex-wrap gap-2 pr-7">
       {suggestion.actions.map(action => (
         <DsButton
           key={action.label}
           variant={action.variant ?? 'primary'}
-          className="!h-8 !min-h-0 !px-3 !text-xs"
+          className="!h-7 !min-h-0 !px-2.5 !text-xs"
           onClick={action.onClick}
         >
           {action.label}
@@ -349,8 +337,6 @@ export const FeedQuickActionsSection = () => {
     if (!isDoctor) return [];
     const list: Suggestion[] = [];
     const byCenter = schedules.data;
-    const centerName = selectedCenterId ? centers.find(c => c.id === selectedCenterId)?.name : undefined;
-    const where = centerName ? `در «${centerName}»` : 'در هیچ‌کدام از مطب‌هایتان';
 
     // ۱) روز انتخابی در ساعت کاری نیست
     const dayState = byCenter ? dayWorkhourState(byCenter, selectedDate) : null;
@@ -369,7 +355,6 @@ export const FeedQuickActionsSection = () => {
         tone: 'info',
         icon: <ClockIcon size="sm" />,
         title: `${dayLabel} فقط ${PERSIAN_DIGITS(dayState.minutes)} دقیقه ساعت کاری دارید`,
-        body: `ساعت کاری ${weekday}‌های شما ${centerName ? `در «${centerName}» ` : ''}فقط ${PERSIAN_DIGITS(formatRanges(dayState.ranges))} است؛ احتمالاً جامانده یا ناقص است. اگر این روز بیمار می‌پذیرید ساعت کامل را وارد کنید، وگرنه همین بازه را حذف کنید.`,
         reason: `کل ساعت کاری ${weekday} کمتر از ۳۰ دقیقه است.`,
         actions: [{ label: 'اصلاح ساعت کاری', onClick: () => openWorkhours('day-off') }],
       });
@@ -382,7 +367,6 @@ export const FeedQuickActionsSection = () => {
         tone: 'info',
         icon: <ClockIcon size="sm" />,
         title: `${dayLabel} جزو ساعت کاری شما نیست`,
-        body: `طبق ساعت کاری ثبت‌شده، ${where} روزهای ${weekday} نوبت‌دهی ندارید؛ پس بیماران برای ${dayLabel} نمی‌توانند نوبت بگیرند. اگر این روز بیمار می‌پذیرید، آن را به ساعت کاری اضافه کنید.`,
         reason: `ساعت کاری ${weekday}‌های شما خالی است.`,
         actions: [{ label: 'افزودن به ساعت کاری', onClick: () => openWorkhours('day-off') }],
       });
@@ -400,9 +384,8 @@ export const FeedQuickActionsSection = () => {
           dismissKey: `now-outside:${today}`,
           tone: 'info',
           icon: <ClockIcon size="sm" />,
-          title: 'الان بیرون از ساعت کاری‌تان هستید',
-          body: `ساعت ${nowLabel} است و ساعت کاری امروز شما ${PERSIAN_DIGITS(formatScheduleRanges(todaySchedules))} است. اگر الان هم بیمار می‌پذیرید، این ساعت را به ساعت کاری اضافه کنید تا بیماران بتوانند نوبت بگیرند.`,
-          reason: `زمان ورود شما (${nowLabel}) در هیچ بازه‌ای از ساعت کاری امروز نیست.`,
+          title: `الان (${nowLabel}) بیرون از ساعت کاری‌تان هستید`,
+          reason: `ساعت کاری امروز: ${PERSIAN_DIGITS(formatScheduleRanges(todaySchedules))}.`,
           actions: [{ label: 'افزودن این ساعت', onClick: () => openWorkhours('now-outside') }],
         });
       }
@@ -416,7 +399,6 @@ export const FeedQuickActionsSection = () => {
         tone: 'warn',
         icon: <VacationIcon size="sm" />,
         title: 'به نظر می‌رسد خارج از ایران هستید',
-        body: 'اگر در این مدت در مطب نیستید، برای روزهایی که نیستید مرخصی ثبت کنید تا بیماران برای آن روزها نوبت نگیرند و پشت در مطب نمانند.',
         reason: `منطقه‌ی زمانی دستگاه شما «${timezoneCity(abroadZone)}» است، نه تهران.`,
         actions: [
           { label: 'ثبت مرخصی', onClick: () => openVacationPanel('abroad') },
@@ -433,8 +415,7 @@ export const FeedQuickActionsSection = () => {
         tone: 'info',
         icon: <ClockIcon size="sm" />,
         title: 'خوش برگشتید؛ برنامه‌تان هنوز درست است؟',
-        body: 'در این مدت ممکن است ساعت حضورتان عوض شده یا روزهایی در پیش داشته باشید که نیستید. یک نگاه به ساعت کاری و مرخصی‌ها کافی است تا نوبت‌ها با برنامه‌ی واقعی شما بخواند.',
-        reason: `آخرین بار ${PERSIAN_DIGITS(daysAway)} روز پیش این صفحه را باز کرده بودید (با هر دستگاهی).`,
+        reason: `${PERSIAN_DIGITS(daysAway)} روز است اینجا را باز نکرده بودید.`,
         actions: [
           { label: 'بررسی ساعت کاری', onClick: () => openWorkhours('long-absence') },
           { label: 'مرخصی‌ها', onClick: () => openVacationPanel('long-absence'), variant: 'secondary' },
@@ -442,7 +423,7 @@ export const FeedQuickActionsSection = () => {
       });
     }
 
-    // ۵) شاخص‌های «عملکرد من» (سنجه) — منبع اصلی گزارش‌های نبودن پزشک و معطلی؛ حداکثر دو تا
+    // ۵) شاخص‌های «عملکرد من» (سنجه) — گزارش‌های نبودن پزشک و معطلی؛ حداکثر دو تا
     // فقط شاخص‌های حضوری (مطب)؛ ویزیت آنلاین و پیگیری تأخیر آن کنار گذاشته می‌شوند
     const officeReviews = extractFeedbackList(reviews.data).filter(item => officeIds.has(String(item.center_id ?? '')));
     // میانگین انتظارِ سنجه بلندمدت است؛ اگر نظرهای اخیر نشان می‌دهد اصلاح شده، نمی‌گوییم
@@ -459,40 +440,10 @@ export const FeedQuickActionsSection = () => {
         tone: 'warn',
         icon: <ReviewsIcon size="sm" />,
         title: copy.title,
-        body: copy.body,
         reason: copy.reason,
         actions: [
           { label: 'تنظیم ساعت کاری', onClick: () => openWorkhours('sanje') },
           ...(online ? [] : [{ label: 'ثبت مرخصی', onClick: () => openVacationPanel('sanje'), variant: 'secondary' as const }]),
-        ],
-      });
-    }
-
-    // ۶) گلایه در متن/فرم نظرها — فقط وقتی سنجه حرفی درباره‌ی نبودن و معطلی ندارد
-    const sanjeCoversComplaints = officeSignals.some(
-      signal => signal.kind === 'inperson_absence' || signal.kind === 'in_person_waiting',
-    );
-    const complaints = summarizeComplaintReviews(officeReviews, { days: 60 });
-    if (!sanjeCoversComplaints && complaints.active && complaints.topCategory) {
-      const lastText =
-        complaints.daysSinceLast === 0 ? 'آخرین گزارش همین امروز بوده' : `آخرین گزارش ${PERSIAN_DIGITS(complaints.daysSinceLast ?? 0)} روز پیش بوده`;
-      const afterText = complaints.cleanSinceLast
-        ? ` و بعد از آن ${PERSIAN_DIGITS(complaints.cleanSinceLast)} بیمار گلایه‌ای نداشته‌اند`
-        : '';
-      const parts = Object.entries(complaints.byCategory).map(
-        ([key, count]) => `${PERSIAN_DIGITS(count ?? 0)} نفر «${complaintCategoryLabel(key as never)}»`,
-      );
-      list.push({
-        id: 'complaints',
-        dismissKey: `complaints:${complaints.total}`,
-        tone: 'warn',
-        icon: <ReviewsIcon size="sm" />,
-        title: 'چند بیمار از نبودن یا معطلی گلایه کرده‌اند',
-        body: `در ${PERSIAN_DIGITS(complaints.days)} روز گذشته ${parts.join(' و ')} گزارش داده‌اند؛ ${lastText}${afterText}. بیشتر این گلایه‌ها وقتی پیش می‌آید که ساعت کاری ثبت‌شده با حضور واقعی شما فرق دارد یا روزی که نیستید مرخصی ثبت نشده.`,
-        reason: complaints.sample ? `از نظر یک بیمار: «${complaints.sample}»` : 'بر اساس فرم نظر بیماران (زمان انتظار و دلیل ویزیت‌نشدن).',
-        actions: [
-          { label: 'تنظیم ساعت کاری', onClick: () => openWorkhours('complaints') },
-          { label: 'ثبت مرخصی', onClick: () => openVacationPanel('complaints'), variant: 'secondary' },
         ],
       });
     }
@@ -508,7 +459,6 @@ export const FeedQuickActionsSection = () => {
     otherSchedules.data,
     otherCenterIds,
     selectedCenterId,
-    centers,
     isPast,
     isToday,
     hasVacationOnSelected,
@@ -535,7 +485,7 @@ export const FeedQuickActionsSection = () => {
   return (
     <section dir="rtl" aria-label="اقدام‌های سریع" data-preview="doctor-home-quick-actions">
       <DsSectionHeader title="اقدام‌های سریع" />
-      <DsCard padding="sm" className="space-y-3">
+      <DsCard padding="sm" className="space-y-2">
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 no-scroll">
           {closeDayLabel && (
             <QuickChip icon={<VacationIcon size="xs" />} label={closeDayLabel} onClick={() => openQuickVacation('chip')} />
