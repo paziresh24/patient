@@ -69,10 +69,8 @@ FROM builder-base AS builder-prod
 ARG PUBLIC_BUILD_CONFIG_URL=https://www.paziresh24.com/apphome/
 ARG PUBLIC_BUILD_ENV_FILE
 ARG PUBLIC_BUILD_CONFIG_FILE
-ARG SENTRY_RELEASE
 ARG PUBLIC_BUILD_CONFIG_REVISION=0
 ARG NODE_MAX_OLD_SPACE_SIZE=6144
-ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV DISABLE_SOURCEMAPS=0
 RUN --mount=type=cache,id=patient-next-cache-prod,sharing=locked,target=/app/.next/cache \
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \
@@ -94,10 +92,8 @@ FROM builder-base AS builder-ci
 ARG PUBLIC_BUILD_CONFIG_URL=https://www.paziresh24.com/apphome/
 ARG PUBLIC_BUILD_ENV_FILE
 ARG PUBLIC_BUILD_CONFIG_FILE
-ARG SENTRY_RELEASE
 ARG PUBLIC_BUILD_CONFIG_REVISION=0
 ARG NODE_MAX_OLD_SPACE_SIZE=6144
-ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV DISABLE_SOURCEMAPS=1
 RUN --mount=type=cache,id=patient-next-cache-ci,sharing=locked,target=/app/.next/cache \
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \
@@ -110,9 +106,7 @@ RUN --mount=type=cache,id=patient-next-cache-ci,sharing=locked,target=/app/.next
 FROM builder-${BUILD_MODE} AS built
 
 FROM base AS runner
-ARG SENTRY_RELEASE
 ENV NODE_ENV=production
-ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV NEW_RELIC_NO_CONFIG_FILE=true
 ENV NEW_RELIC_DISTRIBUTED_TRACING_ENABLED=true
 ENV NEW_RELIC_LOG=stdout
@@ -124,10 +118,15 @@ COPY --from=built /app/.runtime ./
 COPY --from=built /app/.sourcemaps ./.sourcemaps
 COPY --from=built /app/.next ./.next
 
-# Production runs as non-root UID 1000 and mounts emptyDir at /app/.next/cache;
-# keep it writable so local docker run / search-e2e works without an emptyDir too.
-RUN mkdir -p /app/.next/cache && chown -R 1000:1000 /app/.next/cache
+# Keep SENTRY_RELEASE out of builder stages so Webpack cache and client chunk hashes stay
+# stable across commits; attach it at runner time for server/edge SDKs and Server-Timing
+# (which @sentry/nextjs browser SDK reads automatically when release.inject is false).
+ARG SENTRY_RELEASE
+ENV SENTRY_RELEASE=${SENTRY_RELEASE}
+RUN node -e 'const fs=require("fs"),rel=process.env.SENTRY_RELEASE;if(rel){const{buildCustomRoute}=require("./node_modules/next/dist/lib/build-custom-route"),p="/app/.next/routes-manifest.json",m=JSON.parse(fs.readFileSync(p,"utf8")),entry=buildCustomRoute("header",{source:"/:path((?!_next/).*)",locale:false,headers:[{key:"Server-Timing",value:`sentry-release;desc="${encodeURIComponent(rel)}"`}]});m.headers=[entry,...(m.headers||[]).filter(h=>!(h.headers||[]).some(x=>x.key==="Server-Timing"))];fs.writeFileSync(p,JSON.stringify(m));}' \
+ && mkdir -p /app/.next/cache && chown -R 1000:1000 /app/.next/cache
 
 EXPOSE 3000
 CMD ["npm", "start"]
+
 
