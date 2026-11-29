@@ -607,7 +607,7 @@ module.exports = withSentryConfig(moduleExports(), {
   org: 'paziresh24',
   project: 'patient',
   authToken: process.env.SENTRY_AUTH_TOKEN,
-  release: { name: process.env.SENTRY_RELEASE || undefined },
+  release: { name: process.env.SENTRY_RELEASE || undefined, inject: false, create: false },
   // Only print upload logs in CI.
   silent: !process.env.CI,
   // Upload a larger set of source maps for more readable stack traces.
@@ -626,4 +626,5 @@ module.exports = withSentryConfig(moduleExports(), {
     },
   },
 });
+
 
