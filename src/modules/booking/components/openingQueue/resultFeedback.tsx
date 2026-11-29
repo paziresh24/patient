@@ -3,6 +3,37 @@ import classNames from '@/common/utils/classNames';
 import { useState } from 'react';
 
 /**
+ * «بد» opens a box for a few words, and the visit's Clarity recording goes with it (owner 2026-11-29: «برای وقتی که بد
+ * میزنن بتونن فیدبک متنی بدن و برای من هم در یک گروه مجزا بد ها به همراه سشن رکوردینگشون بیاد»). The ids are Clarity's
+ * own first-party cookies (_clck user, _clsk session); the recording is tagged and kept («upgrade») so it is not sampled out.
+ */
+export const claritySession = (cookie: string = typeof document === 'undefined' ? '' : document.cookie) => {
+  const read = (name: string) => {
+    const raw = cookie
+      .split(';')
+      .map(part => part.trim())
+      .find(part => part.startsWith(`${name}=`));
+    if (!raw) return null;
+    const id = decodeURIComponent(raw.slice(name.length + 1)).split('|')[0];
+    return /^[a-z0-9]{4,40}$/i.test(id) ? id : null;
+  };
+  const user = read('_clck');
+  const session = read('_clsk');
+  return user && session ? { user, session } : null;
+};
+
+const markRecording = (ticketId: string) => {
+  try {
+    const clarity = (window as unknown as { clarity?: (...args: unknown[]) => void }).clarity;
+    clarity?.('set', 'opening_queue_feedback', 'bad');
+    clarity?.('set', 'opening_queue_ticket', ticketId);
+    clarity?.('upgrade', 'opening-queue-bad-feedback');
+  } catch {
+    /* Clarity unavailable */
+  }
+};
+
+/**
  * One line after the result (owner 2026-11-24, from Mr. Ghane's evaluation of the queue: «آیا کسی ناراحت شد؟»). It asks
  * about the way the turns were given (registering, then the result), not about «the booking»: it must make sense to a
  * patient who got no turn too (owner: «وقتی نوبت گیرش نیومده این سوال بی معنی نیست؟»).
@@ -41,6 +72,8 @@ export const ResultFeedback = ({
     () => ticket.feedback ?? (typeof window === 'undefined' ? null : answeredHere(ticket.ticket_id)),
   );
   const [sending, setSending] = useState(false);
+  const [writing, setWriting] = useState(false);
+  const [text, setText] = useState('');
   const done = answered ?? ticket.feedback ?? null;
 
   if (done !== null) {
@@ -57,7 +90,12 @@ export const ResultFeedback = ({
     onAnswer?.(score);
     let kept: number = score;
     try {
-      kept = await sendOpeningQueueFeedback(ticket.ticket_id, score);
+      if (score === 1) markRecording(ticket.ticket_id);
+      kept = await sendOpeningQueueFeedback(
+        ticket.ticket_id,
+        score,
+        score === 1 ? { text: text.trim().slice(0, 1000), session: claritySession() } : {},
+      );
     } catch {
       // an answer that did not reach the service is not asked for again in this visit
     }
@@ -66,6 +104,32 @@ export const ResultFeedback = ({
     } catch {}
     setAnswered(kept);
   };
+
+  if (writing) {
+    return (
+      <div className={classNames('flex flex-col items-stretch gap-2 pt-3', className)} data-testid="opening-queue-feedback-text">
+        <label htmlFor={`oq-feedback-${ticket.ticket_id}`} className="text-xs text-center text-slate-600">
+          چه چیزی خوب نبود؟ (اختیاری)
+        </label>
+        <textarea
+          id={`oq-feedback-${ticket.ticket_id}`}
+          value={text}
+          maxLength={1000}
+          rows={3}
+          onChange={event => setText(event.target.value)}
+          className="w-full p-2 text-sm border rounded-lg resize-none border-slate-200 focus:outline-none focus:border-primary"
+        />
+        <button
+          type="button"
+          disabled={sending}
+          onClick={() => void answer(1)}
+          className="self-center px-4 py-1 text-xs text-white rounded-full bg-primary disabled:opacity-60"
+        >
+          ثبت نظر
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className={classNames('flex flex-col items-center gap-2 pt-3', className)} data-testid="opening-queue-feedback">
@@ -76,7 +140,7 @@ export const ResultFeedback = ({
             key={choice.score}
             type="button"
             disabled={sending}
-            onClick={() => void answer(choice.score)}
+            onClick={() => (choice.score === 1 ? setWriting(true) : void answer(choice.score))}
             className={classNames(
               'px-4 py-1 text-xs border rounded-full border-slate-200 text-slate-700 transition-colors',
               'hover:border-primary hover:text-primary disabled:opacity-60',

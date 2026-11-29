@@ -499,8 +499,13 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
         top: status('info', 'درخواست نوبت شما ثبت شد', `برای ${ticket.patient.name}`),
         body: {
           description: [
-            // the service says when it texts the result itself; until then the page is where the answer comes
-            window.result_sms
+            // the doctor's turns (or the center's server) are late: the service keeps trying for up to ten minutes
+            ticket.awaiting_release && untilResult <= 0
+              ? window.result_sms
+                ? 'نوبت‌های پزشک هنوز در سامانهٔ مرکز باز نشده است. تا ۱۰ دقیقه منتظر می‌مانیم و نتیجه را همین‌جا اعلام و پیامک می‌کنیم.'
+                : 'نوبت‌های پزشک هنوز در سامانهٔ مرکز باز نشده است. تا ۱۰ دقیقه منتظر می‌مانیم و نتیجه را همین‌جا اعلام می‌کنیم.'
+              : // the service says when it texts the result itself; until then the page is where the answer comes
+                window.result_sms
               ? `نتیجهٔ درخواست شما ساعت ${result} در همین صفحه اعلام و از طریق پیامک نیز ارسال می‌شود.`
               : `نتیجهٔ درخواست شما ساعت ${result} در همین صفحه اعلام می‌شود.`,
           ],
