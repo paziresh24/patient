@@ -5,6 +5,8 @@
  */
 import { book } from '@/common/apis/services/booking/book';
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
+import useCustomize from '@/common/hooks/useCustomize';
+import { withPartnerSite } from '@/modules/booking/utils/katibePanelPayment';
 import { useUserInfoStore, type UserInfo } from '@/modules/login/store/userInfo';
 import { useEffect, useState } from 'react';
 import { QueueApiError, isQueueApi, queueApi, toMembership, type ServerSeat } from './api';
@@ -408,7 +410,11 @@ export const confirmQueueOffer = async (
         // no gateway address: the receipt shows the booking and its payment state
         const redirect = data.payment?.redirect_url;
         if (!redirect) return { kind: 'done', url: receipt };
-        return { kind: 'done', url: String(redirect), external: true };
+        return {
+          kind: 'done',
+          url: withPartnerSite(String(redirect), useCustomize.getState().customize?.partnerKey, typeof window !== 'undefined' ? window.location.origin : undefined),
+          external: true,
+        };
       }
       return { kind: 'done', url: receipt };
     }

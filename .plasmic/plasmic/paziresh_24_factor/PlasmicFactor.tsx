@@ -12,6 +12,7 @@
 // Component: x0UykBoeZWyL
 
 import { TomanPrice, tomanSign } from '@/common/components/atom/toman/toman';
+import { getFactorPaymentRoutes } from '@/modules/booking/utils/katibePanelPayment';
 import * as React from "react";
 
 import Head from "next/head";
@@ -517,10 +518,7 @@ function PlasmicFactor__RenderFunc(props: {
                       }}
                       params={(() => {
                         try {
-                          return {
-                            book_id: $ctx.query.bookId,
-                            center_id: $ctx.query.centerId
-                          };
+                          return getFactorPaymentRoutes($ctx.query).priceParams;
                         } catch (e) {
                           if (
                             e instanceof TypeError ||
@@ -535,7 +533,7 @@ function PlasmicFactor__RenderFunc(props: {
                         try {
                           return (
                             // `https://apigw.paziresh24.com/v1/book-price?book_id=${$ctx.query.bookId}&center_id=${$ctx.query.centerId}`
-                            `https://apigw.paziresh24.com/v1/book-price`
+                            getFactorPaymentRoutes($ctx.query).priceUrl
                           );
                         } catch (e) {
                           if (
@@ -1226,7 +1224,7 @@ function PlasmicFactor__RenderFunc(props: {
                               const actionArgs = {
                                 destination: (() => {
                                   try {
-                                    return `https://apigw.paziresh24.com/payment/v1/split?book_id=${$ctx.query.bookId}&center_id=${$ctx.query.centerId}`;
+                                    return getFactorPaymentRoutes($ctx.query).splitUrl;
                                   } catch (e) {
                                     if (
                                       e instanceof TypeError ||
@@ -1277,7 +1275,7 @@ function PlasmicFactor__RenderFunc(props: {
                                             .payable_cost -
                                           $state.getWallet.data.data.balance,
                                         returnlink: window.btoa(
-                                          `https://apigw.paziresh24.com/payment/v1/split?book_id=${$ctx.query.bookId}&center_id=${$ctx.query.centerId}`
+                                          getFactorPaymentRoutes($ctx.query).splitUrl
                                         ),
                                         title: "افزایش موجودی کیف پول"
                                       };

@@ -77,6 +77,7 @@ import Loading from '@/common/components/atom/loading';
 import { FakeData } from '@/common/constants/fakeData';
 import useApplication from '@/common/hooks/useApplication';
 import useCustomize from '@/common/hooks/useCustomize';
+import { withPartnerSite } from '@/modules/booking/utils/katibePanelPayment';
 import useModal from '@/common/hooks/useModal';
 import { splunkInstance } from '@/common/services/splunk';
 import classNames from '@/common/utils/classNames';
@@ -713,7 +714,8 @@ const BookingSteps = (props: BookingStepsProps) => {
               return router.replace(`/factor/${center.id}/${data.book_info.id}`);
             }
             if (isApplication) return window.open(`${data?.payment?.redirect_url}`);
-            location.replace(`${data?.payment?.redirect_url}`);
+            // on a partner site the center panel's payment page needs to know where to send the patient back to
+            location.replace(withPartnerSite(`${data?.payment?.redirect_url}`, customize?.partnerKey, window.location.origin));
             return;
           }
           sendBookEvent({
