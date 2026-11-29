@@ -1,11 +1,11 @@
 # Multi-stage BuildKit Dockerfile for patient:
-# - `deps`: full node_modules (incl. devDependencies) + patched radix, shared by builder & Jest unit jobs (:deps-v2-<hash>).
+# - `deps`: full node_modules (incl. devDependencies) + patched radix, shared by builder & Jest unit jobs (:deps-v3-<hash>).
 # - `prod-deps`: production node_modules only (--omit=dev) + patched radix.
 # - `builder-prod` / `builder-ci`: `next build` with separate locked BuildKit cache mounts for `.next/cache`
 #   so MR CI builds (DISABLE_SOURCEMAPS=1) never evict or block main's warm webpack cache, and `.next/cache`
 #   never enters the final image.
-# - `runner` (default): slim Debian bookworm runtime with only prod node_modules, `.next`, `public`, `locales`
-#   and the runtime config files required by `next start`.
+# - `runner` (default): slim Debian bookworm runtime with only prod node_modules, `.next` (no `.map` files in
+#   `.next/static`), `public`, `locales` and the runtime config files required by `next start`.
 ARG BUILD_MODE=prod
 
 FROM node:22-bookworm-slim AS base
@@ -79,12 +79,16 @@ RUN --mount=type=cache,id=patient-next-cache-prod,sharing=locked,target=/app/.ne
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \
  && ./node_modules/.bin/sentry sourcemap inject .next/static --allow-empty \
  && ./node_modules/.bin/sentry sourcemap inject .next/server --allow-empty \
+ && mkdir -p /app/.sourcemaps/static /app/.sourcemaps/server \
+ && (cd /app/.next/static && find . -name '*.map' -exec sh -c 'for f; do d=$(dirname "$f"); mkdir -p "/app/.sourcemaps/static/$d" && mv "$f" "/app/.sourcemaps/static/$f"; done' _ {} +) \
+ && (cd /app/.next/server && find . -name '*.map' -exec sh -c 'for f; do d=$(dirname "$f"); mkdir -p "/app/.sourcemaps/server/$d" && mv "$f" "/app/.sourcemaps/server/$f"; done' _ {} +) \
  && rm -rf /tmp/*
 
 FROM builder-base AS builder-ci
 ENV DISABLE_SOURCEMAPS=1
 RUN --mount=type=cache,id=patient-next-cache-ci,sharing=locked,target=/app/.next/cache \
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \
+ && mkdir -p /app/.sourcemaps/static /app/.sourcemaps/server \
  && rm -rf /tmp/*
 
 FROM builder-${BUILD_MODE} AS built
@@ -101,6 +105,7 @@ ENV UV_THREADPOOL_SIZE=2
 
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=built /app/.next ./.next
+COPY --from=built /app/.sourcemaps ./.sourcemaps
 COPY --from=built /app/public ./public
 COPY --from=built /app/locales ./locales
 COPY --from=built /app/package.json ./package.json

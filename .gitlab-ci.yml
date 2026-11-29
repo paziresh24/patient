@@ -251,10 +251,10 @@ lighthouse-budget:
       printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$PUSH_HOST" "$AUTH_B64" > "$DOCKER_CONFIG/config.json"
 
 # ---------------------------------------------------------------------------
-# Shared CI deps image (:deps-v2-<lockfile-hash>) — full node_modules (with
-# devDependencies) for Jest unit tests. Decouples unit tests from `next build`
-# so dr43-area-unit / promoted-card-unit / search-box-unit start in ~10s when
-# package-lock.json is unchanged (fast registry HEAD check, no rebuild).
+# Shared CI deps image (:deps-v3-<lockfile-hash>) — full node_modules (with
+# devDependencies) for Jest unit tests AND inline BuildKit layer cache for
+# fallback mode. Decouples unit tests from `next build` so unit jobs start in
+# ~10s when package-lock.json is unchanged (fast registry HEAD check).
 # ---------------------------------------------------------------------------
 deps-image:
   extends: .buildkit-common
@@ -269,7 +269,7 @@ deps-image:
       BK_ADDR=$(cat /tmp/buildkit_addr)
       BK_MODE=$(cat /tmp/buildkit_mode)
       DEPS_HASH=$(sha256sum package-lock.json | cut -c1-16)
-      DEPS_TAG="deps-v2-${DEPS_HASH}"
+      DEPS_TAG="deps-v3-${DEPS_HASH}"
       DEPS_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:${DEPS_TAG}"
       PULL_IMAGE="${REGISTRY_PUSH_HOST_TLS}/${CI_PROJECT_PATH}:${DEPS_TAG}"
 
@@ -292,12 +292,7 @@ deps-image:
         echo "Deps image already exists in registry: ${DEPS_IMAGE} (skipping build)"
       else
         echo "Building deps image (${BK_MODE} buildkit) -> ${DEPS_IMAGE}"
-        CACHE_ARGS=""
-        if [ "$BK_MODE" = "local" ]; then
-          CACHE_ARGS="--import-cache type=registry,ref=${PUSH_HOST}/${CI_PROJECT_PATH}:deps-v2-cache --export-cache type=registry,ref=${PUSH_HOST}/${CI_PROJECT_PATH}:deps-v2-cache,mode=min"
-        fi
-        # shellcheck disable=SC2086
-        buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=deps           $CACHE_ARGS           --output "type=image,name=${DEPS_IMAGE},push=true"
+        buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=deps           --export-cache type=inline           --output "type=image,name=${DEPS_IMAGE},push=true"
       fi
 
       echo "PATIENT_DEPS_IMAGE=${PULL_IMAGE}" > deps.env
@@ -343,13 +338,14 @@ ci-app-image:
       BK_ADDR=$(cat /tmp/buildkit_addr)
       BK_MODE=$(cat /tmp/buildkit_mode)
       CI_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-${CI_COMMIT_SHORT_SHA}"
-      CI_CACHE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-v2-cache"
+      DEPS_HASH=$(sha256sum package-lock.json | cut -c1-16)
+      DEPS_CACHE="${PUSH_HOST}/${CI_PROJECT_PATH}:deps-v3-${DEPS_HASH}"
 
       HEAP_MB=6144
       CACHE_ARGS=""
       if [ "$BK_MODE" = "local" ]; then
         HEAP_MB=4608
-        CACHE_ARGS="--import-cache type=registry,ref=${CI_CACHE} --export-cache type=registry,ref=${CI_CACHE},mode=max"
+        CACHE_ARGS="--import-cache type=registry,ref=${DEPS_CACHE} --import-cache type=registry,ref=${PUSH_HOST}/${CI_PROJECT_PATH}:latest --export-cache type=inline"
       fi
 
       echo "Building slim CI app image (${BK_MODE} buildkit, heap=${HEAP_MB}MB) -> ${CI_IMAGE}"
@@ -680,9 +676,10 @@ search-box-unit:
 
 # ---------------------------------------------------------------------------
 # Production image build on main (BuildKit + slim multi-stage runner +
-# persistent NVMe .next/cache). Sentry sourcemap upload runs asynchronously
-# in `sentry-sourcemaps` right after push + deploy webhook so deploy is never
-# blocked by Sentry upload (~75-80s saved on the critical path).
+# persistent NVMe .next/cache). Debug IDs are injected locally during build,
+# `.map` files are moved out of `.next/static` into `/app/.sourcemaps`, and
+# Sentry sourcemap upload runs asynchronously in `sentry-sourcemaps` right
+# after push + deploy webhook (~75-80s saved on the deploy critical path).
 # ---------------------------------------------------------------------------
 build-docker-image:
   extends: .buildkit-common
@@ -697,13 +694,14 @@ build-docker-image:
       BK_ADDR=$(cat /tmp/buildkit_addr)
       BK_MODE=$(cat /tmp/buildkit_mode)
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
-      MAIN_CACHE="${PUSH_IMAGE}:main-v2-cache"
+      DEPS_HASH=$(sha256sum package-lock.json | cut -c1-16)
+      DEPS_CACHE="${PUSH_IMAGE}:deps-v3-${DEPS_HASH}"
 
       HEAP_MB=6144
       CACHE_ARGS=""
       if [ "$BK_MODE" = "local" ]; then
         HEAP_MB=4608
-        CACHE_ARGS="--import-cache type=registry,ref=${MAIN_CACHE} --export-cache type=registry,ref=${MAIN_CACHE},mode=max"
+        CACHE_ARGS="--import-cache type=registry,ref=${DEPS_CACHE} --import-cache type=registry,ref=${PUSH_IMAGE}:latest --export-cache type=inline"
       fi
 
       echo "Building slim production image (${BK_MODE} buildkit, heap=${HEAP_MB}MB) -> ${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}"
@@ -730,20 +728,18 @@ build-docker-image:
         "status": "build_success"
       }
       EOF
-      for i in 1 2 3; do
-        if wget -q -O- --post-file=webhook_payload.json --header="Content-Type: application/json" "$WEBHOOK_URL"; then
-          break
-        fi
-        echo "Webhook failed (attempt $i/3); retrying in 5s..."
-        sleep 5
-      done
-  only:
-    - main
+    - >
+      wget -q -O /dev/null --header="Content-Type: application/json"
+      --post-file=webhook_payload.json
+      "${WEBHOOK_URL:-https://apigw.paziresh24.com/v1/n8n-search/webhook/p24-gitlab-update-webhook}"
+      || echo "webhook notify failed (non-fatal)"
+  rules:
+    # بدون when: always — پیش‌فرض on_success تا گیت‌های قبل واقعاً جلوی deploy را بگیرند.
+    - if: $CI_COMMIT_BRANCH == "main"
 
 # Non-blocking Sentry sourcemap upload after main image push + deploy webhook.
-# Debug IDs were already injected into .next/static & .next/server during
-# `builder-prod` (local, ~1-2s, no network), so uploading from the built image
-# preserves exact debug ID matching without blocking deploy.
+# `.map` files live in `/app/.sourcemaps` (not `/app/.next/static`, so they are
+# never published via static-share/CDN) with Debug IDs already injected at build.
 sentry-sourcemaps:
   stage: post-build
   needs:
@@ -762,21 +758,27 @@ sentry-sourcemaps:
         echo "SENTRY_AUTH_TOKEN not set; skipping sourcemap upload."
         exit 0
       fi
+      mkdir -p /tmp/sm/static /tmp/sm/server
+      cp -a /app/.next/static/. /tmp/sm/static/
+      cp -a /app/.sourcemaps/static/. /tmp/sm/static/
+      cp -a /app/.next/server/. /tmp/sm/server/
+      cp -a /app/.sourcemaps/server/. /tmp/sm/server/
       export SENTRY_URL="https://sentry.p24cloud.ir/"
       export SENTRY_ORG="paziresh24"
       export SENTRY_PROJECT="patient"
       export SENTRY_CLI_NO_TELEMETRY=1
-      /app/node_modules/.bin/sentry sourcemap upload /app/.next/static         --release "$CI_COMMIT_SHA" --url-prefix '~/_next/static/' --allow-empty
-      /app/node_modules/.bin/sentry sourcemap upload /app/.next/server         --release "$CI_COMMIT_SHA" --url-prefix '~/_next/server/' --allow-empty
+      /app/node_modules/.bin/sentry sourcemap upload /tmp/sm/static         --release "$CI_COMMIT_SHA" --url-prefix '~/_next/static/' --allow-empty
+      /app/node_modules/.bin/sentry sourcemap upload /tmp/sm/server         --release "$CI_COMMIT_SHA" --url-prefix '~/_next/server/' --allow-empty
 
 # Build next branch and push to Zot registry (mobin)
 build-docker-image-next:
   extends: .buildkit-common
   stage: build
+  needs: []
   timeout: 20m
   variables:
-    ZOT_REGISTRY: "registry.paziresh24.com"
-    ZOT_IMAGE: "registry.paziresh24.com/paziresh24/patient"
+    ZOT_REGISTRY: registry.paziresh24.com
+    ZOT_IMAGE: registry.paziresh24.com/aboulfazl-entezari/patient
   script:
     - |
       set -eu
@@ -790,14 +792,14 @@ build-docker-image-next:
       CACHE_ARGS=""
       if [ "$BK_MODE" = "local" ]; then
         HEAP_MB=4608
-        CACHE_ARGS="--import-cache type=registry,ref=${ZOT_IMAGE}:next-v2-cache --export-cache type=registry,ref=${ZOT_IMAGE}:next-v2-cache,mode=max"
+        CACHE_ARGS="--export-cache type=inline"
       fi
 
-      echo "Building slim next image (${BK_MODE} buildkit, heap=${HEAP_MB}MB) -> ${ZOT_IMAGE}:next-${CI_COMMIT_SHORT_SHA}"
+      echo "Building slim next image (${BK_MODE} buildkit, heap=${HEAP_MB}MB) -> ${ZOT_IMAGE}:${CI_COMMIT_SHORT_SHA}"
       build_attempt=1
       while :; do
         # shellcheck disable=SC2086
-        if buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=runner           --opt build-arg:BUILD_MODE=prod           --opt build-arg:PUBLIC_BUILD_CONFIG_REVISION="${CI_JOB_ID}"           --opt build-arg:SENTRY_RELEASE="${CI_COMMIT_SHA}"           --opt build-arg:NODE_MAX_OLD_SPACE_SIZE="${HEAP_MB}"           $CACHE_ARGS           --output "type=image,\"name=${ZOT_IMAGE}:next-${CI_COMMIT_SHORT_SHA},${ZOT_IMAGE}:next\",push=true"; then
+        if buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=runner           --opt build-arg:BUILD_MODE=prod           --opt build-arg:PUBLIC_BUILD_CONFIG_REVISION="${CI_JOB_ID}"           --opt build-arg:SENTRY_RELEASE="${CI_COMMIT_SHA}"           --opt build-arg:NODE_MAX_OLD_SPACE_SIZE="${HEAP_MB}"           $CACHE_ARGS           --output "type=image,name=${ZOT_IMAGE}:${CI_COMMIT_SHORT_SHA},push=true"; then
           break
         fi
         if [ "$build_attempt" -ge 2 ]; then
@@ -813,23 +815,18 @@ build-docker-image-next:
         "project_name": "$CI_PROJECT_NAME",
         "commit_sha": "$CI_COMMIT_SHORT_SHA",
         "branch": "$CI_COMMIT_BRANCH",
-        "registry_image": "$ZOT_IMAGE:next-$CI_COMMIT_SHORT_SHA",
+        "registry_image": "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA",
         "status": "build_success"
       }
       EOF
-      if [ -n "$WEBHOOK_URL_NEXT" ]; then
-        for i in 1 2 3; do
-          if wget -q -O- --post-file=webhook_payload.json --header="Content-Type: application/json" "$WEBHOOK_URL_NEXT"; then
-            break
-          fi
-          echo "Webhook failed (attempt $i/3); retrying in 5s..."
-          sleep 5
-        done
-      else
-        echo "WEBHOOK_URL_NEXT not set, skipping webhook notification"
-      fi
-  only:
-    - next
+    - >
+      wget -q -O /dev/null --header="Content-Type: application/json"
+      --post-file=webhook_payload.json
+      "${WEBHOOK_URL_NEXT:-https://apigw.paziresh24.com/v1/n8n-search/webhook/p24-gitlab-update-webhook}"
+      || echo "webhook notify failed (non-fatal)"
+  rules:
+    # بدون when: always — مثل build-docker-image روی main (khesht 58c97a34).
+    - if: $CI_COMMIT_BRANCH == "next"
 
 # DR-08 §۲۷.۴ — گیتِ e2eِ **scoped** روی buildِ همان MR.
 #
