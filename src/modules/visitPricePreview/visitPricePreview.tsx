@@ -68,6 +68,75 @@ if (typeof window !== 'undefined' && isPreviewBuild() && !/paziresh24\.com$/.tes
 }
 
 const COOKIE_RE = /(?:^|;\s*)visit_price_preview=(on|off)/;
+const VF_RANK_STORAGE_KEY = 'p24_vf_rank_token';
+const VF_RANK_COOKIE_RE = /(?:^|;\s*)p24_vf_rank_token=([A-Za-z0-9_-]{6,64})/;
+const VF_RANK_TOKEN_RE = /^[A-Za-z0-9_-]{6,64}$/;
+
+function writeVfRankToken(token: string | null) {
+  try {
+    if (token) window.localStorage.setItem(VF_RANK_STORAGE_KEY, token);
+    else window.localStorage.removeItem(VF_RANK_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+  document.cookie = token
+    ? `p24_vf_rank_token=${encodeURIComponent(token)}; path=/; max-age=2592000; samesite=lax`
+    : 'p24_vf_rank_token=; path=/; max-age=0';
+}
+
+export function clearVfRankToken() {
+  if (typeof window === 'undefined') return;
+  writeVfRankToken(null);
+}
+
+/** Client only: opt-in token from `?vf_rank=<token>` persisted in browser storage (never hardcoded, null on server). */
+export function readVfRankToken(): string | null {
+  if (typeof window === 'undefined') return null;
+  const q = new URLSearchParams(window.location.search).get('vf_rank')?.trim() ?? null;
+  if (q === '0' || q === 'off' || q === 'exit' || q === 'false') {
+    writeVfRankToken(null);
+    return null;
+  }
+  if (q && VF_RANK_TOKEN_RE.test(q)) {
+    writeVfRankToken(q);
+    return q;
+  }
+  let v: string | null = null;
+  try {
+    v = window.localStorage.getItem(VF_RANK_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+  if (!v) v = document.cookie.match(VF_RANK_COOKIE_RE)?.[1] ?? null;
+  return v && VF_RANK_TOKEN_RE.test(v) ? v : null;
+}
+
+export function useVfRankToken(): string | null {
+  const [token, setToken] = useState<string | null>(null);
+  useEffect(() => setToken(readVfRankToken()), []);
+  return token;
+}
+
+export type VfServerInPersonPrice = {
+  member?: boolean;
+  matched_pay_irr?: number | null;
+  list_min_irr?: number | null;
+  supp_invoice?: boolean;
+  refused?: boolean;
+};
+
+const vfServerPricesBySlug = new Map<string, VfServerInPersonPrice>();
+export function setVfServerPricesFromSearch(results: Array<{ slug?: string; vf_inperson_price?: VfServerInPersonPrice }> | undefined) {
+  if (!Array.isArray(results)) return;
+  for (const item of results) {
+    if (item?.slug && item?.vf_inperson_price) {
+      vfServerPricesBySlug.set(String(item.slug), item.vf_inperson_price);
+    }
+  }
+}
+export function getVfServerPrice(slug: string | undefined): VfServerInPersonPrice | undefined {
+  return slug ? vfServerPricesBySlug.get(slug) : undefined;
+}
 
 function writeMode(v: 'on' | 'off' | null) {
   try {
@@ -1727,7 +1796,8 @@ export function useIsLoginLazy(enabled: boolean): boolean {
 }
 
 export function SearchInsuranceChip({ modern = false, onOpen }: { modern?: boolean; onOpen?: () => void }) {
-  const on = useClientFlag();
+  const vfRankOn = Boolean(useVfRankToken());
+  const on = useClientFlag() || vfRankOn;
   const st = usePreviewStore();
   const [open, setOpen] = useState(false);
   // the insurance only changes something (the in-person prices) inside the visit-price preview; anywhere else — the redesigned
@@ -1994,6 +2064,7 @@ export function SelectStepPayable({ slug, nationalCode }: { slug?: unknown; nati
 /* ---------- floating switch: today vs proposed ---------- */
 
 export function VisitPricePreviewBar() {
+  const vfRankToken = useVfRankToken();
   const [state, setState] = useState<{ on: boolean; shown: boolean; factor?: string } | null>(null);
   useEffect(() => {
     // on a receipt: a way to the same booking's factor, which the booking flow opens only for online-paid doctors
@@ -2004,7 +2075,30 @@ export function VisitPricePreviewBar() {
       factor: m ? `/factor/${m[1]}/${m[2]}/` : undefined,
     });
   }, []);
-  if (!state || !state.shown) return null;
+  if (!state) return null;
+  if (!state.shown && vfRankToken) {
+    return (
+      <div
+        style={{ position: 'fixed', bottom: 72, right: 12, zIndex: 60 }}
+        className="flex items-center gap-2 p-1.5 pr-3 rounded-lg shadow-lg bg-slate-800 text-white"
+        data-testid="vf-rank-bar"
+      >
+        <span className="text-xs text-slate-200">حالت آزمایشی قیمت و رنکینگ حق ویزیت</span>
+        <button
+          type="button"
+          className="px-2 py-0.5 text-xs text-slate-300 hover:text-white"
+          aria-label="خروج از حالت آزمایشی حق ویزیت"
+          onClick={() => {
+            clearVfRankToken();
+            window.location.reload();
+          }}
+        >
+          ✕
+        </button>
+      </div>
+    );
+  }
+  if (!state.shown) return null;
   const on = state.on;
   const set = (v: boolean | null) => {
     writeMode(v === null ? null : v ? 'on' : 'off');
