@@ -63,17 +63,16 @@ RUN node scripts/patch-radix-basestyles.js
 
 FROM deps AS builder-base
 COPY . .
+ENV NODE_ENV=production
 
+FROM builder-base AS builder-prod
 ARG PUBLIC_BUILD_CONFIG_URL=https://www.paziresh24.com/apphome/
 ARG PUBLIC_BUILD_ENV_FILE
 ARG PUBLIC_BUILD_CONFIG_FILE
 ARG SENTRY_RELEASE
 ARG PUBLIC_BUILD_CONFIG_REVISION=0
 ARG NODE_MAX_OLD_SPACE_SIZE=6144
-ENV NODE_ENV=production
 ENV SENTRY_RELEASE=${SENTRY_RELEASE}
-
-FROM builder-base AS builder-prod
 ENV DISABLE_SOURCEMAPS=0
 RUN --mount=type=cache,id=patient-next-cache-prod,sharing=locked,target=/app/.next/cache \
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \
@@ -85,6 +84,13 @@ RUN --mount=type=cache,id=patient-next-cache-prod,sharing=locked,target=/app/.ne
  && rm -rf /tmp/*
 
 FROM builder-base AS builder-ci
+ARG PUBLIC_BUILD_CONFIG_URL=https://www.paziresh24.com/apphome/
+ARG PUBLIC_BUILD_ENV_FILE
+ARG PUBLIC_BUILD_CONFIG_FILE
+ARG SENTRY_RELEASE
+ARG PUBLIC_BUILD_CONFIG_REVISION=0
+ARG NODE_MAX_OLD_SPACE_SIZE=6144
+ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV DISABLE_SOURCEMAPS=1
 RUN --mount=type=cache,id=patient-next-cache-ci,sharing=locked,target=/app/.next/cache \
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \

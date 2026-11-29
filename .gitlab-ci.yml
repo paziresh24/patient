@@ -274,16 +274,19 @@ deps-image:
       PULL_IMAGE="${REGISTRY_PUSH_HOST_TLS}/${CI_PROJECT_PATH}:${DEPS_TAG}"
 
       manifest_exists() {
-        local hdrs realm service tok status
-        hdrs=$(wget -S -O /dev/null -T 5 "${SCHEME}://${PUSH_HOST}/v2/" 2>&1) || true
-        realm=$(echo "$hdrs" | sed -n 's/.*realm="\([^"]*\)".*/\1/p' | head -n 1)
-        service=$(echo "$hdrs" | sed -n 's/.*service="\([^"]*\)".*/\1/p' | head -n 1)
-        if [ -n "$realm" ]; then
-          tok=$(wget -qO- -T 10 --header="Authorization: Basic $(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')"             "${realm}?service=${service}&scope=repository:${CI_PROJECT_PATH}:pull" 2>/dev/null             | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
-          [ -n "$tok" ] || return 1
-          status=$(wget -S --spider -T 10             --header="Authorization: Bearer ${tok}"             --header="Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json"             "${SCHEME}://${PUSH_HOST}/v2/${CI_PROJECT_PATH}/manifests/${DEPS_TAG}" 2>&1) || true
+        local tok status
+        tok=$(wget -qO- -T 10 --header="Authorization: Basic $(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')" \
+          "${CI_SERVER_URL}/jwt/auth?service=container_registry&scope=repository:${CI_PROJECT_PATH}:pull" 2>/dev/null \
+          | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
+        if [ -n "$tok" ]; then
+          status=$(wget -S --spider -T 10 \
+            --header="Authorization: Bearer ${tok}" \
+            --header="Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json" \
+            "${SCHEME}://${PUSH_HOST}/v2/${CI_PROJECT_PATH}/manifests/${DEPS_TAG}" 2>&1) || true
         else
-          status=$(wget -S --spider -T 10             --header="Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json"             "${SCHEME}://${PUSH_HOST}/v2/${CI_PROJECT_PATH}/manifests/${DEPS_TAG}" 2>&1) || true
+          status=$(wget -S --spider -T 10 \
+            --header="Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json" \
+            "${SCHEME}://${PUSH_HOST}/v2/${CI_PROJECT_PATH}/manifests/${DEPS_TAG}" 2>&1) || true
         fi
         echo "$status" | grep -qE 'HTTP/[0-9.]+ 200'
       }
