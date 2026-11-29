@@ -49,6 +49,18 @@ describe('withPartnerSite', () => {
     expect(out.searchParams.get('openInBrowser')).toBe('1');
   });
 
+  it('does not normalize the path (a factor ref may contain /./)', () => {
+    const tricky = 'https://mc.paziresh24.com/factor/payment/$2y$04$ab/./cd.ef?openInBrowser=1';
+    expect(withPartnerSite(tricky, 'hkc', 'https://nobat.hkc.ir')).toBe(
+      'https://mc.paziresh24.com/factor/payment/$2y$04$ab/./cd.ef?openInBrowser=1&site=https%3A%2F%2Fnobat.hkc.ir'
+    );
+  });
+
+  it('adds the query mark when the url has none, and keeps a hash last', () => {
+    expect(withPartnerSite('https://a.ir/p', 'hkc', 'https://nobat.hkc.ir')).toBe('https://a.ir/p?site=https%3A%2F%2Fnobat.hkc.ir');
+    expect(withPartnerSite('https://a.ir/p#x', 'hkc', 'https://nobat.hkc.ir')).toBe('https://a.ir/p?site=https%3A%2F%2Fnobat.hkc.ir#x');
+  });
+
   it('leaves paziresh24.com (no partnerKey) untouched', () => {
     expect(withPartnerSite(url, undefined, 'https://www.paziresh24.com')).toBe(url);
     expect(withPartnerSite(url, '', 'https://www.paziresh24.com')).toBe(url);

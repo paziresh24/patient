@@ -57,11 +57,12 @@ export const getFactorPaymentRoutes = (query: Query): FactorPaymentRoutes => {
  */
 export const withPartnerSite = (redirectUrl: string, partnerKey: string | undefined, origin: string | undefined): string => {
   if (!partnerKey || !origin || !/^https:\/\//.test(origin)) return redirectUrl;
-  try {
-    const url = new URL(redirectUrl);
-    url.searchParams.set('site', origin);
-    return url.toString();
-  } catch {
-    return redirectUrl;
-  }
+  // plain string append, not `new URL(...).toString()`: the URL parser would normalize the path, and a factor ref
+  // (bcrypt text with `.` and `/`) can contain a `/./` segment that it would silently remove
+  if (!/^https?:\/\/[^/?#]+/.test(redirectUrl)) return redirectUrl;
+  if (/[?&]site=/.test(redirectUrl)) return redirectUrl;
+  const hashAt = redirectUrl.indexOf('#');
+  const base = hashAt === -1 ? redirectUrl : redirectUrl.slice(0, hashAt);
+  const hash = hashAt === -1 ? '' : redirectUrl.slice(hashAt);
+  return `${base}${base.includes('?') ? '&' : '?'}site=${encodeURIComponent(origin)}${hash}`;
 };
