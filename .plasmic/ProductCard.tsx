@@ -16,7 +16,7 @@ import Link from "next/link";
 import { openProfileOnPlainClick } from "@/modules/search/components/productCard/profileClickThrough";
 import styles from "@/modules/search/components/productCard/productCardCompact.module.css";
 import dynamic from "next/dynamic";
-import { cardPreviewProps, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
+import { cardPreviewProps, getVfServerPrice, useClientFlag, useViewerIns } from "@/modules/visitPricePreview/visitPricePreview";
 import { doctorCardV2Variant, useDoctorCardLiveFlag, useDoctorCardV2Flag, type DoctorCardV2Variant } from "@/modules/search/components/productCard/doctorCardV2/config";
 import { CardErrorBoundary, CardsReadyMark, useCardRing, useCardSsr, useCardView, useCenterCard } from "@/modules/search/components/productCard/doctorCardV2/cardExperimentClient";
 import { CARD_PENDING_ATTR, CARD_READY_ATTR, FACTOR_MODAL_SLUGS, isServerDrawnSearch, markCardsReady, variantOfArm } from "@/modules/search/components/productCard/doctorCardV2/experiment";
@@ -260,6 +260,7 @@ function ProductCard_(props: ProductCardProps, ref: HTMLElementRefOf<"div">) {
         phoneCall={ssrDrawn && !liveFlag ? phoneCallOf(cardSsr?.phoneCall, v2Slug) : undefined}
         drawnAt={ssrDrawn && !liveFlag ? cardSsr?.drawnAt : undefined}
         viewerIns={viewerIns}
+        vfInPersonPrice={(props as any).vf_inperson_price ?? (props as any).vfInPersonPrice ?? getVfServerPrice(v2Slug)}
         ringTone={armVariant && v2Variant === armVariant && !liveFlag && !forcedDesign ? cardRing : null}
       />
       </DoctorCardV2OrCurrent>

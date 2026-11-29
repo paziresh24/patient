@@ -8,7 +8,7 @@ import { History, Search, X } from 'lucide-react';
 import { freeturnItems } from '../sort';
 import { FilterIcon } from './filterIcon';
 import { LONG_LIST_FROM } from './singleFilterTitle';
-import { useClientFlag, useIsLoginLazy, useSelfInsurance } from '@/modules/visitPricePreview/visitPricePreview';
+import { useClientFlag, useIsLoginLazy, useSelfInsurance, useVfRankToken } from '@/modules/visitPricePreview/visitPricePreview';
 import { useFilterSheetPersonal } from '@/modules/search/hooks/useFilterSheetPreview';
 import { INS_DEMO } from '@/modules/visitPricePreview/insDemo';
 
@@ -259,7 +259,7 @@ export const InsuranceSection = ({ onOpen }: { onOpen: () => void }) => {
   // still being designed: only the owner's personal preview (?filter_sheet_navid=1) and the visit-price preview — never the
   // rollout's `new` arm
   const personal = useFilterSheetPersonal();
-  const pricePreview = useClientFlag();
+  const pricePreview = useClientFlag() || Boolean(useVfRankToken());
   // not logged in: no people, no inquiry — the section is not shown (owner 2026-11-24)
   const isLogin = useIsLoginLazy(personal) || INS_DEMO;
   if (!pricePreview && !(personal && isLogin)) return null;

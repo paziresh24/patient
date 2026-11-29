@@ -1,4 +1,4 @@
-import { PREVIEW_SORT, previewOrderItems, sortByInPersonPrice, useClientFlag, useViewerIns } from '@/modules/visitPricePreview/visitPricePreview';
+import { PREVIEW_SORT, previewOrderItems, setVfServerPricesFromSearch, sortByInPersonPrice, useClientFlag, useVfRankToken, useViewerIns } from '@/modules/visitPricePreview/visitPricePreview';
 import { sortLabels } from './sortLabels';
 import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import { useSearch as useSearchRequest } from '@/common/apis/services/search/search';
@@ -137,10 +137,13 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   // visit-price preview (opt-in only): «ارزان‌ترین ویزیت حضوری» is sorted here on the page; the search API
   // never sees this sort value (it gets its default order).
   const pricePreviewOn = useClientFlag();
+  const vfRankToken = useVfRankToken();
   const viewerIns = useViewerIns();
-  const previewSort = (query as Record<string, unknown>).sortBy === PREVIEW_SORT;
+  const previewSort = !vfRankToken && (query as Record<string, unknown>).sortBy === PREVIEW_SORT;
   const { sortBy: _previewSortBy, ...queryWithoutPreviewSort } = query as Record<string, unknown>;
   const apiQuery = previewSort ? queryWithoutPreviewSort : query;
+  const vfBasicParam = viewerIns?.base === 'mosalah' ? 'armed_forces' : viewerIns?.base ?? 'none';
+  const vfSuppParam = viewerIns?.supp ?? 'none';
 
   const baseInfo = useGetBaseInfo({ table: ['city', 'province'] });
   const searchRequest = useSearchRequest(
@@ -148,6 +151,11 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
       route: (params as string[])?.join('/') ?? '',
       query: {
         ...apiQuery,
+        ...(vfRankToken && {
+          vf_rank: vfRankToken,
+          ins_basic: vfBasicParam,
+          ins_supp: vfSuppParam,
+        }),
         ...(geoLocation && {
           ...geoLocation,
         }),
@@ -288,12 +296,18 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
 
   const isConsult = useMemo(() => query.turn_type === 'consult', [query.turn_type]);
 
-  const baseShownResult = useMemo(() => (inPersonView ? toInPersonResults(result) : result), [result, inPersonView]);
+  const baseShownResult = useMemo(() => {
+    if (vfRankToken) setVfServerPricesFromSearch(result);
+    return inPersonView ? toInPersonResults(result) : result;
+  }, [result, inPersonView, vfRankToken]);
   const shownResult = useMemo(
-    () => (pricePreviewOn && previewSort ? sortByInPersonPrice(baseShownResult, viewerIns) : baseShownResult),
-    [baseShownResult, pricePreviewOn, previewSort, viewerIns],
+    () => (!vfRankToken && pricePreviewOn && previewSort ? sortByInPersonPrice(baseShownResult, viewerIns) : baseShownResult),
+    [baseShownResult, vfRankToken, pricePreviewOn, previewSort, viewerIns],
   );
-  const shownOrderItems = useMemo(() => previewOrderItems(sortLabels(orderItems), pricePreviewOn), [orderItems, pricePreviewOn]);
+  const shownOrderItems = useMemo(
+    () => (vfRankToken ? sortLabels(orderItems) : previewOrderItems(sortLabels(orderItems), pricePreviewOn)),
+    [orderItems, vfRankToken, pricePreviewOn],
+  );
 
   // preview only (?filter_sheet_navid=1): after a city / specialty change the old answer stays on screen until the new one arrives
   // (keepPreviousData) — its neighbourhoods belong to the OLD city, so they are not shown meanwhile.

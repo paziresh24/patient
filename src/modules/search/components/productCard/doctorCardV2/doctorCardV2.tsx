@@ -414,6 +414,13 @@ const FitText = ({ text }: { text: string }) => {
 export interface DoctorCardV2Props {
   /** Clinic page (owner 2026-11-17: «بک گراند نباشه برای این»): the in-person and info boxes without a background. */
   flatBoxes?: boolean;
+  vfInPersonPrice?: {
+    member?: boolean;
+    matched_pay_irr?: number | null;
+    list_min_irr?: number | null;
+    supp_invoice?: boolean;
+    refused?: boolean;
+  };
   variant: DoctorCardV2Variant;
   kind: DoctorCardV2Kind;
   rootRef?: React.Ref<HTMLDivElement>;
@@ -802,22 +809,38 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // نشانه‌ی رسمیِ تومانِ پذیرش۲۴ (`atom/toman`)، نه واژه‌ی «تومان» — محمد 2026-11-09
   const tomanSign = <Toman className="text-[11px] md:text-[12px] text-[#90a1b9]" />;
 
+  const vfServerSample =
+    props.vfInPersonPrice?.member && props.vfInPersonPrice.matched_pay_irr != null
+      ? {
+          price: Math.round((props.vfInPersonPrice.list_min_irr ?? props.vfInPersonPrice.matched_pay_irr) / 10),
+          share: Math.round(props.vfInPersonPrice.matched_pay_irr / 10),
+          suppInvoice: Boolean(props.vfInPersonPrice.supp_invoice),
+        }
+      : null;
+
   // طرح: قیمتِ آزادِ خط‌خورده + «i» (تعرفه آزاد / سهم بیمه) + مبلغِ این بیمار. فقط در «پیش‌نمایشِ قیمت» داده دارد.
   const sample = props.pricePreview ? sampleVisitPrice(slug) : null;
   // قیمتِ واقعی بیرون از پیش‌نمایش: فقط در همان ردیفِ تیترِ «ویزیت حضوری» (بی خطِ تازه، پس بی جابه‌جاییِ صفحه)، قیمتِ فهرست
   // بی برآوردِ بیمه (هر کارت یک درخواستِ برآوردِ کوکی‌دار نمی‌فرستد).
-  const inlineSample = sample ?? realInPerson;
+  const inlineSample = vfServerSample ? { price: vfServerSample.price } : (sample ?? realInPerson);
   const inlineIns = sample ? props.viewerIns : undefined;
+  const resolveInlineShare = (s: { price: number }) =>
+    vfServerSample ? vfServerSample.share : personShare(s as any, inlineIns).share;
   // محمد 2026-11-20: «بجز کارد قدیمی کنار هم هم براش بزار» — کادرِ حضوریِ کنارِ هم همان پانویسِ قیمت را می‌گیرد (فقط پزشکِ فلگ).
   const renderInPersonPriceFooter = (borderClass: string, priceColor: string) => {
     if (!inlineSample) return null;
-    const { share } = personShare(inlineSample, inlineIns);
+    const share = resolveInlineShare(inlineSample);
     return (
       <div
         className={`mt-1.5 pt-1 border-t ${borderClass} flex items-center justify-between px-0.5`}
-        {...(sample ? {} : { 'data-real-visit-price': '' })}
+        {...(sample || vfServerSample ? {} : { 'data-real-visit-price': '' })}
       >
-        <div className="flex items-center gap-1 relative">{share < inlineSample.price && discountInfo(inlineSample.price, share, 'right')}</div>
+        <div className="flex items-center gap-1 relative">
+          {share < inlineSample.price && discountInfo(inlineSample.price, share, 'right')}
+          {vfServerSample?.suppInvoice && (
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700">فاکتوری</span>
+          )}
+        </div>
         <div className="flex items-center gap-1">
           <span className={`font-bold ${priceColor} text-[12.5px] md:text-[14px] tracking-tight`}>{faMoney(share)}</span>
           {tomanSign}
@@ -829,9 +852,9 @@ export const DoctorCardV2 = (props: DoctorCardV2Props) => {
   // باکسِ تکِ حضوری: قیمت در همان ردیفِ تیتر (فقط پیش‌نمایشِ قیمت)
   const inlineInPersonPrice = (() => {
     if (!inlineSample) return null;
-    const { share } = personShare(inlineSample, inlineIns);
+    const share = resolveInlineShare(inlineSample);
     return (
-      <span className="relative flex items-center gap-1 shrink-0" {...(sample ? {} : { 'data-real-visit-price': '' })}>
+      <span className="relative flex items-center gap-1 shrink-0" {...(sample || vfServerSample ? {} : { 'data-real-visit-price': '' })}>
         {share < inlineSample.price && discountInfo(inlineSample.price, share, 'left')}
         <span className="font-bold text-[#0f172b] text-[12px] md:text-[13.5px] tracking-tight">{faMoney(share)}</span>
         {tomanSign}
