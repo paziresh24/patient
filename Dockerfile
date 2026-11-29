@@ -33,6 +33,8 @@ RUN --mount=type=cache,id=patient-npm-cache,target=/root/.npm \
  && npm ci --ignore-scripts --registry=https://registry.npmmirror.com
 
 COPY scripts/patch-radix-basestyles.js ./scripts/patch-radix-basestyles.js
+COPY scripts/lib/extractRadixBaseStyles.js ./scripts/lib/extractRadixBaseStyles.js
+COPY src/styles/plasmicRadixBaseCss.ts ./src/styles/plasmicRadixBaseCss.ts
 RUN node scripts/patch-radix-basestyles.js
 
 FROM base AS prod-deps
@@ -55,6 +57,8 @@ RUN --mount=type=cache,id=patient-npm-cache,target=/root/.npm \
  && npm ci --omit=dev --ignore-scripts --registry=https://registry.npmmirror.com
 
 COPY scripts/patch-radix-basestyles.js ./scripts/patch-radix-basestyles.js
+COPY scripts/lib/extractRadixBaseStyles.js ./scripts/lib/extractRadixBaseStyles.js
+COPY src/styles/plasmicRadixBaseCss.ts ./src/styles/plasmicRadixBaseCss.ts
 RUN node scripts/patch-radix-basestyles.js
 
 FROM deps AS builder-base
