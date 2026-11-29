@@ -3,7 +3,7 @@
 // Two small contracts with the center panel (see booking-knowledge «Katibe Panel Direct Routes»):
 //  1. The panel sends the patient to /factor/v3 with `server=s{id}` + a panel-signed `payload`.
 //     With `server` the page prices and splits through the per-server apigw routes
-//     (/v1/s{id}/book-price, /v1/s{id}/split), which land on that center's panel.
+//     (/v1/server/{id}/book-price, /v1/server/{id}/split), which land on that center's panel.
 //     WITHOUT `server` (centers still on server 1) nothing changes: the old global routes are used.
 //  2. When the booking was made on a partner (white-label) site, the payment page of the center panel
 //     lives on another domain, so the app hands its own origin over (`site`) and the panel returns the
@@ -36,7 +36,7 @@ export const getFactorPaymentRoutes = (query: Query): FactorPaymentRoutes => {
   const payload = first(query?.payload);
 
   if (serverId && payload) {
-    const prefix = `${APIGW}/v1/s${serverId}`;
+    const prefix = `${APIGW}/v1/server/${serverId}`;
     return {
       priceUrl: `${prefix}/book-price`,
       priceParams: { book_id: bookId, center_id: centerId, payload },

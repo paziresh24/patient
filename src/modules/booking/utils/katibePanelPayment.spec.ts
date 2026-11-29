@@ -12,9 +12,9 @@ describe('getFactorPaymentRoutes', () => {
 
   it('with server + payload it uses the per-server routes and passes the payload through', () => {
     const routes = getFactorPaymentRoutes({ ...base, server: 's132', payload: 'a.b.c' });
-    expect(routes.priceUrl).toBe('https://apigw.paziresh24.com/v1/s132/book-price');
+    expect(routes.priceUrl).toBe('https://apigw.paziresh24.com/v1/server/132/book-price');
     expect(routes.priceParams).toEqual({ book_id: 'b9', center_id: 'c7', payload: 'a.b.c' });
-    expect(routes.splitUrl).toBe('https://apigw.paziresh24.com/v1/s132/split?book_id=b9&center_id=c7&payload=a.b.c');
+    expect(routes.splitUrl).toBe('https://apigw.paziresh24.com/v1/server/132/split?book_id=b9&center_id=c7&payload=a.b.c');
   });
 
   it('server without payload falls back to the old routes (the panel call would be rejected anyway)', () => {
