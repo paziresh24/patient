@@ -2,23 +2,28 @@ import classNames from '@/common/utils/classNames';
 import { ds } from '../designSystem/tokens';
 import type { DoctorViewMode } from '../store/viewMode';
 
-const OPTIONS: { id: DoctorViewMode; label: string }[] = [
-  { id: 'doctor', label: 'پزشک' },
-  { id: 'patient', label: 'بیمار' },
-];
-
 type Props = {
   className?: string;
   activeMode?: DoctorViewMode;
+  doctorLabel?: string;
   /** When set, tabs are interactive; omit for SSG/presentational chrome. */
   onSelect?: (mode: DoctorViewMode) => void;
 };
 
-/** Presentational پزشک/بیمار chrome — safe for SSG (no user store). */
-export function DoctorViewSwitcherChrome({ className, activeMode = 'doctor', onSelect }: Props) {
-  const activeIndex = Math.max(0, OPTIONS.findIndex(option => option.id === activeMode));
+/** Presentational پزشک/بیمار (or منشی/بیمار) chrome — safe for SSG (no user store). */
+export function DoctorViewSwitcherChrome({
+  className,
+  activeMode = 'doctor',
+  doctorLabel = 'پزشک',
+  onSelect,
+}: Props) {
+  const options: { id: DoctorViewMode; label: string }[] = [
+    { id: 'doctor', label: doctorLabel },
+    { id: 'patient', label: 'بیمار' },
+  ];
+  const activeIndex = Math.max(0, options.findIndex(option => option.id === activeMode));
   const viewBackground = activeMode === 'patient' ? 'bg-white' : ds.surface.page;
-  const tabWidth = 100 / OPTIONS.length;
+  const tabWidth = 100 / options.length;
 
   return (
     <div className={classNames('flex justify-center px-4 pb-1.5 pt-3 md:px-6', viewBackground, className)}>
@@ -39,7 +44,7 @@ export function DoctorViewSwitcherChrome({ className, activeMode = 'doctor', onS
             insetInlineStart: `calc(${activeIndex * tabWidth}% + 1px)`,
           }}
         />
-        {OPTIONS.map(option => {
+        {options.map(option => {
           const isActive = option.id === activeMode;
           return (
             <button

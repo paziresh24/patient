@@ -10,6 +10,7 @@ import {
   normalizeDoctorHomePath,
 } from '../hooks/useDoctorViewUrlSync';
 import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
+import { useActingDoctor } from '@/modules/doctorPanel/secretary/gateway';
 import { type DoctorViewMode, useDoctorViewModeStore } from '../store/viewMode';
 import { useSpaPatientViewStore } from '../utils/spaPatientView';
 import { sendDoctorHomeEvent } from '../utils/analytics';
@@ -29,6 +30,7 @@ export const DoctorViewSwitcher = ({ className, forceShow = false }: Props) => {
   const user = useUserInfoStore(state => state.info);
   const userId = user?.id;
   const deviceCached = useDoctorDeviceCached();
+  const actingDoctor = useActingDoctor();
   const setMode = useDoctorViewModeStore(state => state.setMode);
   const markSpaPatientView = useSpaPatientViewStore(state => state.mark);
   const clearSpaPatientView = useSpaPatientViewStore(state => state.clear);
@@ -39,16 +41,18 @@ export const DoctorViewSwitcher = ({ className, forceShow = false }: Props) => {
   }, [router]);
 
   const isDoctor = hasDoctorIdentity(user, deviceCached);
+  const isSecretary = Boolean(actingDoctor);
   // Keep chrome visible across / ↔ /_/ even when centers are briefly missing after remount.
-  if (!forceShow && !isDoctor && !deviceCached) return null;
+  if (!forceShow && !isDoctor && !deviceCached && !isSecretary) return null;
 
   const activeMode = modeFromPath(router.pathname) ?? 'doctor';
-  const interactive = isDoctor || deviceCached;
+  const interactive = isDoctor || deviceCached || isSecretary;
 
   return (
     <DoctorViewSwitcherChrome
       className={className}
       activeMode={activeMode}
+      doctorLabel={isSecretary ? 'منشی' : 'پزشک'}
       onSelect={
         interactive
           ? (optionId: DoctorViewMode) => {
