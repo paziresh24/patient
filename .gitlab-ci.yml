@@ -183,7 +183,16 @@ lighthouse-budget:
   before_script:
     - |
       set -eu
-      if buildctl --addr "$BUILDKIT_REMOTE_ADDR" --timeout 5 debug workers >/dev/null 2>&1; then
+      bk_remote_ok=0
+      for bk_try in 1 2 3; do
+        if bk_err=$(buildctl --addr "$BUILDKIT_REMOTE_ADDR" --timeout 10 debug workers 2>&1); then
+          bk_remote_ok=1
+          break
+        fi
+        echo "buildkitd probe attempt ${bk_try}/3 (${BUILDKIT_REMOTE_ADDR}) failed: ${bk_err}"
+        sleep 2
+      done
+      if [ "$bk_remote_ok" -eq 1 ]; then
         echo "$BUILDKIT_REMOTE_ADDR" > /tmp/buildkit_addr
         echo "remote" > /tmp/buildkit_mode
         echo "Using persistent buildkitd: $BUILDKIT_REMOTE_ADDR"
@@ -1052,3 +1061,4 @@ search-e2e:
         - scripts/build-with-public-config*
         - e2e/**/*
         - playwright.config.ts
+
