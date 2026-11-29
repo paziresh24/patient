@@ -149,13 +149,13 @@ const sanjeCopy = (signal: SanjeSignal): { key: string; title: string; reason: s
       return {
         key: `in_person_waiting:${signal.minutes}`,
         title: `بیماران حضوری به‌طور میانگین ${PERSIAN_DIGITS(signal.minutes)} دقیقه منتظر می‌مانند`,
-        reason: `بالای ${PERSIAN_DIGITS(30)} دقیقه «نیاز به توجه» است؛ روی رتبه‌ی جستجو اثر دارد.`,
+        reason: `بالای ${PERSIAN_DIGITS(30)} دقیقه «نیاز به توجه» است؛ ساعت شروع و مدت نوبت را بررسی کنید.`,
       };
     case 'online_waiting':
       return {
         key: `online_waiting:${signal.minutes}`,
         title: `بیماران ویزیت آنلاین ${PERSIAN_DIGITS(signal.minutes)} دقیقه منتظر جواب می‌مانند`,
-        reason: 'جواب پیگیری‌ها را سریع‌تر بدهید.',
+        reason: 'ویزیت آنلاین را فقط در ساعت‌هایی روشن بگذارید که آماده‌ی پاسخ‌گویی هستید.',
       };
     case 'delay_followups':
       return {
@@ -211,7 +211,7 @@ const SuggestionCard = ({ suggestion, onDismiss }: { suggestion: Suggestion; onD
         type="button"
         aria-label="بستن پیشنهاد"
         onClick={onDismiss}
-        className={classNames('-mr-1 -mt-1 shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-200/60', dsFocusRing)}
+        className={classNames('-ml-1 -mt-1 shrink-0 rounded-full p-1 text-slate-400 hover:bg-slate-200/60', dsFocusRing)}
       >
         <X size={14} />
       </button>
@@ -337,8 +337,6 @@ export const FeedQuickActionsSection = () => {
     if (!isDoctor) return [];
     const list: Suggestion[] = [];
     const byCenter = schedules.data;
-    const centerName = selectedCenterId ? centers.find(c => c.id === selectedCenterId)?.name : undefined;
-    const where = centerName ? `در «${centerName}»` : 'در هیچ‌کدام از مطب‌هایتان';
 
     // ۱) روز انتخابی در ساعت کاری نیست
     const dayState = byCenter ? dayWorkhourState(byCenter, selectedDate) : null;
@@ -461,7 +459,6 @@ export const FeedQuickActionsSection = () => {
     otherSchedules.data,
     otherCenterIds,
     selectedCenterId,
-    centers,
     isPast,
     isToday,
     hasVacationOnSelected,
@@ -488,7 +485,7 @@ export const FeedQuickActionsSection = () => {
   return (
     <section dir="rtl" aria-label="اقدام‌های سریع" data-preview="doctor-home-quick-actions">
       <DsSectionHeader title="اقدام‌های سریع" />
-      <DsCard padding="sm" className="space-y-3">
+      <DsCard padding="sm" className="space-y-2">
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 no-scroll">
           {closeDayLabel && (
             <QuickChip icon={<VacationIcon size="xs" />} label={closeDayLabel} onClick={() => openQuickVacation('chip')} />
