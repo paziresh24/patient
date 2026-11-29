@@ -78,8 +78,9 @@ RUN --mount=type=cache,id=patient-next-cache-prod,sharing=locked,target=/app/.ne
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \
  && (./node_modules/.bin/sentry sourcemap inject .next/static --allow-empty & \
      p1=$!; \
-     server_maps=$(find .next/server -name '*.map' -exec dirname {} \; 2>/dev/null | sort -u); \
-     if [ -n "$server_maps" ]; then ./node_modules/.bin/sentry sourcemap inject $server_maps --allow-empty; fi & \
+     find .next/server -name '*.map' -exec dirname {} \; 2>/dev/null | sort -u | while IFS= read -r d; do \
+       ./node_modules/.bin/sentry sourcemap inject "$d" --allow-empty || exit 1; \
+     done & \
      p2=$!; \
      wait $p1 && wait $p2) \
  && node -e 'const fs=require("fs"),p=require("path");for(const sub of["static","server"]){const src="/app/.next/"+sub,dst="/app/.sourcemaps/"+sub;fs.mkdirSync(dst,{recursive:true});(function w(d){if(!fs.existsSync(d))return;for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=p.join(d,e.name);if(e.isDirectory())w(f);else if(e.name.endsWith(".map")){const t=p.join(dst,p.relative(src,f));fs.mkdirSync(p.dirname(t),{recursive:true});fs.renameSync(f,t);}}})(src);}' \
@@ -129,3 +130,4 @@ RUN mkdir -p /app/.next/cache && chown -R 1000:1000 /app/.next/cache
 
 EXPOSE 3000
 CMD ["npm", "start"]
+
