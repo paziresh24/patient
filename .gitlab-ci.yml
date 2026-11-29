@@ -355,7 +355,7 @@ ci-app-image:
       build_attempt=1
       while :; do
         # shellcheck disable=SC2086
-        if buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=runner           --opt build-arg:BUILD_MODE=ci           --opt build-arg:NODE_MAX_OLD_SPACE_SIZE="${HEAP_MB}"           $CACHE_ARGS           --output "type=image,name=${CI_IMAGE},push=true"; then
+        if buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=runner           --opt build-arg:BUILD_MODE=ci --opt build-arg:PUBLIC_BUILD_ENV_FILE=.env.example --opt build-arg:NODE_MAX_OLD_SPACE_SIZE="${HEAP_MB}"           $CACHE_ARGS           --output "type=image,name=${CI_IMAGE},push=true"; then
           break
         fi
         if [ "$build_attempt" -ge 2 ]; then
