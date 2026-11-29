@@ -7,6 +7,7 @@ stages:
   - perf
   - merge
   - build
+  - post-build
 
 # Newest commit wins: cancel older pending/waiting pipelines on the same
 # ref, and interrupt running interruptible jobs (otherwise owners watch
@@ -153,109 +154,223 @@ lighthouse-budget:
     - if: $CI_PIPELINE_SOURCE == "schedule"
 
 # ---------------------------------------------------------------------------
-# Shared CI app image — one Next docker build for gates that used to each rebuild.
-# Pushes ONLY :ci-$CI_COMMIT_SHORT_SHA (never :latest — that is deploy's job).
-# rules.changes = union of initial-chunks + search-e2e paths so needs: never
-# references a skipped producer.
+# BuildKit common template — uses persistent in-cluster buildkitd on asia
+# (16 CPU, 24Gi RAM, 40Gi topolvm-ssd NVMe PVC: warm .next/cache & /root/.npm,
+# zero dind startup, zero unpack). Automatically falls back to a local
+# ephemeral buildkitd inside the job pod if the persistent daemon is unreachable.
 # ---------------------------------------------------------------------------
-ci-app-image:
-  extends: .build-docker-common
-  stage: ci-image
-  # One patient dind unpack at a time — concurrent ci-app+build-docker blows
-  # emptyDir 35Gi and triggers PreemptionByScheduler under memory pressure.
-  timeout: 25m
+.buildkit-common:
+  interruptible: true
+  image:
+    name: docker-mirror.mobin.p24cloud.ir/moby/buildkit:v0.20.2
+    entrypoint: [""]
+  variables:
+    BUILDKIT_REMOTE_ADDR: "tcp://buildkitd.gitlab-runner.svc.cluster.local:1234"
+    REGISTRY_PUSH_HOST: gitlab-app-registry.gitlab.svc:5000
+    REGISTRY_PUSH_HOST_TLS: registry-gitlab.mobin.p24cloud.ir
+    DOCKER_CONFIG: "/tmp/.docker"
+  retry:
+    max: 2
+    when:
+      - runner_system_failure
+      - runner_configuration_error
+      - stuck_or_timeout_failure
+      - job_execution_timeout
+      - unknown_failure
+      - script_failure
+    exit_codes:
+      - 75
   before_script:
-    # Bounded, because unbounded costs a whole hour per attempt: on 2026-08-31 dind
-    # never came up, this step printed "waiting for dockerd" for 60 minutes and the job
-    # died on the pipeline timeout - so the retry above never got a fresh pod in time and
-    # main stayed unbuilt. Failing after 3 minutes turns an hour of nothing into a fast
-    # retry, which is the only thing that helps when the daemon is simply not there.
     - |
-      dockerd_ready=0
-      for i in $(seq 1 180); do
-        if docker info > /dev/null 2>&1; then dockerd_ready=1; break; fi
-        echo "waiting for dockerd... ($i/180)"
-        sleep 1
-      done
-      if [ "$dockerd_ready" -ne 1 ]; then
-        echo "ERROR: dockerd did not start within 180s (dind service failure, not a code failure)."
-        # 75 and not 1: an exit of 1 is a script_failure, and script_failure is deliberately
-        # NOT in the retry list (2026-08-10: retrying real build failures multiplied wall-clock).
-        # So the one failure that IS pure infra got the one treatment reserved for code bugs,
-        # and main stayed red until a human clicked Retry -- 2026-08-31, pipeline 14800, where
-        # both image jobs printed 180 lines of "waiting for dockerd" and stopped there.
-        # retry:exit_codes below re-runs exactly this case and nothing else.
-        exit 75
+      set -eu
+      if buildctl --addr "$BUILDKIT_REMOTE_ADDR" --timeout 5 debug workers >/dev/null 2>&1; then
+        echo "$BUILDKIT_REMOTE_ADDR" > /tmp/buildkit_addr
+        echo "remote" > /tmp/buildkit_mode
+        echo "Using persistent buildkitd: $BUILDKIT_REMOTE_ADDR"
+      else
+        echo "Persistent buildkitd ($BUILDKIT_REMOTE_ADDR) unreachable; starting local ephemeral buildkitd..."
+        cat > /tmp/buildkitd.toml <<'BKEOF'
+      [worker.oci]
+        enabled = true
+        max-parallelism = 4
+
+      [registry."docker.io"]
+        mirrors = ["docker-mirror.gitlab-runner.svc:5000", "docker-mirror.mobin.p24cloud.ir"]
+
+      [registry."docker-mirror.gitlab-runner.svc:5000"]
+        http = true
+
+      [registry."gitlab-app-registry.gitlab.svc:5000"]
+        http = true
+      BKEOF
+        mkdir -p /run/buildkit
+        buildkitd --config /tmp/buildkitd.toml --addr unix:///run/buildkit/buildkitd.sock >/tmp/buildkitd.log 2>&1 &
+        bk_ready=0
+        for i in $(seq 1 30); do
+          if buildctl --addr unix:///run/buildkit/buildkitd.sock debug workers >/dev/null 2>&1; then
+            bk_ready=1
+            break
+          fi
+          sleep 1
+        done
+        if [ "$bk_ready" -ne 1 ]; then
+          echo "ERROR: local buildkitd failed to start:"
+          tail -n 50 /tmp/buildkitd.log || true
+          exit 75
+        fi
+        echo "unix:///run/buildkit/buildkitd.sock" > /tmp/buildkit_addr
+        echo "local" > /tmp/buildkit_mode
+        echo "Using local ephemeral buildkitd: unix:///run/buildkit/buildkitd.sock"
       fi
     - |
-      registry_reachable() {
+      set -eu
+      probe_registry() {
         local url="$1"
         local out
         out=$(wget -S -O /dev/null -T 5 "$url" 2>&1) || true
         echo "$out" | grep -qE 'HTTP/[0-9.]+ (200|401|403)'
       }
       PUSH_HOST="$REGISTRY_PUSH_HOST"
-      if registry_reachable "http://${REGISTRY_PUSH_HOST}/v2/"; then
-        echo "Using internal HTTP registry: $PUSH_HOST"
-      elif registry_reachable "https://${REGISTRY_PUSH_HOST_TLS}/v2/"; then
-        PUSH_HOST="$REGISTRY_PUSH_HOST_TLS"
-        echo "Using TLS registry: $PUSH_HOST"
-      else
-        echo "Primary registries unreachable; trying CI_REGISTRY=$CI_REGISTRY"
-        PUSH_HOST="$CI_REGISTRY"
+      SCHEME=http
+      if ! probe_registry "http://${PUSH_HOST}/v2/"; then
+        echo "Internal registry ${PUSH_HOST} not reachable; trying ${REGISTRY_PUSH_HOST_TLS}..."
+        if probe_registry "https://${REGISTRY_PUSH_HOST_TLS}/v2/"; then
+          PUSH_HOST="$REGISTRY_PUSH_HOST_TLS"
+          SCHEME=https
+        else
+          echo "TLS internal registry ${REGISTRY_PUSH_HOST_TLS} not reachable; falling back to ${CI_REGISTRY}"
+          PUSH_HOST="$CI_REGISTRY"
+          SCHEME=https
+        fi
       fi
+      echo "Using registry: ${SCHEME}://${PUSH_HOST}"
       echo "$PUSH_HOST" > /tmp/push_host
-    - |
-      PUSH_HOST=$(cat /tmp/push_host)
-      echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$PUSH_HOST"
+      echo "$SCHEME" > /tmp/push_scheme
+      mkdir -p "$DOCKER_CONFIG"
+      AUTH_B64=$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
+      printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$PUSH_HOST" "$AUTH_B64" > "$DOCKER_CONFIG/config.json"
+
+# ---------------------------------------------------------------------------
+# Shared CI deps image (:deps-v2-<lockfile-hash>) — full node_modules (with
+# devDependencies) for Jest unit tests. Decouples unit tests from `next build`
+# so dr43-area-unit / promoted-card-unit / search-box-unit start in ~10s when
+# package-lock.json is unchanged (fast registry HEAD check, no rebuild).
+# ---------------------------------------------------------------------------
+deps-image:
+  extends: .buildkit-common
+  stage: ci-image
+  needs: []
+  timeout: 15m
   script:
     - |
+      set -eu
       PUSH_HOST=$(cat /tmp/push_host)
+      SCHEME=$(cat /tmp/push_scheme)
+      BK_ADDR=$(cat /tmp/buildkit_addr)
+      BK_MODE=$(cat /tmp/buildkit_mode)
+      DEPS_HASH=$(sha256sum package-lock.json | cut -c1-16)
+      DEPS_TAG="deps-v2-${DEPS_HASH}"
+      DEPS_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:${DEPS_TAG}"
+      PULL_IMAGE="${REGISTRY_PUSH_HOST_TLS}/${CI_PROJECT_PATH}:${DEPS_TAG}"
+
+      manifest_exists() {
+        local hdrs realm service tok status
+        hdrs=$(wget -S -O /dev/null -T 5 "${SCHEME}://${PUSH_HOST}/v2/" 2>&1) || true
+        realm=$(echo "$hdrs" | sed -n 's/.*realm="\([^"]*\)".*/\1/p' | head -n 1)
+        service=$(echo "$hdrs" | sed -n 's/.*service="\([^"]*\)".*/\1/p' | head -n 1)
+        if [ -n "$realm" ]; then
+          tok=$(wget -qO- -T 10 --header="Authorization: Basic $(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')"             "${realm}?service=${service}&scope=repository:${CI_PROJECT_PATH}:pull" 2>/dev/null             | sed -n 's/.*"token":"\([^"]*\)".*/\1/p') || true
+          [ -n "$tok" ] || return 1
+          status=$(wget -S --spider -T 10             --header="Authorization: Bearer ${tok}"             --header="Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json"             "${SCHEME}://${PUSH_HOST}/v2/${CI_PROJECT_PATH}/manifests/${DEPS_TAG}" 2>&1) || true
+        else
+          status=$(wget -S --spider -T 10             --header="Accept: application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json"             "${SCHEME}://${PUSH_HOST}/v2/${CI_PROJECT_PATH}/manifests/${DEPS_TAG}" 2>&1) || true
+        fi
+        echo "$status" | grep -qE 'HTTP/[0-9.]+ 200'
+      }
+
+      if manifest_exists; then
+        echo "Deps image already exists in registry: ${DEPS_IMAGE} (skipping build)"
+      else
+        echo "Building deps image (${BK_MODE} buildkit) -> ${DEPS_IMAGE}"
+        CACHE_ARGS=""
+        if [ "$BK_MODE" = "local" ]; then
+          CACHE_ARGS="--import-cache type=registry,ref=${PUSH_HOST}/${CI_PROJECT_PATH}:deps-v2-cache --export-cache type=registry,ref=${PUSH_HOST}/${CI_PROJECT_PATH}:deps-v2-cache,mode=min"
+        fi
+        # shellcheck disable=SC2086
+        buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=deps           $CACHE_ARGS           --output "type=image,name=${DEPS_IMAGE},push=true"
+      fi
+
+      echo "PATIENT_DEPS_IMAGE=${PULL_IMAGE}" > deps.env
+      cat deps.env
+  artifacts:
+    reports:
+      dotenv: deps.env
+  rules:
+    - if: $CI_MERGE_REQUEST_IID
+      changes: &deps-image-changes
+        - Dockerfile
+        - package.json
+        - package-lock.json
+        - jest.config.js
+        - jest.setup.js
+        - src/modules/search/**/*
+        - src/modules/profile/**/*
+        - src/pages/api/sitemap-areas*
+        - src/pages/s/**/*
+        - src/common/services/topSuggestedCardView*
+        - src/modules/doctorHome/store/viewMode*
+        - src/common/hooks/useDoctorHomeRedirect*
+        - .plasmic/plasmic/paziresh_24_search/**/*
+        - .plasmic/plasmic/paziresh_24_factor/PlasmicTextInput*
+        - .plasmic/plasmic/fragment_design_system/PlasmicButton*
+        - .plasmic/SearchInstantResultsGate.spec.tsx
+
+# ---------------------------------------------------------------------------
+# Shared CI app image — one Next docker build for initial-chunks + search-e2e.
+# Runs in parallel with ai-review (needs: []), skips browser sourcemaps
+# (BUILD_MODE=ci), and produces the slim runner stage (~300MB vs 1.42GB).
+# Pushes ONLY :ci-$CI_COMMIT_SHORT_SHA (never :latest — that is deploy's job).
+# ---------------------------------------------------------------------------
+ci-app-image:
+  extends: .buildkit-common
+  stage: ci-image
+  needs: []
+  timeout: 20m
+  script:
+    - |
+      set -eu
+      PUSH_HOST=$(cat /tmp/push_host)
+      BK_ADDR=$(cat /tmp/buildkit_addr)
+      BK_MODE=$(cat /tmp/buildkit_mode)
       CI_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-${CI_COMMIT_SHORT_SHA}"
-      # Layer cache across pipelines: every job gets an empty dind, so without this each push
-      # rebuilt from zero (npm ci + next build, ~12 min) even when only e2e/CI files changed, and
-      # npm ci hit the mirror's 429. The tag stays ci-<sha>; `ci-cache` only carries the inline
-      # BuildKit cache of the last successful build. Unchanged lockfile -> npm ci layer reused;
-      # unchanged build context (.dockerignore drops e2e/, docs/, CI files) -> next build reused too.
-      CACHE_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-cache"
-      echo "Building CI gate image (node+npm ci, no fat patient:latest pull) -> $CI_IMAGE (cache: $CACHE_IMAGE)"
-      # deps-<lockfile hash>: the npm ci layer of exactly this lockfile, so main (and
-      # other MRs) reuse it even after ci-cache moved on to another MR's lockfile.
-      DEPS_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}:deps-$(sha256sum package-lock.json | cut -c1-16)"
-      DOCKER_BUILDKIT=1 docker build --provenance=false \
-        --build-arg BUILDKIT_INLINE_CACHE=1 \
-        --build-arg PUBLIC_BUILD_ENV_FILE=.env.example \
-        --cache-from "$DEPS_IMAGE" \
-        --cache-from "$CACHE_IMAGE" \
-        -t "$CI_IMAGE" \
-        -t "$CACHE_IMAGE" \
-        -t "$DEPS_IMAGE" \
-        .
-      echo "Pushing $CI_IMAGE (CI tag only — not :latest)"
-      docker push "$CI_IMAGE"
-      # Best effort: a failed cache push must never fail the gate.
-      docker push "$CACHE_IMAGE" || echo "WARN: could not push $CACHE_IMAGE (next build starts cold)"
-      docker push "$DEPS_IMAGE" || echo "WARN: could not push $DEPS_IMAGE"
-  # Infra-only retry: a real Next/build failure must not burn 2–3× wall-clock.
-  retry:
-    max: 2
-    when:
-      - runner_system_failure
-      # Image pull errors (e.g. docker:dind NotFound, job 115723) land here.
-      - runner_configuration_error
-      - stuck_or_timeout_failure
-      - job_execution_timeout
-      - unknown_failure
-    # فقط همان خروجیِ ۷۵ (dindِ بالا-نیامده) دوباره اجرا می‌شود، نه شکستِ واقعیِ build.
-      # exit_codes زیر تنها وقتی دیده می‌شود که نوعِ شکست هم در when باشد؛
-      # dindِ بالا-نیامده script_failure است، پس بدونِ این خط قاعده‌ی ۷۵ هرگز اجرا نمی‌شد.
-      - script_failure
-    exit_codes:
-      - 75
+      CI_CACHE="${PUSH_HOST}/${CI_PROJECT_PATH}:ci-v2-cache"
+
+      HEAP_MB=6144
+      CACHE_ARGS=""
+      if [ "$BK_MODE" = "local" ]; then
+        HEAP_MB=4608
+        CACHE_ARGS="--import-cache type=registry,ref=${CI_CACHE} --export-cache type=registry,ref=${CI_CACHE},mode=max"
+      fi
+
+      echo "Building slim CI app image (${BK_MODE} buildkit, heap=${HEAP_MB}MB) -> ${CI_IMAGE}"
+      build_attempt=1
+      while :; do
+        # shellcheck disable=SC2086
+        if buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=runner           --opt build-arg:BUILD_MODE=ci           --opt build-arg:NODE_MAX_OLD_SPACE_SIZE="${HEAP_MB}"           $CACHE_ARGS           --output "type=image,name=${CI_IMAGE},push=true"; then
+          break
+        fi
+        if [ "$build_attempt" -ge 2 ]; then
+          exit 1
+        fi
+        echo "buildctl attempt ${build_attempt} failed; retrying once in 5s..."
+        sleep 5
+        build_attempt=$((build_attempt + 1))
+      done
   rules:
     - if: $CI_MERGE_REQUEST_IID
       changes: &ci-app-image-changes
         # — initial-chunks —
+        - Dockerfile
         - next.config.js
         - package.json
         - scripts/build-with-public-config*
@@ -284,13 +399,6 @@ ci-app-image:
         - src/styles/plasmicRadixBaseCss.ts
         - e2e/**/*
         - playwright.config.ts
-        # — dr43-area-unit (runs jest inside this image; must never need a skipped producer) —
-        - jest.config.js
-        - jest.setup.js
-        - src/pages/api/sitemap-areas*
-        # — search-box-unit: viewMode spec (runs jest inside this image; must never need a skipped producer) —
-        - src/modules/doctorHome/store/viewMode*
-        - src/common/hooks/useDoctorHomeRedirect*
 
 # DR-08 §۱۲ — گاردِ «کدِ سنگین در chunkِ initial».
 #
@@ -361,12 +469,12 @@ dr43-area-unit:
   stage: perf
   interruptible: true
   needs:
-    - job: ci-app-image
+    - job: deps-image
+      artifacts: true
   variables:
-    PATIENT_CI_IMAGE: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:ci-$CI_COMMIT_SHORT_SHA"
     NODE_ENV: "test"
   image:
-    name: "$PATIENT_CI_IMAGE"
+    name: "$PATIENT_DEPS_IMAGE"
     pull_policy: if-not-present
   timeout: 10m
   retry:
@@ -405,6 +513,7 @@ dr43-area-unit:
         - src/modules/profile/**/*
         - src/pages/api/sitemap-areas*
         - src/pages/s/**/*
+        - Dockerfile
         - jest.config.js
         - jest.setup.js
         - package.json
@@ -418,12 +527,12 @@ promoted-card-unit:
   stage: perf
   interruptible: true
   needs:
-    - job: ci-app-image
+    - job: deps-image
+      artifacts: true
   variables:
-    PATIENT_CI_IMAGE: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:ci-$CI_COMMIT_SHORT_SHA"
     NODE_ENV: "test"
   image:
-    name: "$PATIENT_CI_IMAGE"
+    name: "$PATIENT_DEPS_IMAGE"
     pull_policy: if-not-present
   timeout: 10m
   retry:
@@ -461,12 +570,12 @@ search-box-unit:
   stage: perf
   interruptible: true
   needs:
-    - job: ci-app-image
+    - job: deps-image
+      artifacts: true
   variables:
-    PATIENT_CI_IMAGE: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:ci-$CI_COMMIT_SHORT_SHA"
     NODE_ENV: "test"
   image:
-    name: "$PATIENT_CI_IMAGE"
+    name: "$PATIENT_DEPS_IMAGE"
     pull_policy: if-not-present
   timeout: 15m
   retry:
@@ -569,136 +678,48 @@ search-box-unit:
     exit_codes:
       - 75
 
-# retrigger: main build-docker after MR !286 (pipeline 18064 dind never started, exit 75)
+# ---------------------------------------------------------------------------
+# Production image build on main (BuildKit + slim multi-stage runner +
+# persistent NVMe .next/cache). Sentry sourcemap upload runs asynchronously
+# in `sentry-sourcemaps` right after push + deploy webhook so deploy is never
+# blocked by Sentry upload (~75-80s saved on the critical path).
+# ---------------------------------------------------------------------------
 build-docker-image:
-  extends: .build-docker-common
+  extends: .buildkit-common
   stage: build
-  # Deploy starts right away: every gate (direct-apk, ai-review, e2e, initial-chunks,
-  # lighthouse) already ran on the MR, so main does not repeat them (2026-10-13:
-  # ci-app-image + lighthouse delayed deploys ~8 min and built the app twice).
+  # Deploy starts right away: every gate already ran on the MR before merge.
   needs: []
-  # Override parent retry: on 2026-09-01 job #34128 dind exit 75 was script_failure and
-  # retry:exit_codes alone did not re-run (GitLab API showed exit_code null). Include
-  # script_failure here so main deploy recovers from dind flakes without a manual Retry.
-  retry:
-    max: 2
-    when:
-      - runner_system_failure
-      # Image pull errors (e.g. docker:dind NotFound, job 115723) land here.
-      - runner_configuration_error
-      - stuck_or_timeout_failure
-      - api_failure
-      - job_execution_timeout
-      - unknown_failure
-      - script_failure
-    exit_codes:
-      - 75
-  before_script:
-    # apk skipped (alpine CDN unreachable from runner pods)
-    # Bounded, because unbounded costs a whole hour per attempt: on 2026-08-31 dind
-    # never came up, this step printed "waiting for dockerd" for 60 minutes and the job
-    # died on the pipeline timeout - so the retry above never got a fresh pod in time and
-    # main stayed unbuilt. Failing after 3 minutes turns an hour of nothing into a fast
-    # retry, which is the only thing that helps when the daemon is simply not there.
-    - |
-      dockerd_ready=0
-      for i in $(seq 1 180); do
-        if docker info > /dev/null 2>&1; then dockerd_ready=1; break; fi
-        echo "waiting for dockerd... ($i/180)"
-        sleep 1
-      done
-      if [ "$dockerd_ready" -ne 1 ]; then
-        echo "ERROR: dockerd did not start within 180s (dind service failure, not a code failure)."
-        # 75, not 1 — see the note on the first dockerd guard in this file: exit 1 is a
-        # script_failure, which is deliberately never retried, so pure infra got the
-        # treatment reserved for code bugs. retry:exit_codes re-runs only this case.
-        exit 75
-      fi
-    - |
-      # wget treats HTTP 401 from /v2/ as failure — registry is reachable without auth.
-      registry_reachable() {
-        local url="$1"
-        local out
-        out=$(wget -S -O /dev/null -T 5 "$url" 2>&1) || true
-        echo "$out" | grep -qE 'HTTP/[0-9.]+ (200|401|403)'
-      }
-      PUSH_HOST="$REGISTRY_PUSH_HOST"
-      SCHEME=http
-      if registry_reachable "http://${REGISTRY_PUSH_HOST}/v2/"; then
-        echo "Using internal HTTP registry: $PUSH_HOST"
-      elif registry_reachable "https://${REGISTRY_PUSH_HOST_TLS}/v2/"; then
-        PUSH_HOST="$REGISTRY_PUSH_HOST_TLS"
-        SCHEME=https
-        echo "Using TLS registry: $PUSH_HOST"
-      else
-        echo "Primary registries unreachable; trying CI_REGISTRY=$CI_REGISTRY"
-        PUSH_HOST="$CI_REGISTRY"
-        SCHEME=https
-      fi
-      echo "$PUSH_HOST" > /tmp/push_host
-    - |
-      # Fast script_failure (~20–40s) after merge is usually registry/login flake, not app code.
-      # Retry login a few times so main does not stay red until a manual Retry click.
-      PUSH_HOST=$(cat /tmp/push_host)
-      login_ok=0
-      for i in 1 2 3 4 5; do
-        if echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$PUSH_HOST"; then
-          login_ok=1
-          break
-        fi
-        echo "docker login failed for $PUSH_HOST (attempt $i/5); sleeping..."
-        sleep $((i * 3))
-      done
-      if [ "$login_ok" != "1" ]; then
-        echo "FATAL: docker login failed for $PUSH_HOST after retries"
-        exit 1
-      fi
+  timeout: 20m
   script:
     - |
+      set -eu
       PUSH_HOST=$(cat /tmp/push_host)
+      BK_ADDR=$(cat /tmp/buildkit_addr)
+      BK_MODE=$(cat /tmp/buildkit_mode)
       PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
-      # Layer cache: without it every main build ran npm ci cold (~5 of ~11 min).
-      # Read main-cache (last main build) and ci-cache (last MR gate image, same
-      # Dockerfile); layers are content-addressed, so a stale cache only misses.
-      MAIN_CACHE="${PUSH_IMAGE}:main-cache"
-      DEPS_IMAGE="${PUSH_IMAGE}:deps-$(sha256sum package-lock.json | cut -c1-16)"
-      echo "$DEPS_IMAGE" > /tmp/deps_image
-      echo "Building (node+npm ci, cache: $MAIN_CACHE, ${PUSH_IMAGE}:ci-cache)"
-      # Sentry source maps: SENTRY_AUTH_TOKEN (masked CI/CD variable, org:ci scope) goes in as a BuildKit
-      # secret file, never a build arg. Missing variable = build without upload.
-      printf '%s' "${SENTRY_AUTH_TOKEN:-}" > /tmp/sentry_auth_token
-      DOCKER_BUILDKIT=1 docker build --provenance=false \
-        --secret id=sentry_auth_token,src=/tmp/sentry_auth_token \
-        --build-arg SENTRY_RELEASE="$CI_COMMIT_SHA" \
-        --build-arg BUILDKIT_INLINE_CACHE=1 \
-        --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" \
-        --cache-from "$DEPS_IMAGE" \
-        --cache-from "$MAIN_CACHE" \
-        --cache-from "${PUSH_IMAGE}:ci-cache" \
-        -t "$MAIN_CACHE" \
-        -t "$DEPS_IMAGE" \
-        -t "${PUSH_IMAGE}:latest" \
-        -t "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}" \
-        .
-    - |
-      push_with_retry() {
-        local image="$1" attempt=1 max=3
-        while [ "$attempt" -le "$max" ]; do
-          echo "Pushing $image (attempt $attempt/$max)..."
-          if docker push "$image"; then return 0; fi
-          echo "Push failed (attempt $attempt/$max)"
-          [ "$attempt" -eq "$max" ] && return 1
-          sleep $((attempt * 10))
-          attempt=$((attempt + 1))
-        done
-      }
-      PUSH_HOST=$(cat /tmp/push_host)
-      PUSH_IMAGE="${PUSH_HOST}/${CI_PROJECT_PATH}"
-      push_with_retry "${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}"
-      push_with_retry "${PUSH_IMAGE}:latest"
-      # Best effort: a failed cache push must never fail the deploy.
-      docker push "${PUSH_IMAGE}:main-cache" || echo "WARN: could not push main-cache (next build starts cold)"
-      docker push "$(cat /tmp/deps_image)" || echo "WARN: could not push deps cache"
+      MAIN_CACHE="${PUSH_IMAGE}:main-v2-cache"
+
+      HEAP_MB=6144
+      CACHE_ARGS=""
+      if [ "$BK_MODE" = "local" ]; then
+        HEAP_MB=4608
+        CACHE_ARGS="--import-cache type=registry,ref=${MAIN_CACHE} --export-cache type=registry,ref=${MAIN_CACHE},mode=max"
+      fi
+
+      echo "Building slim production image (${BK_MODE} buildkit, heap=${HEAP_MB}MB) -> ${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA}"
+      build_attempt=1
+      while :; do
+        # shellcheck disable=SC2086
+        if buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=runner           --opt build-arg:BUILD_MODE=prod           --opt build-arg:PUBLIC_BUILD_CONFIG_REVISION="${CI_JOB_ID}"           --opt build-arg:SENTRY_RELEASE="${CI_COMMIT_SHA}"           --opt build-arg:NODE_MAX_OLD_SPACE_SIZE="${HEAP_MB}"           $CACHE_ARGS           --output "type=image,\"name=${PUSH_IMAGE}:${CI_COMMIT_SHORT_SHA},${PUSH_IMAGE}:latest\",push=true"; then
+          break
+        fi
+        if [ "$build_attempt" -ge 2 ]; then
+          exit 1
+        fi
+        echo "buildctl attempt ${build_attempt} failed; retrying once in 5s..."
+        sleep 5
+        build_attempt=$((build_attempt + 1))
+      done
     - |
       cat <<EOF > webhook_payload.json
       {
@@ -709,79 +730,106 @@ build-docker-image:
         "status": "build_success"
       }
       EOF
-    - >
-      wget -q -O /dev/null --header="Content-Type: application/json"
-      --post-file=webhook_payload.json
-      https://apigw.paziresh24.com/v1/n8n-search/webhook/p24-gitlab-update-webhook
-      || echo "webhook notify failed (non-fatal)"
-  rules:
-    # ⛔ عمداً بدونِ `when: always` (همان فیکسِ khesht 58c97a34).
-    # `when: always` یعنی image حتی با stageهای قبلیِ قرمز هم push می‌شود.
-    # پیش‌فرضِ rules = on_success → تست/گیت‌های قبل از build واقعاً جلوی deploy را می‌گیرند.
-    - if: $CI_COMMIT_BRANCH == "main"
-
-build-docker-image-next:
-  extends: .build-docker-common
-  stage: build
-  variables:
-    DOCKER_HOST: "tcp://docker:2375"
-    DOCKER_TLS_CERTDIR: ""
-    ZOT_REGISTRY: registry.paziresh24.com
-    ZOT_IMAGE: registry.paziresh24.com/aboulfazl-entezari/patient
-  before_script:
-    # apk skipped (alpine CDN unreachable from runner pods)
-    # Bounded, because unbounded costs a whole hour per attempt: on 2026-08-31 dind
-    # never came up, this step printed "waiting for dockerd" for 60 minutes and the job
-    # died on the pipeline timeout - so the retry above never got a fresh pod in time and
-    # main stayed unbuilt. Failing after 3 minutes turns an hour of nothing into a fast
-    # retry, which is the only thing that helps when the daemon is simply not there.
-    - |
-      dockerd_ready=0
-      for i in $(seq 1 180); do
-        if docker info > /dev/null 2>&1; then dockerd_ready=1; break; fi
-        echo "waiting for dockerd... ($i/180)"
-        sleep 1
+      for i in 1 2 3; do
+        if wget -q -O- --post-file=webhook_payload.json --header="Content-Type: application/json" "$WEBHOOK_URL"; then
+          break
+        fi
+        echo "Webhook failed (attempt $i/3); retrying in 5s..."
+        sleep 5
       done
-      if [ "$dockerd_ready" -ne 1 ]; then
-        echo "ERROR: dockerd did not start within 180s (dind service failure, not a code failure)."
-        # 75, not 1 — see the note on the first dockerd guard in this file: exit 1 is a
-        # script_failure, which is deliberately never retried, so pure infra got the
-        # treatment reserved for code bugs. retry:exit_codes re-runs only this case.
-        exit 75
-      fi
-    - echo "$MOBIN_ZOT_REGISTRY_PASSWORD" | docker login -u "$MOBIN_ZOT_REGISTRY_USER" --password-stdin "$ZOT_REGISTRY"
+  only:
+    - main
+
+# Non-blocking Sentry sourcemap upload after main image push + deploy webhook.
+# Debug IDs were already injected into .next/static & .next/server during
+# `builder-prod` (local, ~1-2s, no network), so uploading from the built image
+# preserves exact debug ID matching without blocking deploy.
+sentry-sourcemaps:
+  stage: post-build
+  needs:
+    - job: build-docker-image
+  image:
+    name: "registry-gitlab.mobin.p24cloud.ir/paziresh24/patient:$CI_COMMIT_SHORT_SHA"
+    pull_policy: if-not-present
+  timeout: 10m
+  allow_failure: true
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
   script:
-    - docker build --provenance=false --build-arg PUBLIC_BUILD_CONFIG_REVISION="$CI_JOB_ID" --build-arg SENTRY_RELEASE="$CI_COMMIT_SHA" -t "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA" .
     - |
-      push_with_retry() {
-        local image="$1" attempt=1 max=3
-        while [ "$attempt" -le "$max" ]; do
-          echo "Pushing $image (attempt $attempt/$max)..."
-          if docker push "$image"; then return 0; fi
-          [ "$attempt" -eq "$max" ] && return 1
-          sleep $((attempt * 10))
-          attempt=$((attempt + 1))
-        done
-      }
-      push_with_retry "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA"
+      set -eu
+      if [ -z "${SENTRY_AUTH_TOKEN:-}" ]; then
+        echo "SENTRY_AUTH_TOKEN not set; skipping sourcemap upload."
+        exit 0
+      fi
+      export SENTRY_URL="https://sentry.p24cloud.ir/"
+      export SENTRY_ORG="paziresh24"
+      export SENTRY_PROJECT="patient"
+      export SENTRY_CLI_NO_TELEMETRY=1
+      /app/node_modules/.bin/sentry sourcemap upload /app/.next/static         --release "$CI_COMMIT_SHA" --url-prefix '~/_next/static/' --allow-empty
+      /app/node_modules/.bin/sentry sourcemap upload /app/.next/server         --release "$CI_COMMIT_SHA" --url-prefix '~/_next/server/' --allow-empty
+
+# Build next branch and push to Zot registry (mobin)
+build-docker-image-next:
+  extends: .buildkit-common
+  stage: build
+  timeout: 20m
+  variables:
+    ZOT_REGISTRY: "registry.paziresh24.com"
+    ZOT_IMAGE: "registry.paziresh24.com/paziresh24/patient"
+  script:
+    - |
+      set -eu
+      BK_ADDR=$(cat /tmp/buildkit_addr)
+      BK_MODE=$(cat /tmp/buildkit_mode)
+      AUTH_B64=$(printf '%s:%s' "$MOBIN_ZOT_REGISTRY_USER" "$MOBIN_ZOT_REGISTRY_PASSWORD" | base64 | tr -d '\n')
+      mkdir -p "$DOCKER_CONFIG"
+      printf '{"auths":{"%s":{"auth":"%s"}}}\n' "$ZOT_REGISTRY" "$AUTH_B64" > "$DOCKER_CONFIG/config.json"
+
+      HEAP_MB=6144
+      CACHE_ARGS=""
+      if [ "$BK_MODE" = "local" ]; then
+        HEAP_MB=4608
+        CACHE_ARGS="--import-cache type=registry,ref=${ZOT_IMAGE}:next-v2-cache --export-cache type=registry,ref=${ZOT_IMAGE}:next-v2-cache,mode=max"
+      fi
+
+      echo "Building slim next image (${BK_MODE} buildkit, heap=${HEAP_MB}MB) -> ${ZOT_IMAGE}:next-${CI_COMMIT_SHORT_SHA}"
+      build_attempt=1
+      while :; do
+        # shellcheck disable=SC2086
+        if buildctl --addr "$BK_ADDR" build           --frontend dockerfile.v0           --local context=.           --local dockerfile=.           --opt target=runner           --opt build-arg:BUILD_MODE=prod           --opt build-arg:PUBLIC_BUILD_CONFIG_REVISION="${CI_JOB_ID}"           --opt build-arg:SENTRY_RELEASE="${CI_COMMIT_SHA}"           --opt build-arg:NODE_MAX_OLD_SPACE_SIZE="${HEAP_MB}"           $CACHE_ARGS           --output "type=image,\"name=${ZOT_IMAGE}:next-${CI_COMMIT_SHORT_SHA},${ZOT_IMAGE}:next\",push=true"; then
+          break
+        fi
+        if [ "$build_attempt" -ge 2 ]; then
+          exit 1
+        fi
+        echo "buildctl attempt ${build_attempt} failed; retrying once in 5s..."
+        sleep 5
+        build_attempt=$((build_attempt + 1))
+      done
     - |
       cat <<EOF > webhook_payload.json
       {
         "project_name": "$CI_PROJECT_NAME",
         "commit_sha": "$CI_COMMIT_SHORT_SHA",
         "branch": "$CI_COMMIT_BRANCH",
-        "registry_image": "$ZOT_IMAGE:$CI_COMMIT_SHORT_SHA",
+        "registry_image": "$ZOT_IMAGE:next-$CI_COMMIT_SHORT_SHA",
         "status": "build_success"
       }
       EOF
-    - >
-      wget -q -O /dev/null --header="Content-Type: application/json"
-      --post-file=webhook_payload.json
-      https://apigw.paziresh24.com/v1/n8n-search/webhook/p24-gitlab-update-webhook
-      || echo "webhook notify failed (non-fatal)"
-  rules:
-    # بدون when:always — مثل build-docker-image روی main (khesht 58c97a34).
-    - if: $CI_COMMIT_BRANCH == "next"
+      if [ -n "$WEBHOOK_URL_NEXT" ]; then
+        for i in 1 2 3; do
+          if wget -q -O- --post-file=webhook_payload.json --header="Content-Type: application/json" "$WEBHOOK_URL_NEXT"; then
+            break
+          fi
+          echo "Webhook failed (attempt $i/3); retrying in 5s..."
+          sleep 5
+        done
+      else
+        echo "WEBHOOK_URL_NEXT not set, skipping webhook notification"
+      fi
+  only:
+    - next
 
 # DR-08 §۲۷.۴ — گیتِ e2eِ **scoped** روی buildِ همان MR.
 #

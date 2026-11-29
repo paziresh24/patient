@@ -36,7 +36,8 @@ const nextConfig = {
   typescript: {
     ignoreBuildErrors: true,
   },
-  productionBrowserSourceMaps: true,
+  outputFileTracing: false,
+  productionBrowserSourceMaps: process.env.DISABLE_SOURCEMAPS !== '1',
   experimental: {
     // Local builds on a 16GB dev box run out of memory with Next's parallel build workers.
     // NEXT_LOW_MEM_BUILD=1 (set by automation/scripts/build-patient.sh) builds with one worker; CI is unaffected.
