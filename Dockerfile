@@ -76,11 +76,17 @@ ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV DISABLE_SOURCEMAPS=0
 RUN --mount=type=cache,id=patient-next-cache-prod,sharing=locked,target=/app/.next/cache \
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \
- && ./node_modules/.bin/sentry sourcemap inject .next/static --allow-empty \
- && ./node_modules/.bin/sentry sourcemap inject .next/server --allow-empty \
- && mkdir -p /app/.sourcemaps/static /app/.sourcemaps/server \
- && (cd /app/.next/static && find . -name '*.map' -exec sh -c 'for f; do d=$(dirname "$f"); mkdir -p "/app/.sourcemaps/static/$d" && mv "$f" "/app/.sourcemaps/static/$f"; done' _ {} +) \
- && (cd /app/.next/server && find . -name '*.map' -exec sh -c 'for f; do d=$(dirname "$f"); mkdir -p "/app/.sourcemaps/server/$d" && mv "$f" "/app/.sourcemaps/server/$f"; done' _ {} +) \
+ && (./node_modules/.bin/sentry sourcemap inject .next/static --allow-empty & \
+     p1=$!; \
+     server_maps=$(find .next/server -name '*.map' -exec dirname {} \; 2>/dev/null | sort -u); \
+     if [ -n "$server_maps" ]; then ./node_modules/.bin/sentry sourcemap inject $server_maps --allow-empty; fi & \
+     p2=$!; \
+     wait $p1 && wait $p2) \
+ && node -e 'const fs=require("fs"),p=require("path");for(const sub of["static","server"]){const src="/app/.next/"+sub,dst="/app/.sourcemaps/"+sub;fs.mkdirSync(dst,{recursive:true});(function w(d){if(!fs.existsSync(d))return;for(const e of fs.readdirSync(d,{withFileTypes:true})){const f=p.join(d,e.name);if(e.isDirectory())w(f);else if(e.name.endsWith(".map")){const t=p.join(dst,p.relative(src,f));fs.mkdirSync(p.dirname(t),{recursive:true});fs.renameSync(f,t);}}})(src);}' \
+ && mkdir -p /app/.runtime/src/common/constants \
+ && cp -al /app/public /app/locales /app/package.json /app/next.config.js /app/i18n.json /app/log-bootstrap.cjs /app/.runtime/ \
+ && cp -al /app/src/common/constants/consultLegacyRedirects.js /app/.runtime/src/common/constants/ \
+ && cp -al /app/src/pages /app/.runtime/src/pages \
  && rm -rf /tmp/*
 
 FROM builder-base AS builder-ci
@@ -94,7 +100,10 @@ ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV DISABLE_SOURCEMAPS=1
 RUN --mount=type=cache,id=patient-next-cache-ci,sharing=locked,target=/app/.next/cache \
     NODE_OPTIONS="--max-old-space-size=${NODE_MAX_OLD_SPACE_SIZE}" npm run build \
- && mkdir -p /app/.sourcemaps/static /app/.sourcemaps/server \
+ && mkdir -p /app/.sourcemaps/static /app/.sourcemaps/server /app/.runtime/src/common/constants \
+ && cp -al /app/public /app/locales /app/package.json /app/next.config.js /app/i18n.json /app/log-bootstrap.cjs /app/.runtime/ \
+ && cp -al /app/src/common/constants/consultLegacyRedirects.js /app/.runtime/src/common/constants/ \
+ && cp -al /app/src/pages /app/.runtime/src/pages \
  && rm -rf /tmp/*
 
 FROM builder-${BUILD_MODE} AS built
@@ -110,16 +119,9 @@ ENV NODE_OPTIONS=--max-old-space-size=6144
 ENV UV_THREADPOOL_SIZE=2
 
 COPY --from=prod-deps /app/node_modules ./node_modules
-COPY --from=built /app/.next ./.next
+COPY --from=built /app/.runtime ./
 COPY --from=built /app/.sourcemaps ./.sourcemaps
-COPY --from=built /app/public ./public
-COPY --from=built /app/locales ./locales
-COPY --from=built /app/package.json ./package.json
-COPY --from=built /app/next.config.js ./next.config.js
-COPY --from=built /app/i18n.json ./i18n.json
-COPY --from=built /app/log-bootstrap.cjs ./log-bootstrap.cjs
-COPY --from=built /app/src/common/constants/consultLegacyRedirects.js ./src/common/constants/consultLegacyRedirects.js
-COPY --from=built /app/src/pages ./src/pages
+COPY --from=built /app/.next ./.next
 
 # Production runs as non-root UID 1000 and mounts emptyDir at /app/.next/cache;
 # keep it writable so local docker run / search-e2e works without an emptyDir too.
