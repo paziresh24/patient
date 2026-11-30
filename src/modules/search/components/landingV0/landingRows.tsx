@@ -58,12 +58,10 @@ import {
   cardAddress,
   cardKey,
   cardUrl,
-  fallbackFilter,
   firstAddress,
   fullName,
   isPersonal,
   LandingCard,
-  MIN_RECOMMENDED,
   pickCards,
   pickRandom,
   qualifies,
@@ -602,17 +600,13 @@ export const LandingRows = ({ citySlug, cityName, isConsult, categories, ctx, na
     const shelfRows = shelves.map((shelf: DoctorShelf, i) => {
       // Counted after the doctors already shown are taken out: what the row can still show decides its name.
       const all = result(rows[i] ?? {}).filter(card => !seen.has(cardKey(card)));
-      const strict = all.filter(card => qualifies(card, shelf.only));
-      const usesFallback = !!shelf.fallbackTitle && strict.length < MIN_RECOMMENDED;
-      // Small cities: too few «منتخب» for a row with that name, so the plain row of the specialty instead.
-      const pool = usesFallback ? all.filter(card => qualifies(card, fallbackFilter(shelf.only))) : strict;
+      const pool = all.filter(card => qualifies(card, shelf.only));
       return {
         shelf,
         // the search's own count for the row's query: the number on the row's last card (our link)
         total: Number(rows[i]?.data?.search?.total) || 0,
-        // a row that fell back to the plain title keeps the «منتخب» badge of the few that have it
-        hideBadges: usesFallback ? [] : shelf.hideBadges,
-        title: shelfTitle(usesFallback ? String(shelf.fallbackTitle) : shelf.title, cityName, online),
+        hideBadges: undefined as string[] | undefined,
+        title: shelfTitle(shelf.title, cityName, online),
         cards: pickCards(pool, { size: SHELF_SIZE, seen, diverse: shelf.diverse }),
       };
     });

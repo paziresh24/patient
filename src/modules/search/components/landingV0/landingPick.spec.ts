@@ -4,8 +4,8 @@ import {
   firstAddress,
   isPersonal,
   isPsychologist,
-  isRecommended,
   pickCards,
+  qualifies,
   rankCenters,
   samePath,
   shownBadges,
@@ -16,13 +16,13 @@ import {
 const badge = (title: string) => ({ title });
 
 describe('DR-56 rows — which cards qualify', () => {
-  it('reads «منتخب پذیرش24» and the personal badge/flag from the card itself', () => {
-    expect(isRecommended({ badges: [badge('منتخب پذیرش24')] })).toBe(true);
-    expect(isRecommended({ badges: [badge('خوش برخورد')] })).toBe(false);
-    expect(isRecommended({ badges: null })).toBe(false);
+  it('reads the personal badge/flag and qualifies GP/psychologist regardless of removed منتخب badge', () => {
     expect(isPersonal({ booked_before: true })).toBe(true);
     expect(isPersonal({ badges: [badge('قبلاً نوبت گرفته‌اید')] })).toBe(true);
     expect(isPersonal({ badges: [badge('منتخب پذیرش24')] })).toBe(false);
+    expect(qualifies({ display_expertise: 'پزشک عمومی', badges: [] }, 'gp')).toBe(true);
+    expect(qualifies({ display_expertise: 'متخصص قلب', badges: [badge('منتخب پذیرش24')] }, 'gp')).toBe(false);
+    expect(qualifies({ display_expertise: 'کارشناس مشاوره', badges: [] }, 'psychologist')).toBe(true);
   });
 
   it('keeps a speech therapist out of the psychologists (the psychology group lists them, live Tehran)', () => {
@@ -108,8 +108,8 @@ describe('DR-56 — card buttons, badges and centres', () => {
     expect(cardActions([online])).toEqual([{ ...online, outline: false }]);
     expect(cardActions(undefined)).toEqual([]);
   });
-  it('drops the badges the row title already says', () => {
-    expect(shownBadges([{ title: 'منتخب پذیرش24' }, { title: 'خوش برخورد' }], ['منتخب']).map(b => b.title)).toEqual(['خوش برخورد']);
+  it('drops the removed «منتخب پذیرش» badge even before backend cache clears', () => {
+    expect(shownBadges([{ title: 'منتخب پذیرش24' }, { title: 'خوش برخورد' }]).map(b => b.title)).toEqual(['خوش برخورد']);
     expect(shownBadges(null, ['x'])).toEqual([]);
   });
   it('reads visits as the API writes them and keeps the most visited hospitals and clinics, no offices', () => {

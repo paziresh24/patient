@@ -12,7 +12,6 @@ export interface LandingCard {
   [key: string]: unknown;
 }
 
-const RECOMMENDED_BADGE = 'منتخب پذیرش';
 /** DR-02: the personal badge and flag on a no-text search for a visitor with history. */
 const PERSONAL_BADGE = 'قبلاً نوبت';
 /** The psychology group also lists speech and occupational therapists (ghane DR-56). */
@@ -20,7 +19,6 @@ const PSYCHOLOGY_WORDS = ['روانشناس', 'مشاوره', 'روان‌شنا
 
 const badgeTitles = (card: LandingCard) => (Array.isArray(card.badges) ? card.badges.map(b => String(b?.title ?? '')) : []);
 
-export const isRecommended = (card: LandingCard) => badgeTitles(card).some(t => t.includes(RECOMMENDED_BADGE));
 export const isPersonal = (card: LandingCard) => card.booked_before === true || badgeTitles(card).some(t => t.includes(PERSONAL_BADGE));
 
 /** The first listed specialty: the unit of «one doctor per specialty». */
@@ -31,9 +29,6 @@ export const mainSpecialty = (card: LandingCard) =>
 
 /** By the first specialty: «کارشناس گفتاردرمانی, … روانشناسی» is a speech therapist (live, Tehran 2026-10-28). */
 export const isPsychologist = (card: LandingCard) => PSYCHOLOGY_WORDS.some(w => mainSpecialty(card).includes(w));
-
-/** A «منتخب» row needs at least this many; fewer and it becomes the plain row of that specialty. */
-export const MIN_RECOMMENDED = 3;
 
 /**
  * One doctor, one place on the page (owner, 2026-10-30): the profile page is the doctor, whatever centre the API card
@@ -102,17 +97,12 @@ export const thinRatingNotFirst = <T extends LandingCard>(cards: T[], min = MIN_
 const GP_WORDS = ['پزشک عمومی', 'دکترای حرفه‌ای پزشکی', 'دکترای حرفه ای پزشکی'];
 export const isGeneralPractitioner = (card: LandingCard) => GP_WORDS.some(w => mainSpecialty(card).includes(w));
 
-export type CardFilter = 'recommended_gp' | 'gp' | 'psychologist' | 'recommended_psychologist';
+export type CardFilter = 'gp' | 'psychologist';
 export const qualifies = (card: LandingCard, only?: CardFilter) => {
   if (only === 'gp') return isGeneralPractitioner(card);
-  if (only === 'recommended_gp') return isRecommended(card) && isGeneralPractitioner(card);
   if (only === 'psychologist') return isPsychologist(card);
-  if (only === 'recommended_psychologist') return isRecommended(card) && isPsychologist(card);
   return true;
 };
-/** The plain row a «منتخب» row falls back to: the same specialty, without the badge requirement. */
-export const fallbackFilter = (only?: CardFilter): CardFilter | undefined =>
-  only === 'recommended_gp' ? 'gp' : only === 'recommended_psychologist' ? 'psychologist' : only;
 
 export const fullName = (card: LandingCard) => [card.prefix, card.title].filter(Boolean).join(' ');
 /** The Plasmic card links its name and photo through `url.destination` (as the main list does), not `href`. */
@@ -176,7 +166,11 @@ export const pickRandom = <T>(list: T[], rnd: () => number = Math.random): T | u
 
 /** The card's badges without the ones the row's title already says. */
 export const shownBadges = (badges: unknown, hide: string[] = []): Badge[] =>
-  ((Array.isArray(badges) ? badges : []) as Badge[]).filter(b => !hide.some(h => String(b?.title ?? '').includes(h)));
+  ((Array.isArray(badges) ? badges : []) as Badge[]).filter(b => {
+    const title = String(b?.title ?? '');
+    if (title.includes('منتخب پذیرش')) return false;
+    return !hide.some(h => title.includes(h));
+  });
 
 /** `view` of a centre as the API writes it: 981, «3K», «1204K», «1.2M». */
 export const viewsOf = (raw: unknown): number => {
