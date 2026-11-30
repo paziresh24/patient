@@ -25,12 +25,20 @@ import {
 export { singleFilterTitle } from './singleFilterTitle';
 
 // «نوبت برای چه کسی؟» (personal preview only): its own chunk, loaded when one of its pages is opened
-const SearchInsurancePanel = dynamic<{ onDone: () => void; onAdd?: () => void; onEdit: () => void }>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.SearchInsurancePanel));
+const SearchInsurancePanel = dynamic<{
+  onDone: () => void;
+  onAdd?: () => void;
+  onEdit: () => void;
+  onEditPerson?: () => void;
+  onEditBirth?: () => void;
+}>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.SearchInsurancePanel));
 const PersonInsuranceEditPanel = dynamic<{ onDone: () => void }>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.PersonInsuranceEditPanel));
 const AddPersonPanel = dynamic<{ onDone: () => void }>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.AddPersonPanel));
+const EditPersonPanel = dynamic<{ onDone: () => void }>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.EditPersonPanel));
+const BirthEditPanel = dynamic<{ onDone: () => void }>(() => import('@/modules/visitPricePreview/searchPerson').then(m => m.BirthEditPanel));
 
-/** Pages of the one filter sheet: the list itself, and the two pickers that used to open as a second sheet on top of it. */
-export type FilterSheetView = 'main' | 'category' | 'insurance' | 'person' | 'insuranceEdit';
+/** Pages of the one filter sheet: the list itself, and the subpages that open inside it (never a sheet over a sheet). */
+export type FilterSheetView = 'main' | 'category' | 'insurance' | 'person' | 'personEdit' | 'birthEdit' | 'insuranceEdit';
 
 interface MobileFilterSheetProps {
   onClose: () => void;
@@ -73,7 +81,13 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
     return (
       <div className="pb-4" data-testid="filter-sheet-insurance">
         <span ref={top} />
-        <SearchInsurancePanel onDone={() => onView('main')} onAdd={() => onView('person')} onEdit={() => onView('insuranceEdit')} />
+        <SearchInsurancePanel
+          onDone={() => onView('main')}
+          onAdd={() => onView('person')}
+          onEdit={() => onView('insuranceEdit')}
+          onEditPerson={() => onView('personEdit')}
+          onEditBirth={() => onView('birthEdit')}
+        />
       </div>
     );
   }
@@ -90,6 +104,22 @@ export const MobileFilterSheet = ({ onClose, onRemoveAll, view, onView }: Mobile
       <div className="pb-4" data-testid="filter-sheet-person">
         <span ref={top} />
         <AddPersonPanel onDone={() => onView('insurance')} />
+      </div>
+    );
+  }
+  if (view === 'personEdit') {
+    return (
+      <div className="pb-4" data-testid="filter-sheet-person-edit">
+        <span ref={top} />
+        <EditPersonPanel onDone={() => onView('insurance')} />
+      </div>
+    );
+  }
+  if (view === 'birthEdit') {
+    return (
+      <div className="pb-4" data-testid="filter-sheet-birth-edit">
+        <span ref={top} />
+        <BirthEditPanel onDone={() => onView('insurance')} />
       </div>
     );
   }

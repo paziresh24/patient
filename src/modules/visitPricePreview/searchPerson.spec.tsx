@@ -1,0 +1,118 @@
+import React from 'react';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { BirthEditPanel, SearchInsurancePanel } from './searchPerson';
+import { emit, getStore } from './visitPricePreview';
+
+const mockMutate = jest.fn();
+let mockSubs: any[] = [];
+const mockUserInfo: any = {
+  id: 'u-self',
+  name: 'محمد مهدی',
+  family: 'سلیمیان',
+  national_code: '4421719481',
+  cell: '9912429235',
+  gender: 'male',
+};
+
+jest.mock('@/modules/login/store/userInfo', () => ({
+  useUserInfoStore: (sel: any) =>
+    sel({
+      isLogin: true,
+      info: mockUserInfo,
+      setUserInfo: jest.fn(),
+    }),
+}));
+
+jest.mock('@/common/apis/services/auth/subuser/getSubuser', () => ({
+  useGetSubuser: () => ({
+    data: { data: { result: mockSubs } },
+    mutate: mockMutate,
+    isIdle: false,
+    isLoading: false,
+  }),
+}));
+
+jest.mock('@/common/apis/services/auth/subuser/addSubuser', () => ({
+  useAddSubuser: () => ({ mutateAsync: jest.fn(), isLoading: false }),
+}));
+
+jest.mock('@/common/apis/services/auth/subuser/editSubuser', () => ({
+  useEditSubuser: () => ({ mutateAsync: jest.fn(), isLoading: false }),
+}));
+
+jest.mock('@/common/apis/services/auth/user/patchUser', () => ({
+  usePatchUser: () => ({ mutateAsync: jest.fn(), isLoading: false }),
+}));
+
+let mockInquiryResult: any = { base: 'none', supp: 'none' };
+jest.mock('@/modules/visitFeeV2/realPrice', () => ({
+  ...jest.requireActual('@/modules/visitFeeV2/realPrice'),
+  getRealInquiry: () => mockInquiryResult,
+  retryInquiry: jest.fn(),
+}));
+
+describe('SearchInsurancePanel (Booking-aligned design)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    emit({ ins: {} });
+    mockInquiryResult = { base: 'none', supp: 'none' };
+    mockSubs = [
+      // duplicate sub_user with the same national code as the account holder — must be deduplicated
+      { id: 'dup-1', name: 'محمد مهدی', family: 'سلیمیان', national_code: '4421719481', cell: '09912429235', created_at: '2026-02-01' },
+      { id: 'sub-child', name: 'سارا', family: 'سلیمیان', national_code: '0011111121', cell: '09121112233', created_at: '2026-01-01' },
+    ];
+  });
+
+  it('deduplicates self from sub_users and renders zero raw input boxes inside cards', () => {
+    const onEditBirth = jest.fn();
+    const { container } = render(
+      <SearchInsurancePanel onDone={jest.fn()} onAdd={jest.fn()} onEdit={jest.fn()} onEditPerson={jest.fn()} onEditBirth={onEditBirth} />,
+    );
+
+    expect(screen.getByTestId('search-for-self')).toBeTruthy();
+    expect(screen.queryByTestId('search-for-dup-1')).toBeNull();
+    expect(screen.getByTestId('search-for-sub-child')).toBeTruthy();
+
+    // No raw <input> inside the person picker cards, even when birth date is missing on an uninsured user
+    expect(container.querySelectorAll('[data-testid="search-for-picker"] input').length).toBe(0);
+
+    // Instead, a quiet «ثبت تاریخ تولد» action is offered on the selected card and opens the dedicated subpage
+    const addBirthBtn = screen.getByTestId('person-birth-add');
+    expect(addBirthBtn.textContent).toBe('ثبت تاریخ تولد');
+    fireEvent.click(addBirthBtn);
+    expect(onEditBirth).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows birth date and age automatically when returned by the insurance inquiry', () => {
+    mockInquiryResult = { base: 'tamin', supp: 'dana', birth: '2018-06-02' };
+    render(<SearchInsurancePanel onDone={jest.fn()} onAdd={jest.fn()} onEdit={jest.fn()} onEditPerson={jest.fn()} onEditBirth={jest.fn()} />);
+
+    expect(screen.queryByTestId('person-birth-add')).toBeNull();
+    const birthNode = screen.getByTestId('person-birth');
+    expect(birthNode.textContent).toContain('۱۳۹۷/۰۳/۱۲');
+    expect(birthNode.textContent).toContain('ساله');
+  });
+
+  it('formats Persian birth date cleanly in BirthEditPanel and saves valid dates only', () => {
+    const onDone = jest.fn();
+    render(<BirthEditPanel onDone={onDone} />);
+
+    const input = screen.getByPlaceholderText('مثال: ۱۳۷۲/۱۲/۰۳') as HTMLInputElement;
+    const saveBtn = screen.getByTestId('person-birth-save') as HTMLButtonElement;
+    expect(saveBtn.disabled).toBe(true);
+
+    // Invalid month 14 keeps save disabled
+    fireEvent.change(input, { target: { value: '13721403' } });
+    expect(saveBtn.disabled).toBe(true);
+
+    // Valid 8-digit input auto-formats to Persian YYYY/MM/DD and enables save
+    fireEvent.change(input, { target: { value: '13721203' } });
+    expect(input.value).toBe('۱۳۷۲/۱۲/۰۳');
+    expect(saveBtn.disabled).toBe(false);
+
+    fireEvent.submit(input.closest('form')!);
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(window.localStorage.getItem('search_person_birth') || '{}').self).toBe('1994-02-22');
+    expect(getStore().ins).toBeDefined();
+  });
+});

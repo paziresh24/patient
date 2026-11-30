@@ -1,24 +1,40 @@
 /**
- * «نوبت برای چه کسی؟» of the redesigned mobile filters (owner's personal preview only, ?filter_sheet_navid=1): the account
- * holder and their family members as the booking step's own cards, each with the insurance the inquiry finds for them, adding a
- * member or their national code in place, and the booking step's insurance picker as a page of the same sheet. Kept out of
- * visitPricePreview so its account and family-member APIs load only with the filter sheet.
+ * «بیمه و فرد مراجعه‌کننده» of the redesigned mobile filters (owner's personal preview only, ?filter_sheet_navid=1):
+ * uses Booking's own card (`Select` + `EditIcon`), Booking's own profile form (`PatinetProfileForm`), and Booking's own
+ * insurance picker (`InsurancePicker`) as pages inside the same filter sheet — never a modal on top of a sheet, and never
+ * raw input boxes crammed inside a person card.
  */
 import Button from '@/common/components/atom/button/button';
-import { ShieldCheck, Plus, Users } from 'lucide-react';
+import TextField from '@/common/components/atom/textField';
+import AddIcon from '@/common/components/icons/add';
+import EditIcon from '@/common/components/icons/edit';
+import { ShieldCheck } from 'lucide-react';
 import { useGetSubuser } from '@/common/apis/services/auth/subuser/getSubuser';
 import { useAddSubuser } from '@/common/apis/services/auth/subuser/addSubuser';
 import { useEditSubuser } from '@/common/apis/services/auth/subuser/editSubuser';
+import { usePatchUser } from '@/common/apis/services/auth/user/patchUser';
+import { hasDoctorIdentity } from '@/common/utils/doctorIdentity';
 import { useUserInfoStore } from '@/modules/login/store/userInfo';
 import BookingSelect from '@/modules/booking/components/select';
 import { ClinicStatus } from '@/common/constants/status/clinicStatus';
 import { FormFields, PatinetProfileForm } from '@/modules/patient/views/form';
 import { getRealInquiry, retryInquiry } from '@/modules/visitFeeV2/realPrice';
+import axios from 'axios';
 import orderBy from 'lodash/orderBy';
 import { toast } from 'react-hot-toast';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { ageFrom, isoToPersianText, normaliseBirth, persianToIso } from './birthDate';
-import { DEMO_SELF, INS_DEMO, demoAddPerson, demoInquiry, demoRetry, demoSetNationalCode, subscribeDemo, useDemoPeople } from './insDemo';
+import {
+  INS_DEMO,
+  demoAddPerson,
+  demoInquiry,
+  demoRetry,
+  demoUpdatePerson,
+  demoUpdateSelf,
+  getDemoSelf,
+  subscribeDemo,
+  useDemoPeople,
+} from './insDemo';
 import {
   BASE_LABEL,
   InsurancePicker,
@@ -29,10 +45,39 @@ import {
   activeKey,
   emit,
   getStore,
+  setEditTargetLabel,
   usePreviewStore,
 } from './visitPricePreview';
 
-/** dates of birth the patient typed (the inquiry had none), per person key — kept in this browser, like the insurances */
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
+const AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+
+const toEnDigits = (s?: string | null) =>
+  String(s ?? '')
+    .replace(/[۰-۹]/g, d => String(FA_DIGITS.indexOf(d)))
+    .replace(/[٠-٩]/g, d => String(AR_DIGITS.indexOf(d)));
+
+const toFaDigits = (s?: string | null) => toEnDigits(s).replace(/\d/g, d => FA_DIGITS[Number(d)]);
+
+const cleanDigits = (s?: string | null) => toEnDigits(s).replace(/\D/g, '');
+
+/** Auto-formats Persian/English digits into YYYY/MM/DD without ugly underscores, and lets Backspace step cleanly past slashes. */
+function formatJalaliTyping(prev: string, raw: string): string {
+  let next = toEnDigits(raw).replace(/[^\d/]/g, '');
+  if (next.length < toEnDigits(prev).length && next.endsWith('/')) {
+    next = next.slice(0, -1);
+  }
+  if (next.includes('/')) {
+    const parts = next.split('/').slice(0, 3);
+    const capped = [parts[0]?.slice(0, 4), parts[1]?.slice(0, 2), parts[2]?.slice(0, 2)].filter(x => x !== undefined);
+    return toFaDigits(capped.join('/'));
+  }
+  const d = next.slice(0, 8);
+  const formatted = d.length > 6 ? `${d.slice(0, 4)}/${d.slice(4, 6)}/${d.slice(6)}` : d.length > 4 ? `${d.slice(0, 4)}/${d.slice(4)}` : d;
+  return toFaDigits(formatted);
+}
+
+/** Dates of birth entered manually when the insurance gateway did not return one (e.g. uninsured / Armed Forces). */
 const LS_BIRTH = 'search_person_birth';
 let births: Record<string, string> | null = null;
 const birthListeners = new Set<() => void>();
@@ -57,7 +102,6 @@ function useBirths(): Record<string, string> {
     () => EMPTY,
   );
 }
-/** a typed date of birth: kept for the person and put on their insurance entry, so the prices use its age at once */
 function saveBirth(key: string, iso: string) {
   births = { ...loadBirths(), [key]: iso };
   try {
@@ -70,39 +114,26 @@ function saveBirth(key: string, iso: string) {
   if (have) emit({ ...getStore(), ins: { ...getStore().ins, [key]: { ...have, birth: iso } } });
 }
 
-/** «تاریخ تولد» when no source had it — the booking step's own field (Persian date, ____/__/__) */
-function BirthInput({ p }: { p: PersonRow }) {
-  const [v, setV] = useState('');
-  const iso = persianToIso(v);
-  const complete = /^\d{4}\/\d{1,2}\/\d{1,2}$/.test(v.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))));
-  return (
-    <div className="flex flex-wrap gap-2" onClick={e => e.stopPropagation()} data-testid="person-birth-input">
-      <span className="text-xs basis-full text-slate-500">تاریخ تولد {p.isSelf ? 'خودتان' : 'این فرد'} را وارد کنید (قیمت بعضی پزشکان به سن بستگی دارد).</span>
-      <input
-        inputMode="numeric"
-        dir="ltr"
-        maxLength={10}
-        value={v}
-        onChange={e => setV(e.target.value.replace(/[^\d۰-۹/]/g, ''))}
-        placeholder="____/__/__"
-        aria-label={`تاریخ تولد ${p.name}`}
-        style={{ outline: 'none', boxShadow: 'none' }}
-        className="flex-1 min-w-0 h-9 px-3 text-sm text-center bg-white border border-solid rounded-[10px] border-slate-200 focus:border-primary"
-      />
-      <button
-        type="button"
-        disabled={!iso}
-        onClick={() => iso && saveBirth(p.key, iso)}
-        className="shrink-0 h-9 px-3 rounded-[10px] text-[13px] font-medium bg-primary text-white disabled:opacity-40"
-      >
-        ثبت
-      </button>
-      {complete && !iso && <span className="basis-full text-[12px] text-red-600">این تاریخ درست نیست؛ مثال: ۱۳۷۲/۱۲/۰۳</span>}
-    </div>
+/** Which person's profile or birth date is currently being edited in the subpage of the sheet. */
+let editPersonKey: string = SELF;
+const editListeners = new Set<() => void>();
+function setEditingPerson(p: PersonRow) {
+  editPersonKey = p.key;
+  setEditTargetLabel(p.isSelf ? 'خودم' : p.name);
+  editListeners.forEach(l => l());
+}
+function useEditingPersonKey(): string {
+  return useSyncExternalStore(
+    l => {
+      editListeners.add(l);
+      return () => editListeners.delete(l);
+    },
+    () => editPersonKey,
+    () => SELF,
   );
 }
 
-/** re-render on the local test build's made-up inquiry (a no-op elsewhere) */
+/** Re-render on the local test build's simulated inquiry (a no-op in production). */
 function useDemoTick() {
   useSyncExternalStore(INS_DEMO ? subscribeDemo : noSub, demoVersion, demoVersion);
 }
@@ -113,29 +144,35 @@ const noSub = () => () => undefined;
 
 function usePersonInsurance(key: string, nationalCode?: string): { ins?: PersonIns; pending: boolean; failed: boolean } {
   const st = usePreviewStore();
-  // a code that fails its check digit is never sent: the inquiry would answer «no insurance» for a typo
-  const raw = String(nationalCode ?? '').trim();
+  const raw = cleanDigits(nationalCode);
   const nc = validNationalCode(raw) ? raw : '';
   const saved = st.ins[key];
-  const fresh = saved && !(saved.nc && saved.nc !== nc);
+  const fresh = saved && !(saved.nc && cleanDigits(saved.nc) !== nc);
   useDemoTick();
-  const q = fresh || !nc ? undefined : INS_DEMO ? demoInquiry(nc) : getRealInquiry(nc, SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]));
+  const q =
+    fresh || !nc
+      ? undefined
+      : INS_DEMO
+        ? demoInquiry(nc)
+        : getRealInquiry(
+            nc,
+            SUPP_CATALOG.map(([k, n]) => [k, n] as [string, string]),
+          );
   const found = q && q !== 'failed' ? (q as PersonIns) : undefined;
   useEffect(() => {
     if (!found || fresh) return;
-    // a date of birth typed earlier (the inquiry had none) stays with the person
     const typed = typeof window === 'undefined' ? undefined : loadBirths()[key];
     emit({ ...getStore(), ins: { ...getStore().ins, [key]: { ...found, nc, ...(!found.birth && typed ? { birth: typed } : {}) } } });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [found?.base, found?.supp, key, nc]);
+  }, [found?.base, found?.supp, found?.birth, key, nc]);
   if (fresh) return { ins: saved, pending: false, failed: false };
   if (!nc) return { pending: false, failed: true };
   return { ins: found, pending: q === undefined, failed: q === 'failed' };
 }
 
-/** Iranian national code check digit: ten digits that pass it, or it is a typo (not a service failure) */
+/** Iranian national code check digit: ten digits that pass it, or it is a typo (not a service failure). */
 export const validNationalCode = (raw?: string | null) => {
-  const nc = String(raw ?? '').trim();
+  const nc = cleanDigits(raw);
   if (!/^\d{10}$/.test(nc) || /^(\d)\1{9}$/.test(nc)) return false;
   const sum = nc
     .slice(0, 9)
@@ -144,22 +181,26 @@ export const validNationalCode = (raw?: string | null) => {
   const r = sum % 11;
   return Number(nc[9]) === (r < 2 ? r : 11 - r);
 };
-/** failed inquiries asked again per national code: at most MAX_RETRIES, then only the manual pick is left */
+
 const retries = new Map<string, number>();
 const MAX_RETRIES = 3;
 
-/** people inquired in this visit (chosen at least once) */
+/** People inquired in this visit (chosen at least once). */
 const askedPeople = new Set<string>();
 
 type PersonRow = { key: string; name: string; isSelf: boolean; nc?: string; raw?: any };
 
-/** the people «انتخاب بیمار» lists: the account holder first, then the family members, newest first */
+/**
+ * Account holder first, then family members (newest first).
+ * Legacy `sub_users` often hold a duplicate row with the account holder's own national code — filter it out so the user never sees themselves twice.
+ */
 function usePeople(): { people: PersonRow[]; isLogin: boolean; loading: boolean; refresh: () => void } {
   const realLogin = useUserInfoStore(state => state.isLogin);
   const realInfo = useUserInfoStore(state => state.info);
   const demoPeople = useDemoPeople();
+  useDemoTick();
   const isLogin = INS_DEMO || realLogin;
-  const info: any = INS_DEMO ? DEMO_SELF : realInfo;
+  const info: any = INS_DEMO ? getDemoSelf() : realInfo;
   const { data, mutate: realMutate, isIdle: realIdle, isLoading: realLoading } = useGetSubuser();
   const isIdle = INS_DEMO ? false : realIdle;
   const isLoading = INS_DEMO ? false : realLoading;
@@ -167,15 +208,33 @@ function usePeople(): { people: PersonRow[]; isLogin: boolean; loading: boolean;
   useEffect(() => {
     if (!INS_DEMO && realLogin && realIdle) realMutate();
   }, [realLogin, realIdle, realMutate]);
-  const subs: any[] = INS_DEMO ? demoPeople : isLogin ? (data as any)?.data?.result ?? [] : [];
-  const selfName = [info?.name, info?.family].filter(Boolean).join(' ');
+
+  const subsRaw: any[] = INS_DEMO ? demoPeople : isLogin ? (data as any)?.data?.result ?? [] : [];
+  const selfNc = cleanDigits(info?.national_code);
+  const selfFullName = [info?.name, info?.family].filter(Boolean).join(' ').trim();
+  const selfCell = cleanDigits(info?.cell).replace(/^0/, '');
+
+  const seenNcs = new Set<string>(selfNc ? [selfNc] : []);
+  const subs = orderBy(subsRaw, 'created_at', 'desc').filter(u => {
+    const uNc = cleanDigits(u?.national_code);
+    if (uNc) {
+      if (seenNcs.has(uNc)) return false;
+      seenNcs.add(uNc);
+      return true;
+    }
+    const uName = [u?.name, u?.family].filter(Boolean).join(' ').trim();
+    const uCell = cleanDigits(u?.cell).replace(/^0/, '');
+    if (!selfNc && selfFullName && uName === selfFullName && (!uCell || uCell === selfCell)) return false;
+    return true;
+  });
+
   return {
     isLogin,
     refresh: () => mutate(),
     loading: isLogin && (isIdle || isLoading),
     people: [
-      { key: SELF, name: selfName || 'خودم', isSelf: true, nc: info?.national_code, raw: info },
-      ...orderBy(subs, 'created_at', 'desc').map(u => ({
+      { key: SELF, name: selfFullName || 'خودم', isSelf: true, nc: info?.national_code, raw: info },
+      ...subs.map(u => ({
         key: String(u.id),
         name: [u.name, u.family].filter(Boolean).join(' ') || 'بدون نام',
         isSelf: false,
@@ -186,7 +245,6 @@ function usePeople(): { people: PersonRow[]; isLogin: boolean; loading: boolean;
   };
 }
 
-/** The person search is for (the chosen family member, else the account holder) — its name, for the edit page's title. */
 export function useChosenPersonName(): string {
   const st = usePreviewStore();
   const { people, isLogin } = usePeople();
@@ -198,279 +256,303 @@ export function useChosenPersonName(): string {
 const insNames = (ins?: PersonIns) =>
   ins ? [ins.base !== 'none' ? BASE_LABEL[ins.base] : '', ins.supp !== 'none' ? SUPP_LABEL[ins.supp] : ''].filter(Boolean) : [];
 
-/** A family member with no national code: type it right in their card (no second sheet); saved ⇒ the inquiry runs by itself. */
-function AddNationalCode({ p, onSaved }: { p: PersonRow; onSaved: () => void }) {
-  const [nc, setNc] = useState('');
-  const edit = useEditSubuser();
-  const digits = nc.replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))).replace(/\D/g, '');
-  const ok = validNationalCode(digits);
-  const wrong = digits.length === 10 && !ok;
-  const save = async () => {
-    const u = p.raw ?? {};
-    if (INS_DEMO) {
-      demoSetNationalCode(String(u.id), digits);
-      onSaved();
-      return;
-    }
-    try {
-      const res: any = await edit.mutateAsync({
-        id: String(u.id),
-        name: u.name ?? '',
-        family: u.family ?? '',
-        gender: u.gender ?? '',
-        cell: u.cell ?? '',
-        national_code: digits,
-      });
-      if (res?.data?.status !== ClinicStatus.SUCCESS) {
-        toast.error(res?.data?.message ?? 'کد ملی ثبت نشد');
-        return;
-      }
-      onSaved();
-    } catch {
-      toast.error('کد ملی ثبت نشد');
-    }
-  };
-  return (
-    <div className="flex flex-wrap gap-2 mt-3" onClick={e => e.stopPropagation()} data-testid="search-for-add-nc">
-      <input
-        inputMode="numeric"
-        maxLength={10}
-        value={nc}
-        onChange={e => setNc(e.target.value)}
-        placeholder="کد ملی"
-        aria-label={`کد ملی ${p.name}`}
-        style={{ outline: 'none', boxShadow: 'none' }}
-        className="flex-1 min-w-0 h-9 px-3 text-sm text-left bg-white border border-solid rounded-[10px] border-slate-200 focus:border-primary placeholder:text-right"
-        dir="ltr"
-      />
-      <button
-        type="button"
-        disabled={!ok || edit.isLoading}
-        onClick={save}
-        className="shrink-0 h-9 px-3 rounded-[10px] text-[13px] font-medium bg-primary text-white disabled:opacity-40"
-      >
-        {edit.isLoading ? '…' : 'ذخیرهٔ کد ملی'}
-      </button>
-      {wrong && <span className="basis-full text-[12px] text-red-600" data-testid="nc-invalid">این کد ملی معتبر نیست؛ دوباره بررسی کنید.</span>}
-    </div>
-  );
-}
-
-/**
- * One person as a card, the way «انتخاب بیمار» shows them: the name, and THIS person's own insurance inside the same card —
- * so it is never in doubt whose insurance it is (owner 2026-11-23). Under it, why it is that insurance: the national-code
- * inquiry, or the patient's own pick. Only the chosen card offers to change it.
- */
-function PersonCard({ p, chosen, onPick, onEdit, onRefresh }: { p: PersonRow; chosen: boolean; onPick: () => void; onEdit: () => void; onRefresh: () => void }) {
-  // like «انتخاب بیمار»: a person is inquired when chosen, not everyone at once on opening (owner 2026-11-23); once asked, the
-  // answer stays on their card
-  const saved = usePreviewStore().ins[p.key];
-  const [asked, setAsked] = useState(() => chosen || askedPeople.has(p.key) || !!saved);
-  useEffect(() => {
-    if (!chosen) return;
-    askedPeople.add(p.key);
-    setAsked(true);
-  }, [chosen, p.key]);
+function PersonCard({
+  p,
+  chosen,
+  onPick,
+  onEditIns,
+  onEditPerson,
+  onEditBirth,
+}: {
+  p: PersonRow;
+  chosen: boolean;
+  onPick: () => void;
+  onEditIns: () => void;
+  onEditPerson: () => void;
+  onEditBirth: () => void;
+}) {
+  if (chosen) askedPeople.add(p.key);
+  const asked = askedPeople.has(p.key);
+  const ncRaw = cleanDigits(p.nc);
+  const hasNc = ncRaw.length > 0;
+  const badNc = hasNc && !validNationalCode(ncRaw);
+  const [, bump] = useState(0);
   const { ins, pending } = usePersonInsurance(p.key, asked ? p.nc : undefined);
-  const names = insNames(ins);
-  const hasNc = /^\d{10}$/.test(String(p.nc ?? '').trim());
-  const badNc = hasNc && !validNationalCode(p.nc);
-  const [tries, setTries] = useState(() => retries.get(String(p.nc)) ?? 0);
-  const empty = !pending && !ins;
-  const cell = p.raw?.cell;
-  // date of birth: the inquiry's, else typed here, else the account's own (booking asks for it the same way)
-  const typedBirths = useBirths();
-  const birth = ins?.birth ?? typedBirths[p.key] ?? normaliseBirth(p.raw?.birth_date);
+  const typedBirth = useBirths()[p.key];
+  const birth = normaliseBirth(ins?.birth ?? typedBirth ?? p.raw?.birth_date);
   const age = ageFrom(birth);
-  const ncShown = String(p.nc ?? '').trim();
+  const names = insNames(ins);
+  const empty = !pending && !ins;
+  const tries = retries.get(ncRaw) ?? 0;
+
+  const retry = () => {
+    if (!ncRaw || tries >= MAX_RETRIES) return;
+    retries.set(ncRaw, tries + 1);
+    if (INS_DEMO) demoRetry(ncRaw);
+    else retryInquiry(ncRaw);
+    bump(n => n + 1);
+  };
+
+  const cell = String(p.raw?.cell ?? '').trim();
+  const mobile = cell ? (cell.startsWith('0') ? cell : `0${cell}`) : undefined;
+  const ncShown = hasNc ? ncRaw : '';
+  const canEditProfile = !p.isSelf || !hasDoctorIdentity(p.raw);
+
+  const showBirthAdd = chosen && asked && !pending && hasNc && !badNc && !birth;
+  const hasMetaLine = Boolean(ncShown || birth || showBirthAdd);
+
   return (
-    // the booking step's own card («انتخاب بیمار»): name, mobile under it; our rows (national code, insurance) in its footer
-    <div role="radio" aria-checked={chosen} data-testid={`search-for-${p.isSelf ? 'self' : p.key}`}>
+    <div data-testid={`search-for-${p.key}`} data-selected={chosen ? '1' : '0'}>
       <BookingSelect
         selected={chosen}
         onSelect={onPick}
-        title={p.name + (p.isSelf ? ' (خودم)' : '')}
-        subTitle={cell ? (String(cell).startsWith('0') ? cell : `0${cell}`) : undefined}
+        title={p.isSelf && p.name !== 'خودم' ? `${p.name} (خودم)` : p.name}
+        subTitle={mobile}
+        actionText={canEditProfile ? 'ویرایش' : undefined}
+        actionIcon={canEditProfile ? <EditIcon width={18} height={18} /> : undefined}
+        actionIconOnly
+        action={
+          canEditProfile
+            ? () => {
+                setEditingPerson(p);
+                onEditPerson();
+              }
+            : undefined
+        }
         footer={
-          <div className="px-4 pb-4 -mt-1 space-y-2 ps-12">
-            {ncShown && (
-              <div className="text-xs text-slate-500" data-testid="person-nc">
-                کد ملی: <span dir="ltr">{ncShown}</span>
-              </div>
-            )}
-            {birth && (
-              <div className="text-xs text-slate-500" data-testid="person-birth">
-                {/* the slashed date is isolated, or the right-to-left line flips it with the age */}
-                تاریخ تولد: <bdi dir="ltr">{isoToPersianText(birth)}</bdi>
-                {age !== undefined && (
-                  <>
-                    {' · '}
-                    <bdi className={age < 15 ? 'font-bold text-slate-700' : ''}>{age.toLocaleString('fa-IR')} ساله</bdi>
-                  </>
-                )}
-              </div>
-            )}
-            {chosen && asked && !pending && !birth && <BirthInput p={p} />}
-            {asked && (
-              <div className="flex flex-wrap items-center gap-1 text-xs text-slate-700" data-testid="person-ins">
-                <ShieldCheck size={16} strokeWidth={1.5} className="shrink-0 text-slate-500" aria-hidden />
-                {pending ? (
-                  <span className="text-slate-500">در حال استعلام بیمه…</span>
-                ) : names.length ? (
-                  names.map(t => (
-                    <span key={t} className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
-                      {t}
+          hasMetaLine || asked ? (
+            <div className="px-4 pb-3.5 -mt-1 ps-12">
+              {hasMetaLine && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+                  {ncShown && (
+                    <span data-testid="person-nc">
+                      کد ملی: <bdi dir="ltr">{toFaDigits(ncShown)}</bdi>
                     </span>
-                  ))
-                ) : ins ? (
-                  <span className="text-slate-500">بدون بیمه</span>
-                ) : (
-                  <span className="text-slate-500">{badNc ? 'کد ملی این فرد درست نیست' : hasNc ? 'بیمه پیدا نشد' : 'بیمه ثبت نشده'}</span>
-                )}
-                {chosen && !pending && !empty && (
-                  <button
-                    type="button"
-                    data-testid="search-for-ins-edit"
-                    onClick={e => {
-                      e.stopPropagation();
-                      onEdit();
-                    }}
-                    className="font-bold ms-auto shrink-0 text-primary"
-                  >
-                    تغییر بیمه
-                  </button>
-                )}
-              </div>
-            )}
-            {chosen && empty && !hasNc && !p.isSelf && p.raw && <AddNationalCode p={p} onSaved={onRefresh} />}
-            {chosen && !pending && empty && (
-              <div className="flex flex-wrap gap-2">
-                {hasNc && !badNc && tries < MAX_RETRIES && (
-                  <button
-                    type="button"
-                    data-testid="search-for-ins-retry"
-                    onClick={e => {
-                      e.stopPropagation();
-                      const n = (retries.get(String(p.nc)) ?? 0) + 1;
-                      retries.set(String(p.nc), n);
-                      setTries(n);
-                      if (INS_DEMO) demoRetry(String(p.nc));
-                      else retryInquiry(p.nc);
-                    }}
-                    className="h-8 px-3 rounded-lg text-xs font-bold bg-primary text-white"
-                  >
-                    دوباره امتحان کنید
-                  </button>
-                )}
-                <button
-                  type="button"
-                  data-testid="search-for-ins-edit"
-                  onClick={e => {
-                    e.stopPropagation();
-                    onEdit();
-                  }}
-                  className="h-8 px-3 rounded-lg text-xs font-bold text-primary border border-solid border-primary/40"
+                  )}
+                  {birth ? (
+                    <>
+                      {ncShown && (
+                        <span className="text-slate-300" aria-hidden>
+                          ·
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="person-birth"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setEditingPerson(p);
+                          onEditBirth();
+                        }}
+                        className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-primary"
+                      >
+                        <span>
+                          متولد <bdi dir="ltr">{isoToPersianText(birth)}</bdi>
+                        </span>
+                        {age !== undefined && (
+                          <span className={age < 15 ? 'font-semibold text-slate-700' : 'text-slate-500'}>
+                            ({age.toLocaleString('fa-IR')} ساله)
+                          </span>
+                        )}
+                      </button>
+                    </>
+                  ) : showBirthAdd ? (
+                    <>
+                      {ncShown && (
+                        <span className="text-slate-300" aria-hidden>
+                          ·
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        data-testid="person-birth-add"
+                        onClick={e => {
+                          e.stopPropagation();
+                          setEditingPerson(p);
+                          onEditBirth();
+                        }}
+                        className="text-xs font-medium text-primary"
+                      >
+                        ثبت تاریخ تولد
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+              )}
+
+              {asked && (
+                <div
+                  className="mt-2.5 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs"
+                  data-testid="search-for-card-ins"
                 >
-                  ثبت بیمه
-                </button>
-              </div>
-            )}
-          </div>
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <ShieldCheck size={16} strokeWidth={1.6} className="shrink-0 text-slate-400" aria-hidden />
+                    {pending ? (
+                      <span className="text-slate-500">در حال استعلام بیمه…</span>
+                    ) : names.length ? (
+                      names.map(t => (
+                        <span key={t} className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium">
+                          {t}
+                        </span>
+                      ))
+                    ) : ins ? (
+                      <span className="text-slate-500">بدون بیمه</span>
+                    ) : (
+                      <span className="text-slate-500">
+                        {!hasNc ? 'کد ملی ثبت نشده' : badNc ? 'کد ملی اشتباه است' : 'بیمه دریافت نشد'}
+                      </span>
+                    )}
+                  </div>
+
+                  {chosen && !pending && (
+                    <div className="shrink-0 flex items-center gap-3" onClick={e => e.stopPropagation()}>
+                      {!hasNc && canEditProfile ? (
+                        <button
+                          type="button"
+                          data-testid="search-for-edit-nc"
+                          onClick={() => {
+                            setEditingPerson(p);
+                            onEditPerson();
+                          }}
+                          className="font-semibold text-primary"
+                        >
+                          ثبت کد ملی
+                        </button>
+                      ) : badNc && canEditProfile ? (
+                        <button
+                          type="button"
+                          data-testid="search-for-edit-nc"
+                          onClick={() => {
+                            setEditingPerson(p);
+                            onEditPerson();
+                          }}
+                          className="font-semibold text-primary"
+                        >
+                          اصلاح کد ملی
+                        </button>
+                      ) : empty ? (
+                        <>
+                          {tries < MAX_RETRIES && (
+                            <button
+                              type="button"
+                              data-testid="search-for-ins-retry"
+                              onClick={retry}
+                              className="font-semibold text-primary"
+                            >
+                              تلاش مجدد
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            data-testid="search-for-ins-edit"
+                            onClick={onEditIns}
+                            className="font-semibold text-primary"
+                          >
+                            انتخاب بیمه
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid="search-for-ins-edit"
+                          onClick={onEditIns}
+                          className="font-semibold text-primary"
+                        >
+                          تغییر بیمه
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          ) : undefined
         }
       />
     </div>
   );
 }
 
-/**
- * «نوبت برای چه کسی؟» — the account holder and their family members as cards (the list «انتخاب بیمار» shows), each with its own
- * insurance from the national-code inquiry. The chosen person's insurance prices the results and is preselected at booking.
- */
-export function PersonPicker({ onEdit, onAdd }: { onEdit: () => void; onAdd?: () => void }) {
+function PersonPicker({
+  onAdd,
+  onEditIns,
+  onEditPerson,
+  onEditBirth,
+}: {
+  onAdd?: () => void;
+  onEditIns: () => void;
+  onEditPerson: () => void;
+  onEditBirth: () => void;
+}) {
   const st = usePreviewStore();
-  const { people, isLogin, loading, refresh } = usePeople();
-  const selKey = isLogin && st.forWhom ? st.forWhom : SELF;
-  const pick = (p: PersonRow) => emit({ ...getStore(), forWhom: p.isSelf ? undefined : p.key, forName: p.isSelf ? undefined : p.name });
+  const { people, isLogin, loading } = usePeople();
+  const hasToken = typeof document !== 'undefined' && /(?:^|;\s*)token=/.test(document.cookie);
+  if (!isLogin) {
+    return hasToken ? <div className="h-24 rounded-lg bg-slate-100 animate-pulse" aria-hidden /> : null;
+  }
+  const wantedKey = st.forWhom ?? SELF;
+  const chosenPerson = people.find(x => x.key === wantedKey) ?? people[0];
+  const selKey = chosenPerson.key;
+
+  const choose = (p: PersonRow) => {
+    emit({ ...getStore(), forWhom: p.isSelf ? undefined : p.key, forName: p.isSelf ? undefined : p.name });
+  };
+
   return (
-    <div data-testid="search-for-picker">
-      <h3 className="text-[15px] font-semibold text-[#222] inline-flex items-center gap-2.5">
-        <Users size={20} strokeWidth={1.5} className="text-[#3d4651]" aria-hidden />
-        نوبت برای چه کسی؟
-      </h3>
-      <p className="mt-1 mb-4 text-[13px] leading-6 text-slate-500">قیمت‌ها با بیمهٔ فردی که انتخاب کنید نشان داده می‌شود.</p>
-      <div role="radiogroup" aria-label="نوبت برای چه کسی؟" className="flex flex-col gap-3">
+    <div data-testid="search-for-picker" className="flex flex-col space-y-3">
+      <p className="text-sm font-medium text-slate-700">مراجعه‌کننده را انتخاب کنید</p>
+      <div className="flex flex-col space-y-3">
         {people.map(p => (
-          <PersonCard key={p.key} p={p} chosen={selKey === p.key} onPick={() => pick(p)} onEdit={onEdit} onRefresh={refresh} />
+          <PersonCard
+            key={p.key}
+            p={p}
+            chosen={selKey === p.key}
+            onPick={() => choose(p)}
+            onEditIns={onEditIns}
+            onEditPerson={onEditPerson}
+            onEditBirth={onEditBirth}
+          />
         ))}
-        {loading && <div className="h-[92px] rounded-2xl bg-slate-100 animate-pulse" />}
-        {isLogin && onAdd && (
-          <button
-            type="button"
+        {loading && people.length === 1 && <div className="h-14 rounded-lg bg-slate-100 animate-pulse" aria-hidden />}
+        {onAdd && (
+          <Button
+            variant="secondary"
+            icon={<AddIcon className="w-5 h-5" />}
+            className="w-full !border-dashed !border-slate-300"
             data-testid="search-for-add"
             onClick={onAdd}
-            className="h-14 rounded-2xl border border-dashed border-slate-300 text-[14px] font-medium text-primary inline-flex items-center justify-center gap-1.5 active:bg-slate-50"
           >
-            <Plus size={18} strokeWidth={2} aria-hidden />
-            افزودن فرد دیگر
-          </button>
+            افزودن کاربر جدید
+          </Button>
         )}
       </div>
-      {!isLogin && <p className="mt-3 text-[13px] leading-6 text-slate-500">برای نوبت گرفتن برای اعضای خانواده، وارد حساب کاربری شوید.</p>}
     </div>
   );
 }
 
-
-/** The same insurance picker the chip opens, without a sheet of its own: the full filter sheet shows it as one of its own pages. */
-/** «فرد جدید» — a PAGE of the same filter sheet (no sheet on top of a sheet), the booking step's own form; saved ⇒ picked. */
-export function AddPersonPanel({ onDone }: { onDone: () => void }) {
-  const { mutate } = useGetSubuser();
-  const addSubUser = useAddSubuser();
-  const pick = (key: string, label: string) => emit({ ...getStore(), forWhom: key, forName: label });
-  const addPerson = async (d: any): Promise<boolean> => {
-    if (INS_DEMO) {
-      const u = demoAddPerson({ name: d.name, family: d.family, national_code: d.national_code, gender: d.gender?.value, cell: d.cell });
-      pick(u.id, [u.name, u.family].filter(Boolean).join(' '));
-      onDone();
-      return true;
-    }
-    const res: any = await addSubUser.mutateAsync({
-      cell: d.cell,
-      family: d.family,
-      name: d.name,
-      national_code: d.national_code,
-      is_foreigner: d.is_foreigner ? '1' : '0',
-      is_foreigner_web: d.is_foreigner,
-      ...(d.gender && { gender: d.gender?.value }),
-    });
-    if (res?.data?.status !== ClinicStatus.SUCCESS) {
-      if (res?.data?.status !== ClinicStatus.FORM_VALIDATION) toast.error(res?.data?.message ?? 'ثبت نشد');
-      return false;
-    }
-    mutate();
-    const u = res.data.result ?? {};
-    pick(String(u.id), [u.name ?? d.name, u.family ?? d.family].filter(Boolean).join(' '));
-    onDone();
-    return true;
-  };
-  return (
-    <div className="pb-6" data-testid="add-person-page">
-      <PatinetProfileForm
-        loading={addSubUser.isLoading}
-        onSubmit={addPerson}
-        fields={['NAME', 'FAMILY', 'GENDER', 'NATIONAL_CODE', 'CELL', 'IS_FOREIGNER'] as FormFields}
-        errorsField={{ ...(addSubUser.data as any)?.data?.details }}
-      />
-    </div>
-  );
-}
-
-/** The «بیمه و فرد مراجعه‌کننده» page of the filter sheet: the people, each with their insurance; «تأیید» goes back to the list. */
-export function SearchInsurancePanel({ onDone, onAdd, onEdit }: { onDone: () => void; onAdd?: () => void; onEdit: () => void }) {
+/** Main sheet page: pick the person (and see their insurance), then apply. */
+export function SearchInsurancePanel({
+  onDone,
+  onAdd,
+  onEdit,
+  onEditPerson,
+  onEditBirth,
+}: {
+  onDone: () => void;
+  onAdd?: () => void;
+  onEdit: () => void;
+  onEditPerson?: () => void;
+  onEditBirth?: () => void;
+}) {
   const name = useChosenPersonName();
   return (
     <div className="pb-24" data-testid="insurance-summary">
-      <PersonPicker onEdit={onEdit} onAdd={onAdd} />
+      <PersonPicker
+        onAdd={onAdd}
+        onEditIns={onEdit}
+        onEditPerson={onEditPerson ?? (() => undefined)}
+        onEditBirth={onEditBirth ?? (() => undefined)}
+      />
       <div className="fixed bottom-0 right-0 z-10 w-full p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200">
         <Button block onClick={onDone} data-testid="insurance-confirm">
           {name === 'خودم' ? 'نمایش نتایج برای خودم' : `نمایش نتایج برای ${name.split(' ')[0]}`}
@@ -480,24 +562,271 @@ export function SearchInsurancePanel({ onDone, onAdd, onEdit }: { onDone: () => 
   );
 }
 
-
-/** «تغییر بیمه» — its own page of the same sheet, titled with the person it is for (no picker under a list of people). */
+/** Sheet subpage: Booking's own insurance picker for the chosen person. */
 export function PersonInsuranceEditPanel({ onDone }: { onDone: () => void }) {
   const st = usePreviewStore();
   const key = activeKey();
+  const typedBirth = useBirths()[key];
   const ins = st.ins[key];
+  const birth = ins?.birth ?? typedBirth;
   return (
-    // the very picker «انتخاب بیمار» opens for «تغییر بیمه» (same tiles, list and buttons), shown as a page of this sheet
     <div className="pt-1" data-testid="ins-edit-for">
-    <InsurancePicker
-      value={ins ?? { base: 'none', supp: 'none' }}
-      // a pick by hand: no `nc`, so no later inquiry replaces it
-      onChange={next =>
-        emit({ ...getStore(), ins: { ...getStore().ins, [key]: { base: next.base, supp: next.supp, ...(ins?.birth ? { birth: ins.birth } : {}) } } })
-      }
-      onDone={onDone}
-    />
+      <InsurancePicker
+        value={ins ?? { base: 'none', supp: 'none' }}
+        // a pick by hand: no `nc`, so no later inquiry replaces it
+        onChange={next =>
+          emit({
+            ...getStore(),
+            ins: { ...getStore().ins, [key]: { base: next.base, supp: next.supp, ...(birth ? { birth } : {}) } },
+          })
+        }
+        onDone={onDone}
+      />
     </div>
   );
 }
 
+/** Sheet subpage: clean single-field Persian birth-date entry (using Paziresh24's TextField, no raw underscores on the card). */
+export function BirthEditPanel({ onDone }: { onDone: () => void }) {
+  const targetKey = useEditingPersonKey();
+  const { people } = usePeople();
+  const st = usePreviewStore();
+  const savedBirths = useBirths();
+  const p = people.find(x => x.key === targetKey) ?? people[0];
+  const existingIso = normaliseBirth(st.ins[p.key]?.birth ?? savedBirths[p.key] ?? p.raw?.birth_date);
+  const [val, setVal] = useState(() => (existingIso ? isoToPersianText(existingIso) ?? '' : ''));
+  const iso = persianToIso(val);
+  const enDigitsOnly = cleanDigits(val);
+  const showErr = enDigitsOnly.length === 8 && !iso;
+
+  return (
+    <form
+      data-testid="person-birth-panel"
+      className="flex flex-col space-y-4 pt-1 pb-20"
+      onSubmit={e => {
+        e.preventDefault();
+        if (!iso) return;
+        saveBirth(p.key, iso);
+        onDone();
+      }}
+    >
+      <TextField
+        label="تاریخ تولد شمسی"
+        placeholder="مثال: ۱۳۷۲/۱۲/۰۳"
+        inputMode="numeric"
+        dir="ltr"
+        maxLength={10}
+        value={val}
+        onChange={e => setVal(prev => formatJalaliTyping(prev, e.target.value))}
+        error={showErr}
+        helperText={showErr ? 'تاریخ واردشده معتبر نیست؛ مثال: ۱۳۷۲/۱۲/۰۳' : 'تعرفهٔ ویزیت برخی پزشکان برای کودکان و بزرگسالان متفاوت است.'}
+        className="text-center text-base tracking-wider"
+        autoFocus
+      />
+      <div className="fixed bottom-0 right-0 z-10 w-full p-4 pb-[max(1rem,env(safe-area-inset-bottom))] bg-white border-t border-slate-200">
+        <Button block type="submit" disabled={!iso} data-testid="person-birth-save">
+          تأیید
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+const ADD_FIELDS: FormFields = ['NAME', 'FAMILY', 'GENDER', 'NATIONAL_CODE', 'CELL', 'IS_FOREIGNER'];
+const SELF_EDIT_FIELDS: FormFields = ['NAME', 'FAMILY', 'GENDER', 'NATIONAL_CODE', 'IS_FOREIGNER'];
+
+/** Sheet subpage: edit an existing person's details with Booking's own `PatinetProfileForm` (same rules as `UserCard`). */
+export function EditPersonPanel({ onDone }: { onDone: () => void }) {
+  const targetKey = useEditingPersonKey();
+  const { people, refresh } = usePeople();
+  const setUserInfo = useUserInfoStore(state => state.setUserInfo);
+  const userInfo = useUserInfoStore(state => state.info);
+  const patchUser = usePatchUser();
+  const editSubuser = useEditSubuser();
+  const addSubUser = useAddSubuser();
+
+  const p = people.find(x => x.key === targetKey) ?? people[0];
+
+  const resetInquiryIfChanged = (key: string, nextNc?: string) => {
+    const prevNc = cleanDigits(p.nc);
+    const cleanNext = cleanDigits(nextNc);
+    if (prevNc !== cleanNext) {
+      const nextIns = { ...getStore().ins };
+      delete nextIns[key];
+      emit({ ...getStore(), ins: nextIns });
+    }
+    askedPeople.add(key);
+  };
+
+  const handleSubmit = async (data: any) => {
+    const nextNc = cleanDigits(data.national_code);
+    const genderVal = data.gender?.value ?? data.gender;
+
+    if (INS_DEMO) {
+      if (p.isSelf) {
+        const own = cleanDigits(p.nc);
+        if (own && nextNc && nextNc !== own) {
+          const added = demoAddPerson({
+            name: data.name,
+            family: data.family,
+            national_code: nextNc,
+            gender: genderVal,
+            cell: data.cell,
+            is_foreigner: data.is_foreigner ? '1' : '0',
+          });
+          askedPeople.add(String(added.id));
+          emit({ ...getStore(), forWhom: String(added.id), forName: [added.name, added.family].filter(Boolean).join(' ') });
+          onDone();
+          return;
+        }
+        demoUpdateSelf({ name: data.name, family: data.family, national_code: nextNc, gender: genderVal });
+        resetInquiryIfChanged(p.key, nextNc);
+        onDone();
+        return;
+      }
+      demoUpdatePerson(p.key, {
+        name: data.name,
+        family: data.family,
+        national_code: nextNc,
+        gender: genderVal,
+        cell: data.cell,
+        is_foreigner: data.is_foreigner ? '1' : '0',
+      });
+      resetInquiryIfChanged(p.key, nextNc);
+      emit({ ...getStore(), forWhom: p.key, forName: [data.name, data.family].filter(Boolean).join(' ') });
+      onDone();
+      return;
+    }
+
+    if (p.isSelf) {
+      const own = cleanDigits(p.nc);
+      // Same safety rule as Booking's UserCard: if self already has a national code and a different code is entered, add as another person.
+      if (own && nextNc && nextNc !== own) {
+        const res = await addSubUser.mutateAsync({
+          ...data,
+          national_code: nextNc,
+          gender: genderVal,
+          is_foreigner: data.is_foreigner ? '1' : '0',
+          is_foreigner_web: data.is_foreigner,
+        });
+        if (res.data.status === ClinicStatus.SUCCESS) {
+          refresh();
+          const id = res.data?.result?.id;
+          if (id) {
+            askedPeople.add(String(id));
+            emit({ ...getStore(), forWhom: String(id), forName: [data.name, data.family].filter(Boolean).join(' ') });
+          }
+          onDone();
+          return;
+        }
+        toast.error(res.data.message);
+        return;
+      }
+      try {
+        const { is_foreigner, cell, ...userData } = data;
+        await patchUser.mutateAsync({
+          ...userData,
+          national_code: nextNc,
+          user_id: userInfo?.id,
+          gender: genderVal,
+        });
+        setUserInfo({
+          ...userInfo,
+          ...data,
+          national_code: nextNc,
+          gender: genderVal,
+          cell: userInfo?.cell,
+        });
+        resetInquiryIfChanged(SELF, nextNc);
+        onDone();
+      } catch (error) {
+        if (axios.isAxiosError(error)) {
+          toast.error(error.response?.data?.message || 'خطا در ذخیرهٔ اطلاعات');
+        }
+      }
+      return;
+    }
+
+    const res = await editSubuser.mutateAsync({
+      ...data,
+      national_code: nextNc,
+      gender: genderVal,
+      is_foreigner: data.is_foreigner ? '1' : '0',
+      is_foreigner_web: data.is_foreigner,
+      id: p.key,
+    });
+    if (res.data.status === ClinicStatus.SUCCESS) {
+      refresh();
+      resetInquiryIfChanged(p.key, nextNc);
+      emit({ ...getStore(), forWhom: p.key, forName: [data.name, data.family].filter(Boolean).join(' ') });
+      onDone();
+      return;
+    }
+    if (res.data.status !== ClinicStatus.FORM_VALIDATION) toast.error(res.data.message);
+  };
+
+  return (
+    <div data-testid="person-edit-panel">
+      <PatinetProfileForm
+        fields={p.isSelf ? SELF_EDIT_FIELDS : ADD_FIELDS}
+        defaultValues={{
+          ...p.raw,
+          is_foreigner: p.raw?.is_foreigner == '1' || p.raw?.is_foreigner === true,
+        }}
+        loading={patchUser.isLoading || editSubuser.isLoading || addSubUser.isLoading}
+        errorsField={{ ...(editSubuser.data?.data?.details ?? {}), ...(addSubUser.data?.data?.details ?? {}) }}
+        onSubmit={handleSubmit}
+      />
+    </div>
+  );
+}
+
+/** Sheet subpage: add a family member with Booking's own `PatinetProfileForm`. */
+export function AddPersonPanel({ onDone }: { onDone: () => void }) {
+  const addSubUser = useAddSubuser();
+  const { mutate: refresh } = useGetSubuser();
+  return (
+    <div className="pb-6" data-testid="add-person-page">
+      <PatinetProfileForm
+        fields={ADD_FIELDS}
+        loading={INS_DEMO ? false : addSubUser.isLoading}
+        errorsField={INS_DEMO ? undefined : { ...(addSubUser.data as any)?.data?.details }}
+        onSubmit={async (d: any) => {
+          const nextNc = cleanDigits(d.national_code);
+          if (INS_DEMO) {
+            const added = demoAddPerson({
+              name: d.name,
+              family: d.family,
+              national_code: nextNc,
+              gender: d.gender?.value,
+              cell: d.cell,
+              is_foreigner: d.is_foreigner ? '1' : '0',
+            });
+            askedPeople.add(String(added.id));
+            emit({ ...getStore(), forWhom: String(added.id), forName: [added.name, added.family].filter(Boolean).join(' ') });
+            onDone();
+            return;
+          }
+          const res = await addSubUser.mutateAsync({
+            ...d,
+            national_code: nextNc,
+            gender: d.gender?.value,
+            is_foreigner: d.is_foreigner ? '1' : '0',
+            is_foreigner_web: d.is_foreigner,
+          });
+          if (res.data.status === ClinicStatus.SUCCESS) {
+            refresh();
+            const id = res.data?.result?.id;
+            if (id) {
+              askedPeople.add(String(id));
+              emit({ ...getStore(), forWhom: String(id), forName: [d.name, d.family].filter(Boolean).join(' ') });
+            }
+            onDone();
+            return;
+          }
+          toast.error(res.data.message);
+        }}
+      />
+    </div>
+  );
+}
