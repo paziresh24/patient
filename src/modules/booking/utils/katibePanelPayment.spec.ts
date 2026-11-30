@@ -1,4 +1,11 @@
-import { getFactorPaymentRoutes, parsePanelServerId, withPartnerSite } from './katibePanelPayment';
+import {
+  getFactorPaymentRoutes,
+  isPanelDirectPayment,
+  isRapidRepeatClick,
+  KATIBE_GATEWAY_LINK_FAILED,
+  parsePanelServerId,
+  withPartnerSite,
+} from './katibePanelPayment';
 
 describe('getFactorPaymentRoutes', () => {
   const base = { bookId: 'b9', centerId: 'c7' };
@@ -69,5 +76,40 @@ describe('withPartnerSite', () => {
   it('leaves non-https origins and unparsable urls untouched', () => {
     expect(withPartnerSite(url, 'hkc', 'http://localhost')).toBe(url);
     expect(withPartnerSite('undefined', 'hkc', 'https://nobat.hkc.ir')).toBe('undefined');
+  });
+});
+
+describe('isPanelDirectPayment', () => {
+  it('is true only with a valid server (not 1) and a payload', () => {
+    expect(isPanelDirectPayment({ server: 's132', payload: 'jwt' })).toBe(true);
+  });
+
+  it('is false for centers on server 1 and for the old links (no server, no payload, bad server)', () => {
+    expect(isPanelDirectPayment({ bookId: 'b', centerId: 'c' })).toBe(false);
+    expect(isPanelDirectPayment({ server: 's132' })).toBe(false);
+    expect(isPanelDirectPayment({ payload: 'jwt' })).toBe(false);
+    expect(isPanelDirectPayment({ server: 's1', payload: 'jwt' })).toBe(false);
+    expect(isPanelDirectPayment({ server: 'x9', payload: 'jwt' })).toBe(false);
+    expect(isPanelDirectPayment(undefined)).toBe(false);
+  });
+});
+
+describe('isRapidRepeatClick', () => {
+  it('ignores a click inside the window after the previous one', () => {
+    expect(isRapidRepeatClick(10_000, 5_000)).toBe(true);
+    expect(isRapidRepeatClick(12_999, 5_000)).toBe(true);
+  });
+
+  it('lets a click through when the window passed, on the first click and after a reset', () => {
+    expect(isRapidRepeatClick(13_000, 5_000)).toBe(false);
+    expect(isRapidRepeatClick(10_000, undefined)).toBe(false);
+    expect(isRapidRepeatClick(10_000, 0)).toBe(false);
+    expect(isRapidRepeatClick(10_000, 'x')).toBe(false);
+  });
+});
+
+describe('KATIBE_GATEWAY_LINK_FAILED', () => {
+  it('tells the patient nothing was charged', () => {
+    expect(KATIBE_GATEWAY_LINK_FAILED).toContain('کسر نشده');
   });
 });

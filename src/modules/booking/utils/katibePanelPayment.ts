@@ -66,3 +66,15 @@ export const withPartnerSite = (redirectUrl: string, partnerKey: string | undefi
   const hash = hashAt === -1 ? '' : redirectUrl.slice(hashAt);
   return `${base}${base.includes('?') ? '&' : '?'}site=${encodeURIComponent(origin)}${hash}`;
 };
+
+/** True only for the panel-direct (Katibe) flow: a valid `server` and a `payload`. Everything else keeps the old behaviour. */
+export const isPanelDirectPayment = (query: Query): boolean => !!parsePanelServerId(query?.server) && !!first(query?.payload);
+
+/** A second click within this window after the first one is the same intent (the first is still creating the gateway link or splitting). */
+export const RAPID_CLICK_WINDOW_MS = 8000;
+
+export const isRapidRepeatClick = (now: number, lastClickAt: unknown, windowMs: number = RAPID_CLICK_WINDOW_MS): boolean =>
+  typeof lastClickAt === 'number' && lastClickAt > 0 && now - lastClickAt < windowMs;
+
+/** Shown when the wallet top-up link could not be created: the patient never reached the bank, so nothing was charged. */
+export const KATIBE_GATEWAY_LINK_FAILED = 'ساخت لینک پرداخت انجام نشد. مبلغی از حساب شما کسر نشده است؛ لطفاً دوباره تلاش کنید.';
