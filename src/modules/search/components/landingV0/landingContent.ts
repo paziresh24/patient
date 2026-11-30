@@ -28,8 +28,7 @@ export interface QuickAction {
 const HOSPITALS_RESULT_TYPE = 'فقط کلینیک‌ها و بیمارستان‌ها';
 /**
  * Specialties, symptoms and services go by `text` (owner, 2026-10-28: every search of the landing is a text
- * search, the semantic route). Live 2026-10-29: «روانشناس» and «پزشک عمومی» stay in the city and carry the
- * «منتخب» badge like the specialty routes did.
+ * search, the semantic route). «روانشناس» and «پزشک عمومی» stay as city rows (the «منتخب» badge was removed).
  */
 const PSYCHOLOGY_TEXT = 'روانشناس';
 const GP_TEXT = 'پزشک عمومی';
