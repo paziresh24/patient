@@ -66,6 +66,19 @@ type CenterState = { holds: boolean; live: boolean };
 const LAST_SECONDS_MS = 10_000;
 
 /**
+ * «ارجاع» (referral) services are not offered in the queue (owner 2026-11-30: «ارجاع رو توی صف نشون نده»): at the
+ * Kermanshah offices they never had a turn at the opening (62 requests in 9 openings, none booked), so a patient who
+ * picked one waited for nothing. A center whose every service is a referral keeps them (nothing else to enter with).
+ */
+export const isReferralService = (service: { alias_title?: string | null; title?: string | null }) =>
+  /ارجاع/.test(`${service.alias_title ?? ''} ${service.title ?? ''}`);
+
+export const withoutReferral = <T extends { alias_title?: string | null; title?: string | null }>(services: T[]): T[] => {
+  const rest = services.filter(service => !isReferralService(service));
+  return rest.length ? rest : services;
+};
+
+/**
  * Tickets this page has seen waiting: their turn, when it comes, opens its receipt. Kept outside the component, so a
  * box that is mounted again (the profile's card changes place when Saman is read again) still knows.
  */
@@ -214,11 +227,14 @@ const CenterQueue = ({ slug, center, named, substitute, onState }: CenterQueuePr
   const services = useMemo(() => {
     const fromProfile = () =>
       (center.services ?? []).filter(service => service.id != null && String(service.id) !== '-1' && service.can_booking != 0);
-    if (servicesQuery.isSuccess && Array.isArray(servicesQuery.data)) {
-      const bookable = mapDoctorCenterServices(servicesQuery.data, center.user_center_id).filter(service => service.can_booking === 1);
-      return bookable.length ? bookable : fromProfile();
-    }
-    return servicesQuery.isError ? fromProfile() : [];
+    const all = (() => {
+      if (servicesQuery.isSuccess && Array.isArray(servicesQuery.data)) {
+        const bookable = mapDoctorCenterServices(servicesQuery.data, center.user_center_id).filter(service => service.can_booking === 1);
+        return bookable.length ? bookable : fromProfile();
+      }
+      return servicesQuery.isError ? fromProfile() : [];
+    })();
+    return withoutReferral(all);
   }, [servicesQuery.isSuccess, servicesQuery.isError, servicesQuery.data, center.services, center.user_center_id]);
   const [pickedService, setPickedService] = useState<string>();
   const serviceId = pickedService ?? (services.length === 1 ? String(services[0].id) : undefined);
