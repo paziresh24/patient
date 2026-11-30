@@ -152,7 +152,13 @@ export const Factor = (props: FactorProps) => {
   const corporateMember = useCorporateMember();
   const corporateMethod = !onlyBankMethods && corporateMember && centerId === CENTERS.CONSULT && paymentMethodsData ? corporatePaymentMethodFor(corporateMember.plan) : null;
   const allPaymentMethods = corporateMethod ? [corporateMethod, ...basePaymentMethods] : basePaymentMethods;
-  const paymentMethods = onlyBankMethods ? allPaymentMethods.filter(m => isCheckoutPaymentMethod(m.payment_method)) : allPaymentMethods;
+  const isCheckoutOrWalletMethod = (method?: string | null) => {
+    const value = String(method ?? '').trim();
+    if (!value) return false;
+    if (value.toLowerCase().startsWith('wallet')) return true;
+    return isCheckoutPaymentMethod(value.replace(/_topups(?:\+\d+)?$/i, ''));
+  };
+  const paymentMethods = onlyBankMethods ? allPaymentMethods.filter(m => isCheckoutOrWalletMethod(m.payment_method)) : allPaymentMethods;
   const isCorporateSelected = !!corporateMethod && selectedPaymentMethod === CORPORATE_PAYMENT_METHOD;
   const additionalContent = paymentMethodsData?.data?.data?.additional_html || '';
   const payment_description_html = paymentMethodsData?.data?.data?.payment_description_html || '';
@@ -263,7 +269,6 @@ export const Factor = (props: FactorProps) => {
                   ]
                 : undefined
             }
-            walletAlwaysFirst
             walletAmount={balance?.data?.data?.balance}
             notes={v2Invoice.lines}
             loading={isLogin && balanceLoading}
