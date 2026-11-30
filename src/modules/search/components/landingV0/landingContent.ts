@@ -28,13 +28,10 @@ export interface QuickAction {
 const HOSPITALS_RESULT_TYPE = 'فقط کلینیک‌ها و بیمارستان‌ها';
 /**
  * Specialties, symptoms and services go by `text` (owner, 2026-10-28: every search of the landing is a text
- * search, the semantic route). Live 2026-10-29: «روانشناس» and «پزشک عمومی» stay in the city and carry the
- * «منتخب» badge like the specialty routes did.
+ * search, the semantic route). «روانشناس» and «پزشک عمومی» stay as city rows (the «منتخب» badge was removed).
  */
 const PSYCHOLOGY_TEXT = 'روانشناس';
 const GP_TEXT = 'پزشک عمومی';
-/** Part of the «منتخب پذیرش24» badge (the API spells 24 in Latin digits). */
-export const RECOMMENDED_BADGE_TEXT = 'منتخب';
 
 /**
  * Online visit first, psychology its own button (owner, 2026-10-28). «نزدیک من» = lat/lon on the city list (live: north
@@ -456,34 +453,26 @@ export interface DoctorShelf {
   /** Path under /s/<city>/ for the request and «همه». */
   path: string;
   params: Record<string, string>;
-  /** Which cards qualify, by the first listed specialty and the «منتخب پذیرش24» badge (landingPick.qualifies). */
-  only?: 'recommended_gp' | 'gp' | 'psychologist' | 'recommended_psychologist';
+  /** Which cards qualify, by the first listed specialty (landingPick.qualifies). */
+  only?: 'gp' | 'psychologist';
   /** One doctor per specialty (rows over the whole city). */
   diverse?: boolean;
-  /** Title when fewer than three cards are «منتخب» (small cities): the plain row, `{city}` = city name. */
-  fallbackTitle?: string;
-  /** Badges the row's own title already says (a «منتخب» row does not repeat «منتخب» on every card). */
-  hideBadges?: string[];
 }
 
 export const presenceShelves: DoctorShelf[] = [
   {
     id: 'recommended_gp',
-    title: 'پزشکان عمومی منتخب {city}',
+    title: 'پزشکان عمومی {city}',
     path: '',
     params: { text: GP_TEXT },
-    only: 'recommended_gp',
-    fallbackTitle: 'پزشکان عمومی {city}',
-    hideBadges: [RECOMMENDED_BADGE_TEXT],
+    only: 'gp',
   },
   {
     id: 'recommended_psychologist',
-    title: 'روانشناسان منتخب {city}',
+    title: 'روانشناسان {city}',
     path: '',
     params: { text: PSYCHOLOGY_TEXT },
-    only: 'recommended_psychologist',
-    fallbackTitle: 'روانشناسان {city}',
-    hideBadges: [RECOMMENDED_BADGE_TEXT],
+    only: 'psychologist',
   },
 ];
 

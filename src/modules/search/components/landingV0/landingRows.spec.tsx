@@ -191,12 +191,13 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(rowNames('recommended_gp')).toEqual(['دکتر g2', 'دکتر g3', 'دکتر g4']);
   });
 
-  it('keeps «منتخب» when three are still left after the visitor’s own doctors', async () => {
+  it('shows plain GP city row without منتخب filter', async () => {
     user = { isLogin: false, info: {} };
     renderRows();
     await screen.findByTestId('landing-row-recommended_gp');
-    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('منتخب');
-    expect(rowNames('recommended_gp')).toEqual(['دکتر g1', 'دکتر g2', 'دکتر g3']);
+    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی تهران');
+    expect(screen.getByTestId('landing-row-recommended_gp').textContent).not.toContain('منتخب');
+    expect(rowNames('recommended_gp')).toEqual(['دکتر g1', 'دکتر g2', 'دکتر g3', 'دکتر g4']);
   });
 
   it('never asks for the personal list when signed out, and keys it by the user (a shared device)', async () => {
@@ -240,7 +241,7 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(screen.queryByTestId('landing-row-your_doctors')).toBeNull();
   });
 
-  it('keeps only «منتخب» psychologists, never the speech therapist, and names a small city plainly when «منتخب» is too few', async () => {
+  it('keeps only primary psychologists, never the speech therapist, with plain city title', async () => {
     renderRows();
     await screen.findByTestId('landing-row-recommended_psychologist');
     // only one recommended psychologist (< 3): the plain row of psychologists, titled with the city
@@ -335,13 +336,12 @@ describe('DR-56 rows on the in-person landing', () => {
     await waitFor(() => expect(within(screen.getByTestId('landing-areas-list')).getAllByRole('link')).toHaveLength(1));
   });
 
-  it('a GP row shows GPs only, and a row that fell back to the plain title keeps the «منتخب» badge', async () => {
+  it('a GP row shows GPs only and drops the removed منتخب badge from cards', async () => {
     renderRows();
     await screen.findByTestId('landing-row-recommended_gp');
     expect(rowNames('recommended_gp')).not.toContain('دکتر k1');
-    // the visitor's own g1 leaves two «منتخب» (< 3): the plain row, where g2 still says «منتخب»
     expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی تهران');
-    expect(screen.getByText('دکتر g2').getAttribute('data-badges')).toContain('منتخب');
+    expect(screen.getByText('دکتر g2').getAttribute('data-badges')).not.toContain('منتخب');
   });
 
   it('asks for the neighbourhoods only when their box is about to be seen', async () => {
@@ -402,7 +402,7 @@ describe('DR-56 rows on the in-person landing', () => {
     expect(g2.getAttribute('data-actions')).toBe('ویزیت آنلاین|دریافت نوبت(outline)');
     expect(g2.getAttribute('data-price')).toBe('ویزیت آنلاین: 1500000');
     expect(g2.getAttribute('data-badges')).toBe('خوش برخورد');
-    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی منتخب تهران');
+    expect(screen.getByTestId('landing-row-recommended_gp').textContent).toContain('پزشکان عمومی تهران');
   });
 
   it('shows every card button hollow to the hollow-button group, the order unchanged', async () => {

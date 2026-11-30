@@ -102,7 +102,7 @@ export const ratingText = (satisfactionPercent?: number) => {
   return toFaDigits(String(value));
 };
 
-type TraitIcon = 'award' | 'friendly' | 'fast' | 'star' | 'closed';
+type TraitIcon = 'friendly' | 'fast' | 'star' | 'closed';
 type TraitTone = 'blue' | 'neutral';
 /**
  * محمد 2026-11-09: «همه بج‌ها رو نذاشتی مثلاً قبلاً نوبت گرفتید؛ باید یه ستاره باشه … رنگشم همون یکم آبی … منتخب هم همینطور».
@@ -110,10 +110,6 @@ type TraitTone = 'blue' | 'neutral';
  */
 const TRAITS: Array<{ match: RegExp; text?: string; icon: TraitIcon; tone: TraitTone; iconOnly: boolean }> = [
   { match: /قبل(ا|اً)[\s‌]*نوبت/, icon: 'star', tone: 'blue', iconOnly: false },
-  // محمد 2026-11-09: «چرا منتخب و قبلاً نوبت گرفته‌اید آیکونش یه جور … می‌خوام دوتاش درست باشه». منتخب نشانِ خودش (روزتِ
-  // تیک‌دار) را دارد، «قبلاً نوبت» ستاره؛ هر دو آبیِ ملایم.
-  // محمد 2026-11-10: «منتخب پذیرش۲۴ رو چرا با متن کردی … فقط ایکون باشه» — فقط آیکون (متن در تولتیپ)، بعد از «قبلاً نوبت».
-  { match: /منتخب\s*پذیرش\s*(24|۲۴)/, text: 'منتخب پذیرش۲۴', icon: 'award', tone: 'blue', iconOnly: true },
   { match: /خوش[\s‌]*برخورد/, text: 'خوش‌برخورد', icon: 'friendly', tone: 'neutral', iconOnly: true },
   { match: /کمترین[\s‌]*معطلی/, text: 'کمترین معطلی', icon: 'fast', tone: 'neutral', iconOnly: true },
 ];
@@ -128,7 +124,7 @@ export const traitsFromBadges = (badges?: Array<{ title?: string; icon?: string 
   const out: Array<{ text: string; icon: TraitIcon; known: boolean; tone: TraitTone; iconOnly: boolean }> = [];
   for (const badge of badges ?? []) {
     const title = String(badge?.title ?? '').trim();
-    if (!title) continue;
+    if (!title || /منتخب\s*پذیرش\s*(24|۲۴)/.test(title)) continue;
     const known = TRAITS.find(trait => trait.match.test(title));
     const trait = known
       ? { text: known.text ?? title, icon: known.icon, known: true, tone: known.tone, iconOnly: known.iconOnly }
@@ -140,7 +136,6 @@ export const traitsFromBadges = (badges?: Array<{ title?: string; icon?: string 
   const rank = (t: { text: string; iconOnly: boolean }) => {
     const i = TRAITS.findIndex(k => k.match.test(t.text));
     if (i === 0) return -2; // «قبلاً نوبت …» اول
-    if (i === 1) return -1; // بعد آیکونِ «منتخب پذیرش۲۴»
     return (t.iconOnly ? 0 : 100) + (i === -1 ? TRAITS.length : i);
   };
   return out.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map(x => x.t);
@@ -152,14 +147,7 @@ export const traitsFromBadges = (badges?: Array<{ title?: string; icon?: string 
  */
 const TraitGlyph = ({ icon }: { icon: TraitIcon }) => (
   <svg viewBox="0 0 24 24" className="block w-[13px] h-[13px] md:w-[14px] md:h-[14px]" aria-hidden>
-    {icon === 'award' ? (
-      // محمد 2026-11-10: تاج «حسِ خوبی نمی‌ده»؛ روزتِ قبلی «زیرش یه چیزی داشت». مُهرِ دندانه‌دارِ متقارن با ستاره‌ی سفید: «برگزیده».
-      // نه ستاره‌ی تنها («قبلاً نوبت» و کارتِ امروز)، نه تیک (تیکِ آبیِ تأییدِ کنارِ عکس)، و هیچ زائده‌ای زیرش نیست.
-      <>
-        <path d="M12.00 1.00L14.41 3.02L17.50 2.47L18.58 5.42L21.53 6.50L20.98 9.59L23.00 12.00L20.98 14.41L21.53 17.50L18.58 18.58L17.50 21.53L14.41 20.98L12.00 23.00L9.59 20.98L6.50 21.53L5.42 18.58L2.47 17.50L3.02 14.41L1.00 12.00L3.02 9.59L2.47 6.50L5.42 5.42L6.50 2.47L9.59 3.02z" fill="currentColor" strokeLinejoin="round" />
-        <path d="M12 6.9l1.55 3.15 3.45.5-2.5 2.44.59 3.44L12 14.8l-3.09 1.63.59-3.44L7 10.55l3.45-.5z" fill="#fff" />
-      </>
-    ) : icon === 'friendly' ? (
+    {icon === 'friendly' ? (
       // محمد 2026-11-10: «دیزاین ایکون خوش برخورد اصلا خوب نشده». قلب با دستِ دست‌داده: برخوردِ گرم و محترمانه با بیمار
       // (نه چهره‌ی راضی که «رضایت» را می‌رساند، نه حبابِ گفت‌وگو)
       <>
