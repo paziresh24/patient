@@ -167,9 +167,12 @@ const DesktopDrawerPanel = ({
               surface === 'grey' ? 'bg-slate-100' : 'bg-white',
               'rounded-2xl ring-1 ring-slate-200/80 shadow-[0_24px_64px_rgba(23,23,23,0.14)]',
               'transition-[height] duration-300',
-              expanded ? 'h-[calc(100dvh_-_2.5rem)]'
-              : fullHeight ? 'h-[min(88dvh,calc(100dvh_-_2.5rem))]'
-              : 'max-h-[min(85vh,36rem)]',
+              // پشتیبانی مرورگرهای قدیمی (Chrome/WebView <108): بدون @supports، کل قاعده dvh نادیده گرفته می‌شود
+              expanded
+                ? 'h-[calc(100vh_-_2.5rem)] supports-[height:100dvh]:h-[calc(100dvh_-_2.5rem)]'
+                : fullHeight
+                ? 'h-[min(88vh,calc(100vh_-_2.5rem))] supports-[height:100dvh]:h-[min(88dvh,calc(100dvh_-_2.5rem))]'
+                : 'max-h-[min(85vh,36rem)]',
             )}
           >
             <div
@@ -257,7 +260,13 @@ const MobileDrawerPanel = ({
           className={classNames(
             'fixed inset-x-0 bottom-0 flex flex-col rounded-t-[24px] outline-none focus:outline-none focus-visible:outline-none',
             surface === 'grey' ? 'bg-slate-100' : 'bg-white',
-            growOnScroll ? 'h-[94dvh] max-h-[94dvh]' : fullHeight ? 'h-[90dvh] max-h-[90dvh]' : 'max-h-[90dvh]',
+            // پیش‌فرض vh + ارتقا با @supports به dvh: اگر هم‌زمان هر دو کلاس ساده می‌آمدند، تیلویند vh را بعد از dvh می‌چید و در مرورگرهای جدید اولویت dvh را خراب می‌کرد.
+            // در مرورگرهای قدیمی (< Chrome 108، مثل Huawei Y7 2019 به‌روزنشده) بلوک @supports نادیده گرفته می‌شود و vh ارتفاع را نگه می‌دارد تا لیست اسکرول بماند.
+            growOnScroll
+              ? 'h-[94vh] max-h-[94vh] supports-[height:100dvh]:h-[94dvh] supports-[height:100dvh]:max-h-[94dvh]'
+              : fullHeight
+              ? 'h-[90vh] max-h-[90vh] supports-[height:100dvh]:h-[90dvh] supports-[height:100dvh]:max-h-[90dvh]'
+              : 'max-h-[90vh] supports-[height:100dvh]:max-h-[90dvh]',
           )}
           style={{ zIndex: DRAWER_BASE_Z + 1 + level * 10 }}
           dir="rtl"
