@@ -48,15 +48,17 @@ describe('Factor (visitFeeV2) wallet parity with regular factor', () => {
     });
   });
 
-  it('when wallet covers full amount, shows wallet + saman_topups and full payable amount (not 0)', () => {
-    mockBalance.mockReturnValue({ data: { data: { balance: 2000000 } }, isLoading: false });
+  it('when wallet covers full amount, shows wallet + online bank card and full payable amount (not 0)', () => {
+    mockBalance.mockReturnValue({ data: { data: { data: { balance: 2000000 } } }, isLoading: false, isSuccess: true });
     mockPaymentMethods.mockReturnValue({
       data: {
         data: {
-          payment_methods: [
-            { payment_method: 'wallet', title: 'کیف پول', html_content: '', logo: '', display_amount: '' },
-            { payment_method: 'saman_topups', title: 'درگاه پرداخت سامان', html_content: '', logo: '', display_amount: '' },
-          ],
+          data: {
+            payment_methods: [
+              { payment_method: 'wallet', title: 'کیف پول', html_content: '', logo: '', display_amount: '' },
+              { payment_method: 'saman_topups', title: 'درگاه پرداخت سامان', html_content: '', logo: '', display_amount: '' },
+            ],
+          },
         },
       },
       isFetching: false,
@@ -79,20 +81,22 @@ describe('Factor (visitFeeV2) wallet parity with regular factor', () => {
     );
 
     expect(screen.getByText('کیف پول')).toBeVisible();
-    expect(screen.getByText('درگاه پرداخت سامان')).toBeVisible();
+    expect(screen.getByText('پرداخت آنلاین با کارت بانکی')).toBeVisible();
     expect(onSelectionChange).toHaveBeenCalledWith('wallet', false);
     expect(onPreviewPayableChange).toHaveBeenLastCalledWith(1500000);
   });
 
   it('when wallet is partial, deducts wallet from payable and keeps bank gateways', () => {
-    mockBalance.mockReturnValue({ data: { data: { balance: 500000 } }, isLoading: false });
+    mockBalance.mockReturnValue({ data: { data: { data: { balance: 500000 } } }, isLoading: false, isSuccess: true });
     mockPaymentMethods.mockReturnValue({
       data: {
         data: {
-          payment_methods: [
-            { payment_method: 'saman', title: 'درگاه پرداخت سامان', html_content: '', logo: '', display_amount: '' },
-            { payment_method: 'mellat', title: 'به پرداخت ملت', html_content: '', logo: '', display_amount: '' },
-          ],
+          data: {
+            payment_methods: [
+              { payment_method: 'saman', title: 'درگاه پرداخت سامان', html_content: '', logo: '', display_amount: '' },
+              { payment_method: 'mellat', title: 'به پرداخت ملت', html_content: '', logo: '', display_amount: '' },
+            ],
+          },
         },
       },
       isFetching: false,
@@ -112,8 +116,7 @@ describe('Factor (visitFeeV2) wallet parity with regular factor', () => {
       />,
     );
 
-    expect(screen.getByText('درگاه پرداخت سامان')).toBeVisible();
-    expect(screen.getByText('به پرداخت ملت')).toBeVisible();
+    expect(screen.getByText('پرداخت آنلاین با کارت بانکی')).toBeVisible();
     expect(onPreviewPayableChange).toHaveBeenLastCalledWith(1000000);
   });
 });
