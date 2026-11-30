@@ -64,15 +64,22 @@ const cleanDigits = (s?: string | null) => toEnDigits(s).replace(/\D/g, '');
 /** Auto-formats Persian/English digits into YYYY/MM/DD without ugly underscores, and lets Backspace step cleanly past slashes. */
 function formatJalaliTyping(prev: string, raw: string): string {
   let next = toEnDigits(raw).replace(/[^\d/]/g, '');
-  if (next.length < toEnDigits(prev).length && next.endsWith('/')) {
+  const prevEn = toEnDigits(prev);
+  if (next.length < prevEn.length && next.endsWith('/')) {
     next = next.slice(0, -1);
   }
   if (next.includes('/')) {
-    const parts = next.split('/').slice(0, 3);
-    const capped = [parts[0]?.slice(0, 4), parts[1]?.slice(0, 2), parts[2]?.slice(0, 2)].filter(x => x !== undefined);
-    return toFaDigits(capped.join('/'));
+    const parts = next.split('/');
+    // Preserve explicit user slashes (e.g. `1372/3/5` or `1372/`), while spilling contiguous digits typed on a numeric keypad (`1372/120` -> `1372/12/0`).
+    const p0 = parts[0] ?? '';
+    const p1 = parts[1] ?? '';
+    const p2 = parts.slice(2).join('');
+    if (p0.length <= 4 && p1.length <= 2 && parts.length <= 3) {
+      const capped = [p0, parts.length > 1 ? p1 : undefined, parts.length > 2 ? p2.slice(0, 2) : undefined].filter(x => x !== undefined);
+      return toFaDigits(capped.join('/'));
+    }
   }
-  const d = next.slice(0, 8);
+  const d = next.replace(/\D/g, '').slice(0, 8);
   const formatted = d.length > 6 ? `${d.slice(0, 4)}/${d.slice(4, 6)}/${d.slice(6)}` : d.length > 4 ? `${d.slice(0, 4)}/${d.slice(4)}` : d;
   return toFaDigits(formatted);
 }
@@ -80,23 +87,30 @@ function formatJalaliTyping(prev: string, raw: string): string {
 /** Dates of birth entered manually when the insurance gateway did not return one (e.g. uninsured / Armed Forces). */
 const LS_BIRTH = 'search_person_birth';
 const EMPTY: Record<string, string> = {};
-let births: Record<string, string> | null = null;
+let birthsRaw: string | null | undefined;
+let birthsMap: Record<string, string> = EMPTY;
 const birthListeners = new Set<() => void>();
 const loadBirths = (): Record<string, string> => {
   if (typeof window === 'undefined') return EMPTY;
-  const raw = window.localStorage.getItem(LS_BIRTH);
+  let raw: string | null = null;
+  try {
+    raw = window.localStorage.getItem(LS_BIRTH);
+  } catch {
+    return birthsMap;
+  }
+  if (raw === birthsRaw) return birthsMap;
+  birthsRaw = raw;
   if (!raw) {
-    births = EMPTY;
+    birthsMap = EMPTY;
     return EMPTY;
   }
-  if (births && births !== EMPTY) return births;
   try {
     const v = JSON.parse(raw);
-    births = v && typeof v === 'object' && !Array.isArray(v) ? v : EMPTY;
+    birthsMap = v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length > 0 ? v : EMPTY;
   } catch {
-    births = EMPTY;
+    birthsMap = EMPTY;
   }
-  return births as Record<string, string>;
+  return birthsMap;
 };
 function useBirths(): Record<string, string> {
   return useSyncExternalStore(
@@ -109,9 +123,12 @@ function useBirths(): Record<string, string> {
   );
 }
 function saveBirth(key: string, iso: string) {
-  births = { ...loadBirths(), [key]: iso };
+  const next = { ...loadBirths(), [key]: iso };
+  const json = JSON.stringify(next);
+  birthsMap = next;
+  birthsRaw = json;
   try {
-    window.localStorage.setItem(LS_BIRTH, JSON.stringify(births));
+    window.localStorage.setItem(LS_BIRTH, json);
   } catch {
     /* ignore */
   }
@@ -124,11 +141,23 @@ function clearBirth(key: string) {
   if (!(key in cur)) return;
   const next = { ...cur };
   delete next[key];
-  births = Object.keys(next).length ? next : EMPTY;
-  try {
-    window.localStorage.setItem(LS_BIRTH, JSON.stringify(next));
-  } catch {
-    /* ignore */
+  if (Object.keys(next).length) {
+    const json = JSON.stringify(next);
+    birthsMap = next;
+    birthsRaw = json;
+    try {
+      window.localStorage.setItem(LS_BIRTH, json);
+    } catch {
+      /* ignore */
+    }
+  } else {
+    birthsMap = EMPTY;
+    birthsRaw = null;
+    try {
+      window.localStorage.removeItem(LS_BIRTH);
+    } catch {
+      /* ignore */
+    }
   }
   birthListeners.forEach(l => l());
 }
@@ -677,8 +706,10 @@ export function BirthEditPanel({ onDone }: { onDone: () => void }) {
 function BirthEditForm({ personKey, initialIso, onDone }: { personKey: string; initialIso?: string; onDone: () => void }) {
   const [val, setVal] = useState(() => (initialIso ? isoToPersianText(initialIso) ?? '' : ''));
   const iso = persianToIso(val);
-  const enDigitsOnly = cleanDigits(val);
-  const showErr = enDigitsOnly.length === 8 && !iso;
+  const enVal = toEnDigits(val);
+  const enDigitsOnly = cleanDigits(enVal);
+  const completeShape = enDigitsOnly.length === 8 || /^\d{4}\/\d{1,2}\/\d{1,2}$/.test(enVal);
+  const showErr = completeShape && !iso;
 
   return (
     <form
@@ -698,7 +729,10 @@ function BirthEditForm({ personKey, initialIso, onDone }: { personKey: string; i
         dir="ltr"
         maxLength={10}
         value={val}
-        onChange={e => setVal(prev => formatJalaliTyping(prev, e.target.value))}
+        onChange={e => {
+          const rawVal = e.target.value;
+          setVal(prev => formatJalaliTyping(prev, rawVal));
+        }}
         error={showErr}
         helperText={showErr ? 'تاریخ واردشده معتبر نیست؛ مثال: ۱۳۷۲/۱۲/۰۳' : 'تعرفهٔ ویزیت برخی پزشکان برای کودکان و بزرگسالان متفاوت است.'}
         className="text-center text-base tracking-wider"

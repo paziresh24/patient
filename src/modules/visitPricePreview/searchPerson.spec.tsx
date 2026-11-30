@@ -132,7 +132,25 @@ describe('SearchInsurancePanel (Booking-aligned design)', () => {
     fireEvent.change(input, { target: { value: '13721403' } });
     expect(saveBtn.disabled).toBe(true);
 
-    // Valid 8-digit input auto-formats to Persian YYYY/MM/DD and enables save
+    // Key-by-key numeric keypad typing (without slashes): 1 -> 13 -> 137 -> 1372 -> 1372/1 -> 1372/12 -> 1372/12/0 -> 1372/12/03
+    fireEvent.change(input, { target: { value: '' } });
+    for (const digit of ['1', '3', '7', '2', '1', '2', '0', '3']) {
+      fireEvent.change(input, { target: { value: `${input.value}${digit}` } });
+    }
+    expect(input.value).toBe('۱۳۷۲/۱۲/۰۳');
+    expect(saveBtn.disabled).toBe(false);
+
+    // Backspace across auto-inserted slashes does not get stuck
+    fireEvent.change(input, { target: { value: '۱۳۷۲/۱۲/۰' } });
+    fireEvent.change(input, { target: { value: '۱۳۷۲/۱۲/' } });
+    expect(input.value).toBe('۱۳۷۲/۱۲');
+
+    // Explicit 1-digit month/day with slashes (`1372/3/5`) also stays valid
+    fireEvent.change(input, { target: { value: '1372/3/5' } });
+    expect(input.value).toBe('۱۳۷۲/۳/۵');
+    expect(saveBtn.disabled).toBe(false);
+
+    // Put back 1372/12/03 and submit
     fireEvent.change(input, { target: { value: '13721203' } });
     expect(input.value).toBe('۱۳۷۲/۱۲/۰۳');
     expect(saveBtn.disabled).toBe(false);
