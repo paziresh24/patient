@@ -3,6 +3,7 @@ import { VardastWorkflowAppPopupAction } from '@/modules/hami/apis/parseVardastA
 import { vardastType } from '@/modules/hami/components/chatAssistantTypography';
 import { AppFrame } from '@/modules/hamdast/appFrame';
 import { HamdastAppModal } from '@/modules/hamdast/components/appModal';
+import { buildVardastActionFrameQueries } from '@/modules/hami/utils/buildVardastActionFrameQueries';
 import { prefetchVardastActionEmbed } from '@/modules/hami/utils/prefetchVardastActionEmbed';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
@@ -23,12 +24,12 @@ export const ChatAssistantActionTags = ({ chatId, actions, appointmentId }: Chat
   const frameQueries = useMemo(
     () =>
       activeAction
-        ? {
-            'hami.chat_id': chatId,
-            open_from: 'vardast',
-            ...(appointmentId ? { appointment_id: appointmentId } : {}),
-            ...activeAction.parameters,
-          }
+        ? buildVardastActionFrameQueries({
+            chatId,
+            action: activeAction,
+            appointmentId,
+            origin: typeof window !== 'undefined' ? window.location.origin : undefined,
+          })
         : null,
     [activeAction, appointmentId, chatId],
   );
