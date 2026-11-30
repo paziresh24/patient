@@ -714,6 +714,66 @@ function Fold({
   );
 }
 
+function LivePatientFold({ name, nationalCode, cell }: { name?: string; nationalCode?: unknown; cell?: unknown }) {
+  const [open, setOpen] = useState(false);
+  const nc = nationalCode != null ? String(nationalCode).trim() : '';
+  const mobile = cell != null ? mobileText(cell) : '';
+  const hasDetails = Boolean(nc || mobile);
+  if (!name && !hasDetails) return null;
+
+  const detailRows = (
+    <>
+      {nc && (
+        <div className="flex items-center justify-between gap-4 text-[12px] leading-5">
+          <span className="text-slate-400 shrink-0">کدملی</span>
+          <span className="font-medium text-left text-slate-700 tabular-nums">{nc}</span>
+        </div>
+      )}
+      {mobile && (
+        <div className="flex items-center justify-between gap-4 text-[12px] leading-5">
+          <span className="text-slate-400 shrink-0">شماره موبایل</span>
+          <span className="font-medium text-left text-slate-700 tabular-nums">{mobile}</span>
+        </div>
+      )}
+    </>
+  );
+
+  return (
+    <div className="pt-2 border-0 border-t border-solid border-slate-100" data-testid="receipt-patient">
+      {hasDetails ? (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen(o => !o)}
+            className="flex items-center justify-between w-full text-[13px] leading-6 text-right"
+            data-testid="receipt-patient-toggle"
+          >
+            <span className="text-slate-500 shrink-0">اطلاعات مراجع</span>
+            <span className="inline-flex items-center gap-1 font-medium text-left text-slate-900">
+              {name || (open ? 'بستن' : 'مشاهده')}
+              <span data-share-hide="true" className="inline-flex">
+                <ChevronDown {...IC} className={`text-slate-400 transition-transform ${open ? 'rotate-180' : ''}`} />
+              </span>
+            </span>
+          </button>
+          {open ? (
+            <div className="mt-1.5 space-y-1.5" data-testid="receipt-patient-details">
+              {detailRows}
+            </div>
+          ) : (
+            <div className="hidden mt-1.5 space-y-1.5" data-export-only="true" data-testid="receipt-patient-export">
+              {detailRows}
+            </div>
+          )}
+        </>
+      ) : (
+        <Row label="اطلاعات مراجع">{name}</Row>
+      )}
+    </div>
+  );
+}
+
 function TimeFirstReceipt(d: Data) {
   const { t, pay, visit, report, deadline } = d;
   const ticketRef = useRef<HTMLDivElement>(null);
@@ -785,12 +845,9 @@ function TimeFirstReceipt(d: Data) {
       {t.patient?.cell && <Row label="شماره موبایل">{mobileText(t.patient.cell)}</Row>}
     </>
   );
-  // live: always written out inside the ticket (it is in the PDF, so no toggle to collapse it out); preview: today's fold
+  // live: compact single row by default (tap opens national code & mobile); export-only block keeps PDF complete
   const patientFold = live ? (
-    <div data-testid="receipt-patient">
-      <p className="py-1 text-[13px] font-medium text-slate-800">اطلاعات مراجعه‌کننده</p>
-      <div className="pt-2 space-y-2">{patientRows}</div>
-    </div>
+    <LivePatientFold name={d.patient} nationalCode={t.patient?.national_code} cell={t.patient?.cell} />
   ) : (
     <Fold title="اطلاعات مراجعه‌کننده" testId="receipt-patient">
       {patientRows}
@@ -952,8 +1009,8 @@ function TimeFirstReceipt(d: Data) {
           {ahead && t.center?.waiting_time && <Row label="میانگین زمان انتظار در مرکز">{t.center.waiting_time}</Row>}
         </div>
 
-        {/* live: who the booking is for, open and inside the ticket (downloaded with it), as today's receipt */}
-        {live && <div className="px-4 pb-3">{patientFold}</div>}
+        {/* live: compact patient row by default (tap expands details; PDF export always includes full details) */}
+        {live && patientFold && <div className="px-4 pb-3">{patientFold}</div>}
 
         <Cut />
 

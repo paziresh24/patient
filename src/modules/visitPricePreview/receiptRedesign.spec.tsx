@@ -839,17 +839,41 @@ describe('live rollout: complete and correct in every state (audit 2026-11-17)',
     expect(links).toEqual(['tel:02122334455', 'tel:09121234567']);
   });
 
-  it('4: patient name, national code and mobile are open inside the ticket (the PDF)', async () => {
-    live(real(NOW + 30 * HOUR));
+  it('4: live patient info starts compact and closed, opens on click, and stays inside PDF export', async () => {
+    const { unmount } = live(real(NOW + 30 * HOUR));
     const ticket = await screen.findByTestId('receipt-ticket');
     const fold = screen.getByTestId('receipt-patient');
     expect(ticket.contains(fold)).toBe(true);
-    expect(fold.tagName).toBe('DIV'); // written out, no toggle (it is in the PDF)
-    for (const v of ['علی رضایی', '0012345678', '09120000000']) {
-      const el = screen.getByText(v);
-      expect(ticket.contains(el)).toBe(true);
-      expect(el.closest('[data-share-hide]')).toBeNull();
-    }
+    expect(fold.tagName).toBe('DIV');
+    const toggle = screen.getByTestId('receipt-patient-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.getByText('علی رضایی')).toBeTruthy();
+    expect(screen.queryByTestId('receipt-patient-details')).toBeNull();
+    const exp = screen.getByTestId('receipt-patient-export');
+    expect(exp.className).toContain('hidden');
+    expect(exp.getAttribute('data-export-only')).toBe('true');
+    expect(ticket.contains(exp)).toBe(true);
+    expect(exp.closest('[data-share-hide]')).toBeNull();
+    expect(exp.textContent).toContain('0012345678');
+    expect(exp.textContent).toContain('09120000000');
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    const details = screen.getByTestId('receipt-patient-details');
+    expect(details.textContent).toContain('0012345678');
+    expect(details.textContent).toContain('09120000000');
+    expect(screen.queryByTestId('receipt-patient-export')).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('receipt-patient-details')).toBeNull();
+    unmount();
+
+    // when neither national code nor mobile exists, no toggle chevron is rendered
+    live(real(NOW + 30 * HOUR, { patient: { name: 'علی', family: 'رضایی' } }));
+    await screen.findByTestId('receipt-ticket');
+    expect(screen.queryByTestId('receipt-patient-toggle')).toBeNull();
+    expect(screen.getByText('علی رضایی')).toBeTruthy();
   });
 
   it('6: the date has no year (owner 2026-11-18)', async () => {
