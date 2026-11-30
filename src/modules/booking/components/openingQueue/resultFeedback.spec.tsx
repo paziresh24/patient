@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import ResultFeedback, { claritySession } from './resultFeedback';
+import ResultFeedback, { clarityMetadata, claritySession } from './resultFeedback';
 
 const sendFeedback = jest.fn(async (_ticketId: string, score: number, _extra?: unknown) => score);
 jest.mock('@/common/apis/services/booking/openingQueue', () => ({
@@ -29,7 +29,10 @@ describe('ResultFeedback on the receipt (only the ticket id is known there)', ()
   it('«بد» first asks what was wrong, then sends the words with the Clarity recording of the visit', async () => {
     document.cookie = '_clck=abc123%7C2%7Cfr5%7C0%7C1; path=/';
     document.cookie = '_clsk=s9x8y7%7C1732860000000%7C3%7C1%7Cq.clarity.ms%2Fcollect; path=/';
-    const clarity = jest.fn();
+    // Clarity answers its metadata without ids (older tag): the cookies are the fallback
+    const clarity = jest.fn((command: string, callback?: (data: unknown) => void) => {
+      if (command === 'metadata') callback?.(undefined);
+    });
     (window as unknown as { clarity: jest.Mock }).clarity = clarity;
     render(<ResultFeedback ticket={{ ticket_id: 't-bad' }} />);
     fireEvent.click(screen.getByRole('button', { name: 'بد' }));
@@ -46,5 +49,18 @@ describe('ResultFeedback on the receipt (only the ticket id is known there)', ()
   it('no Clarity cookies: no recording, nothing made up', () => {
     expect(claritySession('')).toBeNull();
     expect(claritySession('_clck=../evil|1; _clsk=ok1234|2')).toBeNull();
+  });
+
+  it('Clarity without cookies: the ids come from clarity(\'metadata\')', async () => {
+    const clarity = jest.fn((command: string, callback?: (data: unknown) => void) => {
+      if (command === 'metadata') callback?.({ projectId: '4zn9fqioi8', userId: '1asncba', sessionId: 'pzv2jz', pageNum: 1 });
+    });
+    (window as unknown as { clarity: unknown }).clarity = clarity;
+    await expect(clarityMetadata()).resolves.toEqual({ user: '1asncba', session: 'pzv2jz' });
+    // Clarity never answers: no wait beyond the limit, and nothing made up
+    (window as unknown as { clarity: unknown }).clarity = jest.fn();
+    document.cookie = '_clck=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    document.cookie = '_clsk=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
+    await expect(clarityMetadata(20)).resolves.toBeNull();
   });
 });

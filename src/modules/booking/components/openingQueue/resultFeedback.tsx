@@ -22,6 +22,41 @@ export const claritySession = (cookie: string = typeof document === 'undefined' 
   return user && session ? { user, session } : null;
 };
 
+/**
+ * The site's Clarity runs without cookies (consent denied, 2026-11-30: every «بد» came with no recording), so the ids
+ * are asked from Clarity itself (`clarity('metadata', cb)` gives { userId, sessionId } with or without cookies);
+ * the cookies are only the fallback. Gives up after `waitMs` (Clarity not loaded, e.g. in some app webviews).
+ */
+export const clarityMetadata = (waitMs = 1500): Promise<{ user: string; session: string } | null> =>
+  new Promise(resolve => {
+    const fromCookies = () => claritySession();
+    const clarity = typeof window === 'undefined' ? undefined : (window as unknown as { clarity?: (...args: unknown[]) => void }).clarity;
+    if (!clarity) return resolve(fromCookies());
+    let done = false;
+    const finish = (value: { user: string; session: string } | null) => {
+      if (done) return;
+      done = true;
+      resolve(value);
+    };
+    const timer = setTimeout(() => finish(fromCookies()), waitMs);
+    try {
+      clarity(
+        'metadata',
+        (data: { userId?: string; sessionId?: string } | undefined) => {
+          clearTimeout(timer);
+          const ok = (id: unknown) => typeof id === 'string' && /^[a-z0-9]{4,40}$/i.test(id);
+          finish(data && ok(data.userId) && ok(data.sessionId) ? { user: data.userId as string, session: data.sessionId as string } : fromCookies());
+        },
+        false,
+        true,
+        true,
+      );
+    } catch {
+      clearTimeout(timer);
+      finish(fromCookies());
+    }
+  });
+
 const markRecording = (ticketId: string) => {
   try {
     const clarity = (window as unknown as { clarity?: (...args: unknown[]) => void }).clarity;
@@ -94,7 +129,7 @@ export const ResultFeedback = ({
       kept = await sendOpeningQueueFeedback(
         ticket.ticket_id,
         score,
-        score === 1 ? { text: text.trim().slice(0, 1000), session: claritySession() } : {},
+        score === 1 ? { text: text.trim().slice(0, 1000), session: await clarityMetadata() } : {},
       );
     } catch {
       // an answer that did not reach the service is not asked for again in this visit
