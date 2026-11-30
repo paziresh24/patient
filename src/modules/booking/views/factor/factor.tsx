@@ -152,7 +152,13 @@ export const Factor = (props: FactorProps) => {
   const corporateMember = useCorporateMember();
   const corporateMethod = !onlyBankMethods && corporateMember && centerId === CENTERS.CONSULT && paymentMethodsData ? corporatePaymentMethodFor(corporateMember.plan) : null;
   const allPaymentMethods = corporateMethod ? [corporateMethod, ...basePaymentMethods] : basePaymentMethods;
-  const paymentMethods = onlyBankMethods ? allPaymentMethods.filter(m => isCheckoutPaymentMethod(m.payment_method)) : allPaymentMethods;
+  const isCheckoutOrWalletMethod = (method?: string | null) => {
+    const value = String(method ?? '').trim();
+    if (!value) return false;
+    if (value.toLowerCase().startsWith('wallet')) return true;
+    return isCheckoutPaymentMethod(value.replace(/_topups(?:\+\d+)?$/i, ''));
+  };
+  const paymentMethods = onlyBankMethods ? allPaymentMethods.filter(m => isCheckoutOrWalletMethod(m.payment_method)) : allPaymentMethods;
   const isCorporateSelected = !!corporateMethod && selectedPaymentMethod === CORPORATE_PAYMENT_METHOD;
   const additionalContent = paymentMethodsData?.data?.data?.additional_html || '';
   const payment_description_html = paymentMethodsData?.data?.data?.payment_description_html || '';
@@ -165,13 +171,15 @@ export const Factor = (props: FactorProps) => {
   };
 
   const walletBalanceRial = typeof balance?.data?.data?.balance === 'number' ? balance.data.data.balance : 0;
-  const totalPriceRial = totalPrice != null && totalPrice !== '' ? Number(totalPrice) : NaN;
+  const effectiveTotalPrice = v2Invoice ? String((v2Invoice.shareToman + v2Invoice.vatToman) * 10) : totalPrice;
+  const totalPriceRial = effectiveTotalPrice != null && effectiveTotalPrice !== '' ? Number(effectiveTotalPrice) : NaN;
   const isWalletMethodSelected = String(selectedPaymentMethod || '')
     .toLowerCase()
     .startsWith('wallet');
   const isPayingFullyFromWallet = isWalletMethodSelected && Number.isFinite(totalPriceRial) && walletBalanceRial >= totalPriceRial;
   const extraWalletTopupRial = extraWalletTopupEnabled && !isPayingFullyFromWallet ? tomanToRial(extraWalletTopupToman) : 0;
   const showExtraWalletTopup =
+    !v2Invoice &&
     isExtraWalletTopupFeatureOn &&
     isLogin &&
     !loading &&
@@ -263,7 +271,6 @@ export const Factor = (props: FactorProps) => {
                   ]
                 : undefined
             }
-            walletAlwaysFirst
             walletAmount={balance?.data?.data?.balance}
             notes={v2Invoice.lines}
             loading={isLogin && balanceLoading}
