@@ -1760,10 +1760,31 @@ export function useSelfInsurance() {
   return { has, text: has ? insText(ins) : '', forName: st.forWhom ? st.forName : undefined };
 }
 
+let editTargetLabel = '';
+const editTitleListeners = new Set<() => void>();
+export function setEditTargetLabel(label: string) {
+  if (editTargetLabel === label) return;
+  editTargetLabel = label;
+  editTitleListeners.forEach(l => l());
+}
+
 /** the sheet header of the insurance edit page: whose insurance it is (the name kept with the choice) */
 export function InsuranceEditTitle() {
   const st = usePreviewStore();
   return <>{st.forWhom && st.forName ? `بیمهٔ ${st.forName}` : 'بیمهٔ خودم'}</>;
+}
+
+/** the sheet header of the birth-date page: whose birth date is being entered or edited */
+export function BirthEditTitle() {
+  const label = useSyncExternalStore(
+    l => {
+      editTitleListeners.add(l);
+      return () => editTitleListeners.delete(l);
+    },
+    () => editTargetLabel,
+    () => '',
+  );
+  return <>{label ? `تاریخ تولد ${label}` : 'تاریخ تولد'}</>;
 }
 
 /**
