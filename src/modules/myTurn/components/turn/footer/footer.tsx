@@ -44,6 +44,7 @@ import { OnlineVisitChannel } from '../turnType';
 import axios from 'axios';
 import { growthbook } from '@/common/growthbook/client';
 import { useGetCancellationPolicyStatus } from '@/common/apis/services/booking/cancellationPolicy';
+import { newPaymentRefundableNow, turnCommerceV2 } from '@/modules/visitPricePreview/receiptLuthuliRollout';
 const { publicRuntimeConfig } = getConfig();
 
 interface TurnFooterProps {
@@ -73,6 +74,9 @@ interface TurnFooterProps {
   notRefundable?: boolean;
   possibilityBeingVisited?: boolean;
   serverId: number;
+  bookParams?: unknown;
+  bookStartTimestamp?: number;
+  serverNow?: number;
 }
 
 export const TurnFooter: React.FC<TurnFooterProps> = props => {
@@ -103,6 +107,9 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
     notRefundable,
     isDelete,
     serverId,
+    bookParams,
+    bookStartTimestamp,
+    serverNow,
   } = props;
   const { t } = useTranslation('patient/appointments');
   const { handleOpen: handleOpenQueueModal, modalProps: queueModalProps } = useModal();
@@ -163,16 +170,25 @@ export const TurnFooter: React.FC<TurnFooterProps> = props => {
   // فقط وقتی سیاست لغو صریحاً «پرداخت‌شده و قابل استرداد» گفته.
   // ویزیت آنلاین: `refundable` سیاست لغو (مهلت ساعتی پزشک) بر آن اعمال نمی‌شود؛ لغو ویزیت آنلاین همیشه مسترد می‌شود
   // (حتی بعد از زمان نوبت؛ UI امروز هم این مقدار را فقط برای server_id≠1 نشان می‌دهد). پس آنجا فقط is_paid لازم است.
+  // دیزاین جدید پرداخت: سیاست لغوِ قدیمی برایش refundable:false می‌گوید؛ snapshot قفل‌شدهٔ نوبت (پیش‌پرداخت، در مهلت ۱۰۰٪) جای آن می‌نشیند.
+  // کتیبه نوبت را با کد پیگیری پیدا می‌کند، نه UUID. فقط همین نوبت‌ها؛ بقیه مثل قبل.
+  const newPaymentRefundNow =
+    !isRequestVisitTurn &&
+    !isOnlineVisitTurn &&
+    !notRefundable &&
+    !!trackingCode &&
+    newPaymentRefundableNow(turnCommerceV2(bookParams), bookStartTimestamp, serverNow ?? Date.now() / 1000);
   const refundChoice = useRefundDestinationChoice({
-    bookId: id,
+    bookId: newPaymentRefundNow ? String(trackingCode) : id,
     isOpen: removeTurnProp.isOpen,
     // notRefundable (refundable=0 فهرست نوبت‌ها) هم همان مهلت است؛ برای ویزیت آنلاین (مثلاً نوبت expired) اعمال نمی‌شود.
     eligible:
-      !isRequestVisitTurn &&
-      (isOnlineVisitTurn || !notRefundable) &&
-      getCancellationPolicyStatus.isSuccess &&
-      !!cancellationPolicy?.is_paid &&
-      (isOnlineVisitTurn || !!cancellationPolicy?.refundable),
+      newPaymentRefundNow ||
+      (!isRequestVisitTurn &&
+        (isOnlineVisitTurn || !notRefundable) &&
+        getCancellationPolicyStatus.isSuccess &&
+        !!cancellationPolicy?.is_paid &&
+        (isOnlineVisitTurn || !!cancellationPolicy?.refundable)),
     context: {
       page: 'appointments',
       request_visit: isRequestVisitTurn,
