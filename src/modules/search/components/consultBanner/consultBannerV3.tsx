@@ -1,4 +1,5 @@
 import { getImageUrl } from '@/common/utils/getImageUrl';
+import { isPicUserImageUrl } from '@/common/utils/picUserImageUrl';
 import { isDefaultDoctorProfileImage } from '@/modules/profile/utils/doctorProfileImageUrl';
 import getConfig from 'next/config';
 import { useEffect, useState } from 'react';
@@ -9,6 +10,12 @@ const PHOTOS = 12;
 const MARQUEE_MIN = 6;
 
 const faNum = (n: number) => n.toLocaleString('fa-IR');
+
+const toThumbImageUrl = (src: string, cdn?: string) => {
+  const url = getImageUrl(src, cdn);
+  if (!isPicUserImageUrl(url) || /[?&]p=thumb(?:&|$)/.test(url)) return url;
+  return `${url}${url.includes('?') ? '&' : '?'}p=thumb`;
+};
 
 const readyCount = (result: unknown, nowMs: number): number =>
   Array.isArray(result)
@@ -134,11 +141,13 @@ export const ConsultBannerV3 = ({ barRef, testId = 'consult-banner', category, r
                   {photos.map(p => (
                     <span key={p.id} className="relative -ms-3 h-[42px] w-[42px] shrink-0">
                       <img
-                        src={getImageUrl(p.src, cdn)}
+                        src={toThumbImageUrl(p.src, cdn)}
                         alt=""
                         width={42}
                         height={42}
-                        decoding="async"
+                        loading="eager"
+                        decoding="sync"
+                        fetchPriority={k === 0 ? 'high' : undefined}
                         className="h-[42px] w-[42px] rounded-full bg-slate-200 object-cover shadow-[0_0_0_2.5px_#ffffff]"
                       />
                     </span>
@@ -152,13 +161,14 @@ export const ConsultBannerV3 = ({ barRef, testId = 'consult-banner', category, r
             {photos.slice(0, 3).map((p, i) => (
               <span key={p.id} className={`relative h-[34px] w-[34px] shrink-0${i ? ' -ms-2.5' : ''}`} style={{ zIndex: 5 - i }}>
                 <img
-                  src={getImageUrl(p.src, cdn)}
+                  src={toThumbImageUrl(p.src, cdn)}
                   alt=""
                   width={34}
                   height={34}
-                  decoding="async"
-                  loading="lazy"
-                  className="h-[34px] w-[34px] rounded-full object-cover ring-2 ring-white"
+                  loading="eager"
+                  decoding="sync"
+                  fetchPriority="high"
+                  className="h-[34px] w-[34px] rounded-full bg-slate-200 object-cover ring-2 ring-white"
                 />
                 <span className="absolute bottom-0 end-0 h-[9px] w-[9px] rounded-full bg-emerald-500 ring-2 ring-white" />
               </span>
