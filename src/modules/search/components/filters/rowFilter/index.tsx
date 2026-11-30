@@ -418,7 +418,7 @@ export const MobileRowFilter = () => {
                 modern={newFilterSheet}
                 // the new look opens the insurance page of the SAME filter sheet (one design for every filter)
                 onOpen={
-                  newFilterSheet
+                  newFilterSheet && personal
                     ? () => {
                         setSheetView('insurance');
                         handleOpenFiltersModal();

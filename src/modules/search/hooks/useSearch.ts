@@ -297,16 +297,16 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const isConsult = useMemo(() => query.turn_type === 'consult', [query.turn_type]);
 
   const baseShownResult = useMemo(() => {
-    if (vfRankToken) setVfServerPricesFromSearch(result);
+    if (vfServerActive) setVfServerPricesFromSearch(result);
     return inPersonView ? toInPersonResults(result) : result;
-  }, [result, inPersonView, vfRankToken]);
+  }, [result, inPersonView, vfServerActive]);
   const shownResult = useMemo(
-    () => (!vfRankToken && pricePreviewOn && previewSort ? sortByInPersonPrice(baseShownResult, viewerIns) : baseShownResult),
-    [baseShownResult, vfRankToken, pricePreviewOn, previewSort, viewerIns],
+    () => (!vfServerActive && pricePreviewOn && previewSort ? sortByInPersonPrice(baseShownResult, viewerIns) : baseShownResult),
+    [baseShownResult, vfServerActive, pricePreviewOn, previewSort, viewerIns],
   );
   const shownOrderItems = useMemo(
-    () => (vfRankToken ? sortLabels(orderItems) : previewOrderItems(sortLabels(orderItems), pricePreviewOn)),
-    [orderItems, vfRankToken, pricePreviewOn],
+    () => (vfServerActive ? sortLabels(orderItems) : previewOrderItems(sortLabels(orderItems), pricePreviewOn)),
+    [orderItems, vfServerActive, pricePreviewOn],
   );
 
   // preview only (?filter_sheet_navid=1): after a city / specialty change the old answer stays on screen until the new one arrives

@@ -1,4 +1,5 @@
 import { SearchInsuranceChip, useClientFlag, useVfRankToken } from '@/modules/visitPricePreview/visitPricePreview';
+import { useVfRolloutActive } from '@/modules/visitPricePreview/vfRollout';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { Fragment } from '@/common/fragment';
@@ -13,7 +14,7 @@ export const MobileToolbar = () => {
   const handleRemoveAllFilters = () => {
     changeRoute({ params: { city: searchCity?.en_slug }, overWrite: true });
   };
-  const pricePreviewOn = useClientFlag() || Boolean(useVfRankToken());
+  const pricePreviewOn = useClientFlag() || Boolean(useVfRankToken()) || useVfRolloutActive();
   const filterRow = (
     <Fragment
       name="FilterRow"
