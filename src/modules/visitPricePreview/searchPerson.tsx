@@ -79,19 +79,25 @@ function formatJalaliTyping(prev: string, raw: string): string {
 
 /** Dates of birth entered manually when the insurance gateway did not return one (e.g. uninsured / Armed Forces). */
 const LS_BIRTH = 'search_person_birth';
+const EMPTY: Record<string, string> = {};
 let births: Record<string, string> | null = null;
 const birthListeners = new Set<() => void>();
 const loadBirths = (): Record<string, string> => {
-  if (births) return births;
+  if (typeof window === 'undefined') return EMPTY;
+  const raw = window.localStorage.getItem(LS_BIRTH);
+  if (!raw) {
+    births = EMPTY;
+    return EMPTY;
+  }
+  if (births && births !== EMPTY) return births;
   try {
-    const v = JSON.parse(window.localStorage.getItem(LS_BIRTH) || '{}');
-    births = v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+    const v = JSON.parse(raw);
+    births = v && typeof v === 'object' && !Array.isArray(v) ? v : EMPTY;
   } catch {
-    births = {};
+    births = EMPTY;
   }
   return births as Record<string, string>;
 };
-const EMPTY: Record<string, string> = {};
 function useBirths(): Record<string, string> {
   return useSyncExternalStore(
     l => {
@@ -113,23 +119,60 @@ function saveBirth(key: string, iso: string) {
   const have = getStore().ins[key];
   if (have) emit({ ...getStore(), ins: { ...getStore().ins, [key]: { ...have, birth: iso } } });
 }
+function clearBirth(key: string) {
+  const cur = loadBirths();
+  if (!(key in cur)) return;
+  const next = { ...cur };
+  delete next[key];
+  births = Object.keys(next).length ? next : EMPTY;
+  try {
+    window.localStorage.setItem(LS_BIRTH, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  birthListeners.forEach(l => l());
+}
 
-/** Which person's profile or birth date is currently being edited in the subpage of the sheet. */
-let editPersonKey: string = SELF;
+type PersonRow = { key: string; name: string; isSelf: boolean; nc?: string; raw?: any };
+
+/** Snapshot of the person whose profile or birth date is being edited in a subpage of the sheet (avoids race while subusers reload). */
+let editPersonSnapshot: PersonRow | null = null;
 const editListeners = new Set<() => void>();
 function setEditingPerson(p: PersonRow) {
-  editPersonKey = p.key;
+  editPersonSnapshot = p;
   setEditTargetLabel(p.isSelf ? 'خودم' : p.name);
   editListeners.forEach(l => l());
 }
-function useEditingPersonKey(): string {
+function useEditingPerson(): PersonRow | null {
   return useSyncExternalStore(
     l => {
       editListeners.add(l);
       return () => editListeners.delete(l);
     },
-    () => editPersonKey,
-    () => SELF,
+    () => editPersonSnapshot,
+    () => null,
+  );
+}
+
+/** Shared last-fetched subusers list across sheet subpages (`useGetSubuser` is `useMutation`, so each page mount starts idle). */
+let cachedSubs: { ownerKey: string; rows: any[] } | null = null;
+const subsListeners = new Set<() => void>();
+function setCachedSubs(ownerKey: string, rows: any[]) {
+  cachedSubs = { ownerKey, rows };
+  subsListeners.forEach(l => l());
+}
+function invalidateCachedSubs() {
+  cachedSubs = null;
+  subsListeners.forEach(l => l());
+}
+function useCachedSubs(ownerKey: string): any[] | null {
+  return useSyncExternalStore(
+    l => {
+      subsListeners.add(l);
+      return () => subsListeners.delete(l);
+    },
+    () => (cachedSubs && cachedSubs.ownerKey === ownerKey ? cachedSubs.rows : null),
+    () => null,
   );
 }
 
@@ -162,12 +205,19 @@ function usePersonInsurance(key: string, nationalCode?: string): { ins?: PersonI
   useEffect(() => {
     if (!found || fresh) return;
     const typed = typeof window === 'undefined' ? undefined : loadBirths()[key];
-    emit({ ...getStore(), ins: { ...getStore().ins, [key]: { ...found, nc, ...(!found.birth && typed ? { birth: typed } : {}) } } });
+    const resolvedBirth = typed ?? found.birth;
+    emit({
+      ...getStore(),
+      ins: {
+        ...getStore().ins,
+        [key]: { base: found.base, supp: found.supp, nc, ...(resolvedBirth ? { birth: resolvedBirth } : {}) },
+      },
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [found?.base, found?.supp, found?.birth, key, nc]);
   if (fresh) return { ins: saved, pending: false, failed: false };
   if (!nc) return { pending: false, failed: true };
-  return { ins: found, pending: q === undefined, failed: q === 'failed' };
+  return { ins: found as PersonIns | undefined, pending: q === undefined, failed: q === 'failed' };
 }
 
 /** Iranian national code check digit: ten digits that pass it, or it is a typo (not a service failure). */
@@ -188,11 +238,10 @@ const MAX_RETRIES = 3;
 /** People inquired in this visit (chosen at least once). */
 const askedPeople = new Set<string>();
 
-type PersonRow = { key: string; name: string; isSelf: boolean; nc?: string; raw?: any };
-
 /**
  * Account holder first, then family members (newest first).
- * Legacy `sub_users` often hold a duplicate row with the account holder's own national code — filter it out so the user never sees themselves twice.
+ * Legacy `sub_users` often hold a duplicate row with the account holder's own national code — filter that self-duplicate out
+ * so the user never sees themselves twice, while keeping all distinct family members intact.
  */
 function usePeople(): { people: PersonRow[]; isLogin: boolean; loading: boolean; refresh: () => void } {
   const realLogin = useUserInfoStore(state => state.isLogin);
@@ -201,37 +250,50 @@ function usePeople(): { people: PersonRow[]; isLogin: boolean; loading: boolean;
   useDemoTick();
   const isLogin = INS_DEMO || realLogin;
   const info: any = INS_DEMO ? getDemoSelf() : realInfo;
+  const ownerKey = String(info?.id ?? cleanDigits(info?.cell) ?? 'anon');
+  const sharedSubs = useCachedSubs(ownerKey);
   const { data, mutate: realMutate, isIdle: realIdle, isLoading: realLoading } = useGetSubuser();
-  const isIdle = INS_DEMO ? false : realIdle;
-  const isLoading = INS_DEMO ? false : realLoading;
-  const mutate = INS_DEMO ? () => undefined : realMutate;
-  useEffect(() => {
-    if (!INS_DEMO && realLogin && realIdle) realMutate();
-  }, [realLogin, realIdle, realMutate]);
 
-  const subsRaw: any[] = INS_DEMO ? demoPeople : isLogin ? (data as any)?.data?.result ?? [] : [];
+  const serverRows = (data as any)?.data?.result;
+  useEffect(() => {
+    if (!INS_DEMO && Array.isArray(serverRows)) {
+      setCachedSubs(ownerKey, serverRows);
+    }
+  }, [ownerKey, serverRows]);
+
+  useEffect(() => {
+    if (!INS_DEMO && realLogin && realIdle && sharedSubs === null) {
+      realMutate();
+    }
+  }, [realLogin, realIdle, realMutate, sharedSubs]);
+
+  const subsRaw: any[] = INS_DEMO ? demoPeople : isLogin ? serverRows ?? sharedSubs ?? [] : [];
   const selfNc = cleanDigits(info?.national_code);
   const selfFullName = [info?.name, info?.family].filter(Boolean).join(' ').trim();
   const selfCell = cleanDigits(info?.cell).replace(/^0/, '');
 
-  const seenNcs = new Set<string>(selfNc ? [selfNc] : []);
   const subs = orderBy(subsRaw, 'created_at', 'desc').filter(u => {
     const uNc = cleanDigits(u?.national_code);
-    if (uNc) {
-      if (seenNcs.has(uNc)) return false;
-      seenNcs.add(uNc);
-      return true;
+    if (selfNc && uNc && uNc === selfNc) return false;
+    if (!selfNc && !uNc && selfFullName) {
+      const uName = [u?.name, u?.family].filter(Boolean).join(' ').trim();
+      const uCell = cleanDigits(u?.cell).replace(/^0/, '');
+      if (uName === selfFullName && (!uCell || uCell === selfCell)) return false;
     }
-    const uName = [u?.name, u?.family].filter(Boolean).join(' ').trim();
-    const uCell = cleanDigits(u?.cell).replace(/^0/, '');
-    if (!selfNc && selfFullName && uName === selfFullName && (!uCell || uCell === selfCell)) return false;
     return true;
   });
 
+  const loading = !INS_DEMO && isLogin && sharedSubs === null && !Array.isArray(serverRows) && (realIdle || realLoading);
+
   return {
     isLogin,
-    refresh: () => mutate(),
-    loading: isLogin && (isIdle || isLoading),
+    refresh: () => {
+      if (!INS_DEMO) {
+        invalidateCachedSubs();
+        realMutate();
+      }
+    },
+    loading,
     people: [
       { key: SELF, name: selfFullName || 'خودم', isSelf: true, nc: info?.national_code, raw: info },
       ...subs.map(u => ({
@@ -271,15 +333,22 @@ function PersonCard({
   onEditPerson: () => void;
   onEditBirth: () => void;
 }) {
-  if (chosen) askedPeople.add(p.key);
-  const asked = askedPeople.has(p.key);
+  const saved = usePreviewStore().ins[p.key];
+  const [askedState, setAskedState] = useState(() => chosen || askedPeople.has(p.key) || !!saved);
+  useEffect(() => {
+    if (!chosen) return;
+    askedPeople.add(p.key);
+    setAskedState(true);
+  }, [chosen, p.key]);
+  const asked = chosen || askedState || !!saved;
+
   const ncRaw = cleanDigits(p.nc);
   const hasNc = ncRaw.length > 0;
   const badNc = hasNc && !validNationalCode(ncRaw);
   const [, bump] = useState(0);
   const { ins, pending } = usePersonInsurance(p.key, asked ? p.nc : undefined);
   const typedBirth = useBirths()[p.key];
-  const birth = normaliseBirth(ins?.birth ?? typedBirth ?? p.raw?.birth_date);
+  const birth = normaliseBirth(typedBirth ?? ins?.birth ?? p.raw?.birth_date);
   const age = ageFrom(birth);
   const names = insNames(ins);
   const empty = !pending && !ins;
@@ -487,6 +556,14 @@ function PersonPicker({
   const st = usePreviewStore();
   const { people, isLogin, loading } = usePeople();
   const hasToken = typeof document !== 'undefined' && /(?:^|;\s*)token=/.test(document.cookie);
+
+  // If a previously saved `forWhom` was removed or deduplicated out of `people`, reset store to `self` so `activeKey()` matches the UI.
+  useEffect(() => {
+    if (!loading && isLogin && st.forWhom && !people.some(x => x.key === st.forWhom)) {
+      emit({ ...getStore(), forWhom: undefined, forName: undefined });
+    }
+  }, [loading, isLogin, st.forWhom, people]);
+
   if (!isLogin) {
     return hasToken ? <div className="h-24 rounded-lg bg-slate-100 animate-pulse" aria-hidden /> : null;
   }
@@ -568,7 +645,7 @@ export function PersonInsuranceEditPanel({ onDone }: { onDone: () => void }) {
   const key = activeKey();
   const typedBirth = useBirths()[key];
   const ins = st.ins[key];
-  const birth = ins?.birth ?? typedBirth;
+  const birth = typedBirth ?? ins?.birth;
   return (
     <div className="pt-1" data-testid="ins-edit-for">
       <InsurancePicker
@@ -588,13 +665,17 @@ export function PersonInsuranceEditPanel({ onDone }: { onDone: () => void }) {
 
 /** Sheet subpage: clean single-field Persian birth-date entry (using Paziresh24's TextField, no raw underscores on the card). */
 export function BirthEditPanel({ onDone }: { onDone: () => void }) {
-  const targetKey = useEditingPersonKey();
+  const snap = useEditingPerson();
   const { people } = usePeople();
   const st = usePreviewStore();
   const savedBirths = useBirths();
-  const p = people.find(x => x.key === targetKey) ?? people[0];
-  const existingIso = normaliseBirth(st.ins[p.key]?.birth ?? savedBirths[p.key] ?? p.raw?.birth_date);
-  const [val, setVal] = useState(() => (existingIso ? isoToPersianText(existingIso) ?? '' : ''));
+  const p = (snap ? people.find(x => x.key === snap.key) ?? snap : undefined) ?? people[0];
+  const existingIso = normaliseBirth(savedBirths[p.key] ?? st.ins[p.key]?.birth ?? p.raw?.birth_date);
+  return <BirthEditForm key={p.key} personKey={p.key} initialIso={existingIso} onDone={onDone} />;
+}
+
+function BirthEditForm({ personKey, initialIso, onDone }: { personKey: string; initialIso?: string; onDone: () => void }) {
+  const [val, setVal] = useState(() => (initialIso ? isoToPersianText(initialIso) ?? '' : ''));
   const iso = persianToIso(val);
   const enDigitsOnly = cleanDigits(val);
   const showErr = enDigitsOnly.length === 8 && !iso;
@@ -606,7 +687,7 @@ export function BirthEditPanel({ onDone }: { onDone: () => void }) {
       onSubmit={e => {
         e.preventDefault();
         if (!iso) return;
-        saveBirth(p.key, iso);
+        saveBirth(personKey, iso);
         onDone();
       }}
     >
@@ -637,7 +718,7 @@ const SELF_EDIT_FIELDS: FormFields = ['NAME', 'FAMILY', 'GENDER', 'NATIONAL_CODE
 
 /** Sheet subpage: edit an existing person's details with Booking's own `PatinetProfileForm` (same rules as `UserCard`). */
 export function EditPersonPanel({ onDone }: { onDone: () => void }) {
-  const targetKey = useEditingPersonKey();
+  const snap = useEditingPerson();
   const { people, refresh } = usePeople();
   const setUserInfo = useUserInfoStore(state => state.setUserInfo);
   const userInfo = useUserInfoStore(state => state.info);
@@ -645,22 +726,35 @@ export function EditPersonPanel({ onDone }: { onDone: () => void }) {
   const editSubuser = useEditSubuser();
   const addSubUser = useAddSubuser();
 
-  const p = people.find(x => x.key === targetKey) ?? people[0];
+  const p = (snap ? people.find(x => x.key === snap.key) ?? snap : undefined) ?? people[0];
 
   const resetInquiryIfChanged = (key: string, nextNc?: string) => {
     const prevNc = cleanDigits(p.nc);
     const cleanNext = cleanDigits(nextNc);
     if (prevNc !== cleanNext) {
+      if (prevNc) clearBirth(key);
       const nextIns = { ...getStore().ins };
       delete nextIns[key];
       emit({ ...getStore(), ins: nextIns });
+      if (cleanNext) {
+        retries.delete(cleanNext);
+        if (INS_DEMO) demoRetry(cleanNext);
+        else retryInquiry(cleanNext);
+      }
     }
     askedPeople.add(key);
   };
 
-  const handleSubmit = async (data: any) => {
+  const syncSelectedName = (key: string, fullName: string) => {
+    if (getStore().forWhom === key) {
+      emit({ ...getStore(), forName: fullName });
+    }
+  };
+
+  const handleSubmit = async (data: any): Promise<boolean> => {
     const nextNc = cleanDigits(data.national_code);
     const genderVal = data.gender?.value ?? data.gender;
+    const fullName = [data.name, data.family].filter(Boolean).join(' ');
 
     if (INS_DEMO) {
       if (p.isSelf) {
@@ -677,12 +771,12 @@ export function EditPersonPanel({ onDone }: { onDone: () => void }) {
           askedPeople.add(String(added.id));
           emit({ ...getStore(), forWhom: String(added.id), forName: [added.name, added.family].filter(Boolean).join(' ') });
           onDone();
-          return;
+          return true;
         }
         demoUpdateSelf({ name: data.name, family: data.family, national_code: nextNc, gender: genderVal });
         resetInquiryIfChanged(p.key, nextNc);
         onDone();
-        return;
+        return true;
       }
       demoUpdatePerson(p.key, {
         name: data.name,
@@ -693,34 +787,41 @@ export function EditPersonPanel({ onDone }: { onDone: () => void }) {
         is_foreigner: data.is_foreigner ? '1' : '0',
       });
       resetInquiryIfChanged(p.key, nextNc);
-      emit({ ...getStore(), forWhom: p.key, forName: [data.name, data.family].filter(Boolean).join(' ') });
+      syncSelectedName(p.key, fullName);
       onDone();
-      return;
+      return true;
     }
 
     if (p.isSelf) {
       const own = cleanDigits(p.nc);
       // Same safety rule as Booking's UserCard: if self already has a national code and a different code is entered, add as another person.
       if (own && nextNc && nextNc !== own) {
-        const res = await addSubUser.mutateAsync({
-          ...data,
-          national_code: nextNc,
-          gender: genderVal,
-          is_foreigner: data.is_foreigner ? '1' : '0',
-          is_foreigner_web: data.is_foreigner,
-        });
-        if (res.data.status === ClinicStatus.SUCCESS) {
-          refresh();
-          const id = res.data?.result?.id;
-          if (id) {
-            askedPeople.add(String(id));
-            emit({ ...getStore(), forWhom: String(id), forName: [data.name, data.family].filter(Boolean).join(' ') });
+        try {
+          const res: any = await addSubUser.mutateAsync({
+            cell: data.cell || userInfo?.cell || '',
+            family: data.family,
+            name: data.name,
+            national_code: nextNc,
+            gender: genderVal ?? '',
+            is_foreigner: data.is_foreigner ? '1' : '0',
+            is_foreigner_web: data.is_foreigner,
+          } as any);
+          if (res?.data?.status === ClinicStatus.SUCCESS) {
+            refresh();
+            const id = res.data?.result?.id;
+            if (id) {
+              askedPeople.add(String(id));
+              emit({ ...getStore(), forWhom: String(id), forName: fullName });
+            }
+            onDone();
+            return true;
           }
-          onDone();
-          return;
+          if (res?.data?.status !== ClinicStatus.FORM_VALIDATION) toast.error(res?.data?.message ?? 'ثبت نشد');
+          return false;
+        } catch (error) {
+          if (axios.isAxiosError(error)) toast.error(error.response?.data?.message || 'خطا در ذخیرهٔ اطلاعات');
+          return false;
         }
-        toast.error(res.data.message);
-        return;
       }
       try {
         const { is_foreigner, cell, ...userData } = data;
@@ -728,53 +829,67 @@ export function EditPersonPanel({ onDone }: { onDone: () => void }) {
           ...userData,
           national_code: nextNc,
           user_id: userInfo?.id,
-          gender: genderVal,
+          ...(genderVal ? { gender: genderVal } : {}),
         });
         setUserInfo({
           ...userInfo,
           ...data,
           national_code: nextNc,
-          gender: genderVal,
+          ...(genderVal ? { gender: genderVal } : {}),
           cell: userInfo?.cell,
         });
         resetInquiryIfChanged(SELF, nextNc);
         onDone();
+        return true;
       } catch (error) {
         if (axios.isAxiosError(error)) {
           toast.error(error.response?.data?.message || 'خطا در ذخیرهٔ اطلاعات');
         }
+        return false;
       }
-      return;
     }
 
-    const res = await editSubuser.mutateAsync({
-      ...data,
-      national_code: nextNc,
-      gender: genderVal,
-      is_foreigner: data.is_foreigner ? '1' : '0',
-      is_foreigner_web: data.is_foreigner,
-      id: p.key,
-    });
-    if (res.data.status === ClinicStatus.SUCCESS) {
-      refresh();
-      resetInquiryIfChanged(p.key, nextNc);
-      emit({ ...getStore(), forWhom: p.key, forName: [data.name, data.family].filter(Boolean).join(' ') });
-      onDone();
-      return;
+    try {
+      const res: any = await editSubuser.mutateAsync({
+        cell: data.cell || '',
+        family: data.family,
+        name: data.name,
+        national_code: nextNc,
+        gender: genderVal ?? '',
+        is_foreigner: data.is_foreigner ? '1' : '0',
+        is_foreigner_web: data.is_foreigner,
+        id: p.key,
+      } as any);
+      if (res?.data?.status === ClinicStatus.SUCCESS) {
+        refresh();
+        resetInquiryIfChanged(p.key, nextNc);
+        syncSelectedName(p.key, fullName);
+        onDone();
+        return true;
+      }
+      if (res?.data?.status !== ClinicStatus.FORM_VALIDATION) toast.error(res?.data?.message ?? 'ثبت نشد');
+      return false;
+    } catch (error) {
+      if (axios.isAxiosError(error)) toast.error(error.response?.data?.message || 'خطا در ذخیرهٔ اطلاعات');
+      return false;
     }
-    if (res.data.status !== ClinicStatus.FORM_VALIDATION) toast.error(res.data.message);
   };
 
   return (
-    <div data-testid="person-edit-panel">
+    <div className="pb-6" data-testid="person-edit-panel">
       <PatinetProfileForm
+        key={p.key}
         fields={p.isSelf ? SELF_EDIT_FIELDS : ADD_FIELDS}
         defaultValues={{
-          ...p.raw,
-          is_foreigner: p.raw?.is_foreigner == '1' || p.raw?.is_foreigner === true,
+          NAME: p.raw?.name,
+          FAMILY: p.raw?.family,
+          NATIONAL_CODE: p.raw?.national_code,
+          GENDER: p.raw?.gender,
+          CELL: p.raw?.cell,
+          IS_FOREIGNER: p.raw?.is_foreigner == '1' || p.raw?.is_foreigner === true,
         }}
         loading={patchUser.isLoading || editSubuser.isLoading || addSubUser.isLoading}
-        errorsField={{ ...(editSubuser.data?.data?.details ?? {}), ...(addSubUser.data?.data?.details ?? {}) }}
+        errorsField={{ ...((editSubuser.data as any)?.data?.details ?? {}), ...((addSubUser.data as any)?.data?.details ?? {}) }}
         onSubmit={handleSubmit}
       />
     </div>
@@ -784,47 +899,57 @@ export function EditPersonPanel({ onDone }: { onDone: () => void }) {
 /** Sheet subpage: add a family member with Booking's own `PatinetProfileForm`. */
 export function AddPersonPanel({ onDone }: { onDone: () => void }) {
   const addSubUser = useAddSubuser();
-  const { mutate: refresh } = useGetSubuser();
+  const { refresh } = usePeople();
   return (
     <div className="pb-6" data-testid="add-person-page">
       <PatinetProfileForm
         fields={ADD_FIELDS}
         loading={INS_DEMO ? false : addSubUser.isLoading}
         errorsField={INS_DEMO ? undefined : { ...(addSubUser.data as any)?.data?.details }}
-        onSubmit={async (d: any) => {
+        onSubmit={async (d: any): Promise<boolean> => {
           const nextNc = cleanDigits(d.national_code);
+          const genderVal = d.gender?.value ?? d.gender;
           if (INS_DEMO) {
             const added = demoAddPerson({
               name: d.name,
               family: d.family,
               national_code: nextNc,
-              gender: d.gender?.value,
+              gender: genderVal,
               cell: d.cell,
               is_foreigner: d.is_foreigner ? '1' : '0',
             });
             askedPeople.add(String(added.id));
             emit({ ...getStore(), forWhom: String(added.id), forName: [added.name, added.family].filter(Boolean).join(' ') });
             onDone();
-            return;
+            return true;
           }
-          const res = await addSubUser.mutateAsync({
-            ...d,
-            national_code: nextNc,
-            gender: d.gender?.value,
-            is_foreigner: d.is_foreigner ? '1' : '0',
-            is_foreigner_web: d.is_foreigner,
-          });
-          if (res.data.status === ClinicStatus.SUCCESS) {
-            refresh();
-            const id = res.data?.result?.id;
-            if (id) {
-              askedPeople.add(String(id));
-              emit({ ...getStore(), forWhom: String(id), forName: [d.name, d.family].filter(Boolean).join(' ') });
+          try {
+            const res: any = await addSubUser.mutateAsync({
+              cell: d.cell || '',
+              family: d.family,
+              name: d.name,
+              national_code: nextNc,
+              gender: genderVal ?? '',
+              is_foreigner: d.is_foreigner ? '1' : '0',
+              is_foreigner_web: d.is_foreigner,
+            } as any);
+            if (res?.data?.status === ClinicStatus.SUCCESS) {
+              const u = res.data?.result ?? {};
+              const id = String(u.id ?? '');
+              refresh();
+              if (id) {
+                askedPeople.add(id);
+                emit({ ...getStore(), forWhom: id, forName: [u.name ?? d.name, u.family ?? d.family].filter(Boolean).join(' ') });
+              }
+              onDone();
+              return true;
             }
-            onDone();
-            return;
+            if (res?.data?.status !== ClinicStatus.FORM_VALIDATION) toast.error(res?.data?.message ?? 'ثبت نشد');
+            return false;
+          } catch (error) {
+            if (axios.isAxiosError(error)) toast.error(error.response?.data?.message || 'خطا در ذخیرهٔ اطلاعات');
+            return false;
           }
-          toast.error(res.data.message);
         }}
       />
     </div>

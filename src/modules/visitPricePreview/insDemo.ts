@@ -1,181 +1,169 @@
 /**
  * Local test build only (NEXT_PUBLIC_INS_DEMO=1 at build time; off everywhere else): a signed-in account with made-up family
- * members and a made-up insurance inquiry, so «نوبت برای چه کسی؟» can be exercised end-to-end on localhost without a real login.
+ * members and a made-up insurance inquiry, so «نوبت برای چه کسی؟» can be tried end to end without a real account.
+ * Kept in localStorage; `?ins_demo_reset=1` starts over.
  */
 import { useSyncExternalStore } from 'react';
-import type { PersonIns } from './visitPricePreview';
 
 export const INS_DEMO = process.env.NEXT_PUBLIC_INS_DEMO === '1';
 
-const KEY = 'ins_demo_people_v1';
-const SELF_KEY = 'ins_demo_self_v1';
-
-// ?ins_demo_reset=1 wipes any saved demo state, so a fresh run starts at the default states
-if (INS_DEMO && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('ins_demo_reset') === '1') {
-  try {
-    window.localStorage.removeItem(KEY);
-    window.localStorage.removeItem(SELF_KEY);
-    window.localStorage.removeItem('visit_price_preview_state');
-    window.localStorage.removeItem('search_person_birth');
-  } catch {
-    /* ignore */
-  }
-}
-
-const DEFAULT_SELF = {
-  id: 'demo-self',
-  name: 'مهدی',
-  family: 'آزمایشی',
-  national_code: '0499370899',
-  cell: '09120000000',
-  gender: 'male',
-};
-
-let demoSelfState: typeof DEFAULT_SELF | null = null;
-export function getDemoSelf() {
-  if (demoSelfState) return demoSelfState;
-  if (typeof window === 'undefined') return DEFAULT_SELF;
-  try {
-    const raw = window.localStorage.getItem(SELF_KEY);
-    demoSelfState = raw ? { ...DEFAULT_SELF, ...JSON.parse(raw) } : { ...DEFAULT_SELF };
-  } catch {
-    demoSelfState = { ...DEFAULT_SELF };
-  }
-  return demoSelfState!;
-}
-export const DEMO_SELF = DEFAULT_SELF;
-
-type DemoPerson = {
+export type DemoPerson = {
   id: string;
   name: string;
   family: string;
-  national_code?: string;
+  national_code: string;
   gender?: string;
   cell?: string;
   is_foreigner?: string;
   created_at: string;
 };
+type Ins = { base: 'none' | 'tamin' | 'salamat' | 'mosalah'; supp: string; birth?: string };
 
-// Every checkdigit here passes Iranian national-code validation except مینا's, which is wrong on purpose (typo case).
-// Duplicate self row (`dup-self`) mirrors legacy `sub_users` rows that repeat the account holder's national code — `usePeople` filters it out.
+const LS = 'ins_demo_people';
+const SELF_LS = 'ins_demo_self';
+
+// `?ins_demo_reset=1`: start over — the people, and the insurances and the chosen person kept from earlier tries
+if (INS_DEMO && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('ins_demo_reset')) {
+  try {
+    [LS, SELF_LS, 'visit_price_preview_ins', 'search_for_person', 'search_person_birth'].forEach(k => window.localStorage.removeItem(k));
+  } catch {
+    /* ignore */
+  }
+}
+
+export const DEMO_SELF = { id: 'demo-self', name: 'مهدی', family: 'آزمایشی', national_code: '0012345679', cell: '09120000000', gender: 'male' };
+
+let selfState: typeof DEMO_SELF | null = null;
+export function getDemoSelf() {
+  if (selfState) return selfState;
+  if (typeof window === 'undefined') return DEMO_SELF;
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(SELF_LS) || 'null');
+    selfState = raw && typeof raw === 'object' ? { ...DEMO_SELF, ...raw } : { ...DEMO_SELF };
+  } catch {
+    selfState = { ...DEMO_SELF };
+  }
+  return selfState!;
+}
+
 const SEED: DemoPerson[] = [
-  { id: 'dup-self', name: 'مهدی', family: 'آزمایشی', national_code: '0499370899', cell: '09120000000', gender: 'male', created_at: '2026-01-06' },
-  { id: 'p-sara', name: 'سارا', family: 'آزمایشی', national_code: '0011111121', cell: '09121112233', gender: 'female', created_at: '2026-01-05' },
-  { id: 'p-ali', name: 'علی', family: 'آزمایشی', national_code: '0022222235', cell: '09123334455', gender: 'male', created_at: '2026-01-04' },
-  { id: 'p-pedar', name: 'پدر', family: 'آزمایشی', national_code: '0033333349', gender: 'male', created_at: '2026-01-03' },
-  { id: 'p-madar', name: 'مادر', family: 'آزمایشی', national_code: '', gender: 'female', created_at: '2026-01-02' },
-  { id: 'p-mina', name: 'مینا', family: 'آزمایشی', national_code: '0499370890', gender: 'female', created_at: '2026-01-01' },
-  { id: 'p-reza', name: 'رضا', family: 'آزمایشی', national_code: '0055555577', gender: 'male', created_at: '2025-12-30' },
+  // legacy duplicate row repeating the account holder's own national code — filtered out by `usePeople`
+  { id: 'dup-self', name: 'مهدی', family: 'آزمایشی', national_code: '0012345679', cell: '09120000000', created_at: '2026-01-07' },
+  { id: 'd1', name: 'سارا', family: 'آزمایشی', national_code: '0011111127', created_at: '2026-01-06' },
+  { id: 'd2', name: 'علی', family: 'آزمایشی', national_code: '0022222235', created_at: '2026-01-05' },
+  { id: 'd3', name: 'پدر', family: 'آزمایشی', national_code: '0044444451', created_at: '2026-01-04' },
+  { id: 'd4', name: 'رضا', family: 'آزمایشی', national_code: '0055555561', created_at: '2026-01-03' },
+  { id: 'd5', name: 'مینا', family: 'آزمایشی', national_code: '0066666666', created_at: '2026-01-02' },
+  { id: 'd6', name: 'مادر', family: 'آزمایشی', national_code: '', created_at: '2026-01-01' },
 ];
-
-const ANSWERS: Record<string, PersonIns> = {
-  '0499370899': { base: 'tamin', supp: 'dana', birth: '1990-03-21' },
-  '0011111121': { base: 'salamat', supp: 'alborz', birth: '2018-06-02' },
+/** what the made-up inquiry answers per code; 'fail-once' fails the first time only, 'fail' always (the service is down) */
+const ANSWERS: Record<string, Ins | 'fail' | 'fail-once'> = {
+  '0012345679': { base: 'tamin', supp: 'none', birth: '1990-03-21' },
+  // a child: the age rules (e.g. «زیر ۱۵ سال») apply
+  '0011111127': { base: 'salamat', supp: 'day', birth: '2018-06-02' },
+  // uninsured (matches real Luthuli NOT_DETECTED: no birthDate returned by the gateway)
   '0022222235': { base: 'none', supp: 'none' },
+  '0044444451': 'fail-once',
+  '0055555561': 'fail',
 };
+const ONCE_ANSWER: Ins = { base: 'mosalah', supp: 'none', birth: '1958-01-15' };
+const NEW_PERSON_ANSWER: Ins = { base: 'tamin', supp: 'iran' };
 
 let people: DemoPerson[] | null = null;
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach(l => l());
-
 function load(): DemoPerson[] {
   if (people) return people;
+  if (typeof window === 'undefined') return SEED;
   try {
-    const raw = window.localStorage.getItem(KEY);
-    people = raw ? JSON.parse(raw) : SEED.map(p => ({ ...p }));
+    if (new URLSearchParams(window.location.search).has('ins_demo_reset')) window.localStorage.removeItem(LS);
+    const v = JSON.parse(window.localStorage.getItem(LS) || 'null');
+    people = Array.isArray(v) ? v : SEED;
   } catch {
-    people = SEED.map(p => ({ ...p }));
+    people = SEED;
   }
-  return people!;
+  return people;
 }
-function persist() {
+function save(next: DemoPerson[]) {
+  people = next;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(people));
+    window.localStorage.setItem(LS, JSON.stringify(next));
   } catch {
     /* ignore */
   }
   notify();
 }
-
-const EMPTY: DemoPerson[] = [];
-
 export function useDemoPeople(): DemoPerson[] {
   return useSyncExternalStore(
     l => {
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => (INS_DEMO && typeof window !== 'undefined' ? load() : EMPTY),
-    () => EMPTY,
+    load,
+    () => SEED,
   );
 }
-
 export function demoAddPerson(d: { name: string; family: string; national_code?: string; gender?: string; cell?: string; is_foreigner?: string }): DemoPerson {
-  const next: DemoPerson = {
-    id: `p-${Date.now()}`,
+  const p: DemoPerson = {
+    id: `d${Date.now()}`,
     name: d.name,
     family: d.family,
-    national_code: d.national_code || '',
-    gender: d.gender || 'male',
-    cell: d.cell || '',
-    is_foreigner: d.is_foreigner || '0',
+    national_code: d.national_code ?? '',
+    gender: d.gender,
+    cell: d.cell,
+    is_foreigner: d.is_foreigner,
     created_at: new Date().toISOString(),
   };
-  people = [next, ...load()];
-  persist();
-  return next;
+  save([p, ...load()]);
+  return p;
 }
-
 export function demoUpdatePerson(id: string, d: { name?: string; family?: string; national_code?: string; gender?: string; cell?: string; is_foreigner?: string }) {
-  people = load().map(p => (p.id === id ? { ...p, ...d } : p));
-  persist();
+  save(load().map(p => (p.id === id ? { ...p, ...d } : p)));
 }
-
 export function demoUpdateSelf(d: { name?: string; family?: string; national_code?: string; gender?: string }) {
-  demoSelfState = { ...getDemoSelf(), ...d };
+  selfState = { ...getDemoSelf(), ...d };
   try {
-    window.localStorage.setItem(SELF_KEY, JSON.stringify(demoSelfState));
+    window.localStorage.setItem(SELF_LS, JSON.stringify(selfState));
   } catch {
     /* ignore */
   }
   notify();
 }
-
 export function demoSetNationalCode(id: string, nc: string) {
   demoUpdatePerson(id, { national_code: nc });
 }
 
-const cache = new Map<string, PersonIns | 'pending' | 'failed'>();
-let pedarFailedOnce = false;
-
-export function demoInquiry(nc: string): PersonIns | 'failed' | undefined {
-  const hit = cache.get(nc);
-  if (hit && hit !== 'pending') return hit;
-  if (!hit) {
-    cache.set(nc, 'pending');
+const inquiries = new Map<string, Ins | 'loading' | 'failed'>();
+const failedOnce = new Set<string>();
+/** the made-up inquiry, same contract as getRealInquiry: undefined while asking, 'failed', or the insurance */
+export function demoInquiry(nc: string): Ins | 'failed' | undefined {
+  const v = inquiries.get(nc);
+  if (v && v !== 'loading') return v;
+  if (v === undefined && typeof window !== 'undefined') {
+    inquiries.set(nc, 'loading');
     setTimeout(() => {
-      if (nc === '0055555577') {
-        cache.set(nc, 'failed');
-      } else if (nc === '0033333349' && !pedarFailedOnce) {
-        pedarFailedOnce = true;
-        cache.set(nc, 'failed');
-      } else if (nc === '0033333349') {
-        cache.set(nc, { base: 'tamin', supp: 'none', birth: '1952-07-01' });
-      } else {
-        cache.set(nc, ANSWERS[nc] ?? { base: 'salamat', supp: 'none' });
-      }
+      const a = ANSWERS[nc];
+      let r: Ins | 'failed';
+      if (a === 'fail') r = 'failed';
+      else if (a === 'fail-once') {
+        r = failedOnce.has(nc) ? ONCE_ANSWER : 'failed';
+        failedOnce.add(nc);
+      } else r = a ?? NEW_PERSON_ANSWER;
+      inquiries.set(nc, r);
       notify();
-    }, 350);
+    }, 600);
   }
   return undefined;
 }
-
 export function demoRetry(nc: string) {
-  cache.delete(nc);
-  notify();
+  if (inquiries.get(nc) === 'failed') {
+    inquiries.delete(nc);
+    notify();
+  }
 }
-
-export function subscribeDemo(fn: () => void) {
-  listeners.add(fn);
-  return () => listeners.delete(fn);
-}
+export const subscribeDemo = (l: () => void) => {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+};

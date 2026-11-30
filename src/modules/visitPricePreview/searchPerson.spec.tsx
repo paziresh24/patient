@@ -1,6 +1,6 @@
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { BirthEditPanel, SearchInsurancePanel } from './searchPerson';
+import { BirthEditPanel, EditPersonPanel, SearchInsurancePanel } from './searchPerson';
 import { emit, getStore } from './visitPricePreview';
 
 const mockMutate = jest.fn();
@@ -13,6 +13,10 @@ const mockUserInfo: any = {
   cell: '9912429235',
   gender: 'male',
 };
+
+jest.mock('next-translate/useTranslation', () => () => ({
+  t: (k: string) => k,
+}));
 
 jest.mock('@/modules/login/store/userInfo', () => ({
   useUserInfoStore: (sel: any) =>
@@ -59,11 +63,12 @@ describe('SearchInsurancePanel (Booking-aligned design)', () => {
     mockSubs = [
       // duplicate sub_user with the same national code as the account holder — must be deduplicated
       { id: 'dup-1', name: 'محمد مهدی', family: 'سلیمیان', national_code: '4421719481', cell: '09912429235', created_at: '2026-02-01' },
-      { id: 'sub-child', name: 'سارا', family: 'سلیمیان', national_code: '0011111121', cell: '09121112233', created_at: '2026-01-01' },
+      { id: 'sub-child', name: 'سارا', family: 'سلیمیان', national_code: '0011111127', cell: '09121112233', gender: 'female', created_at: '2026-01-01' },
     ];
   });
 
-  it('deduplicates self from sub_users and renders zero raw input boxes inside cards', () => {
+  it('deduplicates self from sub_users, resets dangling forWhom, and renders zero raw input boxes inside cards', () => {
+    emit({ ins: {}, forWhom: 'dup-1', forName: 'محمد مهدی سلیمیان' });
     const onEditBirth = jest.fn();
     const { container } = render(
       <SearchInsurancePanel onDone={jest.fn()} onAdd={jest.fn()} onEdit={jest.fn()} onEditPerson={jest.fn()} onEditBirth={onEditBirth} />,
@@ -72,6 +77,7 @@ describe('SearchInsurancePanel (Booking-aligned design)', () => {
     expect(screen.getByTestId('search-for-self')).toBeTruthy();
     expect(screen.queryByTestId('search-for-dup-1')).toBeNull();
     expect(screen.getByTestId('search-for-sub-child')).toBeTruthy();
+    expect(getStore().forWhom).toBeUndefined();
 
     // No raw <input> inside the person picker cards, even when birth date is missing on an uninsured user
     expect(container.querySelectorAll('[data-testid="search-for-picker"] input').length).toBe(0);
@@ -81,6 +87,22 @@ describe('SearchInsurancePanel (Booking-aligned design)', () => {
     expect(addBirthBtn.textContent).toBe('ثبت تاریخ تولد');
     fireEvent.click(addBirthBtn);
     expect(onEditBirth).toHaveBeenCalledTimes(1);
+  });
+
+  it('pre-fills uppercase defaultValues in EditPersonPanel for the clicked family member', () => {
+    const onEditPerson = jest.fn();
+    render(<SearchInsurancePanel onDone={jest.fn()} onAdd={jest.fn()} onEdit={jest.fn()} onEditPerson={onEditPerson} onEditBirth={jest.fn()} />);
+
+    const childCard = screen.getByTestId('search-for-sub-child');
+    const editBtn = childCard.querySelector('[aria-label="ویرایش"]') as HTMLButtonElement;
+    fireEvent.click(editBtn);
+    expect(onEditPerson).toHaveBeenCalledTimes(1);
+
+    const { container } = render(<EditPersonPanel onDone={jest.fn()} />);
+    const nameInput = container.querySelector('input[name="name"]') as HTMLInputElement;
+    const familyInput = container.querySelector('input[name="family"]') as HTMLInputElement;
+    expect(nameInput.value).toBe('سارا');
+    expect(familyInput.value).toBe('سلیمیان');
   });
 
   it('shows birth date and age automatically when returned by the insurance inquiry', () => {
@@ -95,6 +117,11 @@ describe('SearchInsurancePanel (Booking-aligned design)', () => {
 
   it('formats Persian birth date cleanly in BirthEditPanel and saves valid dates only', () => {
     const onDone = jest.fn();
+    const { unmount } = render(
+      <SearchInsurancePanel onDone={jest.fn()} onAdd={jest.fn()} onEdit={jest.fn()} onEditPerson={jest.fn()} onEditBirth={jest.fn()} />,
+    );
+    fireEvent.click(screen.getByTestId('person-birth-add'));
+    unmount();
     render(<BirthEditPanel onDone={onDone} />);
 
     const input = screen.getByPlaceholderText('مثال: ۱۳۷۲/۱۲/۰۳') as HTMLInputElement;
