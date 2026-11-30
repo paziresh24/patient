@@ -169,11 +169,11 @@ export const ChatAssistantDrawer = (props: ChatAssistantDrawerProps) => {
   const isDoctor = hasDoctorIdentity(userInfo, useDoctorDeviceCached());
   const shouldShowVardastUI = isDoctor || doctorProfilePending;
   const shouldFetchWidgets = isLogin && !!userInfo?.id && shouldShowVardastUI;
-  const { hasChatWidget, isLoading: isWidgetsLoading } = useHasVardastChatWidget(userInfo?.id, shouldFetchWidgets);
+  const { hasChatWidget, instantActions, isLoading: isWidgetsLoading } = useHasVardastChatWidget(userInfo?.id, shouldFetchWidgets);
   const vardastEnabled = hasChatWidget && !isWidgetsLoading;
 
   return (
-    <VardastWorkflowProvider chatId={props.chatId} isOpen={isOpen} enabled={vardastEnabled}>
+    <VardastWorkflowProvider chatId={props.chatId} isOpen={isOpen} enabled={vardastEnabled} fallbackActions={instantActions}>
       <ChatAssistantDrawerView
         {...props}
         isOpen={isOpen}

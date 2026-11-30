@@ -12,6 +12,9 @@ export interface HamdastUserWidget {
   placement?: string | string[];
   data_endpoint?: string;
   placements_metadata?: Record<string, unknown>;
+  button?: {
+    chat_button_text?: string;
+  } | null;
 }
 
 export const getWidgets = ({ user_id }: Params) => {

@@ -46,7 +46,45 @@ export const parseVardastActions = (raw: unknown): VardastWorkflowAppPopupAction
     .filter((item): item is VardastWorkflowAppPopupAction => item !== null);
 };
 
-export const areVardastActionsEqual = (
-  current: VardastWorkflowAppPopupAction[],
-  next: VardastWorkflowAppPopupAction[],
-) => JSON.stringify(current) === JSON.stringify(next);
+export const areVardastActionsEqual = (current: VardastWorkflowAppPopupAction[], next: VardastWorkflowAppPopupAction[]) =>
+  JSON.stringify(current) === JSON.stringify(next);
+
+const VARDAST_CHAT_PLACEMENT = 'vardast::CHAT';
+
+const hasVardastChatPlacement = (placement: unknown): boolean => {
+  if (Array.isArray(placement)) {
+    return placement.includes(VARDAST_CHAT_PLACEMENT);
+  }
+  if (typeof placement === 'string') {
+    return placement.includes(VARDAST_CHAT_PLACEMENT);
+  }
+  return false;
+};
+
+export const deriveVardastActionsFromWidgets = (widgets: unknown): VardastWorkflowAppPopupAction[] => {
+  if (!Array.isArray(widgets)) return [];
+
+  const seenAppKeys = new Set<string>();
+  const actions: VardastWorkflowAppPopupAction[] = [];
+
+  widgets.forEach(item => {
+    if (!item || typeof item !== 'object') return;
+    const widget = item as Record<string, unknown>;
+    if (!hasVardastChatPlacement(widget.placement)) return;
+
+    const appKey = typeof widget.app === 'string' ? widget.app.trim() : '';
+    const button = widget.button && typeof widget.button === 'object' ? (widget.button as Record<string, unknown>) : null;
+    const title = typeof button?.chat_button_text === 'string' ? button.chat_button_text.trim() : '';
+
+    if (!appKey || !title || seenAppKeys.has(appKey)) return;
+    seenAppKeys.add(appKey);
+    actions.push({ title, app_key: appKey });
+  });
+
+  return actions;
+};
+
+export const resolveEffectiveVardastActions = (
+  fetchedActions: VardastWorkflowAppPopupAction[],
+  fallbackActions: VardastWorkflowAppPopupAction[],
+): VardastWorkflowAppPopupAction[] => (fetchedActions.length > 0 ? fetchedActions : fallbackActions);
