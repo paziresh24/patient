@@ -138,12 +138,16 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   // never sees this sort value (it gets its default order).
   const pricePreviewOn = useClientFlag();
   const vfRankToken = useVfRankToken();
+  const vfRollout = useVfRollout(params, query as Record<string, any>);
+  const vfServerActive = Boolean(vfRankToken) || vfRollout.arm === 'treatment';
   const viewerIns = useViewerIns();
-  const previewSort = !vfRankToken && (query as Record<string, unknown>).sortBy === PREVIEW_SORT;
+  const previewSort = !vfServerActive && (query as Record<string, unknown>).sortBy === PREVIEW_SORT;
   const { sortBy: _previewSortBy, ...queryWithoutPreviewSort } = query as Record<string, unknown>;
   const apiQuery = previewSort ? queryWithoutPreviewSort : query;
   const vfBasicParam = viewerIns?.base === 'mosalah' ? 'armed_forces' : viewerIns?.base ?? 'none';
   const vfSuppParam = viewerIns?.supp ?? 'none';
+  const vfAgeNum = resolvePersonAge(viewerIns);
+  const vfAgeParam = String(vfAgeNum);
 
   const baseInfo = useGetBaseInfo({ table: ['city', 'province'] });
   const searchRequest = useSearchRequest(
@@ -151,11 +155,22 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
       route: (params as string[])?.join('/') ?? '',
       query: {
         ...apiQuery,
-        ...(vfRankToken && {
-          vf_rank: vfRankToken,
-          ins_basic: vfBasicParam,
-          ins_supp: vfSuppParam,
-        }),
+        ...(vfRankToken
+          ? {
+              vf_rank: vfRankToken,
+              ins_basic: vfBasicParam,
+              ins_supp: vfSuppParam,
+              age: vfAgeParam,
+            }
+          : vfRollout.arm === 'treatment'
+            ? {
+                vf_exp: '1',
+                ins_basic: vfBasicParam,
+                ins_supp: vfSuppParam,
+                age: vfAgeParam,
+                ps: buildProfileCacheKey(vfBasicParam, vfSuppParam, vfAgeNum),
+              }
+            : {}),
         ...(geoLocation && {
           ...geoLocation,
         }),
