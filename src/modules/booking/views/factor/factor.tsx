@@ -171,15 +171,13 @@ export const Factor = (props: FactorProps) => {
   };
 
   const walletBalanceRial = typeof balance?.data?.data?.balance === 'number' ? balance.data.data.balance : 0;
-  const effectiveTotalPrice = v2Invoice ? String((v2Invoice.shareToman + v2Invoice.vatToman) * 10) : totalPrice;
-  const totalPriceRial = effectiveTotalPrice != null && effectiveTotalPrice !== '' ? Number(effectiveTotalPrice) : NaN;
+  const totalPriceRial = totalPrice != null && totalPrice !== '' ? Number(totalPrice) : NaN;
   const isWalletMethodSelected = String(selectedPaymentMethod || '')
     .toLowerCase()
     .startsWith('wallet');
   const isPayingFullyFromWallet = isWalletMethodSelected && Number.isFinite(totalPriceRial) && walletBalanceRial >= totalPriceRial;
   const extraWalletTopupRial = extraWalletTopupEnabled && !isPayingFullyFromWallet ? tomanToRial(extraWalletTopupToman) : 0;
   const showExtraWalletTopup =
-    !v2Invoice &&
     isExtraWalletTopupFeatureOn &&
     isLogin &&
     !loading &&
