@@ -10,6 +10,20 @@ describe('secretary allow-list', () => {
     expect(decide({ ...base, service: 'v1', method: 'PUT', path: '/doctor/book/came' }).ok).toBe(true);
   });
 
+  it('routes UUID center and book ids through the secretary gateway', () => {
+    const officeId = '766a7b69-83f9-40e1-8b7c-244b2eb6928c';
+    const bookId = '9baa4b35-c656-4d46-80f0-4d22e3584cc4';
+    expect(decide({ ...base, service: 'v1', method: 'POST', path: `/doctor/vacation/${officeId}` })).toEqual({
+      ok: true,
+      url: `https://api.paziresh24.com/V1/doctor/vacation/${officeId}`,
+      token: 'hs',
+    });
+    expect(decide({ ...base, service: 'v1', method: 'POST', path: `/doctor/books/${officeId}/move` }).ok).toBe(true);
+    expect(decide({ ...base, service: 'v1', method: 'POST', path: `/doctor/books/${officeId}/delete` }).ok).toBe(true);
+    expect(decide({ ...base, service: 'gw', method: 'GET', path: `/v1/luthuli/centers/${officeId}/free-turns` }).ok).toBe(true);
+    expect(decide({ ...base, service: 'v1', method: 'PATCH', path: `/doctor/centers/${officeId}/books/${bookId}/description` }).ok).toBe(true);
+  });
+
   it('keeps money, rules, online-visit switches, prescriptions and settings closed', () => {
     const closed: Array<[string, string, string]> = [
       ['gw', 'GET', '/v1/luthuli/n8n-nelson/webhook/get-payment-info'],

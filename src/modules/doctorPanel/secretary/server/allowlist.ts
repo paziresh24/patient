@@ -32,6 +32,8 @@ const PROFILE_FIELDS = ['id', 'name', 'family', 'image', 'slug', 'medical_code',
 
 const LUTHULI = '/v1/luthuli';
 const N8N = '/v1/n8n-nelson/webhook';
+/** Center / book ids in Paziresh24 can be numeric (legacy clinics, 5532) or UUIDs (newer offices). */
+const ID_SEG = '(?:\\d+|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})';
 
 /**
  * The only calls a secretary can make for a doctor. Deliberately left out: payments and settlement info, payment
@@ -47,8 +49,8 @@ export const RULES: Rule[] = [
   { service: 'v1', methods: ['GET', 'POST'], path: /^\/doctor\/center\/workhours$/, scope: 'schedule' },
   // مرخصی
   { service: 'gw', methods: ['POST'], path: new RegExp(`^${N8N}/Notify$`), scope: 'vacation' },
-  { service: 'v1', methods: ['GET', 'POST', 'PUT', 'DELETE'], path: /^\/doctor\/vacation\/\d+$/, scope: 'vacation' },
-  { service: 'v1', methods: ['POST'], path: /^\/doctor\/books\/\d+\/(move|delete)$/, scope: 'vacation' },
+  { service: 'v1', methods: ['GET', 'POST', 'PUT', 'DELETE'], path: new RegExp(`^/doctor/vacation/${ID_SEG}$`), scope: 'vacation' },
+  { service: 'v1', methods: ['POST'], path: new RegExp(`^/doctor/books/${ID_SEG}/(move|delete)$`), scope: 'vacation' },
   // مراجعین من
   { service: 'gw', methods: ['POST'], path: new RegExp(`^${N8N}/v6/allbooks$`), scope: 'appointments' },
   { service: 'gw', methods: ['POST'], path: new RegExp(`^${LUTHULI}/n8n-nelson/webhook/v1/booking-status/check$`), scope: 'appointments' },
@@ -59,11 +61,11 @@ export const RULES: Rule[] = [
   { service: 'gw', methods: ['POST'], path: new RegExp(`^${LUTHULI}/visit-status/batch$`), scope: 'appointments' },
   { service: 'gw', methods: ['GET'], path: new RegExp(`^${LUTHULI}/n8n-nelson/webhook/PatientHistory$`), scope: 'appointments' },
   { service: 'gw', methods: ['GET', 'POST'], path: new RegExp(`^${LUTHULI}/n8n-nelson/webhook/book-comment$`), scope: 'appointments' },
-  { service: 'gw', methods: ['GET'], path: new RegExp(`^${LUTHULI}/centers/\\d+/free-turns$`), scope: 'appointments' },
+  { service: 'gw', methods: ['GET'], path: new RegExp(`^${LUTHULI}/centers/${ID_SEG}/free-turns$`), scope: 'appointments' },
   { service: 'gw', methods: ['POST'], path: new RegExp(`^${LUTHULI}/(v2/suspend|panel/book/v2|patient-lookups)$`), scope: 'appointments' },
   { service: 'v1', methods: ['PUT'], path: /^\/doctor\/book\/came$/, scope: 'appointments' },
   { service: 'v1', methods: ['PATCH'], path: /^\/doctor\/book$/, scope: 'appointments' },
-  { service: 'v1', methods: ['PATCH'], path: /^\/doctor\/centers\/\d+\/books\/\d+\/description$/, scope: 'appointments' },
+  { service: 'v1', methods: ['PATCH'], path: new RegExp(`^/doctor/centers/${ID_SEG}/books/${ID_SEG}/description$`), scope: 'appointments' },
   // read-only context the pages need
   { service: 'gw', methods: ['GET'], path: new RegExp(`^${LUTHULI}/holidays-next-year$`), scope: 'vacation' },
   { service: 'gw', methods: ['GET'], path: new RegExp(`^${LUTHULI}/holidays-next-year$`), scope: 'appointments' },
