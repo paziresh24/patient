@@ -230,6 +230,23 @@ describe('the opening of an in-person center on the doctor profile', () => {
     expect(q.enter).toHaveBeenCalledWith(expect.objectContaining({ id: 'u2' }), { isWebView: false, serviceId: 's2' });
   });
 
+  it('a «ارجاع» (referral) service is not offered: with one service left, it is entered with that one', async () => {
+    const q = queue({ phase: 'open', now: at(3) });
+    queues = { '200': q };
+    const services = [
+      { id: 's1', alias_title: 'جراح ارتوپد', can_booking: 1 },
+      { id: 's2', alias_title: 'ارتوپدی ارجاع', can_booking: 1 },
+    ];
+    render(draw([{ ...CENTER, services }]));
+    fireEvent.click(getTurn());
+    expect(screen.queryByTestId('opening-queue-services')).toBeNull();
+    expect(screen.queryByText('ارتوپدی ارجاع')).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('opening-queue-enter'));
+    });
+    expect(q.enter).toHaveBeenCalledWith(expect.objectContaining({ id: 'u2' }), { isWebView: false, serviceId: 's1' });
+  });
+
   it('a request the service does not take is explained in the page’s own words, not the service’s', async () => {
     const q = queue({
       phase: 'open',
