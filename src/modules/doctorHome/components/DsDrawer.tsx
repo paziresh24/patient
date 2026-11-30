@@ -30,6 +30,8 @@ const DESKTOP_EXIT_MS = 200;
 const MOBILE_CLICK_SHIELD_MS = 900;
 
 interface DsDrawerProps {
+  /** Mobile: lift the sheet above the on-screen keyboard (vaul repositionInputs). Default off. */
+  repositionInputs?: boolean;
   dismissible?: boolean;
   trigger?: ReactNode;
   title?: string;
@@ -209,11 +211,13 @@ const MobileDrawerPanel = ({
   hasVisibleTitle,
   surface,
   growOnScroll,
+  repositionInputs = false,
 }: {
   dismissible?: boolean;
   hasVisibleTitle?: boolean;
   surface?: 'white' | 'grey';
   growOnScroll?: boolean;
+  repositionInputs?: boolean;
   title?: string;
   description?: string;
   children: ReactNode;
@@ -246,7 +250,7 @@ const MobileDrawerPanel = ({
       onAnimationEnd={onAnimationEnd}
       handleOnly={false}
       modal
-      repositionInputs={false}
+      repositionInputs={repositionInputs}
       {...snapProps}
     >
       {trigger && <Drawer.Trigger asChild>{trigger}</Drawer.Trigger>}
@@ -315,6 +319,7 @@ export const DsDrawer = ({
   hasVisibleTitle = false,
   surface = 'white',
   growOnScroll = false,
+  repositionInputs = false,
 }: DsDrawerProps) => {
   const { isDesktop } = useResponsive();
   const parentNestedClosed = useContext(NestedClosedContext);
@@ -550,6 +555,7 @@ export const DsDrawer = ({
           hasVisibleTitle={hasVisibleTitle}
           surface={surface}
           growOnScroll={growOnScroll}
+          repositionInputs={repositionInputs}
         >
           {children}
         </MobileDrawerPanel>

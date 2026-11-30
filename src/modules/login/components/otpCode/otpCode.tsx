@@ -15,6 +15,7 @@ import { StepLoginForm } from '../../views/loginForm';
 import LoginTitleBar from '../titleBar';
 import { splunkInstance } from '@/common/services/splunk';
 import { isEqual } from 'lodash';
+import { useLoginKeyboardFix } from '../../hooks/useLoginKeyboardFix';
 interface OtpCodeProps {
   setStep: Dispatch<SetStateAction<StepLoginForm>>;
   mobileNumberValue: string;
@@ -24,6 +25,7 @@ interface OtpCodeProps {
 }
 
 export const OtpCode = (props: OtpCodeProps) => {
+  const { variant: kbVariant } = useLoginKeyboardFix();
   const { mobileNumberValue, setStep, postLogin, retryGetPasswordNumber, setRetryGetPasswordNumber } = props;
   const { t } = useTranslation('login');
   const { login, isLoading } = useLogin();
@@ -34,6 +36,7 @@ export const OtpCode = (props: OtpCodeProps) => {
   const pinInputRef = useRef<any>(null);
   const otpAutofillRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
@@ -99,6 +102,33 @@ export const OtpCode = (props: OtpCodeProps) => {
     return () => abortController.abort();
   }, []);
 
+  // Measures (once, after the keyboard has had time to open) whether the submit button sits below the visible area —
+  // the "keyboard covers the login sheet" report. Compared per kb_variant in Splunk.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const buttons = rootRef.current?.querySelectorAll('button');
+      const submit = buttons?.[buttons.length - 1];
+      if (!submit) return;
+      const vv = window.visualViewport;
+      const visibleBottom = Math.min(window.innerHeight, vv ? vv.offsetTop + vv.height : window.innerHeight);
+      const rect = submit.getBoundingClientRect();
+      splunkInstance('gozargah').sendEvent({
+        group: 'legacy-login-steps',
+        type: 'otp-submit-visibility',
+        event: {
+          kb_variant: kbVariant,
+          submit_hidden: rect.bottom > visibleBottom + 1,
+          submit_bottom: Math.round(rect.bottom),
+          visible_bottom: Math.round(visibleBottom),
+          inner_height: window.innerHeight,
+          vv_height: vv ? Math.round(vv.height) : null,
+        },
+      });
+    }, 1500);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleLogin = async (password: string) => {
     try {
       const data = await login({
@@ -108,6 +138,7 @@ export const OtpCode = (props: OtpCodeProps) => {
       splunkInstance('gozargah').sendEvent({
         group: 'legacy-login-steps',
         type: 'login-with-otp-code',
+        event: { kb_variant: kbVariant },
       });
       window?.clarity?.('event', 'login_done');
 
@@ -131,6 +162,7 @@ export const OtpCode = (props: OtpCodeProps) => {
         group: 'legacy-login-steps',
         type: 'resend-otp-code',
         event: {
+          kb_variant: kbVariant,
           number_reset_password: retryGetPasswordNumber + 1,
         },
       });
@@ -156,7 +188,7 @@ export const OtpCode = (props: OtpCodeProps) => {
   };
 
   return (
-    <div className="flex flex-col space-y-2">
+    <div ref={rootRef} className="flex flex-col space-y-2">
       <div className="relative flex flex-col">
         <LoginTitleBar title={t('steps.otpCode.title')} description={t('steps.otpCode.description', { mobileNumber: mobileNumberValue })} />
         <button className="absolute top-0 self-end px-5 py-1 rounded-md bg-slate-100" onClick={handleReset}>
