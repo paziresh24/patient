@@ -1,52 +1,61 @@
 import { fetchHamiVardastActions } from '@/modules/hami/apis/fetchVardastActions';
-import { areVardastActionsEqual, VardastWorkflowAppPopupAction } from '@/modules/hami/apis/parseVardastActions';
+import {
+  areVardastActionsEqual,
+  resolveEffectiveVardastActions,
+  VardastWorkflowAppPopupAction,
+} from '@/modules/hami/apis/parseVardastActions';
 import { prefetchVardastActionEmbeds } from '@/modules/hami/utils/prefetchVardastActionEmbed';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-export const useHamiVardastActions = (chatId: string | null, isOpen: boolean, enabled = true) => {
+const EMPTY_ACTIONS: VardastWorkflowAppPopupAction[] = [];
+
+export const useHamiVardastActions = (
+  chatId: string | null,
+  isOpen: boolean,
+  enabled = true,
+  fallbackActions: VardastWorkflowAppPopupAction[] = EMPTY_ACTIONS,
+) => {
   const queryClient = useQueryClient();
-  const [actions, setActions] = useState<VardastWorkflowAppPopupAction[]>([]);
+  const [fetchedActions, setFetchedActions] = useState<VardastWorkflowAppPopupAction[]>([]);
   const [appointmentId, setAppointmentId] = useState<string | undefined>();
   const runSeqRef = useRef(0);
-  const prevIsOpenRef = useRef(false);
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
+  const prevIsOpenRef = useRef(isOpen);
 
-  const prefetchActionApps = useCallback(
-    (nextActions: VardastWorkflowAppPopupAction[], _currentChatId: string, _currentAppointmentId?: string) => {
-      prefetchVardastActionEmbeds(queryClient, nextActions);
+  const fetchActions = useCallback(
+    async (id: string) => {
+      const runSeq = ++runSeqRef.current;
+      const isCancelled = () => runSeq !== runSeqRef.current;
+
+      try {
+        const result = await fetchHamiVardastActions(id);
+        if (isCancelled()) return;
+
+        setFetchedActions(prev => (areVardastActionsEqual(prev, result.actions) ? prev : result.actions));
+        setAppointmentId(result.appointmentId);
+        prefetchVardastActionEmbeds(queryClient, result.actions);
+      } catch (error) {
+        if (isCancelled()) return;
+        console.error('Failed to fetch hami vardast actions', error);
+      }
     },
     [queryClient],
   );
 
-  const fetchActions = useCallback(async (id: string) => {
-    const runSeq = ++runSeqRef.current;
-    const isCancelled = () => runSeq !== runSeqRef.current;
-
-    try {
-      const result = await fetchHamiVardastActions(id);
-      if (isCancelled()) return;
-
-      setActions(prev => (areVardastActionsEqual(prev, result.actions) ? prev : result.actions));
-      setAppointmentId(result.appointmentId);
-      prefetchActionApps(result.actions, id, result.appointmentId);
-    } catch (error) {
-      if (isCancelled()) return;
-      console.error('Failed to fetch hami vardast actions', error);
-      setActions([]);
-      setAppointmentId(undefined);
-    }
-  }, [prefetchActionApps]);
-
   useEffect(() => {
-    prevIsOpenRef.current = false;
+    prevIsOpenRef.current = isOpenRef.current;
     runSeqRef.current += 1;
 
     if (!chatId || !enabled) {
-      setActions([]);
+      setFetchedActions([]);
       setAppointmentId(undefined);
       return;
     }
 
+    setFetchedActions([]);
+    setAppointmentId(undefined);
     fetchActions(chatId);
   }, [chatId, enabled, fetchActions]);
 
@@ -58,6 +67,17 @@ export const useHamiVardastActions = (chatId: string | null, isOpen: boolean, en
       fetchActions(chatId);
     }
   }, [isOpen, chatId, enabled, fetchActions]);
+
+  const actions = useMemo(
+    () => (enabled && chatId ? resolveEffectiveVardastActions(fetchedActions, fallbackActions) : EMPTY_ACTIONS),
+    [enabled, chatId, fetchedActions, fallbackActions],
+  );
+
+  useEffect(() => {
+    if (actions.length > 0) {
+      prefetchVardastActionEmbeds(queryClient, actions);
+    }
+  }, [actions, queryClient]);
 
   return { actions, appointmentId };
 };

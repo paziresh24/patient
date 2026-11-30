@@ -7,7 +7,6 @@ import { ChatAssistantUnsupported } from '@/modules/hami/components/chatAssistan
 import { vardastPanelClass } from '@/modules/hami/components/chatAssistantTypography';
 import { ChatAssistantWorkflowWidget } from '@/modules/hami/components/chatAssistantWorkflowWidget';
 import { useVardastWorkflow } from '@/modules/hami/context/vardastWorkflowContext';
-import { useHamiVardastActions } from '@/modules/hami/hooks/useHamiVardastActions';
 import { useEffect, useState } from 'react';
 
 interface ChatAssistantPanelProps {
@@ -24,9 +23,8 @@ export const ChatAssistantPanel = ({
   isWidgetsLoading = false,
 }: ChatAssistantPanelProps) => {
   const [showContent, setShowContent] = useState(false);
-  const { messages, appointmentId: workflowAppointmentId, isLoading, isUnsupported } = useVardastWorkflow();
+  const { messages, appointmentId: workflowAppointmentId, actions, actionsAppointmentId, isLoading, isUnsupported } = useVardastWorkflow();
   const vardastEnabled = hasChatWidget && !isWidgetsLoading;
-  const { actions, appointmentId: actionsAppointmentId } = useHamiVardastActions(chatId, isOpen, vardastEnabled);
   const appointmentId = actionsAppointmentId ?? workflowAppointmentId;
 
   useEffect(() => {
@@ -67,14 +65,7 @@ export const ChatAssistantPanel = ({
         {hasChatWidget && isUnsupported && <ChatAssistantUnsupported visible={showContent} />}
       </div>
 
-      {chatId && vardastEnabled && (
-        <ChatAssistantActionsBar
-          chatId={chatId}
-          actions={actions}
-          appointmentId={appointmentId}
-          visible={showContent}
-        />
-      )}
+      {chatId && vardastEnabled && <ChatAssistantActionsBar chatId={chatId} actions={actions} appointmentId={appointmentId} visible />}
     </div>
   );
 };
