@@ -39,6 +39,8 @@ export const CONSULT_BANNER_V2_FLAG = 'search:consult-banner-v2';
  */
 export const CONSULT_PREVIEW_PARAM = 'consult_banner_navid';
 const PREVIEW_KEY = 'p24_consult_banner_navid';
+export const CONSULT_V3_PREVIEW_PARAM = 'consult_banner_v3';
+const V3_PREVIEW_KEY = 'p24_consult_banner_v3';
 /** the A/B arm GrowthBook gave this browser, kept for the next page (see below) */
 const ARM_KEY = 'p24_consult_banner_arm';
 const HTML_ATTR = 'data-consult-banner';
@@ -181,6 +183,18 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
     document.documentElement.setAttribute(HTML_ATTR, d.v2 ? 'v2' : 'v1');
     setPaint(d);
   }, [paramValue]);
+  const [isV3Preview, setIsV3Preview] = useState(false);
+  const v3ParamValue = router?.query?.[CONSULT_V3_PREVIEW_PARAM];
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search).get(CONSULT_V3_PREVIEW_PARAM);
+      if (q === '1') localStorage.setItem(V3_PREVIEW_KEY, '1');
+      if (q === '0') localStorage.removeItem(V3_PREVIEW_KEY);
+      setIsV3Preview(localStorage.getItem(V3_PREVIEW_KEY) === '1');
+    } catch {
+      setIsV3Preview(false);
+    }
+  }, [v3ParamValue]);
   // GrowthBook's arm is kept for the next page; it never changes the banner already on screen
   const growthbook = useGrowthBook();
   const gbReady = !growthbook || growthbook.ready !== false;
@@ -481,9 +495,6 @@ export const ConsultBanner = ({ hold = false }: { hold?: boolean }) => {
       </>
     );
   }
-  const isV3Preview =
-    router?.query?.consult_banner_v3 === '1' ||
-    (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('consult_banner_v3') === '1');
 
   if (isV3Preview) {
     const result = shown.current?.result ?? shown.current?.search?.result;
