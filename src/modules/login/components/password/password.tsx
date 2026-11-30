@@ -11,6 +11,7 @@ import { useLogin } from '../../hooks/useLogin';
 import { UserInfo } from '../../store/userInfo';
 import LoginTitleBar from '../titleBar';
 import { splunkInstance } from '@/common/services/splunk';
+import { useLoginKeyboardFix } from '../../hooks/useLoginKeyboardFix';
 
 interface PasswordProps {
   mobileNumberValue: string;
@@ -18,6 +19,7 @@ interface PasswordProps {
 }
 
 export const Password = (props: PasswordProps) => {
+  const { variant: kbVariant } = useLoginKeyboardFix();
   const { mobileNumberValue, postLogin } = props;
   const { t } = useTranslation('login');
   const [password, setPassword] = useState('');
@@ -33,6 +35,7 @@ export const Password = (props: PasswordProps) => {
       splunkInstance('gozargah').sendEvent({
         group: 'legacy-login-steps',
         type: 'login-with-static-password',
+        event: { kb_variant: kbVariant },
       });
       window?.clarity?.('event', 'login_done');
       postLogin && postLogin(data);
@@ -69,6 +72,7 @@ export const Password = (props: PasswordProps) => {
           splunkInstance('gozargah').sendEvent({
             group: 'legacy-login-steps',
             type: 'forget-static-password',
+            event: { kb_variant: kbVariant },
           });
         }}
       >

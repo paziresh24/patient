@@ -6,12 +6,14 @@ import { useEffect, useRef } from 'react';
 import { useLoginModalContext } from '../context/loginModal';
 const LoginForm = dynamic(() => import('./loginForm'));
 import { useRouter } from 'next/router';
+import { useLoginKeyboardFix } from '../hooks/useLoginKeyboardFix';
 
 
 export const LoginModal = () => {
   const { loginModalState, handleOpenLoginModal } = useLoginModalContext();
   const { handleOpen, handleClose, modalProps } = useModal();
   const { pathname } = useRouter()
+  const { enabled: keyboardFix } = useLoginKeyboardFix();
 
   useEffect(() => {
     if (loginModalState.state) handleOpen();
@@ -29,6 +31,7 @@ export const LoginModal = () => {
 
   return (
     <Modal name="login-modal"
+      repositionInputs={keyboardFix}
       {...modalProps}
       onClose={() => {
         if (loginModalState.closable) {

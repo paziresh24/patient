@@ -30,6 +30,8 @@ export interface ModalProps {
   bindHistory?: boolean;
   /** موبایل: شیتی که روی شیت دیگری باز می‌شود (Drawer.NestedRoot) تا کشیدنش شیت زیرین را نبندد */
   nested?: boolean;
+  /** موبایل: شیت بالای کیبورد بیاید (فقط لاگین پشت فلگ استفاده می‌کند) */
+  repositionInputs?: boolean;
 }
 
 /** دسکتاپ: مودال قبلی سایت، دست‌نخورده. */
@@ -95,6 +97,7 @@ const MobileModal = (props: ModalProps) => {
     <DsDrawer
       dismissible={props.dismissible}
       nested={props.nested}
+      repositionInputs={props.repositionInputs}
       open={isOpen}
       onOpenChange={next => !next && onClose()}
       title={typeof title === 'string' ? title : undefined}

@@ -24,6 +24,7 @@ import GoogleLogo from '../../assets/google.svg';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { splunkInstance } from '@/common/services/splunk';
 import { useRouter } from 'next/router';
+import { useLoginKeyboardFix } from '../../hooks/useLoginKeyboardFix';
 interface MobileNumberProps {
   title?: string;
   description?: string;
@@ -33,6 +34,7 @@ interface MobileNumberProps {
 }
 
 export const MobileNumber = (props: MobileNumberProps) => {
+  const { variant: kbVariant } = useLoginKeyboardFix();
   const { mobileNumberValue, setMobileNumberValue, setStep, title, description } = props;
   const { t } = useTranslation('login');
   const register = useRegister();
@@ -58,6 +60,7 @@ export const MobileNumber = (props: MobileNumberProps) => {
       splunkInstance('gozargah').sendEvent({
         group: 'legacy-login-steps',
         type: 'submit-mobile-number',
+        event: { kb_variant: kbVariant },
       });
       window?.clarity?.('event', 'login_mobile_submitted');
 
@@ -136,6 +139,7 @@ export const MobileNumber = (props: MobileNumberProps) => {
                 splunkInstance('gozargah').sendEvent({
                   group: 'legacy-login-steps',
                   type: 'login-with-oidc',
+                  event: { kb_variant: kbVariant },
                 });
                 setOidcOauthLoading(true);
 
@@ -164,6 +168,7 @@ export const MobileNumber = (props: MobileNumberProps) => {
                 splunkInstance('gozargah').sendEvent({
                   group: 'legacy-login-steps',
                   type: 'login-with-google',
+                  event: { kb_variant: kbVariant },
                 });
                 window?.clarity?.('upgrade', 'google login');
                 setGoogleOauthLoading(true);

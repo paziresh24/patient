@@ -15,6 +15,7 @@ import { StepLoginForm } from '../../views/loginForm';
 import LoginTitleBar from '../titleBar';
 import { splunkInstance } from '@/common/services/splunk';
 import { isEqual } from 'lodash';
+import { useLoginKeyboardFix } from '../../hooks/useLoginKeyboardFix';
 interface OtpCodeProps {
   setStep: Dispatch<SetStateAction<StepLoginForm>>;
   mobileNumberValue: string;
@@ -24,6 +25,7 @@ interface OtpCodeProps {
 }
 
 export const OtpCode = (props: OtpCodeProps) => {
+  const { variant: kbVariant } = useLoginKeyboardFix();
   const { mobileNumberValue, setStep, postLogin, retryGetPasswordNumber, setRetryGetPasswordNumber } = props;
   const { t } = useTranslation('login');
   const { login, isLoading } = useLogin();
@@ -108,6 +110,7 @@ export const OtpCode = (props: OtpCodeProps) => {
       splunkInstance('gozargah').sendEvent({
         group: 'legacy-login-steps',
         type: 'login-with-otp-code',
+        event: { kb_variant: kbVariant },
       });
       window?.clarity?.('event', 'login_done');
 
@@ -131,6 +134,7 @@ export const OtpCode = (props: OtpCodeProps) => {
         group: 'legacy-login-steps',
         type: 'resend-otp-code',
         event: {
+          kb_variant: kbVariant,
           number_reset_password: retryGetPasswordNumber + 1,
         },
       });

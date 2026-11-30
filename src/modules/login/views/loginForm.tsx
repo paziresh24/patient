@@ -4,6 +4,7 @@ import OtpCode from '../components/otpCode';
 import Password from '../components/password/password';
 import { UserInfo } from '../store/userInfo';
 import { splunkInstance } from '@/common/services/splunk';
+import { useLoginKeyboardFix } from '../hooks/useLoginKeyboardFix';
 export type StepLoginForm = 'mobile_number' | 'otp_code' | 'password';
 
 interface LoginFormProps {
@@ -13,6 +14,7 @@ interface LoginFormProps {
 }
 
 export const LoginForm = ({ title, description, postLogin }: LoginFormProps) => {
+  const { variant: kbVariant } = useLoginKeyboardFix();
   const [step, setStep] = useState<StepLoginForm>('mobile_number');
   const [mobileNumberValue, setMobileNumberValue] = useState('');
   const [retryGetPasswordNumber, setRetryGetPasswordNumber] = useState(1);
@@ -21,8 +23,10 @@ export const LoginForm = ({ title, description, postLogin }: LoginFormProps) => 
     splunkInstance('gozargah').sendEvent({
       group: 'legacy-login-steps',
       type: 'load',
+      event: { kb_variant: kbVariant },
     });
     window?.clarity?.('upgrade', 'LoginModal');
+    window?.clarity?.('set', 'login_kb', kbVariant);
     window?.clarity?.('event', 'login_opened');
   }, []);
 
