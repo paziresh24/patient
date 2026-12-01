@@ -1,4 +1,5 @@
 import { PREVIEW_SORT } from '@/modules/visitPricePreview/visitPricePreview';
+import { vfRolloutSplunkTags } from '@/modules/visitPricePreview/vfRollout';
 import {
   CardExperimentPrePaint,
   CardSsrContext,
@@ -313,6 +314,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
               user_type: hasDoctorIdentity(userInfo) ? 'doctor' : 'normal-user',
               ...(cardArmTag() && { doctor_card_arm: cardArmTag() }),
               ...(cardRingTag() && { doctor_card_ring: cardRingTag() }),
+              ...vfRolloutSplunkTags(),
               ...(filterArmTag() && { filter_arm: filterArmTag() }),
               ...(!!search?.semantic_search && { semantic_search: search?.semantic_search }),
               ...(responseData?.query_attributes && { query_attributes: responseData.query_attributes }),
@@ -349,6 +351,7 @@ const Search = ({ host, fragmentComponents, isMainSite, error, listingSeoRoutes,
               },
               ...(cardArmTag() && { doctor_card_arm: cardArmTag() }),
               ...(cardRingTag() && { doctor_card_ring: cardRingTag() }),
+              ...vfRolloutSplunkTags(),
               filters: selectedFilters,
               result_count: result.length,
               location: city.en_slug,

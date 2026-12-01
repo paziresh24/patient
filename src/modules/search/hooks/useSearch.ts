@@ -1,4 +1,5 @@
-import { PREVIEW_SORT, previewOrderItems, setVfServerPricesFromSearch, sortByInPersonPrice, useClientFlag, useVfRankToken, useViewerIns } from '@/modules/visitPricePreview/visitPricePreview';
+import { PREVIEW_SORT, previewOrderItems, resolvePersonAge, setVfServerPricesFromSearch, sortByInPersonPrice, useClientFlag, useVfRankToken, useViewerIns } from '@/modules/visitPricePreview/visitPricePreview';
+import { buildProfileCacheKey, useVfRollout } from '@/modules/visitPricePreview/vfRollout';
 import { sortLabels } from './sortLabels';
 import { useGetBaseInfo } from '@/common/apis/services/config/baseInfo';
 import { useSearch as useSearchRequest } from '@/common/apis/services/search/search';
@@ -138,12 +139,16 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   // never sees this sort value (it gets its default order).
   const pricePreviewOn = useClientFlag();
   const vfRankToken = useVfRankToken();
+  const vfRollout = useVfRollout(params, query as Record<string, any>);
+  const vfServerActive = Boolean(vfRankToken) || vfRollout.arm === 'treatment';
   const viewerIns = useViewerIns();
-  const previewSort = !vfRankToken && (query as Record<string, unknown>).sortBy === PREVIEW_SORT;
+  const previewSort = !vfServerActive && (query as Record<string, unknown>).sortBy === PREVIEW_SORT;
   const { sortBy: _previewSortBy, ...queryWithoutPreviewSort } = query as Record<string, unknown>;
   const apiQuery = previewSort ? queryWithoutPreviewSort : query;
   const vfBasicParam = viewerIns?.base === 'mosalah' ? 'armed_forces' : viewerIns?.base ?? 'none';
   const vfSuppParam = viewerIns?.supp ?? 'none';
+  const vfAgeNum = resolvePersonAge(viewerIns);
+  const vfAgeParam = String(vfAgeNum);
 
   const baseInfo = useGetBaseInfo({ table: ['city', 'province'] });
   const searchRequest = useSearchRequest(
@@ -151,11 +156,22 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
       route: (params as string[])?.join('/') ?? '',
       query: {
         ...apiQuery,
-        ...(vfRankToken && {
-          vf_rank: vfRankToken,
-          ins_basic: vfBasicParam,
-          ins_supp: vfSuppParam,
-        }),
+        ...(vfRankToken
+          ? {
+              vf_rank: vfRankToken,
+              ins_basic: vfBasicParam,
+              ins_supp: vfSuppParam,
+              age: vfAgeParam,
+            }
+          : vfRollout.arm === 'treatment'
+            ? {
+                vf_exp: '1',
+                ins_basic: vfBasicParam,
+                ins_supp: vfSuppParam,
+                age: vfAgeParam,
+                ps: buildProfileCacheKey(vfBasicParam, vfSuppParam, vfAgeNum),
+              }
+            : {}),
         ...(geoLocation && {
           ...geoLocation,
         }),
@@ -297,16 +313,16 @@ export const useSearch = ({ enabled = true }: { enabled?: boolean } = {}) => {
   const isConsult = useMemo(() => query.turn_type === 'consult', [query.turn_type]);
 
   const baseShownResult = useMemo(() => {
-    if (vfRankToken) setVfServerPricesFromSearch(result);
+    if (vfServerActive) setVfServerPricesFromSearch(result);
     return inPersonView ? toInPersonResults(result) : result;
-  }, [result, inPersonView, vfRankToken]);
+  }, [result, inPersonView, vfServerActive]);
   const shownResult = useMemo(
-    () => (!vfRankToken && pricePreviewOn && previewSort ? sortByInPersonPrice(baseShownResult, viewerIns) : baseShownResult),
-    [baseShownResult, vfRankToken, pricePreviewOn, previewSort, viewerIns],
+    () => (!vfServerActive && pricePreviewOn && previewSort ? sortByInPersonPrice(baseShownResult, viewerIns) : baseShownResult),
+    [baseShownResult, vfServerActive, pricePreviewOn, previewSort, viewerIns],
   );
   const shownOrderItems = useMemo(
-    () => (vfRankToken ? sortLabels(orderItems) : previewOrderItems(sortLabels(orderItems), pricePreviewOn)),
-    [orderItems, vfRankToken, pricePreviewOn],
+    () => (vfServerActive ? sortLabels(orderItems) : previewOrderItems(sortLabels(orderItems), pricePreviewOn)),
+    [orderItems, vfServerActive, pricePreviewOn],
   );
 
   // preview only (?filter_sheet_navid=1): after a city / specialty change the old answer stays on screen until the new one arrives

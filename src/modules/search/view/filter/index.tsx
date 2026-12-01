@@ -4,6 +4,8 @@ import isEmpty from 'lodash/isEmpty';
 import dynamic from 'next/dynamic';
 import { useSearch } from '../../hooks/useSearch';
 import { Fragment } from '@/common/fragment';
+import { SearchInsuranceChip, useClientFlag, useVfRankToken } from '@/modules/visitPricePreview/visitPricePreview';
+import { useVfRolloutActive } from '@/modules/visitPricePreview/vfRollout';
 import { useFilterChange } from '../../hooks/useFilterChange';
 import { useFeatureIsOn } from '@growthbook/growthbook-react';
 import { useSearchRouting } from '../../hooks/useSearchRouting';
@@ -33,6 +35,10 @@ export const Filter = (props: FilterProps) => {
   const showDesktopFilters = useFeatureIsOn('search::desktop-filters');
   const showDesktopCategories = useFeatureIsOn('search::desktop-categories');
   const showDesktopSelectedFilters = useFeatureIsOn('search::desktop-selected-filters');
+  // The fee-liberation insurance/age picker is opt-in only: the owner's own token or a query in the vf rollout arm.
+  const vfRankToken = useVfRankToken();
+  const vfRolloutActive = useVfRolloutActive();
+  const desktopInsOn = Boolean(vfRankToken) || vfRolloutActive;
 
   const handleRemoveFilter = (name: string, value: string) => {
     if (
@@ -90,7 +96,17 @@ export const Filter = (props: FilterProps) => {
               />
             </div>
           ) : (
-            <Categories className="hidden md:flex" />
+            <>
+              {!isMobile && !modernDesktop && desktopInsOn && (
+                <div className="bg-white rounded-lg p-3 shadow-card flex flex-col gap-2" data-testid="desktop-vf-insurance-card">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-700">بیمه و سن مراجعه‌کننده</span>
+                    <SearchInsuranceChip />
+                  </div>
+                </div>
+              )}
+              <Categories className="hidden md:flex" />
+            </>
           )}
           {modernDesktop ? (
             // `hidden md:flex` like the old column: `isMobile` is false on the server and until hydration, so without it a phone

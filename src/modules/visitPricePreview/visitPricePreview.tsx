@@ -33,6 +33,7 @@ import EditIcon from '@/common/components/icons/edit';
 import Router from 'next/router';
 import { Plus, ShieldCheck, ShieldPlus } from 'lucide-react';
 import { isFilterSheetPreviewOn, useFilterSheetPersonal } from '@/modules/search/hooks/useFilterSheetPreview';
+import { useVfRolloutActive } from './vfRollout';
 import { INS_DEMO } from './insDemo';
 import { CENTERS } from '@/common/types/centers';
 import { getVisitFeeV2Price, subscribeVisitFeeV2Price } from '@/modules/visitFeeV2/visitFeeV2';
@@ -405,6 +406,27 @@ const placeText: Record<PayPlace, string> = { online: 'پرداخت آنلاین
 export const placesText = (places: PayPlace[]) => placeText[places[0]];
 
 /* ---------- per-person insurance (entered by the patient, kept for this preview only) ---------- */
+
+export function resolvePersonAge(ins?: PersonIns | null): number {
+  if (typeof ins?.age === 'number' && Number.isFinite(ins.age) && ins.age >= 0 && ins.age <= 120) {
+    return Math.round(ins.age);
+  }
+  if (ins?.birth) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(ins.birth).trim());
+    if (m) {
+      const y = Number(m[1]);
+      if (y > 1900) {
+        const now = new Date();
+        let a = now.getFullYear() - y;
+        const mm = Number(m[2]);
+        const dd = Number(m[3]);
+        if (now.getMonth() + 1 < mm || (now.getMonth() + 1 === mm && now.getDate() < dd)) a -= 1;
+        if (a >= 0 && a <= 120) return a;
+      }
+    }
+  }
+  return 30;
+}
 
 export interface PersonIns {
   base: BaseIns;
@@ -1568,6 +1590,7 @@ export function InsurancePicker({
   onDone: () => void;
   onClear?: () => void;
   /** shown above the picker (the «for whom» row) */
+  showAge?: boolean;
   top?: React.ReactNode;
   /** shown as a page of the filter sheet: the sheet's own type sizes, the list as long as the page, the buttons fixed at the bottom */
   page?: boolean;
@@ -1616,6 +1639,53 @@ export function InsurancePicker({
   return (
     <div className={page ? 'pb-24 [&>*]:py-5 [&>*]:border-t [&>*]:border-slate-100 [&>*:first-child]:border-t-0 [&>*:first-child]:pt-0' : 'pt-1 space-y-3'} data-testid="insurance-picker">
       {top}
+      {showAge && (() => {
+        const currentAge = resolvePersonAge(value);
+        return (
+          <div data-testid="insurance-picker-age">
+            {heading('سن مراجعه‌کننده')}
+            <div className="flex flex-wrap items-center gap-1.5">
+              {[
+                { label: 'کودک (زیر ۱۵)', v: 10 },
+                { label: 'بزرگسال', v: 30 },
+                { label: 'سالمند (۶۰+)', v: 65 },
+              ].map(opt => {
+                const active = (opt.v === 10 && currentAge < 15) || (opt.v === 30 && currentAge >= 15 && currentAge < 60) || (opt.v === 65 && currentAge >= 60);
+                return (
+                  <button
+                    key={opt.v}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChange({ ...value, age: opt.v })}
+                    className={
+                      active
+                        ? 'h-8 px-2.5 rounded-lg text-xs font-semibold bg-primary/10 text-primary border border-primary/40'
+                        : 'h-8 px-2.5 rounded-lg text-xs bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100'
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+              <label className="inline-flex items-center gap-1 text-xs text-slate-600 ms-1">
+                <span>سن:</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={120}
+                  value={currentAge}
+                  onChange={e => {
+                    const n = Number(e.target.value);
+                    if (Number.isFinite(n)) onChange({ ...value, age: Math.max(0, Math.min(120, Math.round(n))) });
+                  }}
+                  className="w-14 h-8 px-2 rounded-lg border border-slate-200 text-center text-xs bg-white"
+                  aria-label="سن بیمار"
+                />
+              </label>
+            </div>
+          </div>
+        );
+      })()}
       <div>
         {heading('بیمهٔ پایه')}
         <div className={`grid grid-cols-4 ${page ? 'gap-2' : 'gap-1'}`}>
@@ -1725,10 +1795,13 @@ const BASE_SHORT: Record<BaseIns, string> = {
   salamat: 'سلامت',
   mosalah: 'نیروهای مسلح',
 };
-const shortIns = (ins?: PersonIns) =>
-  !ins || (ins.base === 'none' && ins.supp === 'none')
-    ? 'بیمهٔ شما؟'
-    : `${ins.base !== 'none' ? BASE_SHORT[ins.base] : SUPP_LABEL[ins.supp]}${ins.base !== 'none' && ins.supp !== 'none' ? ' +۱' : ''}`;
+const shortIns = (ins?: PersonIns) => {
+  const ageSuffix = typeof ins?.age === 'number' && ins.age !== 30 ? (ins.age < 15 ? ' · کودک' : ` · ${fa(ins.age)}س`) : '';
+  if (!ins || (ins.base === 'none' && ins.supp === 'none')) {
+    return ageSuffix ? `آزاد${ageSuffix}` : 'بیمه و سن؟';
+  }
+  return `${ins.base !== 'none' ? BASE_SHORT[ins.base] : SUPP_LABEL[ins.supp]}${ins.base !== 'none' && ins.supp !== 'none' ? ' +۱' : ''}${ageSuffix}`;
+};
 
 const ShieldIcon = () => (
   <svg
@@ -1756,7 +1829,7 @@ const ShieldIcon = () => (
 export function useSelfInsurance() {
   const st = usePreviewStore();
   const ins = st.ins[activeKey()];
-  const has = !!ins && (ins.base !== 'none' || ins.supp !== 'none');
+  const has = !!ins && (ins.base !== 'none' || ins.supp !== 'none' || (typeof ins.age === 'number' && ins.age !== 30));
   return { has, text: has ? insText(ins) : '', forName: st.forWhom ? st.forName : undefined };
 }
 
@@ -1864,7 +1937,7 @@ export function SearchInsuranceChip({ modern = false, onOpen }: { modern?: boole
             </span>
           )}
           {forName && <span aria-hidden className="w-px h-3 bg-primary/25" />}
-          <span className="max-w-[64px] truncate">{has ? shortIns(ins) : forName ? 'بیمه؟' : 'بیمه شما'}</span>
+          <span className="max-w-[96px] truncate">{has ? shortIns(ins) : forName ? 'بیمه؟' : 'بیمه و سن'}</span>
           {has ? (
             <button
               type="button"
@@ -1909,6 +1982,7 @@ export function SearchInsuranceChip({ modern = false, onOpen }: { modern?: boole
           </Text>
         )}
         <InsurancePicker
+          showAge
           value={ins ?? { base: 'none', supp: 'none' }}
           onChange={set}
           onDone={() => setOpen(false)}
