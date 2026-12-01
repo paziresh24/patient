@@ -148,9 +148,10 @@ export function readOrAssignVfArm(matched: VfRolloutRule | null): VfRolloutArm |
     /* ignore */
   }
 
-  const assigned: '0' | '1' = Math.random() < 0.5 ? '1' : '0';
-  writeArm(assigned);
-  return assigned === '1' ? 'treatment' : 'control';
+  // Default is CONTROL, never a random split: the new ranking/sort/price UI must reach nobody but an
+  // explicit tester (`?vf_arm=1` / `?vf_rank=<token>`). A random arm here would have put half of the real
+  // visitors of these eight queries on an unreviewed ranking for as long as the cookie lived.
+  return 'control';
 }
 
 export function readVfRolloutForLocation(): { matchedQuery: string | null; arm: VfRolloutArm | null } {
