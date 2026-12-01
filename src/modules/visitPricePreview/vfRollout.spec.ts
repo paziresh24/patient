@@ -41,4 +41,16 @@ describe('vfRollout query-gated rollout', () => {
     expect(buildProfileCacheKey('tamin', 'sos', 14)).toBe('tamin.sos.a14');
     expect(buildProfileCacheKey('none', 'none', 30)).toBe('none.none.a30');
   });
+
+  // 2026-12-01: the treatment page died on production with "Maximum call stack size exceeded". `?vf_arm=1` stays in
+  // the URL, so every read re-wrote the arm and notified; a listener that re-registered during notify made both the
+  // Set.forEach and the compute loop run forever. Reading the arm repeatedly must be free.
+  it('does not notify or re-write when the arm has not changed', () => {
+    const rule = matchVfRolloutQuery({ params: ['isfahan', 'otorhinolaryngology'] });
+    window.history.replaceState({}, '', '/s/isfahan/otorhinolaryngology/?vf_arm=1');
+    expect(readOrAssignVfArm(rule)).toBe('treatment');
+    const afterFirst = window.localStorage.getItem('p24_vf_arm');
+    for (let i = 0; i < 200; i++) expect(readOrAssignVfArm(rule)).toBe('treatment');
+    expect(window.localStorage.getItem('p24_vf_arm')).toBe(afterFirst);
+  });
 });

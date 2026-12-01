@@ -64,7 +64,18 @@ const ARM_LS = 'p24_vf_arm';
 const ARM_COOKIE_RE = /(?:^|;\s*)p24_vf_arm=(0|1)/;
 
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach(fn => fn());
+// A snapshot + a re-entrancy guard: Set.forEach also visits members added WHILE iterating, so a listener that
+// re-registered itself (a re-render during notify) made this loop forever.
+let notifying = false;
+const notify = () => {
+  if (notifying) return;
+  notifying = true;
+  try {
+    [...listeners].forEach(fn => fn());
+  } finally {
+    notifying = false;
+  }
+};
 
 export function normalizeFaText(raw: unknown): string {
   if (raw == null) return '';
@@ -110,7 +121,14 @@ export function matchVfRolloutQuery(opts: {
 
 function writeArm(v: '0' | '1' | null) {
   if (typeof window === 'undefined') return;
+  // Notify only on a real change. `?vf_arm=1` stays in the URL for the whole session, so this used to write and
+  // notify on every read; notify() runs Set.forEach, and each listener's compute() called readOrAssignVfArm again
+  // ⇒ writeArm → notify → compute → writeArm … until the stack blew ("Maximum call stack size exceeded" and a
+  // white page — the treatment page was dead on production 2026-12-01 while control stayed fine).
+  let changed = false;
   try {
+    const cur = window.localStorage.getItem(ARM_LS);
+    if (v ? cur !== v : cur !== null) changed = true;
     if (v) window.localStorage.setItem(ARM_LS, v);
     else window.localStorage.removeItem(ARM_LS);
   } catch {
@@ -119,7 +137,7 @@ function writeArm(v: '0' | '1' | null) {
   document.cookie = v
     ? `${ARM_COOKIE}=${v}; path=/; max-age=1209600; samesite=lax`
     : `${ARM_COOKIE}=; path=/; max-age=0`;
-  notify();
+  if (changed) notify();
 }
 
 export function readOrAssignVfArm(matched: VfRolloutRule | null): VfRolloutArm | null {
@@ -219,7 +237,16 @@ export function useVfRollout(params?: unknown, query?: Record<string, any>): {
 export function useVfRolloutActive(): boolean {
   const [active, setActive] = useState(false);
   useEffect(() => {
-    const check = () => setActive(readVfRolloutForLocation().arm === 'treatment');
+    let last: boolean | null = null;
+    const check = () => {
+      const next = readVfRolloutForLocation().arm === 'treatment';
+      // only re-render on a real flip: setActive with the same value is a no-op, but this keeps the listener
+      // from re-entering through the state update on every notify.
+      if (next !== last) {
+        last = next;
+        setActive(next);
+      }
+    };
     check();
     listeners.add(check);
     return () => {
