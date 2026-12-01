@@ -32,7 +32,7 @@ const VfInsuranceCard = () => {
     <div className="mb-4 rounded-xl border border-slate-200/80 bg-white p-3" data-testid="desktop-vf-insurance-card">
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-semibold text-slate-700">بیمه و سن مراجعه‌کننده</span>
-        <SearchInsuranceChip />
+        <SearchInsuranceChip modern />
       </div>
     </div>
   );
