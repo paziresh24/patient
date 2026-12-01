@@ -2,6 +2,8 @@ import { SlidersHorizontal } from 'lucide-react';
 import { useSearch } from '@/modules/search/hooks/useSearch';
 import { useFilterChange } from '@/modules/search/hooks/useFilterChange';
 import { useRememberFilters } from '@/modules/search/hooks/previousFilters';
+import { SearchInsuranceChip, useVfRankToken } from '@/modules/visitPricePreview/visitPricePreview';
+import { useVfRolloutActive } from '@/modules/visitPricePreview/vfRollout';
 import {
   CollapsibleListSection,
   DegreeSection,
@@ -19,11 +21,28 @@ import {
 const COUNTED = ['result_type', 'gender', 'turn_type', 'degree', 'freeturn'];
 
 /**
+ * Insurance + age of the person the visit is for. Visible only inside the VF rollout arm (owner token or `?vf_arm=1`),
+ * so this panel's own visitors are never shown a picker that their ranking does not use.
+ */
+const VfInsuranceCard = () => {
+  const token = useVfRankToken();
+  const rollout = useVfRolloutActive();
+  if (!token && !rollout) return null;
+  return (
+    <div className="mb-4 rounded-xl border border-slate-200/80 bg-white p-3" data-testid="desktop-vf-insurance-card">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-slate-700">بیمه و سن مراجعه‌کننده</span>
+        <SearchInsuranceChip />
+      </div>
+    </div>
+  );
+};
+
+/**
  * Redesigned desktop filter column (only with ?filter_sheet_navid=1): ONE quiet card instead of a stack of plain radio lists.
  * It reuses the mobile sheet's sections, so the two look and behave the same: choices are pills, a chosen pill is tapped again
  * to take it off, switches are rows, the long neighbourhood list is folded. Same filters, same URLs, same API.
- */
-export const DesktopFilterPanel = ({ onRemoveAll }: { onRemoveAll: () => void }) => {
+ */export const DesktopFilterPanel = ({ onRemoveAll }: { onRemoveAll: () => void }) => {
   const { filters: backendFilters, total } = useSearch();
   const { filters: selected } = useFilterChange();
   useRememberFilters(true);
@@ -58,6 +77,9 @@ export const DesktopFilterPanel = ({ onRemoveAll }: { onRemoveAll: () => void })
       </header>
       <PreviousFilters />
       <SelectedSummary />
+      {/* VF rollout (fee liberation): insurance/age of the visitor. Rendered only inside the rollout arm (`?vf_arm=1` / vf_rank
+          token) — the panel itself is Navid's redesign and stays untouched for its own visitors. */}
+      <VfInsuranceCard />
       <div>
         {radios.map((item: any) => (
           <CollapsibleListSection key={item.name} filter={item} icon={item.name === 'area' ? 'area' : undefined} />
